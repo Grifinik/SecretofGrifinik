@@ -1,0 +1,340 @@
+"""Shared helpers for the Breakout build scripts.
+
+These run INSIDE the Unreal Editor (Python Editor Script Plugin) and use Epic's
+EditorToolset (BlueprintTools / ActorTools) that ships with UE 5.8, which can
+write Blueprint graphs from a small text language ("graph DSL").
+
+Nothing here is needed at runtime: the game itself is plain Blueprints + a level.
+"""
+
+import json
+import re
+import traceback
+
+import unreal
+
+from editor_toolset.toolsets.blueprint import BlueprintTools as BT, ContainerType, _BlueprintCache
+from editor_toolset.toolsets.actor import ActorTools as AT
+from editor_toolset.toolsets.object import ObjectTools as OT
+
+EAL = unreal.EditorAssetLibrary
+
+ROOT = "/Game/Breakout"
+BP_DIR = ROOT + "/Blueprints"
+INPUT_DIR = ROOT + "/Input"
+MAT_DIR = ROOT + "/Materials"
+MAP_DIR = ROOT + "/Maps"
+
+CUBE = "/Engine/BasicShapes/Cube.Cube"
+CYLINDER = "/Engine/BasicShapes/Cylinder.Cylinder"
+SPHERE = "/Engine/BasicShapes/Sphere.Sphere"
+CONE = "/Engine/BasicShapes/Cone.Cone"
+
+ERRORS = []
+NOTES = []
+
+
+def log(msg):
+    unreal.log(f"[Breakout] {msg}")
+    NOTES.append(str(msg))
+
+
+def err(msg):
+    unreal.log_error(f"[Breakout] {msg}")
+    ERRORS.append(str(msg))
+
+
+# ---------------------------------------------------------------------------
+# Small value helpers
+# ---------------------------------------------------------------------------
+
+def color(r, g, b, a=1.0):
+    """LinearColor literal for a Blueprint pin default."""
+    return f"(R={r:.3f},G={g:.3f},B={b:.3f},A={a:.3f})"
+
+
+def vec(x, y, z):
+    return unreal.Vector(float(x), float(y), float(z))
+
+
+def bp_path(name):
+    return f"{BP_DIR}/{name}"
+
+
+def bp_class_path(name):
+    return f"{BP_DIR}/{name}.{name}_C"
+
+
+def load_bp(name):
+    return unreal.load_asset(bp_path(name))
+
+
+def bp_class(name):
+    bp = load_bp(name)
+    return bp.generated_class() if bp else None
+
+
+def class_cat(name):
+    """Category used by node type ids for functions of a Blueprint class, e.g. BP_Door -> 'Class|BPDoor'."""
+    return "Class|" + name.replace("_", "")
+
+
+# ---------------------------------------------------------------------------
+# Assets
+# ---------------------------------------------------------------------------
+
+def ensure_dir(path):
+    if not EAL.does_directory_exist(path):
+        EAL.make_directory(path)
+
+
+def wipe_dir(path):
+    if EAL.does_directory_exist(path):
+        EAL.delete_directory(path)
+
+
+def save_dir(path):
+    EAL.save_directory(path, only_if_is_dirty=False, recursive=True)
+
+
+def asset_tools():
+    return unreal.AssetToolsHelpers.get_asset_tools()
+
+
+# ---------------------------------------------------------------------------
+# Blueprints
+# ---------------------------------------------------------------------------
+
+def create_bp(name, parent_class):
+    path = bp_path(name)
+    if EAL.does_asset_exist(path):
+        EAL.delete_asset(path)
+    bp = BT.create(BP_DIR, name, parent_class)
+    log(f"created {name}")
+    return bp
+
+
+def _pin_type_for(bp_or_graph_type):
+    return bp_or_graph_type
+
+
+def add_var(bp, name, vtype, array=False, editable=False, category="Breakout"):
+    """vtype: 'bool','int','float','name','string','Vector','Rotator','LinearColor' or a UClass for object refs."""
+    ct = ContainerType.ARRAY if array else None
+    if isinstance(vtype, unreal.Class):
+        BT.add_object_variable(bp, name, vtype, container_type=ct)
+    else:
+        BT.add_variable(bp, name, vtype, container_type=ct)
+    if editable:
+        BT.set_variable_instance_editable(bp, name, True)
+    try:
+        BT.set_variable_category(bp, name, category)
+    except Exception:
+        pass
+
+
+def add_fn(bp, name, inputs=(), outputs=()):
+    """Create a function graph with typed params. Param type like add_var's vtype; ('array', t) for arrays."""
+    g = BT.add_function_graph(bp, name)
+    for is_input, params in ((True, inputs), (False, outputs)):
+        for pname, ptype in params:
+            ct = None
+            if isinstance(ptype, tuple) and ptype[0] == "array":
+                ct = ContainerType.ARRAY
+                ptype = ptype[1]
+            if isinstance(ptype, unreal.Class):
+                BT.add_object_function_param(g, pname, ptype, is_input, ct)
+            else:
+                BT.add_function_param(g, pname, ptype, is_input, ct)
+    return g
+
+
+def add_event(bp, name):
+    return BT.add_event(bp, name)
+
+
+def add_comp(owner, comp_class, name):
+    return AT.add_component(owner, comp_class.static_class(), name)
+
+
+def set_props(obj, **props):
+    for k, v in props.items():
+        try_set(obj, k, v)
+
+
+def try_set(obj, prop, value):
+    try:
+        obj.set_editor_property(prop, value)
+        return True
+    except Exception as e:
+        err(f"set {obj.get_name()}.{prop}: {e}")
+        return False
+
+
+def open_blank_map():
+    """Load an empty map so nothing under /Game/Breakout stays loaded (needed before deleting assets)."""
+    try:
+        unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
+    except Exception as e:
+        err(f"new_blank_map: {e}")
+    unreal.SystemLibrary.collect_garbage()
+
+
+def mesh_comp(owner, name, mesh_path, loc=(0, 0, 0), scale=(1, 1, 1), rot=(0, 0, 0), material=None, collision=None):
+    c = add_comp(owner, unreal.StaticMeshComponent, name)
+    c.set_editor_property("static_mesh", unreal.load_asset(mesh_path))
+    c.set_editor_property("relative_location", vec(*loc))
+    c.set_editor_property("relative_scale3d", vec(*scale))
+    c.set_editor_property("relative_rotation", unreal.Rotator(roll=rot[0], pitch=rot[1], yaw=rot[2]))
+    if material:
+        c.set_material(0, unreal.load_asset(material))
+    if collision:
+        c.set_collision_profile_name(collision)
+    return c
+
+
+def compile_bp(bp):
+    try:
+        BT.compile_blueprint(bp, False)
+    except Exception as e:
+        err(f"compile {bp.get_name()}: {e}")
+        return
+    try:
+        if bp.get_editor_property("status") == unreal.BlueprintStatus.BS_UP_TO_DATE_WITH_WARNINGS:
+            NOTES.append(f"WARNING: {bp.get_name()} compiled with warnings")
+    except Exception:
+        pass
+
+
+def set_defaults(bp, values: dict):
+    """Set Blueprint variable defaults on the CDO (after a compile)."""
+    compile_bp(bp)
+    cdo = BT.get_default_object(bp)
+    ok = OT.set_properties(cdo, json.dumps(values))
+    if not ok:
+        err(f"set_defaults failed on {bp.get_name()}: {values}")
+
+
+def clear_event_graph(bp):
+    g = unreal.BlueprintEditorLibrary.find_event_graph(bp)
+    for n in BT.find_nodes(g):
+        try:
+            BT.delete_node(n)
+        except Exception:
+            pass
+    return g
+
+
+def refresh_node_cache():
+    _BlueprintCache._graph_node_types.clear()
+
+
+_TOKEN = re.compile(r"@(?:(BP_[A-Za-z0-9_]+)\.)?([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def resolve_tokens(graph, code):
+    """Replace @Name (own/inherited member) and @BP_Class.Name (member of another Blueprint)
+    with the real node type ids found in this graph's action list."""
+    cache = {}
+
+    def rep(m):
+        key = m.group(0)
+        if key in cache:
+            return cache[key]
+        cls, name = m.group(1), m.group(2)
+        names = [name]
+        bm = re.match(r"^(Get|Set)b([A-Z]\w*)$", name)
+        if bm:  # bool variables show up without their 'b' prefix (bOpen -> GetOpen)
+            names.append(bm.group(1) + bm.group(2))
+        t = None
+        for n in names:
+            if cls:
+                t = find_type(graph, n, (class_cat(cls) + "|",), strict=True)
+            else:
+                t = find_type(graph, n)
+            if t:
+                break
+        if not t:
+            raise RuntimeError(f"cannot resolve {key}")
+        cache[key] = t
+        return t
+
+    out = _TOKEN.sub(rep, code)
+    if cache:
+        NOTES.append(f"  tokens {graph.get_outer().get_name()}.{graph.get_name()}: " +
+                     ", ".join(f"{k}->{v}" for k, v in cache.items()))
+    return out
+
+
+def write_graph(bp, graph_name, code):
+    """Write DSL code into a graph ('EventGraph' or a function name). Errors are collected, not raised."""
+    try:
+        if graph_name == "EventGraph":
+            g = unreal.BlueprintEditorLibrary.find_event_graph(bp)
+        else:
+            g = None
+            try:
+                g = BT.get_graph(bp, graph_name)
+            except Exception:
+                pass
+            if not g:  # e.g. an override that was not created yet
+                g = BT.add_function_graph(bp, graph_name)
+            if not g:
+                raise RuntimeError(f"no graph {graph_name}")
+        code = resolve_tokens(g, code)
+        BT.write_graph_dsl(g, code)
+        return True
+    except Exception as e:
+        err(f"DSL {bp.get_name()}.{graph_name}: {e}")
+        return False
+
+
+def find_type(graph, suffix, prefer_prefixes=("|", "CallFunction|", "Default|", "Breakout|", "Variables|Default|",
+                                              "Variables|Breakout|", "Components|"), strict=False):
+    """Find a node type id ending with '|<suffix>' in a graph, preferring self-context categories."""
+    cands = [t for t in BT.find_node_types(graph, suffix) if t.split("|")[-1].lower() == suffix.lower()]
+    for p in prefer_prefixes:
+        for c in cands:
+            if c.startswith(p) and c.count("|") == p.count("|"):
+                return c
+    if strict:
+        return None
+    # fall back to anything that is not another class's member
+    for c in cands:
+        if not c.startswith("Class|"):
+            return c
+    return cands[0] if cands else None
+
+
+def wire_input(bp, action_name, trigger_pin, func_name, pos):
+    """Enhanced Input event (e.g. IA_Interact 'Started') -> call self function/custom event."""
+    g = unreal.BlueprintEditorLibrary.find_event_graph(bp)
+    try:
+        ev_type = f"Input|EnhancedActionEvents|{action_name}"
+        existing = [n for n in BT.find_nodes(g) if n.get_node_title().replace(" ", "").endswith(action_name)]
+        ev = existing[0] if existing else BT.create_node(g, ev_type, unreal.IntPoint(*pos))
+        call_type = find_type(g, func_name)
+        if not call_type:
+            raise RuntimeError(f"no call node type for {func_name}")
+        call = BT.create_node(g, call_type, unreal.IntPoint(pos[0] + 400, pos[1] + (0 if trigger_pin == "Started" else 160)))
+        ev_info = BT._get_node_info(ev)
+        out = next(p for p in ev_info.output_pins if p.name == trigger_pin)
+        call_info = BT._get_node_info(call)
+        exec_in = next(p for p in call_info.input_pins if p.type_id == "Exec")
+        BT.connect_pins(out.pin_id, exec_in.pin_id)
+        return True
+    except Exception as e:
+        err(f"wire_input {bp.get_name()} {action_name}.{trigger_pin} -> {func_name}: {e}")
+        return False
+
+
+def report(path):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("ERRORS (%d)\n" % len(ERRORS))
+        f.write("\n".join(ERRORS))
+        f.write("\n\nNOTES\n")
+        f.write("\n".join(NOTES))
+    if ERRORS:
+        unreal.log_error(f"[Breakout] finished with {len(ERRORS)} error(s), see {path}")
+    else:
+        unreal.log(f"[Breakout] finished OK, see {path}")

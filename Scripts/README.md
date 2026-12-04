@@ -1,0 +1,37 @@
+# Build scripts – Mission 1 "The Breakout"
+
+These Python scripts build the mission inside the Unreal Editor. They are only for **building**.
+The game itself is plain Blueprints plus one level, so you don't need the scripts to play or to edit by hand.
+
+| Script | What it builds |
+|---|---|
+| `build_gameplay.py` | Everything in `Content/Breakout/Blueprints`, `Content/Breakout/Input` and `Content/Breakout/Materials`: the player, HUD/subtitles, doors, keycards, phone, lockers, story triggers, the story characters, SCP-682 and the Story Director |
+| `build_breakout.py` | The graybox level `Content/Breakout/Maps/L_Breakout`: walls, rooms, lights, signs, all gameplay actors and the Director wiring |
+| `test_breakout.py` | Automatic play test: starts Play-In-Editor and plays the whole mission with a "robot player", writes PASS/FAIL to `Saved/test_breakout_report.txt` |
+| `bo_lib.py` | Shared helpers |
+| `run_build.ps1` | Starts the editor without a window, runs one script, then closes the editor |
+
+## How to rebuild
+
+**Close the Unreal Editor first.** The scripts delete the old assets and make them again.
+
+```powershell
+cd "$HOME\Documents\Unreal Projects\SecretOfGrifinik"
+.\Scripts\run_build.ps1 build_gameplay -Phase assets
+.\Scripts\run_build.ps1 build_gameplay -Phase graphs
+.\Scripts\run_build.ps1 build_breakout
+.\Scripts\run_build.ps1 test_breakout      # optional: plays the mission and checks every story beat
+```
+
+Always run them in this order. The level uses the Blueprints, so whenever you rebuild the Blueprints, rebuild the level afterwards too.
+Each script writes a report to `Saved/build_gameplay_report.txt` or `Saved/build_breakout_report.txt`. It should say `ERRORS (0)`.
+
+The gameplay script runs as two separate editor starts, `assets` and then `graphs`. The second start can then see the Blueprints the first one created.
+
+## Important: hand edits get overwritten
+
+Rebuilding replaces everything in `Content/Breakout`. When you start polishing by hand (real meshes, sounds, lighting), stop running the scripts for the part you edit, or copy the asset to another folder first.
+
+## How the graphs are written
+
+The Blueprint logic is written with Epic's **EditorToolset** plugin (it ships with UE 5.8, under Experimental). It turns a small text language into real Blueprint nodes, so you can open every Blueprint and read or change its graphs like any other Blueprint.
