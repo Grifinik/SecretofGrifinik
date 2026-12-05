@@ -54,8 +54,11 @@ DIRECTOR_EVENTS = ("Intro", "DebugSkip", "Beat1", "Shove", "Chase", "Ride",
                    "EscortAtSecurityDoor", "EscortGoObservation", "EscortAtObservation",
                    "TalkGirl", "LookDrawings", "LookBed", "LookWindow",
                    "GuardsArrive", "Revival", "GetUp", "PhoneRing", "AnswerCall", "IgnoreCall", "AfterCall",
-                   "RideTalkAnswer", "RideTalkIgnore", "RideArrive", "EndingAnswer", "EndingIgnore", "MissionEnd")
+                   "RideTalkAnswer", "RideTalkIgnore", "RideArrive", "EndingAnswer", "EndingIgnore", "MissionEnd",
+                   "Free682", "Lost", "SpyNoticed")
 SHAKE_C = L.bp_class_path("BP_ExplosionShake")
+FEAR_SHAKE_C = L.bp_class_path("BP_FearShake")      # slow, subtle camera sway while you are scared
+FLINCH_SHAKE_C = L.bp_class_path("BP_FlinchShake")  # a quick jolt at loud noises
 AURA = f"{L.FX_DIR}/NS_ArmyAura.NS_ArmyAura"
 
 
@@ -69,15 +72,34 @@ TIRED_WALK_SPEED = 120.0     # while the stamina bar refills
 CROUCH_SPEED = 110.0
 CROUCH_CAMERA_DROP = 55.0    # how far the camera goes down when crouching
 LIE_CAMERA_DROP = 125.0      # how far the camera goes down when you lie on the floor
+COWER_CAMERA_DROP = 60.0     # how far the camera goes down when you cower behind cover (682 scene)
+GETUP_SPEED = 0.6            # how fast you get back up (smaller = slower; you are a scared scientist)
+GETUP_SECONDS = 6.0          # body locked this long while you struggle to your feet
 ESCORT_SPEED = 150.0         # the guard who walks you to Observation B (a bit slower than you)
-LEAD_SPEED = 110.0           # Grifinik and the girl walking ahead of you through the facility
+LEAD_SPEED = 135.0           # Grifinik and the girl walking through the facility. They never wait for you.
 
 # The girl's room: the soldiers come after at least ROOM_MIN seconds once you have done ROOM_TALKS
 # things (talked to her / looked at something), and after ROOM_MAX seconds at the latest.
 ROOM_MIN = 60.0
 ROOM_MAX = 115.0
 ROOM_TALKS = 4
-WALK_TALK_RANGE = 800.0      # the girl only talks while you walk this close behind her (cm)
+ROOM_SOLDIER_STEP = 20.0     # the soldiers in her room only shift about one small step from where they stop
+
+# Following (spying on) Grifinik and the girl
+WALK_TALK_RANGE = 800.0      # you only hear them while you are this close (cm)
+ECHO_RANGE = 2600.0          # a bit further away you hear her voice echo, but not the words
+ECHO_EVERY = 22.0            # seconds between those echo hints
+SPY_TOO_CLOSE = 320.0        # closer than this, Grifinik stops and turns his head toward you
+SPY_NOTICE_EVERY = 35.0      # ...at most this often (seconds)
+LOST_DISTANCE = 2800.0       # further away than this for LOST_SECONDS = you lost them:
+LOST_SECONDS = 40.0          # the screen fades and you pick up their trail again, a little behind them
+COLLECT_RANGE = 450.0        # Grifinik collects every dead guard he passes closer than this
+SPY_RANGE = 3200.0           # when they reach SCP-682's chamber and you are this close, the 682 scene starts
+
+# How scared the player gets (Fear goes from 0 to 1 and fades by FEAR_FADE per second)
+FEAR_FADE = 0.04
+FEAR_SWAY_AT = 0.25          # above this the camera sways a little
+FEAR_BREATH_AT = 0.45        # above this you hear your own heavy breathing
 
 # ---------------------------------------------------------------------------
 # Story text you can edit. Each line: (text, colour, seconds on screen).
@@ -112,54 +134,73 @@ LOOK_WINDOW = [("Through the glass: Observation B, empty. Your coffee is still o
 SOLDIERS_IN = [
     ("Soldier: NOBODY MOVE! Hands where we can see them!", SOLDIER, 4.0),
     ("Grey uniforms, red stripes. You have never seen these men before.", W, 4.5),
+    ("Just men. Ordinary men, breathing hard, fingers on their triggers.", W, 4.5),
 ]
 SOLDIERS_TALK = [
     ("Soldier: Step away from the girl, doctor. She's coming with us.", SOLDIER, 4.5),
-    ("You: Who ARE you? You can't just-", YOU, 3.0),
+    ("You: W-who ARE you? You can't just-", YOU, 3.0),
     ("Soldier: We can. Move, or we move you.", SOLDIER, 3.5),
-    ("You step in front of her. She holds on to your sleeve.", W, 4.0),
+    ("Your knees are shaking. You step in front of her anyway. She holds on to your sleeve.", W, 4.5),
     ("Girl (in your head): Don't be afraid. He is already here.", WHISPER, 4.5),
     ("Soldier: Last warning! Three... two...", SOLDIER, 3.0),
 ]
 
-# Walking behind Grifinik and the girl. They talk like old friends: the girl talks, Grifinik answers
-# with silence or a gesture. A line only plays while you walk close behind them.
-#   (kind, speaker, text, seconds)   kind: "say", "pause" (silence), "halt" (they stop and wait), "stop"
+# Spying on Grifinik and the girl. They talk like old friends: the girl talks, Grifinik answers
+# with silence or a gesture. They don't wait for you, and a line only plays while you are close
+# enough to hear it.
+#   (kind, speaker, text, seconds)   kind: "say", "pause" (silence), "halt" (they stop for a moment), "stop"
 #   speaker: "girl", "grif", "whisper", "you", "narr"
+# Grifinik and the girl stay mysterious: nobody explains anything. The background story (see STORY.md)
+# is at most hinted at, e.g. "the other one, the one who glows red".
 WALK_TALK = [
     ("pause", "", "", 3.0),
-    ("say", "narr", "In the corridor lies the guard who walked you here. He doesn't move.", 4.5),
-    ("say", "girl", "Girl: He was nice to you. I'm sorry.", 3.5),
-    ("pause", "", "", 14.0),
-    ("say", "girl", "Girl: He doesn't talk much. He never did.", 4.0),
-    ("say", "grif", "Grifinik keeps walking. His shadow is darker than it should be.", 4.5),
-    ("pause", "", "", 18.0),
+    ("say", "girl", "Girl: You took the nice guard too. Good. He shouldn't stay here alone.", 4.5),
+    ("say", "grif", "Grifinik walks on. Behind him, his shadow is darker than the floor around it.", 4.5),
+    ("pause", "", "", 8.0),
+    ("say", "narr", "Wherever Grifinik passes, the dead begin to glow - and slide into his shadow.", 5.0),
+    ("say", "girl", "Girl: They were brave. Now they can be brave for you.", 4.0),
+    ("pause", "", "", 8.0),
     ("say", "girl", "Girl: Do you remember the snow? You promised me snow.", 4.5),
     ("say", "grif", "Grifinik slows down, just for a moment. Then he nods.", 4.0),
     ("say", "girl", "Girl: You never promise anything. That's how I know you mean it.", 4.5),
-    ("pause", "", "", 18.0),
-    ("say", "narr", "Another Foundation guard on the floor. The girl doesn't look at him.", 4.5),
-    ("say", "girl", "Girl: That wasn't him. The grey ones did this.", 4.0),
-    ("pause", "", "", 14.0),
+    ("pause", "", "", 8.0),
+    ("say", "girl", "Girl (without turning around): The doctor is still behind us.", 4.0),
+    ("say", "grif", "Grifinik doesn't look back. He doesn't need to.", 3.5),
+    ("say", "girl", "Girl: Let him. He stood in front of me.", 3.5),
+    ("pause", "", "", 8.0),
+    ("say", "girl", "Girl: Your hands are always warm. Everybody else's here are cold.", 4.0),
+    ("say", "grif", "Grifinik says nothing. Orange sparks drift around him in the dark.", 4.0),
+    ("say", "girl", "Girl: I counted the lights in my room every night. Two hundred and twelve. One of them flickers.", 5.0),
+    ("say", "grif", "Grifinik tilts his head. She takes that as a question.", 3.5),
+    ("say", "girl", "Girl: The third one from the door. I liked that one best.", 3.5),
+    ("pause", "", "", 8.0),
     ("halt", "", "", 8.0),
-    ("say", "grif", "Grifinik raises a hand. Everyone stops.", 3.5),
+    ("say", "grif", "Grifinik raises a hand. They both stop.", 3.5),
     ("say", "narr", "Far away, something huge breathes behind a wall.", 4.0),
-    ("say", "girl", "Girl (whispering): It's awake. It's always awake.", 4.0),
+    ("say", "girl", "Girl (whispering): It's awake. It's always awake. It knows we're coming.", 4.5),
     ("say", "grif", "Grifinik lowers his hand and walks on.", 3.5),
-    ("pause", "", "", 18.0),
+    ("pause", "", "", 8.0),
+    ("say", "girl", "Girl (quietly): The grey ones came for me because of the other one. The one who glows red.", 5.0),
+    ("say", "grif", "Grifinik's hand closes into a fist. The sparks around him flare up, then settle.", 4.5),
+    ("say", "girl", "Girl: Sorry. I know. We don't talk about him.", 3.5),
+    ("say", "grif", "Grifinik nods, very slowly.", 3.0),
+    ("pause", "", "", 8.0),
     ("say", "girl", "Girl: When we're out, can we go and see the sea?", 3.5),
     ("say", "grif", "Grifinik doesn't answer. But he doesn't say no, either.", 4.0),
     ("say", "girl", "Girl (smiling): That means yes.", 3.0),
-    ("pause", "", "", 18.0),
+    ("pause", "", "", 8.0),
     ("say", "whisper", "Girl (in your head): You can come too, if you want. He won't mind.", 5.0),
-    ("say", "grif", "Grifinik glances back at you over his shoulder. Then forward again.", 4.5),
-    ("pause", "", "", 18.0),
+    ("pause", "", "", 8.0),
     ("say", "girl", "Girl: Are you tired? I'm tired. We walked so far tonight.", 4.0),
     ("say", "grif", "Grifinik rests a hand on her head as they walk. She leans into it.", 4.5),
-    ("pause", "", "", 18.0),
-    ("say", "girl", "Girl: Almost there. Stay close to us now.", 3.5),
+    ("pause", "", "", 6.0),
+    ("say", "girl", "Girl: Almost there. I want to say hello to it first.", 4.0),
     ("stop", "", "", 0.0),
 ]
+ECHO_LINE = "Somewhere ahead, the girl's voice echoes off the walls. Too far away to make out the words."
+SPY_NOTICED = [("Grifinik stops. Without a sound, he turns his head toward you. He knows you're there.", GRIF, 4.5),
+               ("Your heart is pounding. Then he walks on, as if you were never there.", W, 4.0)]
+LOST_LINE = "You lost them... but there: blood, and orange sparks fading in the air. You hurry after the trail."
 WALK_KIND = {"say": 0, "pause": 1, "halt": 2, "stop": 3}
 WALK_SPEAKER = {"": 0, "narr": 0, "girl": 1, "grif": 2, "whisper": 3, "you": 4}
 
@@ -323,6 +364,10 @@ def assets_phase():
     L.add_var(pl, "LieOffset", "float")
     L.add_var(pl, "LieTarget", "float")
     L.add_var(pl, "LieSpeed", "float")
+    # a scared scientist: Fear 0..1 (camera sway, heavy breathing), flinches at loud noises
+    for n, t in (("Fear", "float"), ("NextFearShake", "float"), ("NextBreath", "float"),
+                 ("FearShakes", "int"), ("Flinches", "int"), ("Breaths", "int")):
+        L.add_var(pl, n, t)
     L.add_fn(pl, "FindCamRig")
     L.add_fn(pl, "CrouchCameraTick", [("DeltaSeconds", "float")])
     L.add_fn(pl, "AddKeycard", [("Card", "name")])
@@ -338,6 +383,10 @@ def assets_phase():
     L.add_fn(pl, "RespawnAt", [("Location", "Vector")])
     L.add_fn(pl, "Freeze", [("On", "bool")])
     L.add_fn(pl, "LieDown", [("On", "bool")])
+    L.add_fn(pl, "Cower", [("On", "bool")])
+    L.add_fn(pl, "Scare", [("Amount", "float")])
+    L.add_fn(pl, "Flinch")
+    L.add_fn(pl, "FearTick", [("DeltaSeconds", "float")])
     L.compile_bp(pl)
     # allow crouching + a calmer walking speed (sprint speed and stamina stay as in the template)
     try:
@@ -419,15 +468,20 @@ def assets_phase():
                      ("bPaused", "bool", False),
                      ("bHideAtEnd", "bool", False), ("bSweepRoute", "bool", True), ("DisplayName", "string", True),
                      ("HomeLocation", "Vector", False),
-                     # leading the player: stop and wait when the player is further away than LeadDistance
-                     ("bLeadPlayer", "bool", False), ("LeadDistance", "float", True), ("HoldUntil", "float", False),
-                     # wandering around a spot (soldiers in cutscenes are never frozen in place)
+                     # Grifinik and the girl walking through the facility: they never wait for the player,
+                     # they only stop for a moment when the story says so (HoldUntil)
+                     ("bLeading", "bool", False), ("HoldUntil", "float", False),
+                     # wandering around a spot (soldiers in cutscenes are never frozen in place):
+                     # now and then a small step, or a turn of the head (FaceJitter)
                      ("bWander", "bool", False), ("WanderCenter", "Vector", False), ("WanderRadius", "float", False),
                      ("WanderSpeed", "float", True), ("NextWander", "float", False), ("FaceTarget", Actor, False),
-                     ("bHasFaceTarget", "bool", False), ("bAuraOn", "bool", False),
-                     # sinking into Grifinik's shadow
+                     ("bHasFaceTarget", "bool", False), ("FaceJitter", "float", False), ("bAuraOn", "bool", False),
+                     # sinking into Grifinik's shadow (SinkActor: follow him while sinking)
                      ("bSinking", "bool", False), ("SinkFrom", "Vector", False), ("SinkTo", "Vector", False),
-                     ("SinkScale", "Vector", False), ("SinkT", "float", False), ("SinkDuration", "float", False)):
+                     ("SinkScale", "Vector", False), ("SinkT", "float", False), ("SinkDuration", "float", False),
+                     ("bSinkFollow", "bool", False), ("SinkActor", Actor, False),
+                     # collected by Grifinik on his way: 1 glow up, 2 glow fades (aura stays), 3 sinks into his shadow
+                     ("CollectStage", "int", False), ("CollectT", "float", False), ("CollectBy", Actor, False)):
         L.add_var(sa, n, t, editable=ed)
     L.add_fn(sa, "StartRoute", [("Route", "int"), ("Speed", "float"), ("HideAtEnd", "bool")])
     L.add_fn(sa, "Appear")
@@ -446,6 +500,8 @@ def assets_phase():
     L.add_fn(sa, "SetAuraColor", [("Color", "LinearColor")])
     L.add_fn(sa, "SetGlow", [("Level", "float")])
     L.add_fn(sa, "Sink", [("Target", "Vector"), ("Duration", "float")])
+    L.add_fn(sa, "SinkInto", [("Target", Actor), ("Duration", "float")])
+    L.add_fn(sa, "Collect", [("By", Actor)])
     head = L.add_comp(sa, unreal.StaticMeshComponent, "Head")
     L.set_props(head, static_mesh=unreal.load_asset(L.SPHERE), relative_location=vec(0, 0, 62),
                 absolute_scale=True, relative_scale3d=vec(0.42, 0.42, 0.42))
@@ -464,7 +520,7 @@ def assets_phase():
         L.set_props(smc, mobility=unreal.ComponentMobility.MOVABLE, static_mesh=unreal.load_asset(L.CYLINDER))
     except Exception as e:
         err(f"story actor root: {e}")
-    L.set_defaults(sa, {"MoveSpeed": 220.0, "DisplayName": "Someone", "LeadDistance": 650.0, "WanderSpeed": 70.0})
+    L.set_defaults(sa, {"MoveSpeed": 220.0, "DisplayName": "Someone", "WanderSpeed": 70.0})
     sa_c = sa.generated_class()
 
     # ---- SCP-682 placeholder
@@ -473,35 +529,41 @@ def assets_phase():
                      ("bExiting", "bool", False)):   # first leaves its chamber through RouteB[0], then chases
         L.add_var(mon, n, t, editable=ed)
     L.add_fn(mon, "CustomTick")  # override
-    L.add_fn(mon, "StartChase", [("Duration", "float")])
+    L.add_fn(mon, "StartChase", [("Duration", "float"), ("Exit", "bool")])   # Exit: first leave the chamber
     L.add_fn(mon, "GiveUp")
     L.add_fn(mon, "CatchPlayer")
     L.add_fn(mon, "ReturnHome")
     L.set_defaults(mon, {"ChaseSpeed": 430.0, "DisplayName": "SCP-682"})
 
-    # ---- Camera shake
-    shake = L.create_bp("BP_ExplosionShake", unreal.LegacyCameraShake.static_class())
-    L.compile_bp(shake)
-    try:
-        scdo = BT.get_default_object(shake)
-        scdo.set_editor_property("oscillation_duration", 1.2)
-        scdo.set_editor_property("oscillation_blend_out_time", 0.6)
-        ro = scdo.get_editor_property("rot_oscillation")
-        for axis, amp, freq in (("pitch", 4.0, 28.0), ("yaw", 3.0, 22.0), ("roll", 3.0, 18.0)):
-            o = ro.get_editor_property(axis)
-            o.set_editor_property("amplitude", amp)
-            o.set_editor_property("frequency", freq)
-            ro.set_editor_property(axis, o)
-        scdo.set_editor_property("rot_oscillation", ro)
-        lo = scdo.get_editor_property("loc_oscillation")
-        oz = lo.get_editor_property("z")
-        oz.set_editor_property("amplitude", 6.0)
-        oz.set_editor_property("frequency", 35.0)
-        lo.set_editor_property("z", oz)
-        scdo.set_editor_property("loc_oscillation", lo)
-    except Exception as e:
-        err(f"shake setup: {e}")
-    L.compile_bp(shake)
+    # ---- Camera shakes: explosions, the scared sway, the flinch at loud noises
+    def make_shake(name, duration, blend_in, blend_out, rot, loc_z):
+        shake = L.create_bp(name, unreal.LegacyCameraShake.static_class())
+        L.compile_bp(shake)
+        try:
+            scdo = BT.get_default_object(shake)
+            scdo.set_editor_property("oscillation_duration", duration)
+            scdo.set_editor_property("oscillation_blend_in_time", blend_in)
+            scdo.set_editor_property("oscillation_blend_out_time", blend_out)
+            ro = scdo.get_editor_property("rot_oscillation")
+            for axis, (amp, freq) in zip(("pitch", "yaw", "roll"), rot):
+                o = ro.get_editor_property(axis)
+                o.set_editor_property("amplitude", amp)
+                o.set_editor_property("frequency", freq)
+                ro.set_editor_property(axis, o)
+            scdo.set_editor_property("rot_oscillation", ro)
+            lo = scdo.get_editor_property("loc_oscillation")
+            oz = lo.get_editor_property("z")
+            oz.set_editor_property("amplitude", loc_z[0])
+            oz.set_editor_property("frequency", loc_z[1])
+            lo.set_editor_property("z", oz)
+            scdo.set_editor_property("loc_oscillation", lo)
+        except Exception as e:
+            err(f"{name} setup: {e}")
+        L.compile_bp(shake)
+
+    make_shake("BP_ExplosionShake", 1.2, 0.1, 0.6, ((4.0, 28.0), (3.0, 22.0), (3.0, 18.0)), (6.0, 35.0))
+    make_shake("BP_FearShake", 3.0, 0.8, 1.0, ((0.35, 1.1), (0.25, 0.8), (0.4, 0.9)), (0.6, 1.3))   # subtle sway
+    make_shake("BP_FlinchShake", 0.35, 0.02, 0.25, ((2.0, 14.0), (0.8, 9.0), (0.6, 11.0)), (2.5, 18.0))
 
     # ---- Director
     d = L.create_bp("BP_StoryDirector", Actor)
@@ -511,11 +573,11 @@ def assets_phase():
                  ("ChaseTrigger", trig.generated_class()), ("Checkpoint", Actor), ("ChamberGlass", Actor),
                  ("Escort", sa_c), ("SecurityDoor", door_c), ("ObsDoor", door_c), ("PlayerSpot", Actor), ("GirlSpot", Actor),
                  ("ShoveSpot", Actor), ("ShadowDisc", Actor), ("FallenEscort", Actor), ("FallenEscortBlood", Actor),
-                 ("GirlTalkPoint", Actor),
+                 ("GirlTalkPoint", Actor), ("SpySpot", Actor),
                  ("LiftDoor", door_c), ("LiftTopDoor", door_c), ("LiftBottom", Actor), ("LiftTop", Actor),
                  ("DebugStart", "int")):
         L.add_var(d, n, t, editable=True)
-    for n in ("Soldiers", "LiftSoldiers", "EndSoldiers"):
+    for n in ("Soldiers", "LiftSoldiers", "EndSoldiers", "Fallen"):   # Fallen: the dead guards Grifinik collects
         L.add_var(d, n, sa_c, array=True, editable=True)
     L.add_var(d, "BloodPools", Actor, array=True, editable=True)
     L.add_var(d, "MainLights", Actor, array=True, editable=True)
@@ -524,8 +586,13 @@ def assets_phase():
                  ("bLeadersGone", "bool"), ("UnlockedBeat", "int"), ("EscortStage", "int"),
                  ("bShoving", "bool"), ("ShoveFrom", "Vector"), ("ShoveTo", "Vector"), ("ShoveT", "float"),
                  ("bInRoom", "bool"), ("bRoomBusy", "bool"), ("bHinted", "bool"), ("RoomStart", "float"),
-                 ("RoomTalks", "int"), ("GirlTalkIndex", "int"), ("NextShot", "float"), ("bWaitCard", "bool"),
+                 ("RoomTalks", "int"), ("GirlTalkIndex", "int"), ("NextShot", "float"), ("bCardDone", "bool"),
                  ("bWalkTalk", "bool"), ("WalkIndex", "int"), ("NextWalkLine", "float"), ("WalkTalkRange", "float"),
+                 # spying on Grifinik and the girl
+                 ("bFollowing", "bool"), ("bCollecting", "bool"), ("bWingClosed", "bool"), ("bFreed", "bool"),
+                 ("LastNear", "float"), ("NextTrail", "float"), ("TrailOld", "Vector"), ("TrailNew", "Vector"),
+                 ("NextEcho", "float"), ("NextNotice", "float"), ("Collected", "int"), ("LostCount", "int"),
+                 ("Notices", "int"),
                  ("AlarmAudio", unreal.AudioComponent.static_class()), ("RingAudio", unreal.AudioComponent.static_class())):
         L.add_var(d, n, t)
     for n, t in (("WalkKinds", "int"), ("WalkSpeakers", "int"), ("WalkTexts", "string"), ("WalkDurs", "float")):
@@ -544,7 +611,14 @@ def assets_phase():
     L.add_fn(d, "PlacePlayer")
     L.add_fn(d, "FallGuard", [("Index", "int")])
     L.add_fn(d, "SinkSoldier", [("Index", "int"), ("Duration", "float")])
-    L.add_fn(d, "SoldiersSpread")
+    L.add_fn(d, "SoldiersHold")
+    L.add_fn(d, "Scare", [("Amount", "float")])
+    L.add_fn(d, "Flinch")
+    L.add_fn(d, "Startle")
+    L.add_fn(d, "PlayerCower", [("On", "bool")])
+    L.add_fn(d, "PlaceSpy")
+    L.add_fn(d, "CollectTick")
+    L.add_fn(d, "FollowTick")
     L.add_fn(d, "SoldiersFace", [("Target", Actor)])
     L.add_fn(d, "EscortTick")
     L.add_fn(d, "StartShove")
@@ -728,7 +802,31 @@ def graphs_phase():
       (Pawn|Components|CharacterMovement|SetMovementMode (Variables|Character|GetCharacterMovement) "MOVE_Walking"))))""")
     L.write_graph(p, "LieDown", f"""(fn LieDown (On)
   (@SetLieTarget (select On (- 0.0 {LIE_CAMERA_DROP}) 0.0))
-  (@SetLieSpeed (select On 5.0 0.8)))""")
+  (@SetLieSpeed (select On 5.0 {GETUP_SPEED})))""")
+    L.write_graph(p, "Cower", f"""(fn Cower (On)
+  (@SetLieTarget (select On (- 0.0 {COWER_CAMERA_DROP}) 0.0))
+  (@SetLieSpeed 3.0))""")
+    # Fear: loud or scary things raise it; it fades slowly. While scared the camera sways a little and
+    # you hear yourself breathing hard. A flinch is a quick jolt of the camera.
+    L.write_graph(p, "Scare", """(fn Scare (Amount)
+  (bind f1 (+ (@GetFear) Amount))
+  (@SetFear (select (> f1 1.0) 1.0 f1)))""")
+    L.write_graph(p, "Flinch", f"""(fn Flinch ()
+  (@SetFlinches (+ (@GetFlinches) 1))
+  (Camera|PlayWorldCameraShake :Shake "{FLINCH_SHAKE_C}" :Epicenter (Transformation|GetActorLocation) :InnerRadius 0.0 :OuterRadius 50000.0)
+  (@Scare 0.6))""")
+    L.write_graph(p, "FearTick", f"""(fn FearTick (DeltaSeconds)
+  (bind now {NOW})
+  (bind f0 (- (@GetFear) (* DeltaSeconds {FEAR_FADE})))
+  (bind fear (@SetFear (select (< f0 0.0) 0.0 f0)))
+  (if (and (> fear {FEAR_SWAY_AT}) (> now (@GetNextFearShake)))
+    (@SetNextFearShake (+ now 2.6))
+    (@SetFearShakes (+ (@GetFearShakes) 1))
+    (Camera|PlayWorldCameraShake :Shake "{FEAR_SHAKE_C}" :Epicenter (Transformation|GetActorLocation) :InnerRadius 0.0 :OuterRadius 50000.0))
+  (if (and (> fear {FEAR_BREATH_AT}) (> now (@GetNextBreath)))
+    (@SetNextBreath (+ now 3.4))
+    (@SetBreaths (+ (@GetBreaths) 1))
+    (Audio|PlaySound2D :Sound "{snd('S_Breath_Scared')}" :VolumeMultiplier (+ 0.2 (* fear 0.5)))))""")
     L.write_graph(p, "DoIgnore", f"""(fn DoIgnore ()
   (bind dir1 {DIRECTOR}
     (:then (@BP_StoryDirector.PhoneChoice :self dir1 :Answer false))
@@ -736,7 +834,8 @@ def graphs_phase():
     L.write_graph(p, "RespawnAt", "(fn RespawnAt (Location) (Transformation|SetActorLocation :NewLocation Location :bTeleport true))")
     L.write_graph(p, "EventGraph", """(event EventTick (DeltaSeconds)
   (@UpdateFocus)
-  (@CrouchCameraTick DeltaSeconds))
+  (@CrouchCameraTick DeltaSeconds)
+  (@FearTick DeltaSeconds))
 (event EventPossessed (NewController)
   (@FindCamRig)
   (bind pc (Utilities|Casting|CastToPlayerController NewController)
@@ -858,7 +957,7 @@ def graphs_phase():
   (Transformation|SetActorLocationAndRotation :NewLocation (Math|Vector|MakeVector (.x l1) (.y l1) (+ (.z l1) 50.0)) :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 (.yaw r1))))""")
     L.write_graph(s, "FaceActor", """(fn FaceActor (Target)
   (bind lr (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation) (Transformation|GetActorLocation Target)))
-  (Transformation|SetActorRotation :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 (.yaw lr))))""")
+  (Transformation|SetActorRotation :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 (+ (.yaw lr) (@GetFaceJitter)))))""")
     L.write_graph(s, "StepTo", """(fn StepTo (Target DeltaSeconds Speed Sweep)
   (bind here (Transformation|GetActorLocation))
   (bind nxt (Math|Interpolation|VInterptoConstant here Target DeltaSeconds Speed))
@@ -870,19 +969,17 @@ def graphs_phase():
   (@SetWanderRadius Radius)
   (@SetFaceTarget Face)
   (@SetbHasFaceTarget true)
+  (@SetFaceJitter 0.0)
   (@SetNextWander (+ {NOW} (Math|Random|RandomFloatinRange 0.3 2.0)))
   (@SetbWander true))""")
-    L.write_graph(s, "StopWander", "(fn StopWander () (@SetbWander false) (@SetbMoving false))")
-    # Lead: wait for the player when he falls behind (and look back at him). Hold: a scripted stop.
-    # Wander: walk to a random spot near WanderCenter every few seconds, then turn to FaceTarget.
+    L.write_graph(s, "StopWander", "(fn StopWander () (@SetbWander false) (@SetbMoving false) (@SetFaceJitter 0.0))")
+    # Leading: Grifinik and the girl never wait for the player; they only stop when the story holds them.
+    # Wander: every few seconds either a small step to a random spot near WanderCenter, or a turn of the
+    # head (a few degrees away from FaceTarget).
     L.write_graph(s, "MoveTick", f"""(fn MoveTick (DeltaSeconds)
   (bind now {NOW})
-  (if (@GetbLeadPlayer)
-    (bind plc {PLAYER})
-    (bind far (> (Math|Vector|Distance(Vector) (Transformation|GetActorLocation) (Transformation|GetActorLocation plc)) (@GetLeadDistance)))
-    (@SetbPaused (or far (< now (@GetHoldUntil))))
-    (if (and far (@GetbMoving))
-      (@FaceActor plc)))
+  (if (@GetbLeading)
+    (@SetbPaused (< now (@GetHoldUntil))))
   (if (and (@GetbMoving) (not (@GetbPaused)))
     (if (< (@GetWpIndex) (Utilities|Array|Length (@GetWaypoints)))
       (bind wp (Utilities|Array|Get(acopy) (@GetWaypoints) (@GetWpIndex)))
@@ -895,15 +992,18 @@ def graphs_phase():
           (@Vanish)))))
   (if (and (@GetbWander) (not (@GetbMoving)))
     (if (> now (@GetNextWander))
-      (bind wc (@GetWanderCenter))
-      (bind wr (@GetWanderRadius))
-      (Utilities|Array|Clear (@GetWaypoints))
-      (Utilities|Array|Add (@GetWaypoints) (Math|Vector|MakeVector (+ (.x wc) (Math|Random|RandomFloatinRange (- 0.0 wr) wr)) (+ (.y wc) (Math|Random|RandomFloatinRange (- 0.0 wr) wr)) (.z wc)))
-      (@SetWpIndex 0)
-      (@SetMoveSpeed (@GetWanderSpeed))
-      (@SetbHideAtEnd false)
-      (@SetbMoving true)
       (@SetNextWander (+ now (Math|Random|RandomFloatinRange 2.0 5.0)))
+      (if (< (Math|Random|RandomFloatinRange 0.0 1.0) 0.5)
+        (@SetFaceJitter (Math|Random|RandomFloatinRange (- 0.0 25.0) 25.0))
+        (else
+          (bind wc (@GetWanderCenter))
+          (bind wr (@GetWanderRadius))
+          (Utilities|Array|Clear (@GetWaypoints))
+          (Utilities|Array|Add (@GetWaypoints) (Math|Vector|MakeVector (+ (.x wc) (Math|Random|RandomFloatinRange (- 0.0 wr) wr)) (+ (.y wc) (Math|Random|RandomFloatinRange (- 0.0 wr) wr)) (.z wc)))
+          (@SetWpIndex 0)
+          (@SetMoveSpeed (@GetWanderSpeed))
+          (@SetbHideAtEnd false)
+          (@SetbMoving true)))
       (else
         (if (@GetbHasFaceTarget)
           (@FaceActor (@GetFaceTarget)))))))""")
@@ -927,8 +1027,35 @@ def graphs_phase():
   (@SetbWander false)
   (@SetbMoving false)
   (@SetbSinking true))""")
+    L.write_graph(s, "SinkInto", """(fn SinkInto (Target Duration)
+  (@SetSinkActor Target)
+  (@SetbSinkFollow true)
+  (@Sink (Transformation|GetActorLocation Target) Duration))""")
+    L.write_graph(s, "Collect", """(fn Collect (By)
+  (@SetCollectBy By)
+  (@SetCollectT 0.0)
+  (@SetCollectStage 1)
+  (@SetAura true)
+  (@SetGlow 0.1))""")
+    # Collected by Grifinik: the body glows up, the glow fades (the orange sparks stay), then it slides
+    # into his shadow (following him) and is gone.
     L.write_graph(s, "EffectsTick", """(fn EffectsTick (DeltaSeconds)
+  (if (> (@GetCollectStage) 0)
+    (bind ct (@SetCollectT (+ (@GetCollectT) DeltaSeconds)))
+    (if (== (@GetCollectStage) 1)
+      (@SetGlow (select (> ct 1.0) 1.0 ct))
+      (if (> ct 1.5)
+        (@SetCollectStage 2)
+        (@SetCollectT 0.0))
+      (elif (== (@GetCollectStage) 2)
+        (@SetGlow (select (> ct 1.0) 0.0 (- 1.0 ct)))
+        (if (> ct 1.6)
+          (@SetCollectStage 3)
+          (@SinkInto (@GetCollectBy) 3.5)))))
   (if (@GetbSinking)
+    (if (@GetbSinkFollow)
+      (bind ta (Transformation|GetActorLocation (@GetSinkActor)))
+      (@SetSinkTo (Math|Vector|MakeVector (.x ta) (.y ta) (.z (@GetSinkTo)))))
     (@SetSinkT (+ (@GetSinkT) (/ DeltaSeconds (@GetSinkDuration))))
     (bind a (select (> (@GetSinkT) 1.0) 1.0 (@GetSinkT)))
     (bind s0 (@GetSinkFrom))
@@ -952,15 +1079,15 @@ def graphs_phase():
 
     # ---------------- 682
     m = bp["BP_SCP682"]
-    L.write_graph(m, "StartChase", """(fn StartChase (Duration)
+    L.write_graph(m, "StartChase", """(fn StartChase (Duration Exit)
   (@SetbMoving false)
-  (@SetbExiting (> (Utilities|Array|Length (@GetRouteB)) 0))
+  (@SetbExiting (and Exit (> (Utilities|Array|Length (@GetRouteB)) 0)))
   (@SetbChasing true)
   (@SetChaseEnd (+ (Utilities|Time|GetGameTimeinSeconds) Duration))
   (@Appear))""")
     L.write_graph(m, "GiveUp", f"""(fn GiveUp ()
   (@SetbChasing false)
-  (@StartRoute 1 260.0 false)
+  (@StartRoute 1 260.0 true)
   (bind dir4 {DIRECTOR}
     (:then (@BP_StoryDirector.OnMonsterGaveUp :self dir4))
     (:CastFailed)))""")
@@ -1045,6 +1172,69 @@ def build_director(d):
   (bind pli (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
     (:then (@BP_BreakoutPlayer.LieDown :self pli :On On))
     (:CastFailed)))""")
+    L.write_graph(d, "PlayerCower", f"""(fn PlayerCower (On)
+  (bind pco (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
+    (:then (@BP_BreakoutPlayer.Cower :self pco :On On))
+    (:CastFailed)))""")
+    # The player is a scared scientist: Scare raises his fear, Flinch jolts the camera, Startle = explosion
+    # shake + flinch for really loud moments.
+    L.write_graph(d, "Scare", f"""(fn Scare (Amount)
+  (bind psc (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
+    (:then (@BP_BreakoutPlayer.Scare :self psc :Amount Amount))
+    (:CastFailed)))""")
+    L.write_graph(d, "Flinch", f"""(fn Flinch ()
+  (bind pfl (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
+    (:then (@BP_BreakoutPlayer.Flinch :self pfl))
+    (:CastFailed)))""")
+    L.write_graph(d, "Startle", "(fn Startle () (@Shake) (@Flinch))")
+    # 682 scene: you press yourself against the wall at SpySpot, looking at the chamber
+    L.write_graph(d, "PlaceSpy", f"""(fn PlaceSpy ()
+  (Pawn|SetControlRotation (Game|GetPlayerController 0) (Transformation|GetActorRotation (@GetSpySpot)))
+  (bind psp (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
+    (:then
+      (@BP_BreakoutPlayer.RespawnAt :self psp :Location (Transformation|GetActorLocation (@GetSpySpot)))
+      (@BP_BreakoutPlayer.Cower :self psp :On true))
+    (:CastFailed)))""")
+    # Grifinik collects every dead guard he passes: his shadow follows him, and each body that is close
+    # enough glows, keeps its orange sparks and slides into that shadow (see BP_StoryActor.Collect).
+    L.write_graph(d, "CollectTick", f"""(fn CollectTick ()
+  (if (@GetbCollecting)
+    (bind gp (Transformation|GetActorLocation {grif}))
+    (Transformation|SetActorLocation :self (@GetShadowDisc) :NewLocation (Math|Vector|MakeVector (.x gp) (.y gp) 1.0) :bTeleport true)
+    (for fg (@GetFallen)
+      (if (== (@BP_StoryActor.GetCollectStage :self fg) 0)
+        (if (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation fg) gp) {COLLECT_RANGE})
+          (@BP_StoryActor.Collect :self fg :By {grif})
+          (@SetCollected (+ (@GetCollected) 1)))))))""")
+    # Spying on them: they never wait. Keeps a trail of where the girl was, notices when you are lost
+    # (LOST_SECONDS further than LOST_DISTANCE), lets Grifinik notice you when you come too close, closes
+    # the Wing C door behind them (the guard's Level 3 card opens it) and starts the 682 scene when they
+    # reach its chamber and you are near.
+    L.write_graph(d, "FollowTick", f"""(fn FollowTick ()
+  (if (@GetbFollowing)
+    (bind now {NOW})
+    (bind gl (Transformation|GetActorLocation {girl}))
+    (bind pl (Transformation|GetActorLocation {PLAYER}))
+    (bind dg (Math|Vector|Distance(Vector) gl pl))
+    (if (and (not (@GetbWingClosed)) (and (> (.x gl) 3100.0) (> (.x (Transformation|GetActorLocation {grif})) 3100.0)))
+      (@SetbWingClosed true)
+      (@BP_Door.CloseDoor :self (@GetWingDoor)))
+    (if (and (> now (@GetNextTrail)) (> (.x gl) 3000.0))
+      (@SetNextTrail (+ now 6.0))
+      (@SetTrailOld (@GetTrailNew))
+      (@SetTrailNew gl))
+    (if (or (< dg {LOST_DISTANCE}) (< (.x pl) 2750.0))
+      (@SetLastNear now)
+      (elif (> (- now (@GetLastNear)) {LOST_SECONDS})
+        (@SetLastNear now)
+        (if (> (.x (@GetTrailOld)) 3000.0)
+          (@Lost))))
+    (if (and (> now (@GetNextNotice)) (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation {grif}) pl) {SPY_TOO_CLOSE}))
+      (@SetNextNotice (+ now {SPY_NOTICE_EVERY}))
+      (@SpyNoticed))
+    (if (and (not (@BP_StoryActor.GetbMoving :self {girl})) (< dg {SPY_RANGE}))
+      (@SetbFollowing false)
+      (@Free682))))""")
     L.write_graph(d, "PlacePlayer", f"""(fn PlacePlayer ()
   (Transformation|SetActorLocation :self {girl} :NewLocation (Transformation|GetActorLocation (@GetGirlSpot)) :bTeleport true)
   (@BP_StoryActor.FaceActor :self {girl} :Target (@GetGirlDoor))
@@ -1062,10 +1252,11 @@ def build_director(d):
   (Rendering|SetActorHiddenInGame pool false))""")
     L.write_graph(d, "SinkSoldier", f"""(fn SinkSoldier (Index Duration)
   (@BP_StoryActor.Sink :self (Utilities|Array|Get(acopy) (@GetSoldiers) Index) :Target (Transformation|GetActorLocation {grif}) :Duration Duration))""")
-    L.write_graph(d, "SoldiersSpread", f"""(fn SoldiersSpread ()
+    # In the girl's room the soldiers stay where they stopped: now and then a small shift or a turn of the head.
+    L.write_graph(d, "SoldiersHold", f"""(fn SoldiersHold ()
   (for sp (@GetSoldiers)
     (bind ra (@BP_StoryActor.GetRouteA :self sp))
-    (@BP_StoryActor.Wander :self sp :Center (Utilities|Array|Get(acopy) ra (Utilities|Array|LastIndex ra)) :Radius 70.0 :Face {PLAYER})))""")
+    (@BP_StoryActor.Wander :self sp :Center (Utilities|Array|Get(acopy) ra (Utilities|Array|LastIndex ra)) :Radius {ROOM_SOLDIER_STEP} :Face {PLAYER})))""")
     L.write_graph(d, "SoldiersFace", """(fn SoldiersFace (Target)
   (for sf (@GetSoldiers)
     (@BP_StoryActor.StopWander :self sf)
@@ -1117,6 +1308,7 @@ def build_director(d):
     (bind el (- now (@GetRoomStart)))
     (if (> now (@GetNextShot))
       (@SetNextShot (+ now (Math|Random|RandomFloatinRange 9.0 18.0)))
+      (@Scare 0.3)
       {sfx("S_Gunfire_Muffled", 0.7)})
     (if (and (> el 25.0) (and (== (@GetRoomTalks) 0) (not (@GetbHinted))))
       (@SetbHinted true)
@@ -1139,25 +1331,33 @@ def build_director(d):
   (@SetbRoomBusy false)
   (if (@GetbInRoom)
     (@SetRoomTalks (+ (@GetRoomTalks) 1))))""")
-    # After you get up, Grifinik and the girl wait until you have the guard's keycard.
+    # Once you have the guard's keycard: follow them (they left without you while you were on the floor).
     L.write_graph(d, "CardTick", f"""(fn CardTick ()
-  (if (@GetbWaitCard)
+  (if (and (@GetbFollowing) (not (@GetbCardDone)))
     (bind pk (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
       (:then
         (if (@BP_BreakoutPlayer.HasKeycard :self pk :Card "Level3")
-          (@SetbWaitCard false)
-          (@StartLeading)))
+          (@SetbCardDone true)
+          (@Objective "Follow Grifinik and the girl. Keep your distance - don't let them see you")))
       (:CastFailed))))""")
+    # Grifinik and the girl leave the room while you are still on the floor. They never wait for you.
     L.write_graph(d, "StartLeading", f"""(fn StartLeading ()
+  (Collision|SetActorEnableCollision (@GetGirlTalkPoint) false)
   (@BP_Door.SetLockState :self (@GetGirlDoor) :Locked false :Message "")
   (@BP_Door.OpenDoor :self (@GetGirlDoor))
   (@BP_Door.SetLockState :self (@GetWingDoor) :Locked false :Message "")
   (@BP_Door.OpenDoor :self (@GetWingDoor))
-  (@BP_StoryActor.StartRoute :self {grif} :Route 0 :Speed {LEAD_SPEED} :HideAtEnd true)
-  (@BP_StoryActor.StartRoute :self {girl} :Route 0 :Speed {LEAD_SPEED} :HideAtEnd true)
-  (@BP_StoryActor.SetbLeadPlayer :self {grif} :bLeadPlayer true)
-  (@BP_StoryActor.SetbLeadPlayer :self {girl} :bLeadPlayer true)
-  (@Objective "Follow Grifinik and the girl")
+  (Rendering|SetActorHiddenInGame (@GetFallenEscort) false)
+  (Rendering|SetActorHiddenInGame (@GetFallenEscortBlood) false)
+  (@BP_StoryActor.StartRoute :self {grif} :Route 0 :Speed {LEAD_SPEED} :HideAtEnd false)
+  (@BP_StoryActor.StartRoute :self {girl} :Route 0 :Speed {LEAD_SPEED} :HideAtEnd false)
+  (@BP_StoryActor.SetbLeading :self {grif} :bLeading true)
+  (@BP_StoryActor.SetbLeading :self {girl} :bLeading true)
+  (Transformation|SetActorScale3D :self (@GetShadowDisc) :NewScale3D (Math|Vector|MakeVector 2.6 2.6 0.01))
+  (Rendering|SetActorHiddenInGame (@GetShadowDisc) false)
+  (@SetbCollecting true)
+  (@SetLastNear {NOW})
+  (@SetbFollowing true)
   (@SetWalkIndex 0)
   (@SetNextWalkLine (+ {NOW} 2.0))
   (@SetbWalkTalk true))""")
@@ -1191,7 +1391,11 @@ def build_director(d):
             (elif (== kind 2)
               (@HoldLeaders dur)
               (@SetNextWalkLine (+ {NOW} 0.3))
-              (else (@SetbWalkTalk false))))))
+              (else (@SetbWalkTalk false)))))
+        (else
+          (if (and (> {NOW} (@GetNextEcho)) (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation {girl}) (Transformation|GetActorLocation {PLAYER})) {ECHO_RANGE}))
+            (@SetNextEcho (+ {NOW} {ECHO_EVERY}))
+            (@SayLine "{ECHO_LINE}" "{W}" 4.5))))
       (else (@SetbWalkTalk false)))))""")
     L.write_graph(d, "StopAlarmSound", """(fn StopAlarmSound ()
   (Audio|Components|Audio|Stop (@GetAlarmAudio)))""")
@@ -1228,7 +1432,8 @@ def build_director(d):
   (bind cp (Transformation|GetActorLocation (@GetCheckpoint)))
   (@BP_SCP682.ReturnHome :self (@GetMonster))
   (@BP_StoryTrigger.Rearm :self (@GetChaseTrigger))
-  (@SayLine "It caught you... You come to, back in the corridor. Run - or hide in a locker!" "{ALARM}" 5.0)
+  (@Startle)
+  (@SayLine "It slams you to the floor... You come to further back, shaking. Run - or hide in a locker!" "{ALARM}" 5.0)
   (bind pc2 (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
     (:then (@BP_BreakoutPlayer.RespawnAt :self pc2 :Location cp))
     (:CastFailed)))""")
@@ -1265,7 +1470,9 @@ def build_director(d):
   (@ShoveTick DeltaSeconds)
   (@RoomTick)
   (@WalkTalkTick)
-  (@CardTick))
+  (@CardTick)
+  (@CollectTick)
+  (@FollowTick))
 (event Custom|Intro
   {wait(0.5)}
   (@BigText "THE SECRET OF GRIFINIK" 4.0)
@@ -1285,6 +1492,9 @@ def build_director(d):
 (event Custom|DebugSkip
   (@BP_StoryActor.Vanish :self (@GetEscort))
   (@BP_StoryActor.Vanish :self {girl})
+  (@BP_StoryActor.Vanish :self (@GetMonster))
+  (for fd (@GetFallen)
+    (@BP_StoryActor.Vanish :self fd))
   (Collision|SetActorEnableCollision (@GetGirlTalkPoint) false)
   (@GiveCard "Level2")
   (@GiveCard "Level3")
@@ -1350,7 +1560,7 @@ def build_director(d):
   {wait(1.0)}
   (@StartShove)
   {sfx("S_Thud", 0.9)}
-  (@Shake)
+  (@Startle)
   (Rendering|SetActorHiddenInGame (@GetGuardCard) false)
   (Collision|SetActorEnableCollision (@GetGuardCard) true)
   {say("He shoves you hard. You stumble into the room - something small and plastic clatters onto the floor.", W, 4.5)}
@@ -1362,6 +1572,7 @@ def build_director(d):
   (@SetLights true)
   (@SetAlarmAudio (Audio|SpawnSound2D :Sound "{snd('S_Alarm_Muffled')}" :VolumeMultiplier 0.45))
   {sfx("S_Gunfire_Muffled", 1.0)}
+  (@Flinch)
   {say("*muffled*  ALARM: CONTAINMENT BREACH. LOCKDOWN.", ALARM, 3.5)}
   (@PlayerFreeze false)
   {wait(4.0)}
@@ -1369,6 +1580,7 @@ def build_director(d):
   {wait(4.0)}
   {say("Guard (outside, muffled): Stay down, doc! Don't open for ANY-", GUARD, 3.0)}
   {sfx("S_Gunfire_Muffled", 0.9)}
+  (@Flinch)
   {wait(4.0)}
   {say("Then nothing. Only the alarm, somewhere far away.", W, 4.0)}
   {wait(4.5)}
@@ -1387,6 +1599,7 @@ def build_director(d):
 (event Custom|LookWindow
   {lines_then(LOOK_WINDOW, "(@RoomTalkDone)")})
 (event Custom|GuardsArrive
+  (@Scare 0.8)
   {say("Boots in the corridor. Many of them. They stop right outside the door.", W, 4.0)}
   {wait(4.5)}
   (@Cinematic true)
@@ -1402,8 +1615,9 @@ def build_director(d):
   (for g3 (@GetSoldiers)
     (@BP_StoryActor.StartRoute :self g3 :Route 0 :Speed 300.0 :HideAtEnd false))
   {wait(0.5)}
+  (@Flinch)
+  (@SoldiersHold)
   {talk(SOLDIERS_IN)}
-  (@SoldiersSpread)
   {talk(SOLDIERS_TALK)}
   {say("Behind them, the air starts to ripple...", GRIF, 3.0)}
   (@BP_StoryActor.Appear :self {grif})
@@ -1420,18 +1634,19 @@ def build_director(d):
   {wait(4.0)}
   (@SoldiersFace {grif})
   {say("Soldier: What the- FIRE! FIRE!", SOLDIER, 2.5)}
+  (@Flinch)
   {shots}
   {wait(1.0)}
   {say("Grifinik doesn't flinch. He doesn't say a word. He only lifts one hand.", GRIF, 3.5)}
   {wait(3.5)}
-  (@Shake)
+  (@Startle)
   {sfx("S_Shadow", 1.0)}
   {falls}
   {wait(0.6)}
   {say("The air bursts outward and throws you off your feet.", W, 3.5)}
   {sfx("S_Thud", 1.0)}
   (@PlayerLie true)
-  (@Shake)
+  (@Startle)
   {wait(4.0)}
   {say("It is over in a heartbeat. Four men in grey lie still.", W, 4.5)}
   {wait(5.0)}
@@ -1448,6 +1663,7 @@ def build_director(d):
     (@BP_StoryActor.SetAura :self a1 :On true)
     (@BP_StoryActor.SetGlow :self a1 :Level 0.4))
   {sfx("S_Glow", 0.9)}
+  (@Scare 0.6)
   {say("The bodies begin to glow - a warm, orange light, like embers.", W, 4.5)}
   {wait(1.5)}
   (for a2 (@GetSoldiers)
@@ -1485,49 +1701,131 @@ def build_director(d):
   {wait(5.0)}
   (@BP_StoryActor.FaceActor :self {grif} :Target {PLAYER})
   {say("Grifinik looks down at you for a long moment. Then he nods, once.", GRIF, 4.5)}
-  {wait(5.5)}
+  {wait(5.0)}
+  (@StartLeading)
+  {say("Then he turns away. The girl lets go of your hand and follows him out of the room.", GRIF, 4.5)}
+  {wait(5.0)}
+  {say("Neither of them looks back. Their footsteps fade down the corridor.", W, 4.5)}
+  {wait(5.0)}
   (@GetUp))
 (event Custom|GetUp
-  {say("Slowly, you get back on your feet.", W, 3.5)}
+  {say("Your whole body is shaking. It takes you a long time to get back on your feet.", W, 5.0)}
   (@PlayerLie false)
-  {wait(4.0)}
+  {wait(GETUP_SECONDS)}
   (@PlayerFreeze false)
-  (@SetUnlockedBeat 3)
-  (Rendering|SetActorHiddenInGame (@GetFallenEscort) false)
-  (Rendering|SetActorHiddenInGame (@GetFallenEscortBlood) false)
-  (@Objective "Take the guard's keycard - it fell by the door")
-  (@SetbWaitCard true))
+  (@Objective "Take the guard's keycard - it fell by the door. Then go after them"))
 (event Custom|Chase
-  (@SetbWalkTalk false)
-  (Collision|SetActorEnableCollision (@GetGirlTalkPoint) false)
-  (@BP_StoryActor.SetbLeadPlayer :self {grif} :bLeadPlayer false)
-  (@BP_StoryActor.SetbLeadPlayer :self {girl} :bLeadPlayer false)
-  (@BP_StoryActor.SetbPaused :self {grif} :bPaused false)
-  (@BP_StoryActor.SetbPaused :self {girl} :bPaused false)
-  (@BP_StoryActor.SetMoveSpeed :self {grif} :MoveSpeed 450.0)
-  (@BP_StoryActor.SetMoveSpeed :self {girl} :MoveSpeed 450.0)
-  (@Shake)
-  {sfx("S_Glass", 1.0)}
+  (@Startle)
   {sfx("S_Roar", 1.0)}
+  {say("It smelled you again - it's coming! RUN!", ALARM, 2.5)}
+  {wait(1.0)}
+  (@BP_SCP682.StartChase :self (@GetMonster) :Duration 15.0 :Exit true)
+  {say("Sprint with SHIFT - or hide in a locker in the staff lobby!", ALARM, 4.0)})
+(event Custom|Lost
+  (@SetLostCount (+ (@GetLostCount) 1))
+  (@Fade 0.0 1.0 0.7)
+  {wait(0.8)}
+  (bind tr (@GetTrailOld))
+  (Transformation|SetActorLocation :self {PLAYER} :NewLocation (Math|Vector|MakeVector (.x tr) (.y tr) 100.0) :bTeleport true)
+  (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|FindLookatRotation (Math|Vector|MakeVector (.x tr) (.y tr) 160.0) (Transformation|GetActorLocation {girl})))
+  (@Fade 1.0 0.0 1.0)
+  {say(LOST_LINE, W, 5.0)})
+(event Custom|SpyNoticed
+  (@SetNotices (+ (@GetNotices) 1))
+  (@HoldLeaders 4.0)
+  (@BP_StoryActor.FaceActor :self {grif} :Target {PLAYER})
+  (@Scare 0.8)
+  {talk(SPY_NOTICED)})
+(event Custom|Free682
+  (@SetbWalkTalk false)
+  (@Objective "")
+  (@Cinematic true)
+  (@PlayerFreeze true)
+  (@Fade 0.0 1.0 0.6)
+  {wait(0.8)}
+  (@PlaceSpy)
+  (@BP_StoryActor.FaceActor :self {grif} :Target (@GetChamberGlass))
+  (@BP_StoryActor.FaceActor :self {girl} :Target (@GetChamberGlass))
+  (@Fade 1.0 0.0 1.0)
+  {say("You press yourself against the wall and hold your breath.", W, 4.0)}
+  {wait(4.3)}
+  {say("Grifinik and the girl stand at the glass wall of SCP-682's chamber.", GRIF, 4.5)}
+  {wait(4.8)}
+  {sfx("S_Roar", 0.35)}
+  (@Scare 0.6)
+  {say("Behind the glass, something enormous shifts in the dark.", W, 4.0)}
+  {wait(4.3)}
+  (@BP_StoryActor.SetAura :self {grif} :On true)
+  (@BP_StoryActor.SetGlow :self {grif} :Level 0.6)
+  {say("Grifinik lays one hand flat against the glass. Orange sparks crawl out from under his fingers.", GRIF, 5.0)}
+  {wait(5.3)}
+  {sfx("S_Glass", 0.45)}
+  {say("Cracks spread across the glass like frost.", W, 3.5)}
+  {wait(3.8)}
+  (@Startle)
+  {sfx("S_Glass", 1.0)}
   (Rendering|SetActorHiddenInGame (@GetChamberGlass) true)
   (Collision|SetActorEnableCollision (@GetChamberGlass) false)
-  (if (@GetbMonsterOut)
-    {say("It's coming again!", ALARM, 1.5)}
-    (else
-      (@SetbMonsterOut true)
-      {say("*CRASH*  Something HUGE smashes through the containment glass!", ALARM, 2.0)}
-      (@Objective "Escape SCP-682: outrun it or hide in a locker")))
-  {wait(1.5)}
-  (@BP_SCP682.StartChase :self (@GetMonster) :Duration 15.0)
-  {say("RUN! Sprint with SHIFT - or hide in a locker (the room behind you)!", ALARM, 4.0)}
-  {wait(4.0)}
-  (if (not (@GetbLeadersGone))
-    (@SetbLeadersGone true)
-    {say("Ahead, Grifinik sweeps the girl up and they vanish into the dark. She looks back at you.", GRIF, 4.5)}))
+  (@BP_StoryActor.SetGlow :self {grif} :Level 0.0)
+  (@BP_StoryActor.SetAura :self {grif} :On false)
+  {say("*CRASH*  The whole glass wall bursts into pieces.", ALARM, 3.0)}
+  {wait(3.0)}
+  (@SetbMonsterOut true)
+  (@BP_StoryActor.StartRoute :self (@GetMonster) :Route 0 :Speed 110.0 :HideAtEnd false)
+  {say("SCP-682 crawls out of the dark. It is bigger than anything you have ever seen.", W, 5.0)}
+  {wait(5.5)}
+  (@BP_StoryActor.FaceActor :self {girl} :Target (@GetMonster))
+  {say("Girl: There you are! Hello, big one.", GIRL, 3.5)}
+  {wait(3.8)}
+  {say("The girl presses her forehead against its scaly snout. It rumbles, low and deep - almost a purr.", W, 5.0)}
+  {wait(5.3)}
+  {say("Girl: Did they hurt you? It's okay now. We're leaving. All of us.", GIRL, 4.5)}
+  {wait(4.8)}
+  {say("Grifinik watches them. For a moment he looks almost... fond.", GRIF, 4.0)}
+  {wait(4.3)}
+  {sfx("S_Sniff", 0.9)}
+  {say("Then SCP-682 lifts its head. Its nostrils flare. It sniffs the air...", W, 4.5)}
+  {wait(4.8)}
+  (@BP_StoryActor.FaceActor :self (@GetMonster) :Target {PLAYER})
+  (@Scare 1.0)
+  {say("...and turns toward you.", ALARM, 3.0)}
+  (@BP_StoryActor.StartRoute :self (@GetMonster) :Route 2 :Speed 190.0 :HideAtEnd false)
+  {wait(3.0)}
+  {say("It comes closer. Slowly. Your legs won't move.", W, 4.0)}
+  {wait(4.3)}
+  {say("Behind it, Grifinik takes the girl's hand. The air ripples...", GRIF, 3.5)}
+  (@BP_StoryActor.Vanish :self {grif})
+  {wait(0.15)}
+  (@BP_StoryActor.Appear :self {grif})
+  {wait(0.2)}
+  (@BP_StoryActor.Vanish :self {grif})
+  (@BP_StoryActor.Vanish :self {girl})
+  (@SetbCollecting false)
+  (Rendering|SetActorHiddenInGame (@GetShadowDisc) true)
+  (@SetbLeadersGone true)
+  {wait(4.5)}
+  {sfx("S_Sniff", 1.0)}
+  (@Scare 1.0)
+  {say("...and they are gone. SCP-682 sniffs you. Hot breath. It smells of rust and old blood.", W, 5.0)}
+  {wait(5.3)}
+  {say("Its lips slide back from rows of teeth.", W, 3.0)}
+  {wait(3.0)}
+  (@Startle)
+  {sfx("S_Roar", 1.0)}
+  (@Cinematic false)
+  (@PlayerCower false)
+  (@PlayerFreeze false)
+  (@SetUnlockedBeat 3)
+  (@BP_StoryTrigger.SetbFired :self (@GetChaseTrigger) :bFired true)
+  (@Objective "Escape SCP-682: outrun it or hide in a locker in the staff lobby")
+  {say("RUN! Sprint with SHIFT - hide in a locker in the staff lobby, back down the corridor!", ALARM, 4.0)}
+  {wait(1.3)}
+  (@BP_SCP682.StartChase :self (@GetMonster) :Duration 15.0 :Exit false))
 (event Custom|PhoneRing
-  {say("...It stops. Slowly, it turns back toward its chamber.", W, 4.0)}
-  {wait(4.0)}
+  {say("...It stops. It sniffs the air once more, then lumbers back into the dark.", W, 4.5)}
+  {wait(4.5)}
   (@SetRingAudio (Audio|SpawnSound2D :Sound "{snd('S_Phone_Ring')}" :VolumeMultiplier 0.6))
+  (@Flinch)
   (@SetbPhoneAwaiting true)
   {say("*bzzz... bzzz*  Your phone is ringing. Unknown number.", PHONE, 4.0)}
   (@Objective "[E] Answer your phone   or   [Q] Ignore it"))
@@ -1539,6 +1837,8 @@ def build_director(d):
   {wait(5.7)}
   {say("Voice: Please don't run. It would only make things... harder.", PHONE, 4.5)}
   {wait(4.7)}
+  {say("Voice: And Doctor - the one you met tonight. We know him. We have known him for a very long time.", PHONE, 5.5)}
+  {wait(5.7)}
   {say("*click*", W, 2.0)}
   (for ls1 (@GetLiftSoldiers)
     (@BP_StoryActor.Appear :self ls1)
@@ -1576,7 +1876,7 @@ def build_director(d):
          ("Your phone buzzes once more in your pocket. Then the screen goes dark.", PHONE, 4.0)])}
   (@RideArrive))
 (event Custom|RideArrive
-  (@Shake)
+  (@Startle)
   (@Fade 0.0 1.0 0.6)
   {wait(0.8)}
   (@TeleportLift)
@@ -1609,10 +1909,11 @@ def build_director(d):
   (Transformation|SetActorLocation :self (Utilities|Array|Get(acopy) (@GetEndSoldiers) 1) :NewLocation gun2 :bTeleport true)
   (@BP_StoryActor.Wander :self (Utilities|Array|Get(acopy) (@GetEndSoldiers) 0) :Center gun1 :Radius 15.0 :Face {PLAYER})
   (@BP_StoryActor.Wander :self (Utilities|Array|Get(acopy) (@GetEndSoldiers) 1) :Center gun2 :Radius 15.0 :Face {PLAYER})
+  (@Scare 1.0)
   {talk([("The doors open. Rifles. A dozen red dots crawl over your chest.", W, 4.5),
          ("Soldier: DOWN! ON THE FLOOR! NOW!", SOLDIER, 3.0),
          ("Soldier: He didn't answer the call. Take him.", SOLDIER, 3.5)])}
-  (@Shake)
+  (@Startle)
   {sfx("S_Thud", 1.0)}
   {say("Something hits the back of your head.", W, 3.0)}
   (@PlayerLie true)

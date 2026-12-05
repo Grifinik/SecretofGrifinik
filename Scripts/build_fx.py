@@ -9,11 +9,13 @@ What it makes:
                                    NiagaraComponent -> Set Color Parameter "AuraColor".
   /Game/Breakout/Audio/S_*         PLACEHOLDER sounds, generated from maths in this script (no recordings):
                                    muffled gunfire, gunshot, muffled alarm, revival glow, shadow, phone ring,
-                                   elevator hum and ding, body thud, 682 roar, glass smash.
+                                   elevator hum and ding, body thud, 682 roar, glass smash,
+                                   the player's scared breathing, 682 sniffing.
                                    Replace them with real sounds later (keep the names, or change the paths
                                    at the top of build_gameplay.py).
 
-This script does not delete anything. Running it again updates the aura and re-imports the sounds.
+This script does not delete anything. Running it again updates the aura and imports only the sounds
+that are missing (set BREAKOUT_FX_REIMPORT=1 to re-import all of them).
 """
 
 import json
@@ -292,6 +294,39 @@ def snd_glass():
     return fade(normalize(x, 0.85), 0.001, 0.2)
 
 
+def snd_breath_scared():
+    # 3.2 s: two quick, shaky breaths in and out (filtered noise), the scared player's own breathing
+    rng = random.Random(9)
+    n = int(3.2 * RATE)
+    noise = [rng.uniform(-1, 1) for _ in range(n)]
+    hiss = highpass(lowpass(noise, 2200), 350)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        env = 0.0
+        for t0, dur, amp in ((0.05, 0.55, 0.8), (0.65, 0.75, 1.0), (1.6, 0.5, 0.75), (2.15, 0.8, 0.9)):
+            if t0 <= t < t0 + dur:
+                x = (t - t0) / dur
+                env = max(env, amp * math.sin(math.pi * x) ** 1.5 * (0.85 + 0.15 * math.sin(2 * math.pi * 23 * t)))
+        out.append(hiss[i] * env)
+    return fade(normalize(out, 0.55), 0.01, 0.1)
+
+
+def snd_sniff():
+    # 2.2 s: three deep, wet sniffs of something very big
+    rng = random.Random(10)
+    x = silence(2.2)
+    for t0 in (0.0, 0.45, 0.9):
+        n = int(0.32 * RATE)
+        burst = []
+        for i in range(n):
+            t = i / RATE
+            env = math.sin(math.pi * t / 0.32) ** 2
+            burst.append(rng.uniform(-1, 1) * env + 0.4 * math.sin(2 * math.pi * 70 * t) * env)
+        mix(x, lowpass(burst, 900, 2), t0, 1.0)
+    return fade(normalize(x, 0.8), 0.005, 0.2)
+
+
 SOUNDS = {   # name: (generator, looping)
     "S_Gunfire_Muffled": (snd_gunfire_muffled, False),
     "S_Gunshot": (snd_gunshot, False),
@@ -304,6 +339,8 @@ SOUNDS = {   # name: (generator, looping)
     "S_Thud": (snd_thud, False),
     "S_Roar": (snd_roar, False),
     "S_Glass": (snd_glass, False),
+    "S_Breath_Scared": (snd_breath_scared, False),
+    "S_Sniff": (snd_sniff, False),
 }
 
 
@@ -316,10 +353,15 @@ def write_wav(path, samples):
 
 
 def build_sounds():
+    """Imports the sounds that are missing. Set BREAKOUT_FX_REIMPORT=1 to re-import all of them
+    (this overwrites a real sound that was imported over a placeholder with the same name)."""
     os.makedirs(WAV_DIR, exist_ok=True)
     L.ensure_dir(L.AUDIO_DIR)
+    reimport = os.environ.get("BREAKOUT_FX_REIMPORT") == "1"
     tasks = []
     for name, (gen, _loop) in SOUNDS.items():
+        if not reimport and L.EAL.does_asset_exist(f"{L.AUDIO_DIR}/{name}"):
+            continue
         path = os.path.join(WAV_DIR, name + ".wav")
         write_wav(path, gen())
         t = unreal.AssetImportTask()
@@ -327,7 +369,8 @@ def build_sounds():
                      ("replace_existing", True), ("automated", True), ("save", True)):
             t.set_editor_property(k, v)
         tasks.append(t)
-    L.asset_tools().import_asset_tasks(tasks)
+    if tasks:
+        L.asset_tools().import_asset_tasks(tasks)
     for name, (_gen, loop) in SOUNDS.items():
         s = unreal.load_asset(f"{L.AUDIO_DIR}/{name}.{name}")
         if not isinstance(s, unreal.SoundWave):
@@ -335,7 +378,7 @@ def build_sounds():
             continue
         s.set_editor_property("looping", loop)
         L.EAL.save_asset(f"{L.AUDIO_DIR}/{name}", only_if_is_dirty=False)
-    log(f"imported {len(SOUNDS)} placeholder sounds into {L.AUDIO_DIR}")
+    log(f"imported {len(tasks)} placeholder sounds into {L.AUDIO_DIR} ({len(SOUNDS)} in all)")
 
 
 def main():

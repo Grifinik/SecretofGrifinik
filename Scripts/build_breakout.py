@@ -27,13 +27,19 @@ Cell (c, r) has its centre at x = 2900 + 400c, y = 4000 - 400r. Row 10 is the co
   r10    first corridor (c0-10) from the Wing C door
   r10-14 CAFETERIA (c26-31); the corridor on row 12 runs through it
   r11-12 ARMORY (c5-8), south of the first corridor
+  r14-16 DORMITORY (c18-22), north of the corridor on row 17
+  r17    corridor (c15-32) between column 32 and column 15
+  r18-19 MEDICAL BAY (c26-30), south of the corridor on row 17
   r18-22 STAFF LOBBY (c10-13) with lockers; SERVICE ELEVATOR (c8-9, r19-20) behind it
-  r20    long corridor (c14-36) past the glass front of the SCP-682 CHAMBER (c20-30, r21-23)
+  r20    corridor (c14-30) in front of the glass wall of the SCP-682 CHAMBER (c20-30, r21-23)
   r24-31 HANGAR (c4-11) and the top of the elevator (c2-3, r27-28): only reached by the elevator
 
-Route of Grifinik and the girl: Wing C door -> east on row 10 -> north on column 10 -> east on row 2
-through the lab -> south on column 24 -> east on row 12 through the cafeteria -> south on column 36
--> west on row 20 past the 682 chamber (the chase starts at its west end) -> staff lobby.
+Route of Grifinik and the girl (they never wait for you; Grifinik steps into every room on the way to
+collect the dead guards): Wing C door -> east on row 10 (offices, armory) -> north on column 10 -> east on
+row 2 through the lab -> south on column 24 (server room) -> east on row 12 through the cafeteria -> south
+on column 32 -> west on row 17 (medical bay, dormitory) -> south on column 15 -> east on row 20 to the
+glass of the 682 chamber. You watch from SpySpot at the west end of the chamber; the chase goes back west
+to the staff lobby (lockers) and the service elevator.
 """
 
 import math
@@ -201,9 +207,12 @@ zone("COR", 24, 24, 2, 12)
 zone("SERVER", 25, 28, 5, 8)
 zone("COR", 25, 25, 12, 12)
 zone("CAFE", 26, 31, 10, 14)
-zone("COR", 32, 36, 12, 12)
-zone("COR", 36, 36, 12, 20)
-zone("COR", 14, 36, 20, 20)
+zone("COR", 32, 32, 12, 17)
+zone("COR", 15, 31, 17, 17)
+zone("DORMS", 18, 22, 14, 16)
+zone("MEDICAL", 26, 30, 18, 19)
+zone("COR", 15, 15, 18, 19)
+zone("COR", 14, 30, 20, 20)
 zone("CHAMBER", 20, 30, 21, 23)
 zone("LOBBY", 10, 13, 18, 22)
 zone("LIFT", 8, 9, 19, 20)
@@ -224,6 +233,8 @@ OPEN = {_edge(a, b) for a, b in (
     ((4, 9), (4, 10)),                               # offices
     ((6, 10), (6, 11)),                              # armory
     ((24, 6), (25, 6)),                              # server room
+    ((20, 16), (20, 17)),                            # dormitory
+    ((28, 17), (28, 18)),                            # medical bay
     ((13, 20), (14, 20)),                            # staff lobby
 )}
 DOORS = {_edge(a, b) for a, b in (
@@ -365,6 +376,12 @@ def build_geometry():
     for i, r in enumerate((5, 6, 7, 8)):
         for j, c in enumerate((26, 27, 28)):
             box(f"ServerRack_{i}_{j}", (cx(c), cy(r), 110), (80, 160, 220), DARK, F)
+    for i, c in enumerate((18, 19, 21, 22)):
+        box(f"DormBunk_{i}", (cx(c), cy(14) + 140, 45), (200, 90, 90), LOCKER, F)
+        box(f"DormBunkTop_{i}", (cx(c), cy(14) + 140, 150), (200, 90, 15), LOCKER, F)
+    for i, c in enumerate((26, 27, 29, 30)):
+        box(f"MedicalBed_{i}", (cx(c), cy(19) - 140, 40), (200, 90, 80), mat("MI_Paper"), F)
+    box("SpyCover_Crate", (cx(19) + 100, cy(20) + 140, 45), (80, 80, 90), DESK, F)
     box("ChamberHazard", (cx(25), cy(20) - 260, 1), (S * 11, 60, 2), HAZARD, F)
     box("ChamberDebris1", cell(21, 23, 60), (160, 200, 120), WALL, F)
     box("ChamberDebris2", cell(28, 22, 40), (90, 90, 80), WALL, F)
@@ -384,22 +401,70 @@ def build_geometry():
 # Fallen Foundation guards (props: body + head + blood)
 # ---------------------------------------------------------------------------
 
-FALLEN = [
-    (3700, 80, 30), (4900, -120, 120), (4300, 900, 200), (5100, 650, 60), (5300, -500, 90), (6100, 60, 170),
-    (6950, 1200, 80), (6820, 2400, 260), (8700, 3450, 10), (9600, 2850, 140), (9200, 3950, 300),
-    (11300, 3150, 200), (12550, 2000, 100), (13300, 1600, 30), (12450, 400, 250), (13900, -300, 45),
-    (14700, -1250, 190), (15000, -600, 320), (16500, -850, 90), (17250, -2400, 10), (16100, -4050, 160),
-    (13300, -3900, 70),
-]
+COLLECT_RANGE = 450.0   # must match build_gameplay.py: Grifinik collects every dead guard closer than this
+
+
+def girl_path():
+    """Where the girl walks (Grifinik walks 40 cm beside her). Out-and-back legs are his detours into rooms."""
+    return [(2300, 420), (2300, 0), cell(0, 10)[:2],
+            cell(4, 10)[:2], (cx(4), cy(8)), cell(4, 10)[:2],              # offices
+            cell(6, 10)[:2], (cx(6), cy(11) - 200), cell(6, 10)[:2],       # armory
+            cell(10, 10)[:2], cell(10, 2)[:2], cell(24, 2)[:2],            # up column 10, through the lab
+            cell(24, 6)[:2], (cx(25), cy(6) - 200), cell(24, 6)[:2],       # server room
+            cell(24, 12)[:2], cell(32, 12)[:2], cell(32, 17)[:2],          # through the cafeteria, down column 32
+            cell(28, 17)[:2], (cx(28), cy(18) - 200), cell(28, 17)[:2],    # medical bay
+            cell(20, 17)[:2], (cx(20), cy(15)), cell(20, 17)[:2],          # dormitory
+            cell(15, 17)[:2], cell(15, 20)[:2], (cx(25) - 120, cy(20) - 80)]   # to the glass of 682's chamber
+
+
+GRIF_END = (cx(25) + 150, cy(20) - 90)   # Grifinik's last step: beside the girl at the glass
+
+# The corridor legs of the route get a dead guard every 1100 cm (a little to the side, roughly along the
+# corridor); the rooms Grifinik steps into get two each. Positions are fixed (seeded), so every build is the same.
+MAIN_LEGS = [(cell(0, 10)[:2], cell(10, 10)[:2]), (cell(10, 10)[:2], cell(10, 2)[:2]), (cell(10, 2)[:2], cell(24, 2)[:2]),
+             (cell(24, 2)[:2], cell(24, 12)[:2]), (cell(24, 12)[:2], cell(32, 12)[:2]), (cell(32, 12)[:2], cell(32, 17)[:2]),
+             (cell(32, 17)[:2], cell(15, 17)[:2]), (cell(15, 17)[:2], cell(15, 20)[:2]), (cell(15, 20)[:2], cell(17, 20)[:2])]
+ROOM_GUARDS = [(4250, 950, 160), (4780, 650, 20),            # offices
+               (5050, -650, 100), (5560, -520, 250),         # armory
+               (13000, 1150, 80), (12780, 1700, 200),        # server room
+               (13850, -3480, 10), (14330, -3300, 190),      # medical bay
+               (10650, -1900, 90), (11150, -2150, 280)]      # dormitory
+
+
+def fallen_positions():
+    import random
+    rng = random.Random(42)
+    out = []
+    for (x0, y0), (x1, y1) in MAIN_LEGS:
+        length = math.dist((x0, y0), (x1, y1))
+        ux, uy = (x1 - x0) / length, (y1 - y0) / length
+        along = math.degrees(math.atan2(uy, ux))
+        d, side = 600.0, 1
+        while d < length - 300:
+            lat = side * rng.uniform(80, 110)
+            out.append((x0 + ux * d - uy * lat, y0 + uy * d + ux * lat, along + rng.uniform(-25, 25) + (180 if side < 0 else 0)))
+            d += 1100.0
+            side = -side
+    return out + ROOM_GUARDS
+
+
+def dist_to_path(x, y, pts):
+    best = 1e9
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        vx, vy = bx - ax, by - ay
+        L2 = vx * vx + vy * vy
+        t = 0.0 if L2 == 0 else max(0.0, min(1.0, ((x - ax) * vx + (y - ay) * vy) / L2))
+        best = min(best, math.dist((x, y), (ax + vx * t, ay + vy * t)))
+    return best
 
 
 def fallen_guard(i, x, y, yaw):
-    """A dead Foundation guard lying on the floor. Returns the body actor."""
+    """A dead Foundation guard lying on the floor (a story actor, so Grifinik can collect him) + his blood."""
     f = "Story/FallenGuards"
-    body = box(f"Fallen_{i:02d}", (x, y, 28), (55, 55, 180), GUARD_M, f, shape=L.CYLINDER, yaw=yaw, pitch=85.0,
-               collision="NoCollision")
+    body = story_actor("BP_StoryActor", f"Fallen_{i:02d}", (x, y, 28), (0.55, 0.55, 1.8), GUARD_M, yaw,
+                       head=SKIN, folder=f, DisplayName="Guard")
+    body.set_actor_rotation(rot(yaw, 85.0), False)
     hx, hy = x - math.cos(math.radians(yaw)) * 110, y - math.sin(math.radians(yaw)) * 110
-    box(f"Fallen_{i:02d}_Head", (hx, hy, 20), (40, 40, 40), SKIN, f, shape=L.SPHERE, collision="NoCollision")
     box(f"Fallen_{i:02d}_Blood", (hx * 0.6 + x * 0.4, hy * 0.6 + y * 0.4, 1), (130, 100, 2), BLOOD, f,
         shape=L.CYLINDER, yaw=yaw + 20, collision="NoCollision")
     return body
@@ -434,7 +499,7 @@ def build_lights():
         if (c + r) % 3 == 0:
             alarm_spots.append((cx(c), cy(r)))
     rooms = [(14, 2), (17, 2), (27, 11), (30, 13), (4, 8), (6, 11), (26, 6), (27, 8), (22, 22), (25, 22), (28, 22),
-             (11, 19), (12, 21), (8, 20)]
+             (11, 19), (12, 21), (8, 20), (19, 15), (21, 15), (27, 18), (29, 19)]
     for c, r in rooms:
         main_spots.append((cx(c), cy(r)))
         alarm_spots.append((cx(c) + 60, cy(r) + 60))
@@ -489,6 +554,8 @@ def build_signs():
     label_text("RESEARCH LAB", (cx(12) + 185, cy(2), 340), 180, 28)
     label_text("SERVER ROOM", (cx(24) + 185, cy(6), 340), 180, 26)
     label_text("CAFETERIA", (cx(25) + 185, cy(12), 340), 180, 28)
+    label_text("DORMITORY", (cx(20), cy(17) + 185, 340), -90, 28)
+    label_text("MEDICAL BAY", (cx(28), cy(17) - 185, 340), 90, 28)
     label_text("SCP-682 CONTAINMENT - KETER", ((cx(20) + cx(30)) / 2, cy(20) - 210, 370), 90, 30)
     label_text("STAFF LOBBY", (cx(14) - 185, cy(20), 340), 0, 28)
     label_text("SERVICE ELEVATOR", (cx(10) - 185, cy(20) + 140, 340), 0, 22)
@@ -550,11 +617,12 @@ def talk_point(label, loc, scale, topic, prompt, attach_to=None):
     return t
 
 
-def leader_route(dx=0.0, dy=0.0, z=75.0):
-    """Grifinik and the girl: from her room through the whole facility to the staff lobby."""
-    pts = [(2300, 420), (2300, 0), cell(0, 10)[:2], cell(10, 10)[:2], cell(10, 2)[:2], cell(24, 2)[:2],
-           cell(24, 12)[:2], cell(36, 12)[:2], cell(36, 20)[:2], cell(12, 20)[:2]]
-    return [V(x + dx, y + dy, z) for x, y in pts]
+def leader_route(dx=0.0, dy=0.0, z=75.0, end=None):
+    """Grifinik and the girl: from her room through the whole facility to the glass of SCP-682's chamber."""
+    pts = [V(x + dx, y + dy, z) for x, y in girl_path()]
+    if end:
+        pts.append(V(end[0], end[1], z))
+    return pts
 
 
 def route_length():
@@ -580,8 +648,10 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
                      bLocked=True, LockedMessage="Subject G's room. Check on her through the observation window first.")
     door("Door_StorageA", (1700, -200, 0), 0.0, mat("MI_Door"),
          bLocked=True, LockedMessage="Storage A. Not on your rounds tonight.")
+    # Wing C: after Grifinik and the girl go through, it shuts behind them; the guard's Level 3 card opens it
     wing_door = door("Door_WingC", (2700, 0, 0), 90.0, mat("MI_SecurityDoor"),
                      bLocked=True, LockedMessage="Wing C is sealed. Authorized personnel only.",
+                     bRequiresCard=True, RequiredCard="Level3", CardLabel="the Level 3 keycard",
                      Prompt="[E] Open Wing C door")
     door("Door_Security_Office", (600, 600, 0), 0.0, mat("MI_Door"),
          bLocked=True, LockedMessage="Security Office. Nothing for you in there tonight.")
@@ -603,7 +673,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     # Grifinik waits invisible just inside the door, behind where the soldiers will stand
     grif = story_actor("BP_StoryActor", "Grifinik", (2300, 250, 110), (0.6, 0.6, 2.2), mat("MI_Grifinik"), 90.0,
                        head=mat("MI_Grifinik"), DisplayName="Grifinik", MoveSpeed=230.0, bSweepRoute=False,
-                       RouteA=leader_route(40.0, 40.0, 110.0), RouteB=[V(2300, 400, 110)])
+                       RouteA=leader_route(40.0, 40.0, 110.0, end=GRIF_END), RouteB=[V(2300, 400, 110)])
     # the Foundation guard who walks you from the hub to Observation B and then to the girl's door
     escort = story_actor("BP_StoryActor", "Guard_Escort", (430, 110, 90), (0.55, 0.55, 1.8), mat("MI_Guard"), 180.0,
                          head=skin, DisplayName="Guard", MoveSpeed=150.0, bSweepRoute=False,
@@ -619,20 +689,22 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
 
     # the four soldiers in grey and red: first seen down the Wing C corridor, then they come for the girl
     soldiers, pools = [], []
-    finals = [(2100, 300), (2230, 360), (2400, 350), (2520, 420)]
+    finals = [(2130, 310), (2250, 350), (2370, 350), (2490, 320)]   # a line between you and the door
     for i, lane in enumerate((-120, -40, 40, 120)):
         off = -60 + 40 * i
         fx, fy = finals[i]
         s = story_actor("BP_StoryActor", f"Soldier_{i + 1}", (3300 + 130 * i, lane, 90), (0.55, 0.55, 1.8),
                         SOLDIER, 180.0, head=helmet, DisplayName="Soldier", MoveSpeed=260.0, bSweepRoute=False,
-                        RouteA=[V(2750, lane, 90), V(2300 + off, 60, 90), V(2300 + off * 0.5, 260, 90), V(fx, fy, 90)])
+                        WanderSpeed=40.0, RouteA=[V(2750, lane, 90), V(2300 + off, 60, 90), V(2300 + off * 0.5, 260, 90), V(fx, fy, 90)])
         soldiers.append(s)
         pool = box(f"BloodPool_{i + 1}", (fx, fy, 1), (130 + 20 * (i % 2), 110, 2), BLOOD, "Story", shape=L.CYLINDER,
                    collision="NoCollision")
+        pool.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)   # moved under each soldier as he falls
         pool.set_actor_hidden_in_game(True)
         pools.append(pool)
     shadow = box("GrifinikShadow", (2300, 400, 1), (420, 420, 1), mat("MI_Shadow"), "Story", shape=L.CYLINDER,
                  collision="NoCollision")
+    shadow.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)   # follows Grifinik around
     shadow.set_actor_hidden_in_game(True)
 
     # where the cutscene puts you (facing the door) and the girl (behind you); where the shove throws you
@@ -646,19 +718,25 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     talk_point("Talk_Bed", (2490, 660, 40), (1.9, 1.1, 0.7), 2, "[E] Look at the bed")
     talk_point("Talk_Window", (2025, 500, 200), (0.3, 3.0, 2.0), 3, "[E] Look through the window")
 
-    # SCP-682: leaves the chamber through RouteB[0] (in the corridor), comes back home along RouteB
-    home = (cx(22), cy(22), 60)
+    # SCP-682. RouteA: out of the broken chamber to the girl. RouteC: to you, to sniff you.
+    # RouteB: out of the chamber into the corridor (when it chases you again) and back home.
+    home = (cx(25), cy(22), 60)
+    sniff = (cx(19) + 330, cy(20), 60)
     monster = story_actor("BP_SCP682", "SCP-682", home, (4.0, 1.6, 1.2), mat("MI_Monster"), 90.0,
                           shape=L.CUBE, DisplayName="SCP-682", bSweepRoute=False, ChaseSpeed=430.0,
-                          RouteB=[V(cx(22), cy(20), 60), V(*home)])
+                          RouteA=[V(cx(25), cy(20) - 380, 60)],
+                          RouteB=[V(cx(25), cy(20), 60), V(*home)],
+                          RouteC=[V(cx(24), cy(20), 60), V(*sniff)])
+    # where you hide and watch the 682 scene (west end of the chamber, looking east along the glass)
+    spy_spot = spawn(unreal.TargetPoint, (cx(19), cy(20), 100), 0.0, "SpySpot", "Story")
 
     # story triggers (box is 200x200x200 at scale 1)
     trigger(1, (1850, 500, 0), (1.2, 2.5, 1.5))                        # Observation B, in front of the glass
     trigger(2, (2300, 60, 0), (1.6, 0.9, 1.5))                         # in front of the girl's door: the shove
-    chase = trigger(3, (cx(19), cy(20), 0), (1.0, 2.0, 1.5))           # west end of the 682 chamber
+    chase = trigger(3, (cx(19), cy(20), 0), (1.0, 2.0, 1.5))           # west end of the 682 chamber (chase again)
     trigger(4, (cx(8) + 150, cy(19) - 200, 0), (2.0, 2.0, 1.5))        # inside the service elevator
 
-    checkpoint = spawn(unreal.TargetPoint, (cx(24), cy(20), 100), 180.0, "Checkpoint_Chase", "Story")
+    checkpoint = spawn(unreal.TargetPoint, (cx(23), cy(20), 100), 180.0, "Checkpoint_Chase", "Story")
     lift_bottom = spawn(unreal.TargetPoint, (cx(8) + 200, cy(19) - 200, 100), 0.0, "Elevator_Bottom", "Story")
     lift_top = spawn(unreal.TargetPoint, (cx(2) + 200, cy(27) - 200, 100), 0.0, "Elevator_Top", "Story")
 
@@ -675,8 +753,16 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
                                         SOLDIER, 180.0, head=helmet, DisplayName="Soldier", MoveSpeed=120.0,
                                         bSweepRoute=False, WanderSpeed=60.0))
 
-    # dead Foundation guards all over the facility
-    fallen = [fallen_guard(i + 1, x, y, yaw) for i, (x, y, yaw) in enumerate(FALLEN)]
+    # dead Foundation guards all along the route (Grifinik collects every one of them)
+    spots = fallen_positions()
+    fallen = [fallen_guard(i + 1, x, y, yaw) for i, (x, y, yaw) in enumerate(spots)]
+    grif_path = [(v.x, v.y) for v in leader_route(40.0, 40.0, 110.0, end=GRIF_END)]
+    far = [(i + 1, round(dist_to_path(x, y, grif_path))) for i, (x, y, _y) in enumerate(spots)
+           if dist_to_path(x, y, grif_path) > COLLECT_RANGE - 80]
+    if far:
+        err(f"fallen guards too far from Grifinik's path to be collected: {far}")
+    if not 30 <= len(fallen) + 1 <= 40:
+        err(f"{len(fallen) + 1} dead guards, expected 30-40")
 
     # director: one actor that runs the whole mission
     d = spawn_bp("BP_StoryDirector", (300, 0, 320), 0.0, "StoryDirector", "Story")
@@ -684,19 +770,20 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
          ChaseTrigger=chase, Checkpoint=checkpoint, ChamberGlass=chamber_glass, Escort=escort, SecurityDoor=sec_door,
          ObsDoor=obs_door, PlayerSpot=player_spot, GirlSpot=girl_spot, ShoveSpot=shove_spot, ShadowDisc=shadow,
          FallenEscort=fallen_escort, FallenEscortBlood=fe_blood, GirlTalkPoint=girl_tp, LiftDoor=lift_door,
-         LiftTopDoor=lift_top_door, LiftBottom=lift_bottom, LiftTop=lift_top, DebugStart=0,
+         LiftTopDoor=lift_top_door, LiftBottom=lift_bottom, LiftTop=lift_top, DebugStart=0, SpySpot=spy_spot,
          Soldiers=soldiers, LiftSoldiers=lift_soldiers, EndSoldiers=end_soldiers, BloodPools=pools,
+         Fallen=[fallen_escort] + fallen,
          MainLights=main_lights, AlarmLights=alarm_lights)
     for prop in ("Girl", "Grifinik", "Monster", "GirlDoor", "WingDoor", "GuardCard", "ChaseTrigger", "Checkpoint",
                  "ChamberGlass", "Escort", "SecurityDoor", "ObsDoor", "PlayerSpot", "GirlSpot", "ShoveSpot",
                  "ShadowDisc", "FallenEscort", "FallenEscortBlood", "GirlTalkPoint", "LiftDoor", "LiftTopDoor",
-                 "LiftBottom", "LiftTop"):
+                 "LiftBottom", "LiftTop", "SpySpot"):
         try:
             if d.get_editor_property(prop) is None:
                 err(f"director.{prop} is not set")
         except Exception as e:
             err(f"director.{prop}: {e}")
-    for prop, n in (("Soldiers", 4), ("LiftSoldiers", 3), ("EndSoldiers", 8), ("BloodPools", 4),
+    for prop, n in (("Soldiers", 4), ("LiftSoldiers", 3), ("EndSoldiers", 8), ("BloodPools", 4), ("Fallen", len(fallen) + 1),
                     ("MainLights", len(main_lights)), ("AlarmLights", len(alarm_lights))):
         try:
             got = len(d.get_editor_property(prop))
@@ -704,7 +791,8 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
                 err(f"director.{prop} has {got}, expected {n}")
         except Exception as e:
             err(f"director.{prop}: {e}")
-    log(f"{len(fallen)} fallen guards, leaders' route {route_length():.0f} cm")
+    log(f"{len(fallen) + 1} dead guards (with the escort), leaders' route {route_length():.0f} cm "
+        f"= {route_length() / 135.0 / 60:.1f} min at their walking speed")
 
 # ---------------------------------------------------------------------------
 

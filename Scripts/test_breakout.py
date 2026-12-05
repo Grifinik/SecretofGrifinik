@@ -1,7 +1,8 @@
 """Automatic play test for L_Breakout.
 
 Starts Play-In-Editor, then walks a "robot player" through the whole mission by teleporting it
-around (following the escort guard, then Grifinik and the girl, stepping into each story trigger)
+around (following the escort guard, then sneaking after Grifinik and the girl on the girl's trail,
+getting lost once, stepping into each story trigger)
 and using things with the real Interact (E) code path. It checks that every beat happens, in order
 and with the right pacing, and writes PASS/FAIL lines to Saved/test_breakout_report.txt.
 
@@ -12,7 +13,7 @@ It plays the mission twice:
 The long scripted parts run at 4x-8x game speed so the test doesn't take half an hour; the pacing
 checks measure game time, not real time.
 
-Run:  .\\Scripts\\run_build.ps1 test_breakout -TimeoutSec 1100
+Run:  .\\Scripts\\run_build.ps1 test_breakout -TimeoutSec 1400
 """
 
 import os
@@ -24,7 +25,7 @@ import unreal
 
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "test_breakout_report.txt")
 MAP = "/Game/Breakout/Maps/L_Breakout"
-TIMEOUT = 1000         # seconds (real time) for the whole test
+TIMEOUT = 1250         # seconds (real time) for the whole test
 STEP_TIMEOUT = 150     # seconds (real time) a "wait until" step may keep waiting
 FAST = 4.0             # game speed while waiting for scripted scenes
 FASTER = 8.0           # game speed while following Grifinik and the girl
@@ -218,8 +219,8 @@ def s_start_checks():
     check("slower walk speed (170)", abs(cm.get_editor_property("max_walk_speed") - 170) < 1 and
           abs(prop(p, "Walk Speed") - 170) < 1, cm.get_editor_property("max_walk_speed"))
     check("sprint speed unchanged (600)", abs(prop(p, "Sprint Speed") - 600) < 1, prop(p, "Sprint Speed"))
-    n = len(actors_like(r"Fallen_\d\d"))
-    check("lots of fallen Foundation guards in the facility", n >= 15, n)
+    n = len(actors_like(r"Fallen_\d\d")) + 1   # + the escort guard
+    check("30-40 dead Foundation guards along the route (with the escort)", 30 <= n <= 40, n)
     sm, gm = material_name(soldiers()[0]), material_name(actor("Guard_Escort"))
     check("the 4 soldiers wear a different uniform than the Foundation guards",
           sm == "MI_Soldier" and gm == "MI_Guard" and material_name(actors_like(r"Fallen_\d\d")[0]) == "MI_Guard",
@@ -357,6 +358,11 @@ def s_wait_room():
     check("shove: gunshots only muffled through the door", said("muffled", state["t_shove"]))
     check("shove: you can move again in the room", not frozen() and movement_mode() != unreal.MovementMode.MOVE_NONE,
           movement_mode())
+    pl = player()
+    check("scared: you flinch at the shove and the shots (a quick jolt of the camera)", prop(pl, "Flinches") >= 2,
+          prop(pl, "Flinches"))
+    check("scared: the camera sways a little while you are scared", prop(pl, "FearShakes") >= 1, prop(pl, "FearShakes"))
+    check("scared: you hear yourself breathing hard", prop(pl, "Breaths") >= 1, prop(pl, "Breaths"))
     tp(2300, 430)
 
 
@@ -391,6 +397,7 @@ def s_cutscene_checks():
     state["yaw_turned"] = r0.yaw + 50.0
     check("cutscene: you stand between the soldiers and the girl",
           dist2d(p.get_actor_location(), unreal.Vector(2300, 545, 0)) < 60, p.get_actor_location())
+    check("scared: fear is high when the soldiers come in", prop(p, "Fear") > 0.5, prop(p, "Fear"))
     check("cutscene: girl is behind you",
           dist2d(actor("Girl_SubjectG").get_actor_location(), unreal.Vector(2300, 700, 0)) < 40,
           actor("Girl_SubjectG").get_actor_location())
@@ -402,27 +409,62 @@ def s_free_look_kept():
     check("cutscene: the camera stays where you turned it", d < 2, f"{yaw:.0f} vs {state['yaw_turned']:.0f}")
 
 
+def room_finals():
+    return [prop(s, "RouteA")[-1] for s in soldiers()]
+
+
 def s_wait_wander():
+    """The soldiers are told to hold their spots: from now on watch them every frame."""
     if not all(prop(s, "bWander") for s in soldiers()):
         return AGAIN
-    state["s0"] = [s.get_actor_location() for s in soldiers()]
+    state["room"] = {"ss": soldiers(), "finals": room_finals(), "arrived": [None] * 4, "max": [0.0] * 4,
+                     "moved": [0.0] * 4, "turned": [0.0] * 4}
+    state["watch_room"] = True
 
 
-def s_soldiers_move():
-    moved = [dist2d(s.get_actor_location(), a) for s, a in zip(soldiers(), state["s0"])]
-    check("cutscene: soldiers move around (not frozen in place)", sum(1 for m in moved if m > 10) >= 2,
-          [round(m) for m in moved])
-    ys = [round(s.get_actor_location().y) for s in soldiers()]
-    check("cutscene: soldiers spread out in the room", all(220 < y < 520 for y in ys) and
-          len({round(s.get_actor_location().x / 60) for s in soldiers()}) >= 3, ys)
+def watch_room():
+    """Every frame while the soldiers stand in the room: how far they move from their spot, and head turns."""
+    w = state["room"]
+    ss = w["ss"]
+    if not all(prop(s, "bWander") for s in ss):   # they turn to Grifinik and shoot: stop watching
+        state["watch_room"] = False
+        return
+    pl = player().get_actor_location()
+    for i, s in enumerate(ss):
+        l = s.get_actor_location()
+        if w["arrived"][i] is None:
+            if dist2d(l, w["finals"][i]) < 10:
+                w["arrived"][i] = l
+            continue
+        w["max"][i] = max(w["max"][i], dist2d(l, w["finals"][i]))
+        w["moved"][i] = max(w["moved"][i], dist2d(l, w["arrived"][i]))
+        if not prop(s, "bMoving"):
+            face = unreal.MathLibrary.find_look_at_rotation(l, pl).yaw
+            w["turned"][i] = max(w["turned"][i], abs((s.get_actor_rotation().yaw - face + 180) % 360 - 180))
 
 
 def s_wait_grifinik():
     if hidden(actor("Grifinik")) or not all(fallen(s) for s in soldiers()):
         return AGAIN
+    state["watch_room"] = False
     check("cutscene: Grifinik appears", True)
     check("cutscene: the soldiers fall", True)
     check("cutscene: blood pools under them", all(hidden(b) is False for b in pools()))
+    xs = [round(s.get_actor_location().x) for s in soldiers()]
+    ys = [round(s.get_actor_location().y) for s in soldiers()]
+    check("cutscene: the soldiers stand in a line between you and the door",
+          all(260 < y < 420 for y in ys) and all(2050 < x < 2560 for x in xs), list(zip(xs, ys)))
+    if state.get("room_error"):
+        check("room watcher ran without errors", False, state["room_error"])
+    w = state.get("room")
+    if not w or None in w["arrived"]:
+        check("cutscene: all four soldiers reached their spots", False, w and w["arrived"])
+        return
+    check("cutscene: the soldiers barely move (one small step at most)", max(w["max"]) < 50,
+          [round(m) for m in w["max"]])
+    alive = sum(1 for m, t in zip(w["moved"], w["turned"]) if m >= 3 or t >= 5)
+    check("cutscene: they still shift a little and turn their heads (not frozen)", alive >= 2,
+          f"moved {[round(m) for m in w['moved']]} turned {[round(t) for t in w['turned']]}")
 
 
 def s_wait_lie():
@@ -435,6 +477,8 @@ def s_lying():
     drop = state["cam0"] - cam_z()
     check("you are knocked down: camera low on the floor", drop > 80, f"{drop:.0f} cm lower")
     check("lying: body locked, free look", frozen() and pc().is_look_input_ignored() is False)
+    check("scared: a startled jolt at every loud moment (flinches)", prop(player(), "Flinches") >= 5,
+          prop(player(), "Flinches"))
 
 
 def watch_revival():
@@ -481,97 +525,289 @@ def s_wait_sunk():
     check("revival: the bodies slowly sink into his shadow, then they are gone", w.get("sink"))
     check("revival: their aura is off once they are gone", not any(prop(s, "bAuraOn") for s in soldiers()))
 
+# --- Grifinik and the girl leave without you; you follow them and spy on them ---------------------------
+
+def s_wait_leaders_leave():
+    g, gr = actor("Girl_SubjectG"), actor("Grifinik")
+    if not (prop(g, "bLeading") and prop(g, "bMoving")):
+        return AGAIN
+    state["t_walk"] = game_time()
+    check("Grifinik and the girl leave while you are still on the floor (they don't wait for you)",
+          frozen() and prop(player(), "LieTarget") < -100 and prop(gr, "bLeading") is True and
+          prop(gr, "bMoving") is True)
+    state["walk"] = {"girl": g, "grif": gr, "dir": director(), "trail": [], "fallen": actors_like(r"Fallen_\d\d") + [actor("Fallen_Escort")],
+                     "aura_d": {}, "z0": {}, "sink": set(), "widx": prop(director(), "WalkIndex"), "far_lines": []}
+    state["watch_walk"] = True
+
+
+def watch_walk():
+    """Every frame while they walk: remember where the girl was (her trail), whether a line of their talk
+    started while you were too far away to hear it, and what happens to every dead guard."""
+    w = state["walk"]
+    now = game_time()
+    g = w["girl"].get_actor_location()
+    if not w["trail"] or now - w["trail"][-1][0] >= 0.25:
+        w["trail"].append((now, g.x, g.y))
+        if len(w["trail"]) > 800:
+            del w["trail"][:200]
+    wi = prop(w["dir"], "WalkIndex")
+    if wi != w["widx"]:
+        dp = dist2d(g, player().get_actor_location())
+        if dp > 850:
+            w["far_lines"].append((wi, round(dp)))
+        w["widx"] = wi
+    gp = w["grif"].get_actor_location()
+    for f in w["fallen"]:
+        n = f.get_actor_label()
+        if n not in w["aura_d"]:
+            if prop(f, "bAuraOn"):
+                w["aura_d"][n] = dist2d(f.get_actor_location(), gp)
+                w["z0"][n] = f.get_actor_location().z
+        elif n not in w["sink"] and not hidden(f) and f.get_actor_location().z < w["z0"][n] - 20:
+            w["sink"].add(n)
+
+
+def keep_back(near, far):
+    """Go to the newest point of the girl's trail that is at least `near` (and at most `far`) cm behind her."""
+    w = state["walk"]
+    g, gr = w["girl"].get_actor_location(), w["grif"].get_actor_location()
+    for t, x, y in reversed(w["trail"]):
+        p = unreal.Vector(x, y, 0.0)
+        d = dist2d(p, g)
+        if d >= near:
+            if d <= far:
+                tp(x, y)
+                return True
+            return False
+    return False
+
+
+def follow_trail():
+    """Sneak after them on her trail: close enough to hear them, not so close that Grifinik notices you."""
+    w = state["walk"]
+    g, gr = w["girl"].get_actor_location(), w["grif"].get_actor_location()
+    for t, x, y in reversed(w["trail"]):
+        p = unreal.Vector(x, y, 0.0)
+        d = dist2d(p, g)
+        if d >= 450:
+            if d <= 780 and dist2d(p, gr) >= 380:
+                tp(x, y)
+            return
+
+
+def s_wait_rise():
+    if prop(player(), "LieTarget") < -1:
+        return AGAIN
+    state["t_rise"] = game_time()
+
+
+def s_wait_risen():
+    if abs(cam_z() - state["cam0"]) > 8:
+        return AGAIN
+    el = game_time() - state["t_rise"]
+    check("scared: you get up slowly (3+ s), still unable to walk", el >= 3.0 and frozen(), f"{el:.1f}s")
+
 
 def s_wait_getup():
     if frozen():
         return AGAIN
     lie = game_time() - state["t_lie"]
-    check("you lie on the floor for about a minute", 45 <= lie <= 100, f"{lie:.0f}s")
+    check("you lie on the floor for about a minute", 45 <= lie <= 110, f"{lie:.0f}s")
     check("cutscene over: black bars off", prop(hud(), "bCinematic") is False)
+    check("objective: take the guard's keycard", "keycard" in objective().lower(), objective())
+    g = state["walk"]["girl"]
+    d = dist2d(g.get_actor_location(), player().get_actor_location())
+    check("they did not wait: Grifinik and the girl are already far away", prop(g, "bMoving") is True and d > 900,
+          round(d))
+    check("scared: the fear fades again once it's quiet", prop(player(), "Fear") < 0.5, prop(player(), "Fear"))
 
 
 def s_after_getup():
     check("you get back on your feet (camera up)", abs(cam_z() - state["cam0"]) < 8,
           f"{cam_z():.0f} vs {state['cam0']:.0f}")
-    check("objective: take the guard's keycard", "keycard" in objective().lower(), objective())
-    check("Grifinik and the girl wait for you", prop(actor("Girl_SubjectG"), "bMoving") is False)
-    check("the dead escort guard lies in the corridor now", hidden(actor("Fallen_Escort")) is False)
     tp(2290, 420)
 
 
 def s_after_card3():
     check("picked up the guard's Level 3 keycard", "Level3" in keycards(), keycards())
+    check("objective: follow them, keep your distance", "follow" in objective().lower() and
+          "see you" in objective().lower(), objective())
+    check("the dead escort guard was collected too (gone, only his blood is left)",
+          hidden(actor("Fallen_Escort")) is True and hidden(actor("Fallen_Escort_Blood")) is False)
+    sd, gr = actor("GrifinikShadow"), state["walk"]["grif"]
+    check("Grifinik's shadow travels under him", hidden(sd) is False and
+          dist2d(sd.get_actor_location(), gr.get_actor_location()) < 80)
 
 
-def s_leaders_go():
-    g = actor("Girl_SubjectG")
-    if not prop(g, "bMoving"):
-        return AGAIN
-    check("then Grifinik and the girl lead the way", prop(g, "bLeadPlayer") is True and
-          prop(actor("Grifinik"), "bLeadPlayer") is True and "follow" in objective().lower(), objective())
-    state["t_walk"] = game_time()
+def s_wing_closed():
+    d = actor("Door_WingC")
+    check("the Wing C door shut behind them; the guard's card opens it", prop(d, "bOpen") is False and
+          prop(d, "bLocked") is False and prop(d, "bRequiresCard") is True and str(prop(d, "RequiredCard")) == "Level3")
+    tp(2580, 0)
+
+
+def s_after_wing():
+    check("Wing C door opened with the Level 3 card", prop(actor("Door_WingC"), "bOpen") is True)
     speed(FASTER)
 
 
-def follow_leaders():
-    g = actor("Girl_SubjectG").get_actor_location()
-    tp(g.x, g.y, 100)
+def s_catch_up():
+    w = state["walk"]
+    d = dist2d(w["girl"].get_actor_location(), player().get_actor_location())
+    check("they are far ahead by the time you are through the door", d > 1500, round(d))
+    follow_trail()
 
 
 def s_follow_a_bit():
-    follow_leaders()
-    g = actor("Girl_SubjectG").get_actor_location()
-    if prop(director(), "WalkIndex") < 4 or g.x < 3700:
+    follow_trail()
+    if prop(director(), "WalkIndex") < 8:
         return AGAIN
-    check("walking: the girl talks to Grifinik while you follow", said("Girl:", state["t_walk"]))
-    tp(2300, 0)   # fall far behind
+    check("walking: you hear the girl talk to Grifinik while you sneak after them", said("Girl:", state["t_walk"]))
 
 
-def s_far_mark():
-    state["w0"] = prop(director(), "WalkIndex")
-    state["g0"] = actor("Girl_SubjectG").get_actor_location()
+def s_echo():
+    if "t_echo" not in state:
+        state["t_echo"] = game_time()
+    keep_back(1100.0, 2300.0)
+    if not said("voice echoes", state["t_echo"]):
+        return AGAIN
+    check("too far to hear the words: only her voice echoing ahead", True)
 
 
-def s_far_check():
-    g = actor("Girl_SubjectG")
-    moved = dist2d(g.get_actor_location(), state["g0"])
-    check("walking: they stop and wait when you fall behind", prop(g, "bPaused") is True and moved < 30,
-          f"moved {moved:.0f}")
-    check("walking: no talking while you are far away", prop(director(), "WalkIndex") == state["w0"],
-          f"{state['w0']} -> {prop(director(), 'WalkIndex')}")
+def s_spy_close():
+    keep_back(80.0, 200.0)
 
 
-def s_follow_to_chase():
-    if not prop(actor("Trigger_Beat3"), "bFired"):
-        follow_leaders()
+def s_spy_check():
+    d = director()
+    check("spying: come too close and Grifinik stops and turns his head toward you",
+          prop(d, "Notices") >= 1 and said("knows you're there", state["t_walk"]), prop(d, "Notices"))
+
+
+def s_lost_setup():
+    w, d = state["walk"], director()
+    state["lost0"] = prop(d, "LostCount")
+    state["g_lost"] = w["girl"].get_actor_location()
+    state["t_lost"] = game_time()
+    tp(7300, -4000)   # far away from them (the staff lobby)
+
+
+def s_lost_wait():
+    if prop(director(), "LostCount") <= state["lost0"] or not said("You lost them", state["t_lost"]):
+        return AGAIN
+    el = game_time() - state["t_lost"]
+    g = state["walk"]["girl"].get_actor_location()
+    p = player().get_actor_location()
+    check("lost them: after a while the screen fades and you pick up their trail again", el >= 38, f"{el:.0f}s")
+    check("lost them: you are put back on their trail, a little behind them", dist2d(p, g) < 2200, round(dist2d(p, g)))
+    check("they kept walking while you were gone (they never wait)", dist2d(g, state["g_lost"]) > 1500,
+          round(dist2d(g, state["g_lost"])))
+
+
+def s_follow_to_682():
+    if prop(director(), "bFollowing"):
+        follow_trail()
+        return AGAIN
+    speed(FAST)
+    d, w = director(), state["walk"]
+    walk = game_time() - state["t_walk"]
+    check("the walk behind Grifinik and the girl takes 5+ minutes", walk >= 270, f"{walk / 60:.1f} min")
+    n, total = prop(d, "WalkIndex"), len(prop(d, "WalkKinds"))
+    check("walking: you heard (almost) their whole conversation", n >= 0.85 * total, f"{n}/{total}")
+    check("walking: Grifinik answers with gestures or silence", said("Grifinik", state["t_walk"]))
+    check("walking: they only talk while you are close enough to hear", not w["far_lines"], w["far_lines"][:5])
+    fl = w["fallen"]
+    check("Grifinik collects every dead guard he passes", prop(d, "Collected") == len(fl) and len(w["aura_d"]) == len(fl),
+          f"{prop(d, 'Collected')} collected, {len(w['aura_d'])} glowed, of {len(fl)}")
+    far = {k: round(v) for k, v in w["aura_d"].items() if v > 520}
+    check("each body only starts to glow when Grifinik is near it", not far, far)
+
+# --- SCP-682: Grifinik breaks it out, the girl greets it, it sniffs you, then the chase ------------------
+
+def s_spy_placed():
+    p = player()
+    sp = actor("SpySpot").get_actor_location()
+    check("682 scene: you hide and watch from the end of the corridor",
+          dist2d(p.get_actor_location(), sp) < 80, p.get_actor_location())
+    check("682 scene: you cower (camera lower), body locked, free look", abs(prop(p, "LieTarget") + 60) < 1 and
+          frozen() and pc().is_look_input_ignored() is False, prop(p, "LieTarget"))
+    check("682 scene: black bars on", prop(hud(), "bCinematic") is True)
+    m = actor("SCP-682").get_actor_location()
+    check("682 scene: the glass is still whole and SCP-682 is inside", hidden(actor("ChamberGlass_682")) is False and
+          m.y < -4300, m)
+    state["flinch0"], state["breath0"] = prop(p, "Flinches"), prop(p, "Breaths")
+
+
+def s_wait_glass():
+    if not hidden(actor("ChamberGlass_682")):
+        return AGAIN
+    m = actor("SCP-682").get_actor_location()
+    gr = actor("Grifinik").get_actor_location()
+    gl = actor("ChamberGlass_682").get_actor_location()
+    check("Grifinik breaks the glass (682 is still inside when it shatters)",
+          m.y < -4300 and prop(director(), "bMonsterOut") is False, m)
+    check("Grifinik stands at the glass, his hand on it, cracks spread", dist2d(gr, gl) < 450 and
+          said("hand flat against the glass") and said("Cracks spread"), round(dist2d(gr, gl)))
+    check("scared: you flinch when it shatters", prop(player(), "Flinches") > state["flinch0"])
+
+
+def s_wait_greet():
+    if not said("Hello, big one"):
+        return AGAIN
+    g, m = actor("Girl_SubjectG").get_actor_location(), actor("SCP-682").get_actor_location()
+    check("SCP-682 crawls out of the broken chamber", prop(director(), "bMonsterOut") is True and m.y > -4450, m)
+    check("the girl greets it warmly, right next to it", dist2d(g, m) < 450 and
+          hidden(actor("Girl_SubjectG")) is False, round(dist2d(g, m)))
+
+
+def s_wait_sniff():
+    if not said("SCP-682 sniffs you"):
+        return AGAIN
+    p = player()
+    m = actor("SCP-682")
+    dm = dist2d(m.get_actor_location(), p.get_actor_location())
+    check("she presses her forehead to its snout", said("forehead against its scaly snout"))
+    check("682 sniffs the air, comes over and sniffs you", said("sniffs the air") and dm < 500, round(dm))
+    check("Grifinik and the girl vanish before it reaches you", hidden(actor("Girl_SubjectG")) is True and
+          hidden(actor("Grifinik")) is True)
+    check("scared: fear at its peak, heavy breathing", prop(p, "Fear") > 0.85 and prop(p, "Breaths") > state["breath0"],
+          f"fear {prop(p, 'Fear'):.2f}")
+    check("682 doesn't chase you yet", prop(m, "bChasing") is False)
+
+
+def s_wait_run():
+    if frozen():
+        return AGAIN
+    check("then the chase: bars off, you can move, objective 'escape'", prop(hud(), "bCinematic") is False and
+          "escape" in objective().lower() and abs(prop(player(), "LieTarget")) < 1, objective())
+    check("the chase trigger is used up", prop(actor("Trigger_Beat3"), "bFired") is True)
+    state["t_chase"] = game_time()
+    tp(9300, -4000)   # run west, toward the staff lobby
+
+
+def s_chase_on():
+    m = actor("SCP-682")
+    if not prop(m, "bChasing"):
         return AGAIN
     speed(1.0)
-    walk = game_time() - state["t_walk"]
-    state["t_chase"] = game_time()
-    check("the walk behind Grifinik and the girl takes 5+ minutes", walk >= 270, f"{walk / 60:.1f} min")
-    n = prop(director(), "WalkIndex")
-    check("walking: their whole conversation played", n >= len(prop(director(), "WalkKinds")) - 1, n)
-    check("walking: Grifinik answers with gestures or silence", said("Grifinik", state["t_walk"]))
-    state["m0"] = actor("SCP-682").get_actor_location()
+    state["d0"] = dist2d(m.get_actor_location(), player().get_actor_location())
+    check("chase: SCP-682 is chasing you", True)
+    w = state["walk"]
+    state["watch_walk"] = False
+    if state.get("walk_error"):
+        check("walk watcher ran without errors", False, state["walk_error"])
+    check("every collected body sank into his shadow and is gone (only blood is left)",
+          all(hidden(f) for f in w["fallen"]) and len(w["sink"]) == len(w["fallen"]) and
+          hidden(actor("Fallen_01_Blood")) is False, f"sank {len(w['sink'])}/{len(w['fallen'])}")
 
 
-def s_after_chase():
-    m = actor("SCP-682")
-    check("chase: the 682 chamber glass is smashed", hidden(actor("ChamberGlass_682")) is True)
-    check("chase: 682 is chasing you", prop(m, "bChasing") is True)
-
-
-def s_wait_out():
-    if prop(actor("SCP-682"), "bExiting"):
-        return AGAIN
-    p = player().get_actor_location()
-    state["d0"] = dist2d(actor("SCP-682").get_actor_location(), p)
-
-
-def s_chase_moves():
-    p = player().get_actor_location()
-    d1 = dist2d(actor("SCP-682").get_actor_location(), p)
-    check("682 comes out of its chamber and runs at you", d1 < state["d0"] - 200, f"{state['d0']:.0f} -> {d1:.0f}")
+def chase_moves(name):
+    def fn():
+        p = player().get_actor_location()
+        d1 = dist2d(actor("SCP-682").get_actor_location(), p)
+        check(name, d1 < state["d0"] - 200, f"{state['d0']:.0f} -> {d1:.0f}")
+    fn.__name__ = "s_chase_moves"
+    return fn
 
 
 def s_get_caught():
@@ -594,9 +830,20 @@ def s_chase_again():
     tp(t.x, t.y)
 
 
+def s_after_chase_again():
+    check("chase again: it smells you again and comes out", prop(actor("SCP-682"), "bChasing") is True)
+
+
+def s_wait_out():
+    if prop(actor("SCP-682"), "bExiting"):
+        return AGAIN
+    p = player().get_actor_location()
+    state["d0"] = dist2d(actor("SCP-682").get_actor_location(), p)
+
+
 def s_hide():
     check("chase again: 682 chasing again", prop(actor("SCP-682"), "bChasing") is True)
-    check("Grifinik and the girl are gone (they ran ahead)", hidden(actor("Girl_SubjectG")) is True and
+    check("Grifinik and the girl are gone", hidden(actor("Girl_SubjectG")) is True and
           hidden(actor("Grifinik")) is True)
     l = actor("Locker_Lobby_1").get_actor_location()
     tp(l.x, l.y, 100)
@@ -788,12 +1035,18 @@ RUN1 = [
     (0.1, lambda: tp(2400, 500)), *aim_and_use("Talk_Bed", 2490, 660, 50, "the bed"), wait_room_free(),
     (0.1, lambda: tp(2130, 420)), *aim_and_use("Talk_Window", 2025, 500, 200, "the window"), wait_room_free(),
     (0.2, s_after_room_talks), (0.2, s_wait_soldiers), (2.5, s_cutscene_checks), (0.5, s_free_look_kept),
-    (0.2, s_wait_wander), (1.0, s_soldiers_move), (0.2, s_wait_grifinik),
-    (0.2, s_wait_lie), (0.0, s_start_watch), (1.5, s_lying), (0.2, s_wait_sunk), (0.2, s_wait_getup), (2.0, s_after_getup),
+    (0.2, s_wait_wander), (0.2, s_wait_grifinik),
+    (0.2, s_wait_lie), (0.0, s_start_watch), (1.5, s_lying), (0.2, s_wait_sunk),
+    (0.2, s_wait_leaders_leave), (0.2, s_wait_rise), (0.1, s_wait_risen), (0.2, s_wait_getup), (2.0, s_after_getup),
     *aim_and_use("Keycard_Level3_Guard", 2230, 290, 4, "the guard's keycard"), (0.5, s_after_card3),
-    (0.2, s_leaders_go), (0.2, s_follow_a_bit), (0.3, s_far_mark), (1.0, s_far_check), (0.2, s_follow_to_chase),
-    (2.0, s_after_chase), (0.1, s_wait_out), (1.0, s_chase_moves), (0.1, s_get_caught), (1.0, s_after_caught),
-    (0.5, s_chase_again), (2.0, s_hide), (0.3, s_after_hide), (0.3, s_wait_ring), (0.5, s_answer),
+    (0.2, s_wing_closed), *aim_and_use("Door_WingC", 2700, 0, 150, "the Wing C door"), (0.8, s_after_wing),
+    (0.2, s_catch_up), (0.2, s_follow_a_bit), (0.2, s_echo), (0.2, s_spy_close), (1.0, s_spy_check),
+    (0.2, s_lost_setup), (0.2, s_lost_wait), (0.2, s_follow_to_682),
+    (1.5, s_spy_placed), (0.2, s_wait_glass), (0.2, s_wait_greet), (0.2, s_wait_sniff), (0.1, s_wait_run),
+    (0.1, s_chase_on), (1.0, chase_moves("chase: 682 runs at you")), (0.1, s_get_caught), (1.0, s_after_caught),
+    (0.5, s_chase_again), (2.0, s_after_chase_again), (0.1, s_wait_out),
+    (1.0, chase_moves("chase again: 682 comes out of its chamber and runs at you")),
+    (0.3, s_hide), (0.3, s_after_hide), (0.3, s_wait_ring), (0.5, s_answer),
     (2.0, s_after_answer), (0.2, s_wait_lift_soldiers), (0.2, s_wait_lift_open),
     *aim_and_use("Door_Elevator", 6700, -4000, 150, "the elevator door"), (0.8, s_after_lift_door),
     (0.2, s_ride), (0.2, s_wait_top), (0.2, s_wait_top_door), (0.2, s_wait_end), (0.5, s_ending_answer),
@@ -876,11 +1129,14 @@ def tick(dt):
         elif ctx["phase"] == "steps":
             if world() is not None and LES.is_in_play_in_editor():
                 record_subtitle()
-                if state.get("watch_revival"):
-                    try:
-                        watch_revival()
-                    except Exception:
-                        state["rev_error"] = traceback.format_exc().splitlines()[-1]
+                for key, watcher, err_key in (("watch_revival", watch_revival, "rev_error"),
+                                              ("watch_room", watch_room, "room_error"),
+                                              ("watch_walk", watch_walk, "walk_error")):
+                    if state.get(key):
+                        try:
+                            watcher()
+                        except Exception:
+                            state[err_key] = traceback.format_exc().splitlines()[-1]
             wait, fn = STEPS[ctx["i"]]
             if now - ctx["t"] >= (POLL if ctx["again"] else wait):
                 if ctx["step_started"] is None:

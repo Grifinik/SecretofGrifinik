@@ -4,9 +4,13 @@
 
 This game uses **SCP-682 ("Hard-to-Destroy Reptile")** from the SCP Foundation wiki.
 
-- Source page: https://scp-wiki.wikidot.com/scp-682
+- Source page: https://scpwiki.com/scp-682
+- Authors: **Dr Gears** and **Epic Phail Spy** (as listed in the page's "Licensing / Citation" box and in the wiki's attribution metadata)
 - License: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0), https://creativecommons.org/licenses/by-sa/3.0/
-- Authors: as listed in the licensing / attribution box on the source page (TODO: copy the exact author names here before any public release).
+
+Cite as: "SCP-682" by Dr Gears and Epic Phail Spy, from the SCP Wiki. Source: https://scpwiki.com/scp-682. Licensed under CC BY-SA 3.0.
+
+The audio and images on that wiki page have their own authors and are **not** used in this game.
 
 The game's look for SCP-682 is our own design. No images from the wiki are used.
 The girl, the player's SCP nature, Grifinik and all other characters are original to this game.
