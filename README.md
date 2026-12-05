@@ -40,6 +40,19 @@ You work the night shift in an SCP facility. Grifinik breaks in, frees a mysteri
 | `Content/Breakout` | Everything for Mission 1: Blueprints, input, materials, the level |
 | `Content/FirstPerson`, `Content/Variant_Horror`, … | Epic's First Person template. The player builds on its Horror character (sprint and stamina) |
 | `Scripts` | Python scripts that build Mission 1 and test it automatically (see `Scripts/README.md`) |
+| `Source/SecretOfGrifinik` | The game's C++ module (empty for now; Mission 1 gameplay is in Blueprints) |
+
+## C++
+
+This is a C++ project, so Unreal needs Visual Studio 2022 to build it.
+
+- To work on the code, open **`SecretOfGrifinik.sln`** in Visual Studio. If the file is missing, right-click `SecretOfGrifinik.uproject` and choose **Generate Visual Studio project files**.
+- The compiled files (`Binaries/`) are not stored in Git. After a fresh `git clone`, Unreal says some modules are missing and asks whether to rebuild them. Click **Yes**; it takes about a minute.
+- To build from PowerShell without opening Visual Studio, run this in the project folder:
+
+  ```powershell
+  & "C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" SecretOfGrifinikEditor Win64 Development "-Project=$PWD\SecretOfGrifinik.uproject" -WaitMutex
+  ```
 
 Big files (.uasset, .umap, images, sounds, models) are stored with **Git LFS**.
 
