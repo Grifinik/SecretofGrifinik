@@ -44,6 +44,7 @@ to the staff lobby (lockers) and the service elevator.
 
 import math
 import os
+import random
 import sys
 
 import unreal
@@ -432,7 +433,6 @@ ROOM_GUARDS = [(4250, 950, 160), (4780, 650, 20),            # offices
 
 
 def fallen_positions():
-    import random
     rng = random.Random(42)
     out = []
     for (x0, y0), (x1, y1) in MAIN_LEGS:
@@ -459,15 +459,27 @@ def dist_to_path(x, y, pts):
 
 
 def fallen_guard(i, x, y, yaw):
-    """A dead Foundation guard lying on the floor (a story actor, so Grifinik can collect him) + his blood."""
+    """A dead Foundation guard lying on the floor (a story actor, so Grifinik can collect him) + his blood.
+    The mannequin plays a death animation to its end; the blood is under his chest. Only the forward and
+    backward falls (the sideways ones throw the body 2 m to the side, into the wall), whichever lands him
+    nearer the middle of the corridor."""
     f = "Story/FallenGuards"
-    body = story_actor("BP_StoryActor", f"Fallen_{i:02d}", (x, y, 28), (0.55, 0.55, 1.8), GUARD_M, yaw,
+    pts = girl_path()
+    death = min((0, 1), key=lambda d: dist_to_path(*chest_spot(x, y, yaw, d), pts))
+    body = story_actor("BP_StoryActor", f"Fallen_{i:02d}", (x, y, 90), (0.55, 0.55, 1.8), GUARD_M, yaw,
                        head=SKIN, folder=f, DisplayName="Guard")
-    body.set_actor_rotation(rot(yaw, 85.0), False)
-    hx, hy = x - math.cos(math.radians(yaw)) * 110, y - math.sin(math.radians(yaw)) * 110
-    box(f"Fallen_{i:02d}_Blood", (hx * 0.6 + x * 0.4, hy * 0.6 + y * 0.4, 1), (130, 100, 2), BLOOD, f,
-        shape=L.CYLINDER, yaw=yaw + 20, collision="NoCollision")
+    give_body(body, "Guard", dead=True, death=death)
+    bx, by = chest_spot(x, y, yaw, death)
+    blood = box(f"Fallen_{i:02d}_Blood", (bx, by, 1), (130, 100, 2), BLOOD, f,
+                shape=L.CYLINDER, yaw=yaw + 20, collision="NoCollision")
+    bleed(body, blood)
     return body
+
+
+def bleed(body, blood, appears=False):
+    """The blood follows the body: once the body has gone limp and settled, it is moved under his chest."""
+    blood.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    setp(body, Blood=blood, bHasBlood=True, bBloodAppears=appears)
 
 # ---------------------------------------------------------------------------
 # Lights, labels, post process
@@ -579,6 +591,75 @@ def head_of(a):
     return h[0] if h else None
 
 
+# The characters are the template mannequins (Manny; Quinn for the girl), tinted per group (MI_Body_<Group>_A/B).
+MANNY = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"
+QUINN = "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"
+DEATH_ANIMS = [f"/Game/Characters/Mannequins/Anims/Death/MM_Death_{n}_01.MM_Death_{n}_01"
+               for n in ("Front", "Back", "Left", "Right")]   # DeathAnim 0-3
+_death_off = {}
+
+
+def death_offset(i):
+    """Where the chest lies (cm forward, cm right of the feet, normal-sized body) at the end of death animation i."""
+    if i not in _death_off:
+        off = (0.0, 0.0)
+        try:
+            anim = unreal.load_asset(DEATH_ANIMS[i])
+            try:
+                t = anim.get_play_length()
+            except Exception:
+                t = unreal.AnimationLibrary.get_sequence_length(anim)
+            pose = unreal.AnimPoseExtensions.get_anim_pose_at_time(anim, t, unreal.AnimPoseEvaluationOptions())
+            pts = [unreal.AnimPoseExtensions.get_bone_pose(pose, b, unreal.AnimPoseSpaces.WORLD).translation
+                   for b in ("pelvis", "spine_05")]
+            mx, my = (pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2
+            off = (my, -mx)   # the mesh faces +Y, the actor +X (the Body is turned by -90)
+        except Exception as e:
+            err(f"death offset {i}: {e}")
+        _death_off[i] = off
+        log(f"death animation {i}: chest {off[0]:.0f} cm forward, {off[1]:.0f} cm right")
+    return _death_off[i]
+
+
+def chest_spot(x, y, yaw, death, scale=1.0):
+    """World x, y of the chest of a body at (x, y) facing yaw, after death animation `death`."""
+    ox, oy = death_offset(death)
+    c, s_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    return x + (c * ox - s_ * oy) * scale, y + (s_ * ox + c * oy) * scale
+
+
+def give_body(a, group, scale=1.0, quinn=False, rifle=False, dead=False, death=0):
+    """Show the template mannequin in the group's colours instead of the placeholder cylinder (the story
+    actor's Body component, see build_gameplay.py). rifle: rifle poses and a black rifle; dead: lies dead."""
+    sk = [c for c in a.get_components_by_class(unreal.SkeletalMeshComponent) if c.get_name().startswith("Body")]
+    if not sk:
+        err(f"{a.get_actor_label()}: no Body component")
+        return a
+    ox, oy = death_offset(death)
+    m = mesh(QUINN if quinn else MANNY)
+    ma, mb = mat(f"MI_Body_{group}_A"), mat(f"MI_Body_{group}_B")
+    # the Blueprint applies these at BeginPlay; the component edits below are only for the editor view
+    setp(a, bUseBody=True, BodyScale=float(scale), AnimSet=1 if rifle else 0, bStartDead=dead, DeathAnim=death,
+         DeathOffset=vec(ox * scale, oy * scale, 0.0), BodyMesh=m, BodyMatA=ma, BodyMatB=mb)
+    b = sk[0]
+    try:
+        b.set_skeletal_mesh_asset(m)
+    except Exception:
+        L.try_set(b, "skeletal_mesh_asset", m)
+    b.set_material(0, ma)
+    b.set_material(1, mb)
+    b.set_relative_scale3d(vec(scale, scale, scale))
+    b.set_visibility(True)
+    a.static_mesh_component.set_visibility(False)
+    h = head_of(a)
+    if h:
+        h.set_visibility(False)
+    for g in a.get_components_by_class(unreal.StaticMeshComponent):
+        if g.get_name().startswith("Gun"):
+            g.set_visibility(rifle and not dead)
+    return a
+
+
 def story_actor(bp_name, label, loc, scale, material, yaw=0.0, shape=None, head=None, folder="Story", **props):
     a = spawn_bp(bp_name, loc, yaw, label, folder)
     a.set_actor_scale3d(vec(*scale))
@@ -594,6 +675,29 @@ def story_actor(bp_name, label, loc, scale, material, yaw=0.0, shape=None, head=
             h.set_material(0, head)
     setp(a, **props)
     return a
+
+
+NEAR_MISS_X = 2900.0 + S * 14 - S / 2   # the staff lobby's east wall (between columns 13 and 14)
+
+
+def build_rubble():
+    """The ceiling that comes down in the corridor just outside the staff lobby (cell 14, 20) when SCP-682's
+    tail smashes the wall. Hidden until then (the director shows it). Only the big heap blocks; the rest is looks."""
+    x0, y0, f = cx(14), cy(20), "Story/Rubble"
+    nc = "NoCollision"
+    parts = [
+        box("Rubble_Heap", (x0 + 60, y0, 115), (240, 400, 230), WALL, f, collision="BlockAll"),
+        box("Rubble_Heap_Top", (x0 + 40, y0 + 30, 245), (180, 300, 60), CEIL, f, yaw=12, collision=nc),
+        box("Rubble_Slab_1", (x0 - 30, y0 - 90, 170), (260, 170, 22), CEIL, f, yaw=20, pitch=50, collision=nc),
+        box("Rubble_Slab_2", (x0 + 20, y0 + 100, 200), (240, 160, 22), WALL, f, yaw=-25, pitch=-55, collision=nc),
+        box("Rubble_Beam", (x0, y0 - 10, 290), (420, 26, 26), DARK, f, yaw=80, pitch=25, collision=nc),
+        box("Rubble_Chunk_1", (x0 - 90, y0 + 50, 22), (50, 45, 44), WALL, f, yaw=30, collision=nc),
+        box("Rubble_Chunk_2", (x0 - 105, y0 - 120, 18), (40, 36, 36), CEIL, f, yaw=65, collision=nc),
+        box("Rubble_Chunk_3", (x0 - 75, y0 + 140, 15), (30, 30, 30), WALL, f, yaw=10, collision=nc),
+        box("Rubble_Chunk_4", (x0 - 120, y0 - 40, 12), (26, 24, 24), CEIL, f, yaw=45, collision=nc),
+        box("Rubble_Hole", (x0 + 60, y0, H - 3), (260, 380, 4), DARK, f, collision=nc),   # the hole in the ceiling
+    ]
+    return [p for p in parts if p]
 
 
 def trigger(beat, loc, scale, label=None):
@@ -670,22 +774,26 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     girl = story_actor("BP_StoryActor", "Girl_SubjectG", (2200, 500, 75), (0.45, 0.45, 1.5), mat("MI_Girl"), 180.0,
                        head=skin, DisplayName="Girl", MoveSpeed=230.0, bSweepRoute=False,
                        RouteA=leader_route(), RouteB=[V(2235, 610, 75)])
+    give_body(girl, "Girl", 0.83, quinn=True)
     # Grifinik waits invisible just inside the door, behind where the soldiers will stand
-    grif = story_actor("BP_StoryActor", "Grifinik", (2300, 250, 110), (0.6, 0.6, 2.2), mat("MI_Grifinik"), 90.0,
+    grif = story_actor("BP_Grifinik", "Grifinik", (2300, 250, 110), (0.6, 0.6, 2.2), mat("MI_Grifinik"), 90.0,
                        head=mat("MI_Grifinik"), DisplayName="Grifinik", MoveSpeed=230.0, bSweepRoute=False,
                        RouteA=leader_route(40.0, 40.0, 110.0, end=GRIF_END), RouteB=[V(2300, 400, 110)])
+    give_body(grif, "Grifinik", 1.22)
     # the Foundation guard who walks you from the hub to Observation B and then to the girl's door
     escort = story_actor("BP_StoryActor", "Guard_Escort", (430, 110, 90), (0.55, 0.55, 1.8), mat("MI_Guard"), 180.0,
                          head=skin, DisplayName="Guard", MoveSpeed=150.0, bSweepRoute=False,
                          RouteA=[V(700, 90, 90), V(1090, 95, 90)],
                          RouteB=[V(1300, 95, 90), V(1700, 95, 90), V(1700, 330, 90), V(1600, 680, 90)],
                          RouteC=[V(1700, 330, 90), V(1730, 80, 90), V(2120, 70, 90)])
+    give_body(escort, "Guard")
     # ...and where he lies afterwards (shown once you get up)
-    fallen_escort = story_actor("BP_StoryActor", "Fallen_Escort", (2450, -110, 28), (0.55, 0.55, 1.8),
+    fallen_escort = story_actor("BP_StoryActor", "Fallen_Escort", (2450, -110, 90), (0.55, 0.55, 1.8),
                                 mat("MI_Guard"), 30.0, head=skin, folder="Story/FallenGuards", DisplayName="Guard")
-    fallen_escort.set_actor_rotation(rot(30.0, 85.0), False)
-    fe_blood = box("Fallen_Escort_Blood", (2380, -150, 1), (150, 110, 2), BLOOD, "Story/FallenGuards",
-                   shape=L.CYLINDER, yaw=50, collision="NoCollision")
+    give_body(fallen_escort, "Guard", dead=True, death=1)
+    fe_blood = box("Fallen_Escort_Blood", (*chest_spot(2450, -110, 30.0, 1), 1), (150, 110, 2), BLOOD,
+                   "Story/FallenGuards", shape=L.CYLINDER, yaw=50, collision="NoCollision")
+    bleed(fallen_escort, fe_blood)
 
     # the four soldiers in grey and red: first seen down the Wing C corridor, then they come for the girl
     soldiers, pools = [], []
@@ -696,10 +804,11 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
         s = story_actor("BP_StoryActor", f"Soldier_{i + 1}", (3300 + 130 * i, lane, 90), (0.55, 0.55, 1.8),
                         SOLDIER, 180.0, head=helmet, DisplayName="Soldier", MoveSpeed=260.0, bSweepRoute=False,
                         WanderSpeed=40.0, RouteA=[V(2750, lane, 90), V(2300 + off, 60, 90), V(2300 + off * 0.5, 260, 90), V(fx, fy, 90)])
+        give_body(s, "Soldier", rifle=True, death=0)   # shot from the front: they fall back, into the room
         soldiers.append(s)
         pool = box(f"BloodPool_{i + 1}", (fx, fy, 1), (130 + 20 * (i % 2), 110, 2), BLOOD, "Story", shape=L.CYLINDER,
                    collision="NoCollision")
-        pool.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)   # moved under each soldier as he falls
+        bleed(s, pool, appears=True)   # shown under each soldier once he has fallen
         pool.set_actor_hidden_in_game(True)
         pools.append(pool)
     shadow = box("GrifinikShadow", (2300, 400, 1), (420, 420, 1), mat("MI_Shadow"), "Story", shape=L.CYLINDER,
@@ -729,6 +838,11 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
                           RouteC=[V(cx(24), cy(20), 60), V(*sniff)])
     # where you hide and watch the 682 scene (west end of the chamber, looking east along the glass)
     spy_spot = spawn(unreal.TargetPoint, (cx(19), cy(20), 100), 0.0, "SpySpot", "Story")
+    # the chase: run west into the staff lobby; once you cross into it, 682 nearly gets you, turns back, and its
+    # tail brings the ceiling down in the corridor behind you
+    setp(monster, NearMissX=NEAR_MISS_X)
+    rubble = build_rubble()
+    lobby_spot = spawn(unreal.TargetPoint, (cx(12), cy(20), 100), 180.0, "LobbySpot", "Story")
 
     # story triggers (box is 200x200x200 at scale 1)
     trigger(1, (1850, 500, 0), (1.2, 2.5, 1.5))                        # Observation B, in front of the glass
@@ -744,14 +858,16 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     lb = (cx(8) + 200, cy(19) - 200)
     lift_soldiers = []
     for i, (dx, dy, yaw) in enumerate(((-300, 300, 0), (-300, -300, 0), (310, 300, -90))):
-        lift_soldiers.append(story_actor("BP_StoryActor", f"Soldier_Elevator_{i + 1}", (lb[0] + dx, lb[1] + dy, 90),
-                                         (0.55, 0.55, 1.8), SOLDIER, yaw, head=helmet, DisplayName="Soldier",
-                                         MoveSpeed=120.0, bSweepRoute=False, WanderSpeed=50.0))
+        lift_soldiers.append(give_body(story_actor("BP_StoryActor", f"Soldier_Elevator_{i + 1}",
+                                                   (lb[0] + dx, lb[1] + dy, 90), (0.55, 0.55, 1.8), SOLDIER, yaw,
+                                                   head=helmet, DisplayName="Soldier", MoveSpeed=120.0,
+                                                   bSweepRoute=False, WanderSpeed=50.0), "Soldier", rifle=True))
     end_soldiers = []
     for i, (c, r) in enumerate(((5, 26), (5, 29), (6, 25), (6, 28), (6, 31), (8, 26), (8, 29), (10, 28))):
-        end_soldiers.append(story_actor("BP_StoryActor", f"Soldier_Hangar_{i + 1}", cell(c, r, 90), (0.55, 0.55, 1.8),
-                                        SOLDIER, 180.0, head=helmet, DisplayName="Soldier", MoveSpeed=120.0,
-                                        bSweepRoute=False, WanderSpeed=60.0))
+        end_soldiers.append(give_body(story_actor("BP_StoryActor", f"Soldier_Hangar_{i + 1}", cell(c, r, 90),
+                                                  (0.55, 0.55, 1.8), SOLDIER, 180.0, head=helmet, DisplayName="Soldier",
+                                                  MoveSpeed=120.0, bSweepRoute=False, WanderSpeed=60.0),
+                                      "Soldier", rifle=True))
 
     # dead Foundation guards all along the route (Grifinik collects every one of them)
     spots = fallen_positions()
@@ -772,18 +888,19 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
          FallenEscort=fallen_escort, FallenEscortBlood=fe_blood, GirlTalkPoint=girl_tp, LiftDoor=lift_door,
          LiftTopDoor=lift_top_door, LiftBottom=lift_bottom, LiftTop=lift_top, DebugStart=0, SpySpot=spy_spot,
          Soldiers=soldiers, LiftSoldiers=lift_soldiers, EndSoldiers=end_soldiers, BloodPools=pools,
-         Fallen=[fallen_escort] + fallen,
+         Fallen=[fallen_escort] + fallen, Rubble=rubble, LobbySpot=lobby_spot,
          MainLights=main_lights, AlarmLights=alarm_lights)
     for prop in ("Girl", "Grifinik", "Monster", "GirlDoor", "WingDoor", "GuardCard", "ChaseTrigger", "Checkpoint",
                  "ChamberGlass", "Escort", "SecurityDoor", "ObsDoor", "PlayerSpot", "GirlSpot", "ShoveSpot",
                  "ShadowDisc", "FallenEscort", "FallenEscortBlood", "GirlTalkPoint", "LiftDoor", "LiftTopDoor",
-                 "LiftBottom", "LiftTop", "SpySpot"):
+                 "LiftBottom", "LiftTop", "SpySpot", "LobbySpot"):
         try:
             if d.get_editor_property(prop) is None:
                 err(f"director.{prop} is not set")
         except Exception as e:
             err(f"director.{prop}: {e}")
     for prop, n in (("Soldiers", 4), ("LiftSoldiers", 3), ("EndSoldiers", 8), ("BloodPools", 4), ("Fallen", len(fallen) + 1),
+                    ("Rubble", len(rubble)),
                     ("MainLights", len(main_lights)), ("AlarmLights", len(alarm_lights))):
         try:
             got = len(d.get_editor_property(prop))

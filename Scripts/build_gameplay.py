@@ -16,10 +16,12 @@ What it makes:
              BP_TalkPoint            invisible box: talk to the girl / look at things in her room
              BP_Keycard, BP_Door
              BP_StoryTrigger         invisible box that fires a story beat once
-             BP_HidingSpot           locker; 682 gives up if you are inside
+             BP_HidingSpot           locker you can hide in
              BP_StoryActor           placeholder character (girl, Grifinik, guards, soldiers) that walks routes,
                                      leads the player, wanders around, has the army aura, sinks into a shadow
              BP_SCP682               the big placeholder monster that chases you
+             BP_Grifinik             Grifinik: a story actor with armour and a helmet whose visor slit glows
+                                     green (calm) or red (hostile): SetVisor
              BP_StoryDirector        runs the whole mission script
              BP_ExplosionShake       camera shake
              BP_BreakoutGameMode
@@ -55,11 +57,26 @@ DIRECTOR_EVENTS = ("Intro", "DebugSkip", "Beat1", "Shove", "Chase", "Ride",
                    "TalkGirl", "LookDrawings", "LookBed", "LookWindow",
                    "GuardsArrive", "Revival", "GetUp", "PhoneRing", "AnswerCall", "IgnoreCall", "AfterCall",
                    "RideTalkAnswer", "RideTalkIgnore", "RideArrive", "EndingAnswer", "EndingIgnore", "MissionEnd",
-                   "Free682", "Lost", "SpyNoticed")
+                   "Free682", "Lost", "SpyNoticed", "NearMiss")
 SHAKE_C = L.bp_class_path("BP_ExplosionShake")
 FEAR_SHAKE_C = L.bp_class_path("BP_FearShake")      # slow, subtle camera sway while you are scared
 FLINCH_SHAKE_C = L.bp_class_path("BP_FlinchShake")  # a quick jolt at loud noises
 AURA = f"{L.FX_DIR}/NS_ArmyAura.NS_ArmyAura"
+
+# The story characters are the First Person template's mannequins (Manny / Quinn) with its animations.
+MANNY = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"
+QUINN = "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"
+
+
+def anim(rel):
+    return f"/Game/Characters/Mannequins/Anims/{rel}.{rel.split('/')[-1]}"
+
+
+A_IDLE, A_WALK, A_JOG = anim("Unarmed/MM_Idle"), anim("Unarmed/Walk/MF_Unarmed_Walk_Fwd"), anim("Unarmed/Jog/MF_Unarmed_Jog_Fwd")
+A_RIFLE_IDLE = anim("Rifle/MF_Rifle_Idle_ADS")
+A_RIFLE_WALK, A_RIFLE_JOG = anim("Rifle/Walk/MF_Rifle_Walk_Fwd"), anim("Rifle/Jog/MF_Rifle_Jog_Fwd")
+A_DEATH = [anim("Death/MM_Death_Front_01"), anim("Death/MM_Death_Back_01"), anim("Death/MM_Death_Left_01"),
+           anim("Death/MM_Death_Right_01")]
 
 
 def snd(name):
@@ -237,10 +254,19 @@ def sfx(name, volume=1.0):
 def build_input():
     L.ensure_dir(L.INPUT_DIR)
     at = L.asset_tools()
+    def make(name, cls, factory):
+        # normally wiped and created new; if the wipe could not remove one (it happens after an interrupted
+        # build), reuse it instead of failing
+        a = at.create_asset(name, L.INPUT_DIR, cls, factory)
+        if a is None:
+            a = unreal.load_asset(f"{L.INPUT_DIR}/{name}.{name}")
+            log(f"{name}: reusing the existing asset")
+        return a
     actions = {}
     for name in ("IA_Interact", "IA_Crouch", "IA_Ignore"):
-        actions[name] = at.create_asset(name, L.INPUT_DIR, unreal.InputAction, None)
-    imc = at.create_asset("IMC_Breakout", L.INPUT_DIR, unreal.InputMappingContext, unreal.InputMappingContext_Factory())
+        actions[name] = make(name, unreal.InputAction, None)
+    imc = make("IMC_Breakout", unreal.InputMappingContext, unreal.InputMappingContext_Factory())
+    imc.unmap_all()
     mapped = []
     for ia, key in (("IA_Interact", "E"), ("IA_Crouch", "LeftControl"), ("IA_Crouch", "C"), ("IA_Ignore", "Q")):
         k = unreal.Key()
@@ -290,8 +316,40 @@ def build_materials():
     }
     for n, c in colours.items():
         make_mi(n, flat, {"Base Color": c})
-    # Glass: simple translucent material
+    # The mannequins, tinted per group. Manny/Quinn have two material slots (head+legs, torso); the torso
+    # material has a small glowing logo (LogoTint).
+    mm = "/Game/Characters/Mannequins/Materials"
+    bodies = {   # group: (head and legs, torso, logo)
+        "Guard": ((0.03, 0.045, 0.1), (0.07, 0.1, 0.18), (0.6, 0.7, 0.9)),          # Foundation: navy blue
+        "Soldier": ((0.04, 0.04, 0.045), (0.28, 0.012, 0.02), (0.9, 0.05, 0.03)),   # villain: charcoal and crimson
+        "Grifinik": ((0.01, 0.008, 0.012), (0.018, 0.012, 0.012), (1.0, 0.4, 0.05)),  # black, orange spark
+        "Scientist": ((0.8, 0.8, 0.8), (0.72, 0.76, 0.8), (0.3, 0.6, 1.0)),         # you: white lab coat
+    }
+    for g, (c1, c2, logo) in bodies.items():
+        make_mi(f"MI_Body_{g}_A", f"{mm}/Manny/MI_Manny_01_New", {"Paint Tint": c1, "LogoTint": logo})
+        make_mi(f"MI_Body_{g}_B", f"{mm}/Manny/MI_Manny_02_New", {"Paint Tint": c2, "LogoTint": logo})
+    make_mi("MI_Body_Girl_A", f"{mm}/Quinn/MI_Quinn_01", {"Paint Tint": (0.85, 0.86, 0.9)})   # pale patient clothes
+    make_mi("MI_Body_Girl_B", f"{mm}/Quinn/MI_Quinn_02", {"Paint Tint": (0.62, 0.68, 0.8)})
+    # Glow: unlit, emissive Color x Glow. Grifinik's visor slit (green calm / red hostile, set at runtime with
+    # "Set Vector Parameter Value on Materials", parameter Color) and the orange trim of his armour.
     at = L.asset_tools()
+    mel = unreal.MaterialEditingLibrary
+    g = at.create_asset("M_Glow", L.MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    g.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    col = mel.create_material_expression(g, unreal.MaterialExpressionVectorParameter, -500, 0)
+    col.set_editor_property("parameter_name", "Color")
+    col.set_editor_property("default_value", unreal.LinearColor(0.05, 1.0, 0.25, 1.0))
+    glow = mel.create_material_expression(g, unreal.MaterialExpressionScalarParameter, -500, 200)
+    glow.set_editor_property("parameter_name", "Glow")
+    glow.set_editor_property("default_value", 8.0)
+    mul = mel.create_material_expression(g, unreal.MaterialExpressionMultiply, -250, 100)
+    mel.connect_material_expressions(col, "", mul, "A")
+    mel.connect_material_expressions(glow, "", mul, "B")
+    mel.connect_material_property(mul, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(g)
+    make_mi("MI_GrifTrim", mat("M_Glow"), {"Color": (1.0, 0.33, 0.04)}, {"Glow": 4.0})
+    make_mi("MI_GrifArmor", flat, {"Base Color": (0.022, 0.02, 0.026)})
+    # Glass: simple translucent material
     m = at.create_asset("M_Glass", L.MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     m.set_editor_property("two_sided", True)
@@ -311,6 +369,48 @@ def build_materials():
 
 def mat(name):
     return f"{L.MAT_DIR}/{name}.{name}"
+
+
+def armor_parts():
+    """Grifinik's armour, laid out on the mannequin in its reference pose (mesh space: +Y forward, +Z up,
+    +X his left) and returned relative to the bone each piece is attached to:
+    (component name, shape, material, bone, transform relative to the bone)."""
+    sk = unreal.load_asset(MANNY)
+    pose = unreal.AnimPoseExtensions.get_reference_pose(sk.get_editor_property("skeleton"))
+
+    def bone(b):
+        return unreal.AnimPoseExtensions.get_bone_pose(pose, b, unreal.AnimPoseSpaces.WORLD)
+
+    parts = []
+
+    def add(name, shape, material, b, loc, rot=(0.0, 0.0, 0.0), scale=(1.0, 1.0, 1.0)):
+        want = unreal.Transform(vec(*loc), unreal.Rotator(roll=rot[0], pitch=rot[1], yaw=rot[2]), vec(*scale))
+        parts.append((name, shape, material, b, unreal.MathLibrary.make_relative_transform(want, bone(b))))
+
+    armour, trim = mat("MI_GrifArmor"), mat("MI_GrifTrim")
+    # helmet with a glowing slit across the front (the visor, instead of eyes) and a glowing ridge on top
+    add("Helmet", L.SPHERE, armour, "head", (0, 1.5, 171), scale=(0.25, 0.28, 0.27))
+    add("Visor", L.CUBE, mat("M_Glow"), "head", (0, 14.6, 172), scale=(0.15, 0.03, 0.032))
+    add("Crest", L.CUBE, trim, "head", (0, 2.5, 183.5), scale=(0.02, 0.16, 0.04))
+    # chest plate with an orange chevron
+    add("ChestPlate", L.CUBE, armour, "spine_05", (0, 12.5, 138), scale=(0.30, 0.05, 0.24))
+    add("ChevronL", L.CUBE, trim, "spine_05", (6.5, 15.3, 140), (0, 30, 0), (0.15, 0.008, 0.018))
+    add("ChevronR", L.CUBE, trim, "spine_05", (-6.5, 15.3, 140), (0, -30, 0), (0.15, 0.008, 0.018))
+    # shoulder guards
+    add("ShoulderL", L.SPHERE, armour, "clavicle_l", (18, -1.5, 151), (0, -25, 0), (0.17, 0.2, 0.09))
+    add("ShoulderR", L.SPHERE, armour, "clavicle_r", (-18, -1.5, 151), (0, 25, 0), (0.17, 0.2, 0.09))
+    # belt with an orange buckle
+    add("Belt", L.CYLINDER, armour, "pelvis", (0, 2.5, 101), scale=(0.35, 0.27, 0.05))
+    add("Buckle", L.CUBE, trim, "pelvis", (0, 15.5, 101), scale=(0.07, 0.02, 0.05))
+    # bracers on the forearms (along the forearm, 60% of the way to the wrist)
+    for side, sx in (("l", 1.0), ("r", -1.0)):
+        e = bone(f"lowerarm_{side}").translation
+        h = bone(f"hand_{side}").translation
+        d = unreal.Vector(h.x - e.x, h.y - e.y, h.z - e.z)
+        r = unreal.MathLibrary.make_rot_from_z(d)
+        add(f"Bracer{side.upper()}", L.CYLINDER, armour, f"lowerarm_{side}",
+            (e.x + 0.6 * d.x, e.y + 0.6 * d.y, e.z + 0.6 * d.z), (r.roll, r.pitch, r.yaw), (0.11, 0.11, 0.13))
+    return parts
 
 # ---------------------------------------------------------------------------
 # Phase 1: Blueprint assets, variables, components, function signatures
@@ -404,6 +504,12 @@ def assets_phase():
     except Exception as e:
         err(f"movement setup: {e}")
     L.set_defaults(pl, {"CrouchDrop": CROUCH_CAMERA_DROP, "LieSpeed": 5.0})
+    try:   # your own body (only seen by others, e.g. its shadow): a white lab coat
+        pm = BT.get_default_object(pl).get_editor_property("mesh")
+        pm.set_material(0, unreal.load_asset(mat("MI_Body_Scientist_A")))
+        pm.set_material(1, unreal.load_asset(mat("MI_Body_Scientist_B")))
+    except Exception as e:
+        err(f"player body materials: {e}")
 
     # ---- Keycard
     key = L.create_bp("BP_Keycard", inter_c)
@@ -481,8 +587,24 @@ def assets_phase():
                      ("SinkScale", "Vector", False), ("SinkT", "float", False), ("SinkDuration", "float", False),
                      ("bSinkFollow", "bool", False), ("SinkActor", Actor, False),
                      # collected by Grifinik on his way: 1 glow up, 2 glow fades (aura stays), 3 sinks into his shadow
-                     ("CollectStage", "int", False), ("CollectT", "float", False), ("CollectBy", Actor, False)):
+                     ("CollectStage", "int", False), ("CollectT", "float", False), ("CollectBy", Actor, False),
+                     # the mannequin body (set up per character by the level script). AnimSet 0 unarmed, 1 rifle;
+                     # DeathAnim 0-3 front/back/left/right; CurAnim 1 idle, 2 walk, 3 jog, 9 dead;
+                     # DeathOffset: where the chest ends up after the death animation (x forward, y right, cm)
+                     ("bUseBody", "bool", True), ("BodyScale", "float", True), ("AnimSet", "int", True),
+                     ("DeathAnim", "int", True), ("bStartDead", "bool", True), ("bDead", "bool", False),
+                     ("DeathOffset", "Vector", True),
+                     # the template death animations end half-fallen: a moment later the body goes limp (ragdoll)
+                     ("bRagdoll", "bool", False), ("RagdollAt", "float", False), ("SinkBodyOff", "Vector", False),
+                     # his blood: moved under his chest once the body has settled (bBloodAppears: and shown then)
+                     ("Blood", Actor, True), ("bHasBlood", "bool", True), ("bBloodAppears", "bool", True),
+                     ("bBloodPlaced", "bool", False),
+                     ("CurAnim", "int", False)):
         L.add_var(sa, n, t, editable=ed)
+    # which mannequin and colours (applied at BeginPlay: edits to the Body component of a placed actor are not kept)
+    for n, c in (("BodyMesh", unreal.SkeletalMesh.static_class()), ("BodyMatA", unreal.MaterialInterface.static_class()),
+                 ("BodyMatB", unreal.MaterialInterface.static_class())):
+        L.add_var(sa, n, c, editable=True)
     L.add_fn(sa, "StartRoute", [("Route", "int"), ("Speed", "float"), ("HideAtEnd", "bool")])
     L.add_fn(sa, "Appear")
     L.add_fn(sa, "Vanish")
@@ -502,11 +624,33 @@ def assets_phase():
     L.add_fn(sa, "Sink", [("Target", "Vector"), ("Duration", "float")])
     L.add_fn(sa, "SinkInto", [("Target", Actor), ("Duration", "float")])
     L.add_fn(sa, "Collect", [("By", Actor)])
+    L.add_fn(sa, "AnimTick")
+    L.add_fn(sa, "PlayDeath", [("Instant", "bool")])
+    L.add_fn(sa, "Ragdoll")
+    L.add_fn(sa, "PlaceBlood")
+    # for child Blueprints (BP_Grifinik): extra setup at BeginPlay, and the visor
+    L.add_fn(sa, "ExtraSetup", [], [("Done", "bool")])
+    L.add_fn(sa, "SetVisor", [("Hostile", "bool")], [("Done", "bool")])
     head = L.add_comp(sa, unreal.StaticMeshComponent, "Head")
     L.set_props(head, static_mesh=unreal.load_asset(L.SPHERE), relative_location=vec(0, 0, 62),
                 absolute_scale=True, relative_scale3d=vec(0.42, 0.42, 0.42))
     head.set_material(0, unreal.load_asset(mat("MI_Skin")))
     head.set_collision_profile_name("NoCollision")   # scripted characters never block the player
+    # The body: a template mannequin, shown instead of the cylinder when bUseBody is set (the level script picks
+    # Manny or Quinn, the group's tinted materials and the size). Feet at the bottom of the cylinder, facing +X.
+    body = L.add_comp(sa, unreal.SkeletalMeshComponent, "Body")
+    L.set_props(body, skeletal_mesh_asset=unreal.load_asset(MANNY), relative_location=vec(0, 0, -50),
+                relative_rotation=unreal.Rotator(roll=0.0, pitch=0.0, yaw=-90.0), absolute_scale=True, visible=False,
+                animation_mode=unreal.AnimationMode.ANIMATION_SINGLE_NODE,
+                visibility_based_anim_tick_option=unreal.VisibilityBasedAnimTickOption.ALWAYS_TICK_POSE_AND_REFRESH_BONES)
+    body.set_collision_profile_name("NoCollision")
+    # a plain black rifle held at the right shoulder (mesh space: +Y forward, -X right), for the rifle poses
+    gun = L.add_comp(body, unreal.StaticMeshComponent, "Gun")
+    L.set_props(gun, static_mesh=unreal.load_asset(L.CUBE), relative_location=vec(-12, 32, 146),
+                relative_rotation=unreal.Rotator(roll=0.0, pitch=0.0, yaw=90.0), relative_scale3d=vec(0.75, 0.06, 0.11),
+                visible=False)
+    gun.set_material(0, unreal.load_asset(mat("MI_Helmet")))
+    gun.set_collision_profile_name("NoCollision")
     # Grifinik's army: a particle aura (Niagara, colour parameter "AuraColor") and a glow light
     aura = L.add_comp(sa, unreal.NiagaraComponent, "Aura")
     L.set_props(aura, asset=unreal.load_asset(AURA), auto_activate=False, absolute_scale=True)
@@ -520,20 +664,38 @@ def assets_phase():
         L.set_props(smc, mobility=unreal.ComponentMobility.MOVABLE, static_mesh=unreal.load_asset(L.CYLINDER))
     except Exception as e:
         err(f"story actor root: {e}")
-    L.set_defaults(sa, {"MoveSpeed": 220.0, "DisplayName": "Someone", "WanderSpeed": 70.0})
+    L.set_defaults(sa, {"MoveSpeed": 220.0, "DisplayName": "Someone", "WanderSpeed": 70.0, "BodyScale": 1.0})
+    try:
+        BT.get_default_object(sa).set_editor_property("BodyMesh", unreal.load_asset(MANNY))
+    except Exception as e:
+        err(f"story actor BodyMesh default: {e}")
     sa_c = sa.generated_class()
 
     # ---- SCP-682 placeholder
     mon = L.create_bp("BP_SCP682", sa_c)
     for n, t, ed in (("bChasing", "bool", False), ("ChaseSpeed", "float", True), ("ChaseEnd", "float", False),
-                     ("bExiting", "bool", False)):   # first leaves its chamber through RouteB[0], then chases
+                     ("bExiting", "bool", False),   # first leaves its chamber through RouteB[0], then chases
+                     ("NearMissX", "float", True)):   # once you run west of this line it nearly gets you, then stops
         L.add_var(mon, n, t, editable=ed)
     L.add_fn(mon, "CustomTick")  # override
     L.add_fn(mon, "StartChase", [("Duration", "float"), ("Exit", "bool")])   # Exit: first leave the chamber
-    L.add_fn(mon, "GiveUp")
+    L.add_fn(mon, "NearMiss")
     L.add_fn(mon, "CatchPlayer")
     L.add_fn(mon, "ReturnHome")
     L.set_defaults(mon, {"ChaseSpeed": 430.0, "DisplayName": "SCP-682"})
+
+    # ---- Grifinik: armour and a helmet with a glowing visor slit instead of eyes
+    grf = L.create_bp("BP_Grifinik", sa_c)
+    L.add_var(grf, "bHostile", "bool")
+    L.add_fn(grf, "ExtraSetup")   # override: attach the armour to the mannequin's bones
+    L.add_fn(grf, "SetVisor")     # override: green (calm) or red (hostile)
+    for name, shape, material, bone, rel in armor_parts():
+        r = rel.rotation.rotator()
+        c = L.mesh_comp(grf, name, shape, loc=(rel.translation.x, rel.translation.y, rel.translation.z),
+                        scale=(rel.scale3d.x, rel.scale3d.y, rel.scale3d.z), rot=(r.roll, r.pitch, r.yaw),
+                        material=material, collision="NoCollision")
+        L.set_props(c, visible=False, cast_shadow=True)
+    L.compile_bp(grf)
 
     # ---- Camera shakes: explosions, the scared sway, the flinch at loud noises
     def make_shake(name, duration, blend_in, blend_out, rot, loc_z):
@@ -573,13 +735,14 @@ def assets_phase():
                  ("ChaseTrigger", trig.generated_class()), ("Checkpoint", Actor), ("ChamberGlass", Actor),
                  ("Escort", sa_c), ("SecurityDoor", door_c), ("ObsDoor", door_c), ("PlayerSpot", Actor), ("GirlSpot", Actor),
                  ("ShoveSpot", Actor), ("ShadowDisc", Actor), ("FallenEscort", Actor), ("FallenEscortBlood", Actor),
-                 ("GirlTalkPoint", Actor), ("SpySpot", Actor),
+                 ("GirlTalkPoint", Actor), ("SpySpot", Actor), ("LobbySpot", Actor),
                  ("LiftDoor", door_c), ("LiftTopDoor", door_c), ("LiftBottom", Actor), ("LiftTop", Actor),
                  ("DebugStart", "int")):
         L.add_var(d, n, t, editable=True)
     for n in ("Soldiers", "LiftSoldiers", "EndSoldiers", "Fallen"):   # Fallen: the dead guards Grifinik collects
         L.add_var(d, n, sa_c, array=True, editable=True)
     L.add_var(d, "BloodPools", Actor, array=True, editable=True)
+    L.add_var(d, "Rubble", Actor, array=True, editable=True)   # the ceiling that falls in front of the staff lobby
     L.add_var(d, "MainLights", Actor, array=True, editable=True)
     L.add_var(d, "AlarmLights", Actor, array=True, editable=True)
     for n, t in (("bPhoneAwaiting", "bool"), ("bMonsterOut", "bool"), ("bCinematic", "bool"), ("bAnswered", "bool"),
@@ -592,7 +755,7 @@ def assets_phase():
                  ("bFollowing", "bool"), ("bCollecting", "bool"), ("bWingClosed", "bool"), ("bFreed", "bool"),
                  ("LastNear", "float"), ("NextTrail", "float"), ("TrailOld", "Vector"), ("TrailNew", "Vector"),
                  ("NextEcho", "float"), ("NextNotice", "float"), ("Collected", "int"), ("LostCount", "int"),
-                 ("Notices", "int"),
+                 ("Notices", "int"), ("bCollapsed", "bool"),
                  ("AlarmAudio", unreal.AudioComponent.static_class()), ("RingAudio", unreal.AudioComponent.static_class())):
         L.add_var(d, n, t)
     for n, t in (("WalkKinds", "int"), ("WalkSpeakers", "int"), ("WalkTexts", "string"), ("WalkDurs", "float")):
@@ -635,7 +798,7 @@ def assets_phase():
     L.add_fn(d, "TeleportLift")
     L.add_fn(d, "TriggerBeat", [("BeatId", "int")])
     L.add_fn(d, "PhoneChoice", [("Answer", "bool")])
-    L.add_fn(d, "OnMonsterGaveUp")
+    L.add_fn(d, "OnNearMiss")
     L.add_fn(d, "OnPlayerCaught")
     for ev in DIRECTOR_EVENTS:
         L.add_event(d, ev)
@@ -699,7 +862,7 @@ def graphs_phase():
     L.refresh_node_cache()
     bp = {n: L.load_bp(n) for n in ("BP_BreakoutHUD", "BP_Interactable", "BP_BreakoutPlayer", "BP_Keycard",
                                      "BP_TalkPoint", "BP_Door", "BP_StoryTrigger", "BP_HidingSpot", "BP_StoryActor",
-                                     "BP_SCP682", "BP_StoryDirector")}
+                                     "BP_SCP682", "BP_Grifinik", "BP_StoryDirector")}
     for b in bp.values():
         L.clear_event_graph(b)
 
@@ -933,6 +1096,8 @@ def graphs_phase():
     L.write_graph(s, "Vanish", """(fn Vanish ()
   (Rendering|SetActorHiddenInGame self true)
   (Collision|SetActorEnableCollision self false)
+  (if (@GetbRagdoll)
+    (Physics|SetSimulatePhysics :self (@GetBody) :bSimulate false))
   (@SetAura false))""")
     L.write_graph(s, "StartRoute", """(fn StartRoute (Route Speed HideAtEnd)
   (if (== Route 0)
@@ -947,14 +1112,77 @@ def graphs_phase():
   (@SetbWander false)
   (@SetbMoving true)
   (@Appear))""")
+    # Fall: a mannequin plays a death animation (and drops its rifle); a plain cylinder tips over.
     L.write_graph(s, "Fall", """(fn Fall ()
   (bind r0 (Transformation|GetActorRotation))
   (bind l0 (Transformation|GetActorLocation))
-  (Transformation|SetActorLocationAndRotation :NewLocation (Math|Vector|MakeVector (.x l0) (.y l0) (- (.z l0) 50.0)) :NewRotation (Math|Rotator|MakeRotator 85.0 0.0 (.yaw r0))))""")
+  (if (@GetbUseBody)
+    (@SetbDead true)
+    (@SetCurAnim 9)
+    (Rendering|SetVisibility (@GetGun) false)
+    (@PlayDeath false)
+    (else
+      (Transformation|SetActorLocationAndRotation :NewLocation (Math|Vector|MakeVector (.x l0) (.y l0) (- (.z l0) 50.0)) :NewRotation (Math|Rotator|MakeRotator 85.0 0.0 (.yaw r0))))))""")
     L.write_graph(s, "StandUp", """(fn StandUp ()
   (bind r1 (Transformation|GetActorRotation))
   (bind l1 (Transformation|GetActorLocation))
-  (Transformation|SetActorLocationAndRotation :NewLocation (Math|Vector|MakeVector (.x l1) (.y l1) (+ (.z l1) 50.0)) :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 (.yaw r1))))""")
+  (if (@GetbUseBody)
+    (@SetbDead false)
+    (@SetCurAnim 0)
+    (Rendering|SetVisibility (@GetGun) (== (@GetAnimSet) 1))
+    (else
+      (Transformation|SetActorLocationAndRotation :NewLocation (Math|Vector|MakeVector (.x l1) (.y l1) (+ (.z l1) 50.0)) :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 (.yaw r1))))))""")
+    # Death animation (DeathAnim picks one of four). Instant: jump to the end (bodies already lying there).
+    L.write_graph(s, "PlayDeath", f"""(fn PlayDeath (Instant)
+  (bind da (@GetDeathAnim))
+  (if (== da 1)
+    (Components|Animation|PlayAnimation :self (@GetBody) :NewAnimToPlay "{A_DEATH[1]}" :bLooping false)
+    (elif (== da 2)
+      (Components|Animation|PlayAnimation :self (@GetBody) :NewAnimToPlay "{A_DEATH[2]}" :bLooping false)
+      (elif (== da 3)
+        (Components|Animation|PlayAnimation :self (@GetBody) :NewAnimToPlay "{A_DEATH[3]}" :bLooping false)
+        (else (Components|Animation|PlayAnimation :self (@GetBody) :NewAnimToPlay "{A_DEATH[0]}" :bLooping false)))))
+  (if Instant
+    (Components|Animation|SetPosition :self (@GetBody) :InPos 10.0 :bFireNotifies false))
+  (@SetRagdollAt (+ {NOW} (select Instant 0.3 1.0))))""")
+    # The body goes limp and drops to the floor (physics, the mannequin's physics asset). Ragdolls ignore
+    # the player, so you can walk over the dead without pushing them around.
+    L.write_graph(s, "Ragdoll", """(fn Ragdoll ()
+  (@SetbRagdoll true)
+  (Collision|SetCollisionProfileName :self (@GetBody) :InCollisionProfileName "Ragdoll")
+  (Physics|SetSimulatePhysics :self (@GetBody) :bSimulate true))""")
+    L.write_graph(s, "PlaceBlood", """(fn PlaceBlood ()
+  (@SetbBloodPlaced true)
+  (if (@GetbHasBlood)
+    (bind p0 (Transformation|GetSocketLocation :self (@GetBody) :InSocketName "pelvis"))
+    (bind p1 (Transformation|GetSocketLocation :self (@GetBody) :InSocketName "spine_05"))
+    (bind bl (@GetBlood))
+    (Transformation|SetActorLocation :self bl :NewLocation (Math|Vector|MakeVector (/ (+ (.x p0) (.x p1)) 2.0) (/ (+ (.y p0) (.y p1)) 2.0) (.z (Transformation|GetActorLocation bl))) :bTeleport true)
+    (if (@GetbBloodAppears)
+      (Rendering|SetActorHiddenInGame bl false))))""")
+    # Idle / walk / jog (unarmed or with the rifle), switched only when it changes; the walk is slowed down
+    # or sped up to match the speed (and the size of the body). Faster than 250 cm/s (for a normal-sized body) jogs.
+    def play(a_unarmed, a_rifle):
+        return (f'(if rifle (Components|Animation|PlayAnimation :self (@GetBody) :NewAnimToPlay "{a_rifle}" :bLooping true) '
+                f'(else (Components|Animation|PlayAnimation :self (@GetBody) :NewAnimToPlay "{a_unarmed}" :bLooping true)))')
+    L.write_graph(s, "AnimTick", f"""(fn AnimTick ()
+  (if (and (@GetbUseBody) (not (@GetbDead)))
+    (bind mv (and (@GetbMoving) (not (@GetbPaused))))
+    (bind want (select mv (select (> (@GetMoveSpeed) (* 250.0 (@GetBodyScale))) 3 2) 1))
+    (if (not (== want (@GetCurAnim)))
+      (@SetCurAnim want)
+      (bind rifle (== (@GetAnimSet) 1))
+      (if (== want 1)
+        {play(A_IDLE, A_RIFLE_IDLE)}
+        (elif (== want 2)
+          {play(A_WALK, A_RIFLE_WALK)}
+          (else {play(A_JOG, A_RIFLE_JOG)}))))
+    (bind stride (* (select (== want 3) 380.0 160.0) (@GetBodyScale)))
+    (Components|Animation|SetPlayRate :self (@GetBody) :Rate (select (== want 1) 1.0 (/ (@GetMoveSpeed) stride)))
+    (elif (and (@GetbDead) (and (not (@GetbRagdoll)) (> {NOW} (@GetRagdollAt))))
+      (@Ragdoll)
+      (elif (and (@GetbRagdoll) (and (not (@GetbBloodPlaced)) (> {NOW} (+ (@GetRagdollAt) 2.0))))
+        (@PlaceBlood)))))""")
     L.write_graph(s, "FaceActor", """(fn FaceActor (Target)
   (bind lr (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation) (Transformation|GetActorLocation Target)))
   (Transformation|SetActorRotation :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 (+ (.yaw lr) (@GetFaceJitter)))))""")
@@ -1010,6 +1238,10 @@ def graphs_phase():
     L.write_graph(s, "SetAura", """(fn SetAura (On)
   (@SetbAuraOn On)
   (if On
+    (if (@GetbDead)
+      (bind ch (Transformation|GetSocketLocation :self (@GetBody) :InSocketName "spine_03"))
+      (Transformation|SetWorldLocation :self (@GetAura) :NewLocation ch)
+      (Transformation|SetWorldLocation :self (@GetAuraLight) :NewLocation (Math|Vector|MakeVector (.x ch) (.y ch) (+ (.z ch) 40.0))))
     (Components|Activation|Activate (@GetAura) true)
     (else
       (Components|Activation|Deactivate (@GetAura)))))""")
@@ -1026,6 +1258,11 @@ def graphs_phase():
   (@SetSinkDuration Duration)
   (@SetbWander false)
   (@SetbMoving false)
+  (if (@GetbRagdoll)
+    (Physics|SetEnableGravity :self (@GetBody) :bGravityEnabled false)
+    (Collision|SetCollisionResponsetoAllChannels :self (@GetBody) :NewResponse "ECR_Ignore")
+    (bind pv (Transformation|GetSocketLocation :self (@GetBody) :InSocketName "pelvis"))
+    (@SetSinkBodyOff (Math|Vector|MakeVector (- (.x pv) (.x l2)) (- (.y pv) (.y l2)) (- (.z pv) (.z l2)))))
   (@SetbSinking true))""")
     L.write_graph(s, "SinkInto", """(fn SinkInto (Target Duration)
   (@SetSinkActor Target)
@@ -1065,16 +1302,41 @@ def graphs_phase():
     (bind kk (- 1.0 (* a 0.85)))
     (Transformation|SetActorScale3D :NewScale3D (Math|Vector|MakeVector (* (.x sc) kk) (* (.y sc) kk) (* (.z sc) kk)))
     (Transformation|SetWorldScale3D (@GetHead) (Math|Vector|MakeVector (* 0.42 kk) (* 0.42 kk) (* 0.42 kk)))
+    (bind bk (* (@GetBodyScale) kk))
+    (if (@GetbRagdoll)
+      (bind al (Transformation|GetActorLocation))
+      (bind so (@GetSinkBodyOff))
+      (bind pc (Transformation|GetSocketLocation :self (@GetBody) :InSocketName "pelvis"))
+      (bind inv (/ 1.0 (select (> DeltaSeconds 0.001) DeltaSeconds 0.001)))
+      (Physics|SetAllPhysicsLinearVelocity :self (@GetBody) :NewVel (Math|Vector|MakeVector (* (- (+ (.x al) (.x so)) (.x pc)) inv) (* (- (+ (.y al) (.y so)) (.y pc)) inv) (* (- (+ (.z al) (.z so)) (.z pc)) inv)) :bAddToCurrent false)
+      (else (Transformation|SetWorldScale3D (@GetBody) (Math|Vector|MakeVector bk bk bk))))
     (if (>= a 1.0)
       (@SetbSinking false)
       (@Vanish))))""")
     L.write_graph(s, "CustomTick", "(fn CustomTick (DeltaSeconds) (return false))")
+    L.write_graph(s, "ExtraSetup", "(fn ExtraSetup () (return false))")
+    L.write_graph(s, "SetVisor", "(fn SetVisor (Hostile) (return false))")
     L.write_graph(s, "EventGraph", """(event EventBeginPlay
-  (@SetHomeLocation (Transformation|GetActorLocation)))
+  (@SetHomeLocation (Transformation|GetActorLocation))
+  (bind bs (@GetBodyScale))
+  (Transformation|SetWorldScale3D (@GetBody) (Math|Vector|MakeVector bs bs bs))
+  (if (@GetbUseBody)
+    (Components|SkeletalMesh|SetSkeletalMeshAsset :self (@GetBody) :NewMesh (@GetBodyMesh))
+    (Rendering|Material|SetMaterial :self (@GetBody) :ElementIndex 0 :Material (@GetBodyMatA))
+    (Rendering|Material|SetMaterial :self (@GetBody) :ElementIndex 1 :Material (@GetBodyMatB))
+    (Rendering|SetVisibility (@GetHead) false)
+    (Rendering|SetVisibility (@GetBody) true)
+    (Rendering|SetVisibility (@GetGun) (== (@GetAnimSet) 1))
+    (if (@GetbStartDead)
+      (@SetbDead true)
+      (@SetCurAnim 9)
+      (@PlayDeath true)))
+  (@ExtraSetup))
 (event EventTick (DeltaSeconds)
   (@CustomTick DeltaSeconds)
   (@MoveTick DeltaSeconds)
-  (@EffectsTick DeltaSeconds))""")
+  (@EffectsTick DeltaSeconds)
+  (@AnimTick))""")
     L.compile_bp(s)
 
     # ---------------- 682
@@ -1085,11 +1347,10 @@ def graphs_phase():
   (@SetbChasing true)
   (@SetChaseEnd (+ (Utilities|Time|GetGameTimeinSeconds) Duration))
   (@Appear))""")
-    L.write_graph(m, "GiveUp", f"""(fn GiveUp ()
+    L.write_graph(m, "NearMiss", f"""(fn NearMiss ()
   (@SetbChasing false)
-  (@StartRoute 1 260.0 true)
   (bind dir4 {DIRECTOR}
-    (:then (@BP_StoryDirector.OnMonsterGaveUp :self dir4))
+    (:then (@BP_StoryDirector.OnNearMiss :self dir4))
     (:CastFailed)))""")
     L.write_graph(m, "CatchPlayer", f"""(fn CatchPlayer ()
   (@SetbChasing false)
@@ -1100,26 +1361,44 @@ def graphs_phase():
   (@SetbChasing false)
   (@SetbMoving false)
   (Transformation|SetActorLocation :NewLocation (@GetHomeLocation) :bTeleport true))""")
-    L.write_graph(m, "CustomTick", """(fn CustomTick (DeltaSeconds)
+    # The chase: it never falls far behind you (it speeds up when you get away). Caught before you reach the
+    # staff lobby: you come to at the checkpoint. Reach it: it nearly gets you, then stops (the director's NearMiss).
+    L.write_graph(m, "CustomTick", f"""(fn CustomTick (DeltaSeconds)
   (if (@GetbChasing)
     (if (@GetbExiting)
       (bind out (@StepTo (Utilities|Array|Get(acopy) (@GetRouteB) 0) DeltaSeconds (@GetChaseSpeed) false))
       (if out
         (@SetbExiting false))
       (else
-        (bind pm (Utilities|Casting|CastToBP_BreakoutPlayer (Game|GetPlayerCharacter 0))
-          (:then
-            (if (or (@BP_BreakoutPlayer.GetbInHidingSpot :self pm) (> (Utilities|Time|GetGameTimeinSeconds) (@GetChaseEnd)))
-              (@GiveUp)
-              (else
-                (bind ploc (Transformation|GetActorLocation pm))
-                (bind myloc (Transformation|GetActorLocation))
-                (bind goal (Math|Vector|MakeVector (.x ploc) (.y ploc) (.z myloc)))
-                (@StepTo goal DeltaSeconds (@GetChaseSpeed) true)
-                (if (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation) goal) 260.0)
-                  (@CatchPlayer)))))
-          (:CastFailed))))))""")
+        (bind ploc (Transformation|GetActorLocation {PLAYER}))
+        (bind myloc (Transformation|GetActorLocation))
+        (bind goal (Math|Vector|MakeVector (.x ploc) (.y ploc) (.z myloc)))
+        (bind gap (Math|Vector|Distance(Vector) myloc goal))
+        (@StepTo goal DeltaSeconds (select (> gap 450.0) (* (@GetChaseSpeed) 2.0) (@GetChaseSpeed)) true)
+        (if (< (.x ploc) (@GetNearMissX))
+          (@NearMiss)
+          (elif (< gap 260.0)
+            (@CatchPlayer)))))))""")
     L.compile_bp(m)
+
+    gb = bp["BP_Grifinik"]
+    parts = armor_parts()
+    attach = "\n  ".join(f'(Transformation|AttachComponentToComponent :self (@Get{n}) :Parent (@GetBody) :SocketName "{b}")'
+                         for n, _s, _m, b, _r in parts)
+    show = "\n  ".join(f"(Rendering|SetVisibility (@Get{n}) true)" for n, _s, _m, _b, _r in parts)
+    L.write_graph(gb, "ExtraSetup", f"""(fn ExtraSetup ()
+  {attach}
+  {show}
+  (@SetVisor false)
+  (return true))""")
+    L.write_graph(gb, "SetVisor", """(fn SetVisor (Hostile)
+  (@SetbHostile Hostile)
+  (if Hostile
+    (Rendering|Material|SetVectorParameterValueonMaterials :self (@GetVisor) :ParameterName "Color" :ParameterValue (Math|Vector|MakeVector 1.0 0.03 0.02))
+    (else
+      (Rendering|Material|SetVectorParameterValueonMaterials :self (@GetVisor) :ParameterName "Color" :ParameterValue (Math|Vector|MakeVector 0.05 1.0 0.25))))
+  (return true))""")
+    L.compile_bp(gb)
 
     build_director(bp["BP_StoryDirector"])
 
@@ -1245,11 +1524,7 @@ def build_director(d):
     L.write_graph(d, "FallGuard", """(fn FallGuard (Index)
   (bind sd (Utilities|Array|Get(acopy) (@GetSoldiers) Index))
   (@BP_StoryActor.StopWander :self sd)
-  (@BP_StoryActor.Fall :self sd)
-  (bind pool (Utilities|Array|Get(acopy) (@GetBloodPools) Index))
-  (bind sl (Transformation|GetActorLocation sd))
-  (Transformation|SetActorLocation :self pool :NewLocation (Math|Vector|MakeVector (.x sl) (.y sl) 1.0) :bTeleport true)
-  (Rendering|SetActorHiddenInGame pool false))""")
+  (@BP_StoryActor.Fall :self sd))""")
     L.write_graph(d, "SinkSoldier", f"""(fn SinkSoldier (Index Duration)
   (@BP_StoryActor.Sink :self (Utilities|Array|Get(acopy) (@GetSoldiers) Index) :Target (Transformation|GetActorLocation {grif}) :Duration Duration))""")
     # In the girl's room the soldiers stay where they stopped: now and then a small shift or a turn of the head.
@@ -1427,13 +1702,13 @@ def build_director(d):
     (if Answer
       (@AnswerCall)
       (else (@IgnoreCall)))))""")
-    L.write_graph(d, "OnMonsterGaveUp", "(fn OnMonsterGaveUp () (@PhoneRing))")
+    L.write_graph(d, "OnNearMiss", "(fn OnNearMiss () (@NearMiss))")
     L.write_graph(d, "OnPlayerCaught", f"""(fn OnPlayerCaught ()
   (bind cp (Transformation|GetActorLocation (@GetCheckpoint)))
   (@BP_SCP682.ReturnHome :self (@GetMonster))
   (@BP_StoryTrigger.Rearm :self (@GetChaseTrigger))
   (@Startle)
-  (@SayLine "It slams you to the floor... You come to further back, shaking. Run - or hide in a locker!" "{ALARM}" 5.0)
+  (@SayLine "It slams you to the floor... You come to further back, shaking. Run - west, to the staff lobby!" "{ALARM}" 5.0)
   (bind pc2 (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
     (:then (@BP_BreakoutPlayer.RespawnAt :self pc2 :Location cp))
     (:CastFailed)))""")
@@ -1455,6 +1730,9 @@ def build_director(d):
     (@BP_StoryActor.Vanish :self g2))
   (for bp0 (@GetBloodPools)
     (Rendering|SetActorHiddenInGame bp0 true))
+  (for rb0 (@GetRubble)
+    (Rendering|SetActorHiddenInGame rb0 true)
+    (Collision|SetActorEnableCollision rb0 false))
   (Rendering|SetActorHiddenInGame (@GetShadowDisc) true)
   (Rendering|SetActorHiddenInGame (@GetFallenEscort) true)
   (Rendering|SetActorHiddenInGame (@GetFallenEscortBlood) true)
@@ -1504,10 +1782,14 @@ def build_director(d):
   (@BP_StoryTrigger.SetbFired :self (@GetChaseTrigger) :bFired true)
   (Rendering|SetActorHiddenInGame (@GetChamberGlass) true)
   (Collision|SetActorEnableCollision (@GetChamberGlass) false)
+  (for rb1 (@GetRubble)
+    (Rendering|SetActorHiddenInGame rb1 false)
+    (Collision|SetActorEnableCollision rb1 true))
+  (@SetbCollapsed true)
   (@SetLights true)
   (bind dbg (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
     (:then
-      (@BP_BreakoutPlayer.RespawnAt :self dbg :Location (Transformation|GetActorLocation (@GetCheckpoint)))
+      (@BP_BreakoutPlayer.RespawnAt :self dbg :Location (Transformation|GetActorLocation (@GetLobbySpot)))
       (@PhoneRing))
     (:CastFailed)))
 (event Custom|EscortAtSecurityDoor
@@ -1620,6 +1902,7 @@ def build_director(d):
   {talk(SOLDIERS_IN)}
   {talk(SOLDIERS_TALK)}
   {say("Behind them, the air starts to ripple...", GRIF, 3.0)}
+  (@BP_StoryActor.SetVisor :self {grif} :Hostile true)
   (@BP_StoryActor.Appear :self {grif})
   {wait(0.15)}
   (@BP_StoryActor.Vanish :self {grif})
@@ -1630,8 +1913,8 @@ def build_director(d):
   {wait(0.35)}
   (@BP_StoryActor.Appear :self {grif})
   (@BP_StoryActor.FaceActor :self {grif} :Target {PLAYER})
-  {say("...and a tall, dark figure steps out of nothing. GRIFINIK.", GRIF, 4.0)}
-  {wait(4.0)}
+  {say("...and a tall figure in black armour steps out of nothing. GRIFINIK. The slit of his helmet burns red.", GRIF, 5.0)}
+  {wait(5.0)}
   (@SoldiersFace {grif})
   {say("Soldier: What the- FIRE! FIRE!", SOLDIER, 2.5)}
   (@Flinch)
@@ -1642,13 +1925,14 @@ def build_director(d):
   (@Startle)
   {sfx("S_Shadow", 1.0)}
   {falls}
+  (@BP_StoryActor.SetVisor :self {grif} :Hostile false)
   {wait(0.6)}
   {say("The air bursts outward and throws you off your feet.", W, 3.5)}
   {sfx("S_Thud", 1.0)}
   (@PlayerLie true)
   (@Startle)
   {wait(4.0)}
-  {say("It is over in a heartbeat. Four men in grey lie still.", W, 4.5)}
+  {say("It is over in a heartbeat. Four men in grey lie still. The red in his visor fades to a calm green.", W, 5.0)}
   {wait(5.0)}
   (@Cinematic false)
   (@Revival))
@@ -1719,8 +2003,8 @@ def build_director(d):
   {sfx("S_Roar", 1.0)}
   {say("It smelled you again - it's coming! RUN!", ALARM, 2.5)}
   {wait(1.0)}
-  (@BP_SCP682.StartChase :self (@GetMonster) :Duration 15.0 :Exit true)
-  {say("Sprint with SHIFT - or hide in a locker in the staff lobby!", ALARM, 4.0)})
+  (@BP_SCP682.StartChase :self (@GetMonster) :Duration 60.0 :Exit true)
+  {say("Sprint with SHIFT - west, to the staff lobby!", ALARM, 4.0)})
 (event Custom|Lost
   (@SetLostCount (+ (@GetLostCount) 1))
   (@Fade 0.0 1.0 0.7)
@@ -1790,23 +2074,18 @@ def build_director(d):
   (@Scare 1.0)
   {say("...and turns toward you.", ALARM, 3.0)}
   (@BP_StoryActor.StartRoute :self (@GetMonster) :Route 2 :Speed 190.0 :HideAtEnd false)
-  {wait(3.0)}
-  {say("It comes closer. Slowly. Your legs won't move.", W, 4.0)}
-  {wait(4.3)}
-  {say("Behind it, Grifinik takes the girl's hand. The air ripples...", GRIF, 3.5)}
-  (@BP_StoryActor.Vanish :self {grif})
-  {wait(0.15)}
-  (@BP_StoryActor.Appear :self {grif})
-  {wait(0.2)}
-  (@BP_StoryActor.Vanish :self {grif})
-  (@BP_StoryActor.Vanish :self {girl})
-  (@SetbCollecting false)
-  (Rendering|SetActorHiddenInGame (@GetShadowDisc) true)
-  (@SetbLeadersGone true)
-  {wait(4.5)}
+  {wait(1.5)}
+  (@BP_StoryActor.FaceActor :self {grif} :Target {PLAYER})
+  (@BP_StoryActor.FaceActor :self {girl} :Target {PLAYER})
+  {say("Grifinik and the girl turn and look your way too.", GRIF, 3.0)}
+  {wait(3.2)}
+  {say("Girl: No! Not him. Leave him alone!", GIRL, 3.0)}
+  {wait(3.2)}
+  {say("Grifinik lifts a hand toward it - a warning. SCP-682 doesn't even look back.", GRIF, 4.5)}
+  {wait(4.7)}
   {sfx("S_Sniff", 1.0)}
   (@Scare 1.0)
-  {say("...and they are gone. SCP-682 sniffs you. Hot breath. It smells of rust and old blood.", W, 5.0)}
+  {say("It comes closer. Your legs won't move. It sniffs you. Hot breath. It smells of rust and old blood.", W, 5.0)}
   {wait(5.3)}
   {say("Its lips slide back from rows of teeth.", W, 3.0)}
   {wait(3.0)}
@@ -1817,13 +2096,55 @@ def build_director(d):
   (@PlayerFreeze false)
   (@SetUnlockedBeat 3)
   (@BP_StoryTrigger.SetbFired :self (@GetChaseTrigger) :bFired true)
-  (@Objective "Escape SCP-682: outrun it or hide in a locker in the staff lobby")
-  {say("RUN! Sprint with SHIFT - hide in a locker in the staff lobby, back down the corridor!", ALARM, 4.0)}
+  (@Objective "Escape SCP-682: run back down the corridor to the staff lobby")
+  {say("RUN! Sprint with SHIFT - back down the corridor, west, to the staff lobby!", ALARM, 4.0)}
   {wait(1.3)}
-  (@BP_SCP682.StartChase :self (@GetMonster) :Duration 15.0 :Exit false))
+  (@BP_SCP682.StartChase :self (@GetMonster) :Duration 60.0 :Exit false))
+(event Custom|NearMiss
+  (@Cinematic true)
+  (@PlayerFreeze true)
+  (bind pl (Transformation|GetActorLocation {PLAYER}))
+  (bind mz (.z (Transformation|GetActorLocation (@GetMonster))))
+  (bind cy (.y (Transformation|GetActorLocation (@GetChaseTrigger))))
+  (Transformation|SetActorLocation :self (@GetMonster) :NewLocation (Math|Vector|MakeVector (+ (.x pl) 260.0) cy mz) :bTeleport true)
+  (@BP_StoryActor.FaceActor :self (@GetMonster) :Target {PLAYER})
+  (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|FindLookatRotation (Math|Vector|MakeVector (.x pl) (.y pl) (+ (.z pl) 60.0)) (Math|Vector|MakeVector (+ (.x pl) 260.0) cy (+ mz 30.0))))
+  (@Startle)
+  {sfx("S_Roar", 1.0)}
+  (@Scare 1.0)
+  {say("It lunges. Its jaws snap shut right in front of your face.", ALARM, 3.5)}
+  {wait(3.7)}
+  {say("Teeth. Hot breath. You can't even scream.", W, 3.0)}
+  {wait(3.2)}
+  {say("...Then it stops. It lifts its head, as if someone far behind it had called.", W, 4.0)}
+  {wait(4.2)}
+  (@BP_StoryActor.StartRoute :self (@GetMonster) :Route 1 :Speed 260.0 :HideAtEnd true)
+  {say("SCP-682 turns away from you and lumbers back toward Grifinik and the girl.", W, 3.5)}
+  {wait(2.2)}
+  (@Startle)
+  {sfx("S_Thud", 1.0)}
+  {say("Its tail swings around and smashes into the wall. *CRACK*", ALARM, 2.5)}
+  {wait(0.8)}
+  (for rb (@GetRubble)
+    (Rendering|SetActorHiddenInGame rb false)
+    (Collision|SetActorEnableCollision rb true))
+  (@SetbCollapsed true)
+  (@Shake)
+  {sfx("S_Thud", 1.0)}
+  {sfx("S_Glass", 0.5)}
+  {say("The ceiling comes down between you in a roar of concrete and dust.", ALARM, 4.0)}
+  {wait(4.2)}
+  (@BP_StoryActor.Vanish :self {grif})
+  (@BP_StoryActor.Vanish :self {girl})
+  (@SetbCollecting false)
+  (Rendering|SetActorHiddenInGame (@GetShadowDisc) true)
+  (@SetbLeadersGone true)
+  (@Cinematic false)
+  (@PlayerFreeze false)
+  {say("Silence. The corridor behind you is gone. The only way left is the service elevator.", W, 4.5)}
+  {wait(4.7)}
+  (@PhoneRing))
 (event Custom|PhoneRing
-  {say("...It stops. It sniffs the air once more, then lumbers back into the dark.", W, 4.5)}
-  {wait(4.5)}
   (@SetRingAudio (Audio|SpawnSound2D :Sound "{snd('S_Phone_Ring')}" :VolumeMultiplier 0.6))
   (@Flinch)
   (@SetbPhoneAwaiting true)

@@ -142,8 +142,90 @@ def pools():
 
 
 def fallen(a):
-    r = a.get_actor_rotation()
-    return abs(r.roll) > 60 or abs(r.pitch) > 60
+    return bool(prop(a, "bDead"))
+
+
+def body(a):
+    """The template mannequin of a story actor (its Body component)."""
+    for c in a.get_components_by_class(unreal.SkeletalMeshComponent):
+        if c.get_name().startswith("Body"):
+            return c
+    return None
+
+
+def gun(a):
+    for c in a.get_components_by_class(unreal.StaticMeshComponent):
+        if c.get_name().startswith("Gun"):
+            return c
+    return None
+
+
+def body_look(a):
+    """(mesh, material of slot 0, mannequin shown, placeholder cylinder shown)"""
+    b = body(a)
+    if b is None:
+        return None
+    try:
+        m = b.get_skeletal_mesh_asset()
+    except Exception:
+        m = b.get_editor_property("skeletal_mesh_asset")
+    return (m.get_name() if m else None, b.get_material(0).get_name() if b.get_material(0) else None,
+            b.is_visible(), a.static_mesh_component.is_visible())
+
+
+def comp(a, name):
+    for c in a.get_components_by_class(unreal.SceneComponent):
+        if c.get_name() == name or c.get_name().startswith(name + "_"):
+            return c
+    return None
+
+
+def visor_color(a):
+    """The colour of Grifinik's visor slit, read from its material (r, g, b)."""
+    m = comp(a, "Visor").get_material(0)
+    for fn in ("k2_get_vector_parameter_value", "get_vector_parameter_value"):
+        if hasattr(m, fn):
+            try:
+                c = getattr(m, fn)("Color")
+                return (round(c.r, 2), round(c.g, 2), round(c.b, 2))
+            except Exception:
+                pass
+    return None
+
+
+def red(c):
+    return c is not None and c[0] > 0.5 and c[1] < 0.2
+
+
+def green(c):
+    return c is not None and c[1] > 0.5 and c[0] < 0.2
+
+
+ANIM_WATCH = ("Guard_Escort", "Girl_SubjectG", "Grifinik", "Soldier_1")
+
+
+def watch_anims():
+    """Every frame of run 1: which animation each of them plays while moving / standing, and the colour of
+    Grifinik's visor whenever he can be seen (red/green, in the order it happened)."""
+    w = state["anims"]
+    for n, a in w["actors"].items():
+        w["seen"].setdefault(n, set()).add((bool(prop(a, "bMoving") and not prop(a, "bPaused")), prop(a, "CurAnim")))
+    gr = w["actors"]["Grifinik"]
+    if not hidden(gr):
+        mode = "red" if prop(gr, "bHostile") else "green"
+        if not w["visor"] or w["visor"][-1][0] != mode:
+            w["visor"].append((mode, visor_color(gr)))
+
+
+def visor_modes():
+    return [m for m, _c in state["anims"]["visor"]]
+
+
+def chest(a):
+    """Where the mannequin's chest is (between the pelvis and the upper spine)."""
+    b = body(a)
+    p0, p1 = b.get_socket_location("pelvis"), b.get_socket_location("spine_05")
+    return unreal.Vector((p0.x + p1.x) / 2, (p0.y + p1.y) / 2, (p0.z + p1.z) / 2)
 
 
 def material_name(a):
@@ -225,6 +307,54 @@ def s_start_checks():
     check("the 4 soldiers wear a different uniform than the Foundation guards",
           sm == "MI_Soldier" and gm == "MI_Guard" and material_name(actors_like(r"Fallen_\d\d")[0]) == "MI_Guard",
           f"soldier={sm} guard={gm}")
+    # the characters are the template mannequins, one colour per group
+    manny = "SKM_Manny_Simple"
+    want = {"Girl_SubjectG": ("SKM_Quinn_Simple", "MI_Body_Girl_A"), "Grifinik": (manny, "MI_Body_Grifinik_A"),
+            "Guard_Escort": (manny, "MI_Body_Guard_A"), "Fallen_01": (manny, "MI_Body_Guard_A"),
+            "Fallen_Escort": (manny, "MI_Body_Guard_A"), "Soldier_1": (manny, "MI_Body_Soldier_A"),
+            "Soldier_Elevator_1": (manny, "MI_Body_Soldier_A"), "Soldier_Hangar_1": (manny, "MI_Body_Soldier_A")}
+    looks = {n: body_look(actor(n)) for n in want}
+    bad = {n: looks[n] for n in want if not looks[n] or looks[n][:2] != want[n]}
+    check("characters are the template mannequins, one colour per group (Quinn for the girl)", not bad, bad)
+    every = actors_like(r"Fallen_\d\d") + soldiers() + lift_soldiers() + end_soldiers() + \
+        [actor(n) for n in ("Girl_SubjectG", "Grifinik", "Guard_Escort", "Fallen_Escort")]
+    shown = [a.get_actor_label() for a in every if not (body_look(a) and body_look(a)[2] and not body_look(a)[3])]
+    check("every character shows its mannequin, no placeholder cylinders", not shown and len(every) > 50, shown[:5])
+    e = actor("Guard_Escort")
+    feet = body(e).get_world_location().z
+    check("the mannequins stand on the floor", abs(feet) < 5, f"feet at z {feet:.1f}")
+    gs, gg = body(actor("Grifinik")).get_world_scale().z, body(actor("Girl_SubjectG")).get_world_scale().z
+    check("Grifinik is the tallest (x1.22), the girl small (x0.83)", abs(gs - 1.22) < 0.01 and abs(gg - 0.83) < 0.01,
+          f"{gs:.2f} / {gg:.2f}")
+    armed = soldiers() + lift_soldiers() + end_soldiers()
+    check("the grey soldiers carry rifles (rifle poses), the guards do not",
+          all(gun(a).is_visible() and prop(a, "AnimSet") == 1 for a in armed) and not gun(e).is_visible() and
+          prop(e, "AnimSet") == 0)
+    dead = actors_like(r"Fallen_\d\d")
+    check("the dead guards lie in death poses (template death animations, fallen forward and backward)",
+          all(prop(a, "bDead") and prop(a, "CurAnim") == 9 for a in dead) and
+          len({prop(a, "DeathAnim") for a in dead}) == 2, sorted({prop(a, "DeathAnim") for a in dead}))
+    gr = actor("Grifinik")
+    bones = {"Helmet": "head", "Visor": "head", "Crest": "head", "ChestPlate": "spine_05", "ChevronL": "spine_05",
+             "ChevronR": "spine_05", "ShoulderL": "clavicle_l", "ShoulderR": "clavicle_r", "Belt": "pelvis",
+             "Buckle": "pelvis", "BracerL": "lowerarm_l", "BracerR": "lowerarm_r"}
+    bad = {}
+    for n, b in bones.items():
+        c = comp(gr, n)
+        got = (c.get_attach_parent().get_name() if c and c.get_attach_parent() else None,
+               str(c.get_attach_socket_name()) if c else None, c.is_visible() if c else None)
+        if not c or not got[0].startswith("Body") or got[1] != b or not got[2]:
+            bad[n] = got
+    check("Grifinik wears armour: helmet, chest plate, shoulder guards, belt, bracers (fixed to his bones)",
+          not bad and "BP_Grifinik" in gr.get_class().get_name(), bad)
+    hd = dist2d(comp(gr, "Helmet").get_world_location(), body(gr).get_socket_location("head")) + \
+        abs(comp(gr, "Helmet").get_world_location().z - body(gr).get_socket_location("head").z - 10)
+    check("his helmet sits on his head", hd < 15, round(hd))
+    vc = visor_color(gr)
+    check("instead of eyes, a glowing slit across his helmet: green (calm) to begin with",
+          green(vc) and prop(gr, "bHostile") is False, vc)
+    state["anims"] = {"actors": {n: actor(n) for n in ANIM_WATCH}, "seen": {}, "visor": []}
+    state["watch_anims"] = True
 
 
 def s_title():
@@ -274,6 +404,19 @@ def s_escort_waits():
     moved = dist2d(e.get_actor_location(), state["e0"])
     check("escort: guard stops and waits when you fall behind", prop(e, "bPaused") is True and moved < 40,
           f"moved {moved:.0f}")
+    dead = actors_like(r"Fallen_\d\d") + [actor("Fallen_Escort")]
+    hz = {a.get_actor_label(): (round(body(a).get_socket_location("head").z),
+                                round(body(a).get_socket_location("pelvis").z)) for a in dead}
+    up = {k: v for k, v in hz.items() if not (v[0] < 60 and -10 < v[1] < 40)}
+    check("the dead guards go limp after the death animation and lie on the floor (not frozen half-fallen)",
+          not up and all(prop(a, "bRagdoll") for a in dead), up or max(v[0] for v in hz.values()))
+    off = {a.get_actor_label(): round(dist2d(chest(a), actor(a.get_actor_label() + "_Blood").get_actor_location()))
+           for a in dead}
+    far = {k: v for k, v in off.items() if v > 60}
+    check("each dead guard's blood is under his body", not far, far or max(off.values()))
+    seen = state["anims"]["seen"].get("Guard_Escort", set())
+    check("escort: walk animation while he walks, idle while he stands and waits", {(True, 2), (False, 1)} <= seen,
+          sorted(seen))
 
 
 def follow_guard(stage_done):
@@ -433,7 +576,7 @@ def watch_room():
     for i, s in enumerate(ss):
         l = s.get_actor_location()
         if w["arrived"][i] is None:
-            if dist2d(l, w["finals"][i]) < 10:
+            if dist2d(l, w["finals"][i]) < 30:   # (a wander step may start the moment he gets there)
                 w["arrived"][i] = l
             continue
         w["max"][i] = max(w["max"][i], dist2d(l, w["finals"][i]))
@@ -449,7 +592,17 @@ def s_wait_grifinik():
     state["watch_room"] = False
     check("cutscene: Grifinik appears", True)
     check("cutscene: the soldiers fall", True)
-    check("cutscene: blood pools under them", all(hidden(b) is False for b in pools()))
+    check("cutscene: they play death animations and drop their rifles",
+          all(prop(s, "CurAnim") == 9 and not gun(s).is_visible() for s in soldiers()),
+          [(prop(s, "CurAnim"), gun(s).is_visible()) for s in soldiers()])
+    state["pool_d"] = [9999.0] * 4
+    state["lie_z"] = [9999.0] * 4
+    state["sink_z"] = [9999.0] * 4
+    state["watch_pools"] = True
+    seen = state["anims"]["seen"].get("Soldier_1", set())
+    check("the soldiers come in at a jog, rifles raised", (True, 3) in seen, sorted(seen))
+    v = state["anims"]["visor"]
+    check("Grifinik's visor burns red when he comes for the soldiers", bool(v) and v[0][0] == "red" and red(v[0][1]), v)
     xs = [round(s.get_actor_location().x) for s in soldiers()]
     ys = [round(s.get_actor_location().y) for s in soldiers()]
     check("cutscene: the soldiers stand in a line between you and the door",
@@ -507,10 +660,36 @@ def s_start_watch():
     state["watch_revival"] = True
 
 
+def watch_pools():
+    """While the dead soldiers lie there (before they sink): how close each blood pool is to the body."""
+    for i, (s, b) in enumerate(zip(soldiers(), pools())):
+        if not hidden(b) and not prop(s, "bSinking") and not hidden(s):
+            state["pool_d"][i] = min(state["pool_d"][i], dist2d(chest(s), b.get_actor_location()))
+            if prop(s, "bRagdoll"):
+                state["lie_z"][i] = min(state["lie_z"][i], body(s).get_socket_location("head").z)
+            if prop(s, "bAuraOn"):
+                au = s.get_component_by_class(unreal.NiagaraComponent).get_world_location()
+                state["aura_body"] = max(state.get("aura_body", 0.0), dist2d(au, chest(s)))
+        if prop(s, "bSinking") and not hidden(s):
+            state["sink_z"][i] = min(state["sink_z"][i], body(s).get_socket_location("pelvis").z)
+
+
 def s_wait_sunk():
     if not all(hidden(s) for s in soldiers()):
         return AGAIN
     state["watch_revival"] = False
+    state["watch_pools"] = False
+    if state.get("pool_error"):
+        check("blood pool watcher ran without errors", False, state["pool_error"])
+    check("cutscene: their blood spreads under them once they lie still", all(hidden(b) is False for b in pools()))
+    check("cutscene: each blood pool lies under its fallen soldier", max(state["pool_d"]) < 60,
+          [round(d) for d in state["pool_d"]])
+    check("the dead soldiers go limp and drop to the floor (lying, or slumped against a wall)",
+          max(state["lie_z"]) < 60,
+          [round(z) for z in state["lie_z"]])
+    check("their bodies really sink into the floor (not just the invisible actor)", max(state["sink_z"]) < -25,
+          [round(z) for z in state["sink_z"]])
+    check("the orange aura sits on the bodies", 0 < state.get("aura_body", 0.0) < 50, round(state.get("aura_body", 0.0)))
     w = state.get("rev", {})
     if state.get("rev_error"):
         check("revival watcher ran without errors", False, state["rev_error"])
@@ -524,6 +703,9 @@ def s_wait_sunk():
     check("revival: Grifinik's shadow spreads on the floor", w.get("shadow"))
     check("revival: the bodies slowly sink into his shadow, then they are gone", w.get("sink"))
     check("revival: their aura is off once they are gone", not any(prop(s, "bAuraOn") for s in soldiers()))
+    v = state["anims"]["visor"]
+    check("after the kill his visor turns calm green", visor_modes() == ["red", "green"] and green(v[-1][1]) and
+          green(visor_color(actor("Grifinik"))), v)
 
 # --- Grifinik and the girl leave without you; you follow them and spy on them ---------------------------
 
@@ -721,6 +903,11 @@ def s_follow_to_682():
           f"{prop(d, 'Collected')} collected, {len(w['aura_d'])} glowed, of {len(fl)}")
     far = {k: round(v) for k, v in w["aura_d"].items() if v > 520}
     check("each body only starts to glow when Grifinik is near it", not far, far)
+    seen = state["anims"]["seen"]
+    an = {n: sorted(seen.get(n, set())) for n in ("Grifinik", "Girl_SubjectG")}
+    check("walking: Grifinik and the girl walk with the walk animation and stand idle when they stop",
+          all({(True, 2), (False, 1)} <= seen.get(n, set()) for n in ("Grifinik", "Girl_SubjectG")), an)
+    check("his visor stays green the whole walk", visor_modes() == ["red", "green"], state["anims"]["visor"])
 
 # --- SCP-682: Grifinik breaks it out, the girl greets it, it sniffs you, then the chase ------------------
 
@@ -761,15 +948,24 @@ def s_wait_greet():
 
 
 def s_wait_sniff():
-    if not said("SCP-682 sniffs you"):
+    if not said("It sniffs you"):
         return AGAIN
     p = player()
     m = actor("SCP-682")
     dm = dist2d(m.get_actor_location(), p.get_actor_location())
     check("she presses her forehead to its snout", said("forehead against its scaly snout"))
     check("682 sniffs the air, comes over and sniffs you", said("sniffs the air") and dm < 500, round(dm))
-    check("Grifinik and the girl vanish before it reaches you", hidden(actor("Girl_SubjectG")) is True and
-          hidden(actor("Grifinik")) is True)
+    pl = p.get_actor_location()
+    turned = {}
+    for n in ("Grifinik", "Girl_SubjectG"):
+        a = actor(n)
+        face = unreal.MathLibrary.find_look_at_rotation(a.get_actor_location(), pl).yaw
+        turned[n] = round(abs((a.get_actor_rotation().yaw - face + 180) % 360 - 180))
+    check("Grifinik and the girl stay and watch; they turn your way too",
+          hidden(actor("Girl_SubjectG")) is False and hidden(actor("Grifinik")) is False and
+          all(t < 45 for t in turned.values()), turned)
+    check("they don't want it to go after you, but it doesn't listen",
+          said("Leave him alone") and said("a warning") and said("doesn't even look back"))
     check("scared: fear at its peak, heavy breathing", prop(p, "Fear") > 0.85 and prop(p, "Breaths") > state["breath0"],
           f"fear {prop(p, 'Fear'):.2f}")
     check("682 doesn't chase you yet", prop(m, "bChasing") is False)
@@ -841,19 +1037,73 @@ def s_wait_out():
     state["d0"] = dist2d(actor("SCP-682").get_actor_location(), p)
 
 
-def s_hide():
+LOBBY_DOOR_X = 8300.0   # the staff lobby's east wall: run past it and 682 nearly gets you
+
+
+def rubble():
+    return actors_like(r"Rubble_.*")
+
+
+def s_run_to_lobby():
     check("chase again: 682 chasing again", prop(actor("SCP-682"), "bChasing") is True)
-    check("Grifinik and the girl are gone", hidden(actor("Girl_SubjectG")) is True and
+    check("Grifinik and the girl still stand at the glass and watch", hidden(actor("Girl_SubjectG")) is False and
+          hidden(actor("Grifinik")) is False)
+    check("the corridor is still open (no rubble yet)", all(hidden(r) for r in rubble()) and len(rubble()) >= 5,
+          len(rubble()))
+    tp(LOBBY_DOOR_X - 50, -4000)   # into the staff lobby, 682 right behind you
+
+
+def s_after_near_miss():
+    m, p = actor("SCP-682"), player()
+    ml, pl = m.get_actor_location(), p.get_actor_location()
+    check("682 nearly gets you: it lunges, its jaws snap shut right in front of your face",
+          prop(m, "bChasing") is False and dist2d(ml, pl) < 420 and said("jaws snap shut") and
+          prop(hud(), "bCinematic") is True, round(dist2d(ml, pl)))
+    check("...but you are not caught (no blackout), you are in the lobby doorway",
+          pl.x < LOBBY_DOOR_X and dist2d(pl, actor("Checkpoint_Chase").get_actor_location()) > 2000, pl)
+    face = unreal.MathLibrary.find_look_at_rotation(pl, ml).yaw
+    yaw = pc().get_control_rotation().yaw
+    check("the camera turns to face it", abs((yaw - face + 180) % 360 - 180) < 30, f"{yaw:.0f} vs {face:.0f}")
+    state["nm_x"] = ml.x
+
+
+def s_wait_collapse():
+    if not prop(director(), "bCollapsed"):
+        return AGAIN
+    m, pl = actor("SCP-682"), player().get_actor_location()
+    check("then it stops, turns around and goes back toward Grifinik and the girl",
+          m.get_actor_location().x > state["nm_x"] + 300 and prop(m, "bMoving") is True,
+          f"{state['nm_x']:.0f} -> {m.get_actor_location().x:.0f}")
+    rb = rubble()
+    heap = actor("Rubble_Heap").get_actor_location()
+    check("its tail smashes the wall: the ceiling comes down between you and it",
+          said("tail swings around") and all(hidden(r) is False for r in rb) and
+          actor("Rubble_Heap").get_actor_enable_collision() and pl.x < heap.x < m.get_actor_location().x,
+          f"you {pl.x:.0f}, rubble {heap.x:.0f}, 682 {m.get_actor_location().x:.0f}")
+
+
+def s_rubble_blocks():
+    if frozen():
+        return AGAIN
+    p = player()
+    z = p.get_actor_location().z
+    tp(LOBBY_DOOR_X - 50, -4000, z)
+    p.set_actor_location(unreal.Vector(9300, -4000, z), True, False)   # try to walk back east, through the rubble
+    x = p.get_actor_location().x
+    check("the rubble blocks the way back: the only way is forward, to the elevator", x < 8450, round(x))
+    tp(LOBBY_DOOR_X - 150, -4000, z)
+    check("Grifinik and the girl are gone when the dust settles", hidden(actor("Girl_SubjectG")) is True and
           hidden(actor("Grifinik")) is True)
+
+
+def s_try_locker():
     l = actor("Locker_Lobby_1").get_actor_location()
     tp(l.x, l.y, 100)
 
 
-def s_after_hide():
-    if prop(actor("SCP-682"), "bChasing"):
-        return AGAIN
-    check("hiding in a lobby locker detected", prop(player(), "bInHidingSpot") is True)
-    check("682 gave up and turns back", prop(actor("SCP-682"), "bMoving") is True)
+def s_after_locker():
+    check("the lobby lockers still work as hiding places", prop(player(), "bInHidingSpot") is True)
+    tp(cx_lobby(), -4000)
 
 
 def s_wait_ring():
@@ -887,6 +1137,9 @@ def s_wait_lift_soldiers():
     check("answered: soldiers wait IN the elevator", all(hidden(s) is False for s in lift_soldiers()) and
           all(s.get_actor_location().x < 6700 for s in lift_soldiers()),
           [round(s.get_actor_location().x) for s in lift_soldiers()])
+    check("answered: they hold their rifles (rifle idle pose)",
+          all(prop(s, "CurAnim") in (1, 2) and gun(s).is_visible() for s in lift_soldiers()),
+          [prop(s, "CurAnim") for s in lift_soldiers()])
 
 
 def s_wait_lift_open():
@@ -938,6 +1191,11 @@ def s_ending_answer():
 
 
 def s_story_rules():
+    state["watch_anims"] = False
+    if state.get("anim_error"):
+        check("animation watcher ran without errors", False, state["anim_error"])
+    check("Grifinik's visor: red only before the kill, green the rest of the night", visor_modes() == ["red", "green"],
+          state["anims"]["visor"])
     texts = [s for run, t, s in subtitles if run == 1]
     bad = [s for s in texts if s.lower().startswith("grifinik:")]
     check("Grifinik never says a word", not bad, bad[:3])
@@ -984,8 +1242,9 @@ def s_wait_pie2():
 
 def s_run2_start():
     p = player().get_actor_location()
-    check("debug start: you begin at the chase checkpoint with both cards",
-          dist2d(p, actor("Checkpoint_Chase").get_actor_location()) < 150 and "Level3" in keycards(), p)
+    check("debug start: you begin in the staff lobby, the corridor behind you caved in, with both cards",
+          dist2d(p, actor("LobbySpot").get_actor_location()) < 150 and "Level3" in keycards() and
+          all(hidden(r) is False for r in rubble()), p)
     speed(FAST)
 
 
@@ -1043,10 +1302,11 @@ RUN1 = [
     (0.2, s_catch_up), (0.2, s_follow_a_bit), (0.2, s_echo), (0.2, s_spy_close), (1.0, s_spy_check),
     (0.2, s_lost_setup), (0.2, s_lost_wait), (0.2, s_follow_to_682),
     (1.5, s_spy_placed), (0.2, s_wait_glass), (0.2, s_wait_greet), (0.2, s_wait_sniff), (0.1, s_wait_run),
-    (0.1, s_chase_on), (1.0, chase_moves("chase: 682 runs at you")), (0.1, s_get_caught), (1.0, s_after_caught),
+    (0.1, s_chase_on), (0.4, chase_moves("chase: 682 runs at you")), (0.1, s_get_caught), (1.0, s_after_caught),
     (0.5, s_chase_again), (2.0, s_after_chase_again), (0.1, s_wait_out),
     (1.0, chase_moves("chase again: 682 comes out of its chamber and runs at you")),
-    (0.3, s_hide), (0.3, s_after_hide), (0.3, s_wait_ring), (0.5, s_answer),
+    (0.3, s_run_to_lobby), (0.5, s_after_near_miss), (0.2, s_wait_collapse), (0.2, s_rubble_blocks),
+    (0.3, s_try_locker), (0.4, s_after_locker), (0.3, s_wait_ring), (0.5, s_answer),
     (2.0, s_after_answer), (0.2, s_wait_lift_soldiers), (0.2, s_wait_lift_open),
     *aim_and_use("Door_Elevator", 6700, -4000, 150, "the elevator door"), (0.8, s_after_lift_door),
     (0.2, s_ride), (0.2, s_wait_top), (0.2, s_wait_top_door), (0.2, s_wait_end), (0.5, s_ending_answer),
@@ -1129,7 +1389,9 @@ def tick(dt):
         elif ctx["phase"] == "steps":
             if world() is not None and LES.is_in_play_in_editor():
                 record_subtitle()
-                for key, watcher, err_key in (("watch_revival", watch_revival, "rev_error"),
+                for key, watcher, err_key in (("watch_anims", watch_anims, "anim_error"),
+                                              ("watch_revival", watch_revival, "rev_error"),
+                                              ("watch_pools", watch_pools, "pool_error"),
                                               ("watch_room", watch_room, "room_error"),
                                               ("watch_walk", watch_walk, "walk_error")):
                     if state.get(key):

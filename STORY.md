@@ -19,6 +19,9 @@ the one who glows red").
 - He has **many, many soldiers** and many more kinds of things than the villain. The Foundation
   guards he collects in Mission 1 are only a small addition to his army.
 - His army's aura is orange (Niagara `NS_ArmyAura`, colour parameter `AuraColor`).
+- He wears black armour with a helmet. Instead of eyes the helmet has a glowing slit: **red** when
+  he is hostile and about to kill, **green** when he is calm or friendly (most of the time). In
+  Mission 1 it is red only right before he kills the four soldiers in the girl's room.
 
 ## The girl (Subject G)
 
