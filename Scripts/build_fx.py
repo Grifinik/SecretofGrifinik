@@ -1,0 +1,355 @@
+"""Builds the effects and the placeholder sounds for Mission 1 "The Breakout".
+
+Run it FIRST with Scripts/run_build.ps1 build_fx  (the Blueprints use what it makes).
+
+What it makes:
+  /Game/Breakout/FX/NS_ArmyAura    Niagara particle aura for Grifinik's army: small glowing motes that
+                                   float up around a body. Its colour is the user parameter "AuraColor"
+                                   (orange by default). The villain's army can use the same system with red:
+                                   NiagaraComponent -> Set Color Parameter "AuraColor".
+  /Game/Breakout/Audio/S_*         PLACEHOLDER sounds, generated from maths in this script (no recordings):
+                                   muffled gunfire, gunshot, muffled alarm, revival glow, shadow, phone ring,
+                                   elevator hum and ding, body thud, 682 roar, glass smash.
+                                   Replace them with real sounds later (keep the names, or change the paths
+                                   at the top of build_gameplay.py).
+
+This script does not delete anything. Running it again updates the aura and re-imports the sounds.
+"""
+
+import json
+import math
+import os
+import random
+import struct
+import sys
+import wave
+
+import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bo_lib as L  # noqa: E402
+from bo_lib import log, err  # noqa: E402
+
+REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "build_fx_report.txt")
+WAV_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "GeneratedSounds"))
+
+AURA_NAME = "NS_ArmyAura"
+AURA_ORANGE = {"r": 6.0, "g": 2.4, "b": 0.35, "a": 1.0}   # > 1 = glows (bloom)
+
+RATE = 22050
+
+# ---------------------------------------------------------------------------
+# Niagara aura (built with Epic's NiagaraToolsets plugin, see the .uproject)
+# ---------------------------------------------------------------------------
+
+NIAGARA = "NiagaraToolsets.NiagaraToolset_System"
+
+
+def ncall(tool, args):
+    r = unreal.ToolsetRegistry.execute_tool(NIAGARA, tool, json.dumps(args))
+    if r.error:
+        raise RuntimeError(f"Niagara {tool}: {r.error}")
+    return json.loads(r.value).get("returnValue") if r.value else None
+
+
+def ref(path):
+    return {"refPath": path}
+
+
+def fval(v):
+    return {"struct": ref("/Script/Niagara.NiagaraFloat"), "value": {"value": float(v)}}
+
+
+def vval(x, y, z):
+    return {"struct": ref("/Script/CoreUObject.Vector3f"), "value": {"x": float(x), "y": float(y), "z": float(z)}}
+
+
+def build_aura():
+    L.ensure_dir(L.FX_DIR)
+    sysp = f"{L.FX_DIR}/{AURA_NAME}.{AURA_NAME}"
+    color_t = {"classStructOrEnum": ref("/Script/CoreUObject.LinearColor")}
+    if not L.EAL.does_asset_exist(f"{L.FX_DIR}/{AURA_NAME}"):
+        ncall("CreateNiagaraSystem", {"AssetName": AURA_NAME, "AssetPath": L.FX_DIR, "TemplateSystem": None})
+        log(f"created {AURA_NAME}")
+    summary = ncall("GetSystemSummary", {"System": sysp})
+    if not any(e["emitterName"] == "Motes" for e in summary["emitters"]):
+        # "Hanging Particulates" template: dust motes in a box, drifting on curl noise
+        ncall("AddEmitter", {"System": sysp, "EmitterName": "Motes",
+                             "TemplateEmitter": "/Niagara/DefaultAssets/Templates/Emitters/HangingParticulates.HangingParticulates"})
+    if not any(v["name"] == "User.AuraColor" for v in summary["userVariables"]):
+        ncall("AddUserVariables", {"System": sysp, "VariablesToAdd": [{
+            "name": "User.AuraColor", "type": color_t,
+            "defaultValue": {"struct": ref("/Script/CoreUObject.LinearColor"), "value": AURA_ORANGE},
+            "description": "Aura colour. Grifinik's army: orange. The villain's army: red."}]})
+
+    def setin(script, module, inp, data):
+        ncall("SetStackInputData", {"StackInputRef": {"System": sysp, "EmitterName": "Motes", "ScriptName": script,
+                                                      "ModuleName": module, "InputNameStack": [inp]},
+                                    "InputData": data})
+
+    setin("ParticleSpawnScript", "InitializeParticle", "Color",
+          {"struct": ref("/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"),
+           "value": {"linkedVariable": {"name": "User.AuraColor", "type": color_t}}})
+    setin("EmitterUpdateScript", "SpawnRate", "SpawnRate", fval(80))
+    setin("ParticleSpawnScript", "InitializeParticle", "Lifetime Min", fval(0.9))
+    setin("ParticleSpawnScript", "InitializeParticle", "Lifetime Max", fval(1.8))
+    setin("ParticleSpawnScript", "InitializeParticle", "Uniform Sprite Size Min", fval(2.5))
+    setin("ParticleSpawnScript", "InitializeParticle", "Uniform Sprite Size Max", fval(5.5))
+    setin("ParticleSpawnScript", "ShapeLocation", "Box Size", vval(75, 75, 190))   # one person, centred on the actor
+    setin("ParticleUpdateScript", "WindForce", "Wind Speed", vval(0, 0, 45))          # motes drift upward
+
+    vals = ncall("GetEmitterInputValues", {"EmitterRef": {"System": sysp, "EmitterName": "Motes"}})
+    linked = [i for m in vals for i in m["inputs"] if m["moduleName"] == "InitializeParticle" and i["name"] == "Color"]
+    ok = linked and linked[0]["value"]["value"].get("linkedVariable", {}).get("name") == "User.AuraColor"
+    if not ok:
+        err(f"aura colour is not linked to User.AuraColor: {linked}")
+    else:
+        log("NS_ArmyAura: particle colour comes from the user parameter AuraColor")
+    L.EAL.save_asset(f"{L.FX_DIR}/{AURA_NAME}", only_if_is_dirty=False)
+
+# ---------------------------------------------------------------------------
+# Placeholder sounds (plain maths -> 16-bit mono WAV -> imported as SoundWave)
+# ---------------------------------------------------------------------------
+
+
+def silence(sec):
+    return [0.0] * int(sec * RATE)
+
+
+def lowpass(x, cutoff, passes=1):
+    a = 1.0 - math.exp(-2.0 * math.pi * cutoff / RATE)
+    for _ in range(passes):
+        y, out = 0.0, []
+        for v in x:
+            y += a * (v - y)
+            out.append(y)
+        x = out
+    return x
+
+
+def highpass(x, cutoff):
+    lp = lowpass(x, cutoff)
+    return [a - b for a, b in zip(x, lp)]
+
+
+def mix(dst, src, at, gain=1.0):
+    i0 = int(at * RATE)
+    if len(dst) < i0 + len(src):
+        dst.extend([0.0] * (i0 + len(src) - len(dst)))
+    for i, v in enumerate(src):
+        dst[i0 + i] += v * gain
+    return dst
+
+
+def normalize(x, peak=0.9):
+    m = max(1e-6, max(abs(v) for v in x))
+    return [v * peak / m for v in x]
+
+
+def fade(x, fin=0.01, fout=0.05):
+    n, a, b = len(x), int(fin * RATE), int(fout * RATE)
+    for i in range(min(a, n)):
+        x[i] *= i / a
+    for i in range(min(b, n)):
+        x[n - 1 - i] *= i / b
+    return x
+
+
+def shot(rng, cutoff):
+    n = int(0.55 * RATE)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        noise = rng.uniform(-1, 1) * math.exp(-t / 0.045)
+        thump = math.sin(2 * math.pi * 58 * t) * math.exp(-t / 0.11) * 0.9
+        out.append(noise + thump)
+    return lowpass(out, cutoff, 2)
+
+
+def snd_gunfire_muffled():
+    rng = random.Random(1)
+    x = silence(3.2)
+    for t in (0.0, 0.14, 0.29, 0.95, 1.08, 1.85, 1.97, 2.1, 2.24):
+        mix(x, shot(rng, 380), t, rng.uniform(0.6, 1.0))
+    return fade(normalize(x, 0.8), 0.002, 0.3)
+
+
+def snd_gunshot():
+    rng = random.Random(2)
+    x = silence(1.2)
+    mix(x, shot(rng, 4500), 0.0, 1.0)
+    mix(x, lowpass([rng.uniform(-1, 1) * math.exp(-i / RATE / 0.25) for i in range(int(1.0 * RATE))], 900), 0.02, 0.25)
+    return fade(normalize(x, 0.95), 0.001, 0.2)
+
+
+def snd_alarm_muffled():
+    # 4 s two-tone wail; the frequency wobble integrates to whole cycles, so it loops without a click
+    n = int(4.0 * RATE)
+    out, ph = [], 0.0
+    for i in range(n):
+        t = i / RATE
+        f = 750 + 170 * math.sin(2 * math.pi * t / 4.0)
+        ph += 2 * math.pi * f / RATE
+        s = math.sin(ph)
+        out.append(max(-0.6, min(0.6, s * 1.4)))   # a little square-ish, like a siren horn
+    return normalize(lowpass(out, 650, 2), 0.35)
+
+
+def snd_glow():
+    rng = random.Random(3)
+    n = int(6.0 * RATE)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        env = min(1.0, t / 2.5) * min(1.0, (6.0 - t) / 1.2)
+        trem = 0.75 + 0.25 * math.sin(2 * math.pi * 5.5 * t)
+        s = sum(math.sin(2 * math.pi * f * t * (1 + 0.04 * t)) / k for k, f in enumerate((220, 330, 440, 660), 1))
+        out.append(s * env * trem)
+    sparkle = [rng.uniform(-1, 1) if rng.random() < 0.002 else 0.0 for _ in range(n)]
+    sparkle = highpass(lowpass(sparkle, 6000), 2500)
+    return normalize([a + 3.0 * b for a, b in zip(out, sparkle)], 0.6)
+
+
+def snd_shadow():
+    rng = random.Random(4)
+    n = int(4.5 * RATE)
+    noise = lowpass([rng.uniform(-1, 1) for _ in range(n)], 120, 2)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        env = min(1.0, t / 1.0) * min(1.0, (4.5 - t) / 1.5)
+        out.append((noise[i] * 3.0 + 0.5 * math.sin(2 * math.pi * 42 * t)) * env)
+    return normalize(out, 0.8)
+
+
+def snd_phone_ring():
+    # one 2.5 s ring cycle (loops): two short buzzes
+    n = int(2.5 * RATE)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        on = (t < 0.4) or (0.6 <= t < 1.0)
+        s = (math.sin(2 * math.pi * 440 * t) + math.sin(2 * math.pi * 480 * t)) * (0.6 + 0.4 * math.sin(2 * math.pi * 20 * t))
+        out.append(s if on else 0.0)
+    return normalize(lowpass(out, 3000), 0.5)
+
+
+def snd_elevator_hum():
+    rng = random.Random(5)
+    n = int(7.0 * RATE)
+    noise = lowpass([rng.uniform(-1, 1) for _ in range(n)], 200, 2)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        env = min(1.0, t / 0.8) * min(1.0, (7.0 - t) / 0.8)
+        s = math.sin(2 * math.pi * 92 * t) + 0.5 * math.sin(2 * math.pi * 184 * t + 0.3 * math.sin(2 * math.pi * 0.7 * t))
+        out.append((s + noise[i] * 4.0) * env)
+    return normalize(out, 0.5)
+
+
+def snd_ding():
+    n = int(1.6 * RATE)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        out.append((math.sin(2 * math.pi * 880 * t) + 0.6 * math.sin(2 * math.pi * 1318.5 * t)) * math.exp(-t / 0.45))
+    return fade(normalize(out, 0.5), 0.003, 0.1)
+
+
+def snd_thud():
+    rng = random.Random(6)
+    n = int(0.6 * RATE)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        out.append(math.sin(2 * math.pi * 65 * t) * math.exp(-t / 0.12) + rng.uniform(-1, 1) * math.exp(-t / 0.03) * 0.6)
+    return fade(normalize(lowpass(out, 500, 2), 0.9), 0.001, 0.1)
+
+
+def snd_roar():
+    rng = random.Random(7)
+    n = int(2.8 * RATE)
+    out, ph = [], 0.0
+    for i in range(n):
+        t = i / RATE
+        f = 85 - 30 * t / 2.8
+        ph += 2 * math.pi * f / RATE
+        saw = (ph / math.pi) % 2.0 - 1.0
+        env = min(1.0, t / 0.3) * min(1.0, (2.8 - t) / 0.8)
+        out.append((saw * 0.8 + rng.uniform(-1, 1)) * env * (0.7 + 0.3 * math.sin(2 * math.pi * 27 * t)))
+    return normalize(lowpass(out, 700, 2), 0.95)
+
+
+def snd_glass():
+    rng = random.Random(8)
+    x = silence(1.6)
+    burst = [rng.uniform(-1, 1) * math.exp(-i / RATE / 0.08) for i in range(int(0.5 * RATE))]
+    mix(x, highpass(burst, 1800), 0.0, 1.0)
+    for _ in range(40):
+        f, t0 = rng.uniform(2500, 6000), rng.uniform(0.05, 1.3)
+        tink = [math.sin(2 * math.pi * f * i / RATE) * math.exp(-i / RATE / 0.03) for i in range(int(0.12 * RATE))]
+        mix(x, tink, t0, rng.uniform(0.1, 0.35))
+    return fade(normalize(x, 0.85), 0.001, 0.2)
+
+
+SOUNDS = {   # name: (generator, looping)
+    "S_Gunfire_Muffled": (snd_gunfire_muffled, False),
+    "S_Gunshot": (snd_gunshot, False),
+    "S_Alarm_Muffled": (snd_alarm_muffled, True),
+    "S_Glow": (snd_glow, False),
+    "S_Shadow": (snd_shadow, False),
+    "S_Phone_Ring": (snd_phone_ring, True),
+    "S_Elevator_Hum": (snd_elevator_hum, False),
+    "S_Elevator_Ding": (snd_ding, False),
+    "S_Thud": (snd_thud, False),
+    "S_Roar": (snd_roar, False),
+    "S_Glass": (snd_glass, False),
+}
+
+
+def write_wav(path, samples):
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(b"".join(struct.pack("<h", int(max(-1.0, min(1.0, v)) * 32000)) for v in samples))
+
+
+def build_sounds():
+    os.makedirs(WAV_DIR, exist_ok=True)
+    L.ensure_dir(L.AUDIO_DIR)
+    tasks = []
+    for name, (gen, _loop) in SOUNDS.items():
+        path = os.path.join(WAV_DIR, name + ".wav")
+        write_wav(path, gen())
+        t = unreal.AssetImportTask()
+        for k, v in (("filename", path), ("destination_path", L.AUDIO_DIR), ("destination_name", name),
+                     ("replace_existing", True), ("automated", True), ("save", True)):
+            t.set_editor_property(k, v)
+        tasks.append(t)
+    L.asset_tools().import_asset_tasks(tasks)
+    for name, (_gen, loop) in SOUNDS.items():
+        s = unreal.load_asset(f"{L.AUDIO_DIR}/{name}.{name}")
+        if not isinstance(s, unreal.SoundWave):
+            err(f"sound {name} was not imported")
+            continue
+        s.set_editor_property("looping", loop)
+        L.EAL.save_asset(f"{L.AUDIO_DIR}/{name}", only_if_is_dirty=False)
+    log(f"imported {len(SOUNDS)} placeholder sounds into {L.AUDIO_DIR}")
+
+
+def main():
+    try:
+        build_sounds()
+    except Exception:
+        import traceback
+        err("sounds: " + traceback.format_exc())
+    try:
+        build_aura()
+    except Exception:
+        import traceback
+        err("aura: " + traceback.format_exc())
+    L.report(REPORT)
+
+
+main()

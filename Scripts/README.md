@@ -5,9 +5,10 @@ The game itself is plain Blueprints plus one level, so you don't need the script
 
 | Script | What it builds |
 |---|---|
-| `build_gameplay.py` | Everything in `Content/Breakout/Blueprints`, `Content/Breakout/Input` and `Content/Breakout/Materials`: the player, HUD/subtitles, doors, keycards, phone, lockers, story triggers, the story characters, SCP-682 and the Story Director |
-| `build_breakout.py` | The graybox level `Content/Breakout/Maps/L_Breakout`: walls, rooms, lights, signs, all gameplay actors and the Director wiring |
-| `test_breakout.py` | Automatic play test: starts Play-In-Editor and plays the whole mission with a "robot player", writes PASS/FAIL to `Saved/test_breakout_report.txt` |
+| `build_fx.py` | `Content/Breakout/FX/NS_ArmyAura` (the particle aura of Grifinik's army, with the colour parameter `AuraColor`) and the placeholder sounds in `Content/Breakout/Audio`. It never deletes anything: it only adds what is missing, and the other scripts never touch these two folders |
+| `build_gameplay.py` | Everything in `Content/Breakout/Blueprints`, `Content/Breakout/Input` and `Content/Breakout/Materials`: the player, HUD/subtitles, doors, keycards, talk points, lockers, story triggers, the story characters, SCP-682 and the Story Director |
+| `build_breakout.py` | The graybox level `Content/Breakout/Maps/L_Breakout`: the west part, the big facility (built from a grid of 400 cm cells), lights, signs, dead guards, all gameplay actors and the Director wiring |
+| `test_breakout.py` | Automatic play test: starts Play-In-Editor and plays the mission twice with a "robot player" (once answering the phone, once ignoring it), writes PASS/FAIL to `Saved/test_breakout_report.txt` |
 | `bo_lib.py` | Shared helpers |
 | `run_build.ps1` | Starts the editor without a window, runs one script, then closes the editor |
 
@@ -17,11 +18,15 @@ The game itself is plain Blueprints plus one level, so you don't need the script
 
 ```powershell
 cd "$HOME\Documents\Unreal Projects\SecretOfGrifinik"
+.\Scripts\run_build.ps1 build_fx
 .\Scripts\run_build.ps1 build_gameplay -Phase assets
 .\Scripts\run_build.ps1 build_gameplay -Phase graphs
 .\Scripts\run_build.ps1 build_breakout
-.\Scripts\run_build.ps1 test_breakout -TimeoutSec 600   # optional: plays the mission and checks every story beat
+.\Scripts\run_build.ps1 test_breakout -TimeoutSec 1100   # optional: plays the mission twice and checks every story beat
 ```
+
+`build_fx` only needs to run once (and again only if you delete the aura or the sounds). It needs the
+**NiagaraToolsets** plugin, which is switched on in `SecretOfGrifinik.uproject` (it ships with UE 5.8, editor only).
 
 If PowerShell says *"running scripts is disabled on this system"*, start each line with
 `powershell -ExecutionPolicy Bypass -File` instead of `.\`, for example:
@@ -35,12 +40,16 @@ Each script writes a report to `Saved/build_gameplay_report.txt` or `Saved/build
 The play test writes `Saved/test_breakout_report.txt`. It should say `PASSED n / n`, and it also lists every subtitle with the game time it appeared.
 
 The story text (dialogue lines) and the movement speeds are at the top of `build_gameplay.py`.
+The facility layout (which grid cells are corridors and rooms, where the doors are) is the `ZONES` list in `build_breakout.py`.
+
+To test the end of the mission quickly, select **StoryDirector** in the level and set **Debug Start** to 1: Play then
+starts at the phone call after the chase. Set it back to 0 before you save the level.
 
 The gameplay script runs as two separate editor starts, `assets` and then `graphs`. The second start can then see the Blueprints the first one created.
 
 ## Important: hand edits get overwritten
 
-Rebuilding replaces everything in `Content/Breakout`. When you start polishing by hand (real meshes, sounds, lighting), stop running the scripts for the part you edit, or copy the asset to another folder first.
+Rebuilding replaces everything in `Content/Breakout` except `FX` and `Audio`. When you start polishing by hand (real meshes, sounds, lighting), stop running the scripts for the part you edit, or copy the asset to another folder first.
 
 ## How the graphs are written
 

@@ -25,6 +25,8 @@ BP_DIR = ROOT + "/Blueprints"
 INPUT_DIR = ROOT + "/Input"
 MAT_DIR = ROOT + "/Materials"
 MAP_DIR = ROOT + "/Maps"
+FX_DIR = ROOT + "/FX"          # made by build_fx.py, never wiped by the other scripts
+AUDIO_DIR = ROOT + "/Audio"    # made by build_fx.py, never wiped by the other scripts
 
 CUBE = "/Engine/BasicShapes/Cube.Cube"
 CYLINDER = "/Engine/BasicShapes/Cylinder.Cylinder"

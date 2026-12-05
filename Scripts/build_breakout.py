@@ -1,23 +1,42 @@
 """Builds the graybox level /Game/Breakout/Maps/L_Breakout for Mission 1 "The Breakout".
 
-Run it with Scripts/run_build.ps1 build_breakout  (AFTER build_gameplay, it places those Blueprints).
+Run it with Scripts/run_build.ps1 build_breakout  (AFTER build_fx and build_gameplay: it places those assets).
 It deletes and rebuilds the whole level every time.
 
-Map (top view, X = east, Y = north, 1 unit = 1 cm, walls 400 high):
+Top view, X = east, Y = north, 1 unit = 1 cm, walls 400 high.
+
+WEST PART (start of the mission, hand-placed):
 
                  +--------+
-                 |SECURITY|  (locked: the escort guard hands you the Level 2 card in the hub)
-   +-------------+--[  ]--+      +------+------+                    +------+
-   |                      |      | OBS  | GIRL |                    |SIDE B|  lockers
-   |        HUB      start|      |  B  ||glass||                    |      |
-   |   PlayerStart        +--||--+-[ ]--+-[D]--+---||---------------+-[ ]--+--+-----------+-----+
-   |                         SEC              CORRIDOR (y -200..200)   WING             EXIT HALL  EXIT  END
-   |                      +--||--+-[ ]--+------+---||----[ glass ]-------------+  phone      ||
-   +----------------------+      |STOR A|            |  SCP-682     |          +-----------+-----+
-                                 |lockers            |  chamber     |
-                                 +------+            +--------------+
+                 |SECURITY|
+   +-------------+--[  ]--+      +------+------+
+   |                      |      | OBS  | GIRL |
+   |        HUB      start|      |  B  ||glass||
+   |   PlayerStart        +--||--+-[ ]--+-[D]--+---||--> Wing C door (x 2700) into the big facility
+   |                         SEC     CORRIDOR      WING C
+   |                      +--||--+-[ ]--+------+---
+   +----------------------+      |STOR A|
+                                 +------+
+
+THE FACILITY (east of x 2700) is laid out on a grid of 400 x 400 cm cells, see ZONES below.
+Cell (c, r) has its centre at x = 2900 + 400c, y = 4000 - 400r. Row 10 is the corridor at y = 0.
+
+  r0-4   RESEARCH LAB (c13-18); the corridor on row 2 runs through it
+  r5-8   SERVER ROOM (c25-28), off the corridor on column 24
+  r7-9   OFFICES (c3-6), north of the first corridor
+  r10    first corridor (c0-10) from the Wing C door
+  r10-14 CAFETERIA (c26-31); the corridor on row 12 runs through it
+  r11-12 ARMORY (c5-8), south of the first corridor
+  r18-22 STAFF LOBBY (c10-13) with lockers; SERVICE ELEVATOR (c8-9, r19-20) behind it
+  r20    long corridor (c14-36) past the glass front of the SCP-682 CHAMBER (c20-30, r21-23)
+  r24-31 HANGAR (c4-11) and the top of the elevator (c2-3, r27-28): only reached by the elevator
+
+Route of Grifinik and the girl: Wing C door -> east on row 10 -> north on column 10 -> east on row 2
+through the lab -> south on column 24 -> east on row 12 through the cafeteria -> south on column 36
+-> west on row 20 past the 682 chamber (the chase starts at its west end) -> staff lobby.
 """
 
+import math
 import os
 import sys
 
@@ -66,33 +85,41 @@ def setp(obj, **props):
         L.try_set(obj, k, v)
 
 
+def V(x, y, z):
+    return vec(x, y, z)
+
 # ---------------------------------------------------------------------------
-# Geometry
+# Geometry helpers
 # ---------------------------------------------------------------------------
 
-_cube = None
+_meshes = {}
 _count = {"n": 0}
 
 
-def box(label, center, size, material, folder="Geometry"):
-    """Axis-aligned box. center/size in cm."""
-    global _cube
-    if _cube is None:
-        _cube = unreal.load_asset(L.CUBE)
+def mesh(path):
+    if path not in _meshes:
+        _meshes[path] = unreal.load_asset(path)
+    return _meshes[path]
+
+
+def box(label, center, size, material, folder="Geometry", shape=L.CUBE, yaw=0.0, pitch=0.0, collision=None):
+    """Box (or other basic shape) with its size in cm. The basic shapes are 100 cm big."""
     if min(size) <= 0.5:
         return None
     _count["n"] += 1
-    a = spawn(unreal.StaticMeshActor, center, 0.0, label, folder)
+    a = spawn(unreal.StaticMeshActor, center, yaw, label, folder)
+    if pitch:
+        a.set_actor_rotation(rot(yaw, pitch), False)
     smc = a.static_mesh_component
-    smc.set_static_mesh(_cube)
+    smc.set_static_mesh(mesh(shape))
     smc.set_material(0, material)
+    if collision:
+        smc.set_collision_profile_name(collision)
     a.set_actor_scale3d(vec(size[0] / 100.0, size[1] / 100.0, size[2] / 100.0))
     return a
 
 
 def _segments(a0, a1, gaps):
-    """Split the span a0..a1 around gaps [(g0, g1, z_bottom, z_top)].
-    Returns (solid full-height spans, list of (g0, g1, zb, zt) openings)."""
     gaps = sorted(gaps)
     solids, cur = [], a0
     for g0, g1, zb, zt in gaps:
@@ -104,30 +131,30 @@ def _segments(a0, a1, gaps):
     return solids, gaps
 
 
-def wall_x(name, x, y0, y1, gaps=(), material=None):
+def wall_x(name, x, y0, y1, gaps=(), material=None, folder="Geometry/Walls"):
     """Wall on the line X = x, from y0 to y1. Gaps: (y_start, y_end, z_bottom, z_top)."""
     m = material or WALL
     solids, openings = _segments(y0, y1, gaps)
     for i, (a, b) in enumerate(solids):
-        box(f"{name}_{i}", (x, (a + b) / 2, H / 2), (T, b - a, H), m)
+        box(f"{name}_{i}", (x, (a + b) / 2, H / 2), (T, b - a, H), m, folder)
     for j, (a, b, zb, zt) in enumerate(openings):
         if zb > 0:
-            box(f"{name}_low{j}", (x, (a + b) / 2, zb / 2), (T, b - a, zb), m)
+            box(f"{name}_low{j}", (x, (a + b) / 2, zb / 2), (T, b - a, zb), m, folder)
         if zt < H:
-            box(f"{name}_top{j}", (x, (a + b) / 2, (zt + H) / 2), (T, b - a, H - zt), m)
+            box(f"{name}_top{j}", (x, (a + b) / 2, (zt + H) / 2), (T, b - a, H - zt), m, folder)
 
 
-def wall_y(name, y, x0, x1, gaps=(), material=None):
+def wall_y(name, y, x0, x1, gaps=(), material=None, folder="Geometry/Walls"):
     """Wall on the line Y = y, from x0 to x1. Gaps: (x_start, x_end, z_bottom, z_top)."""
     m = material or WALL
     solids, openings = _segments(x0, x1, gaps)
     for i, (a, b) in enumerate(solids):
-        box(f"{name}_{i}", ((a + b) / 2, y, H / 2), (b - a, T, H), m)
+        box(f"{name}_{i}", ((a + b) / 2, y, H / 2), (b - a, T, H), m, folder)
     for j, (a, b, zb, zt) in enumerate(openings):
         if zb > 0:
-            box(f"{name}_low{j}", ((a + b) / 2, y, zb / 2), (b - a, T, zb), m)
+            box(f"{name}_low{j}", ((a + b) / 2, y, zb / 2), (b - a, T, zb), m, folder)
         if zt < H:
-            box(f"{name}_top{j}", ((a + b) / 2, y, (zt + H) / 2), (b - a, T, H - zt), m)
+            box(f"{name}_top{j}", ((a + b) / 2, y, (zt + H) / 2), (b - a, T, H - zt), m, folder)
 
 
 def door_gap(c, w=200.0):
@@ -137,83 +164,245 @@ def door_gap(c, w=200.0):
 def open_gap(c, w):
     return (c - w / 2, c + w / 2, 0.0, H)
 
+# ---------------------------------------------------------------------------
+# The facility grid
+# ---------------------------------------------------------------------------
+
+S = 400.0
+
+
+def cx(c):
+    return 2900.0 + S * c
+
+
+def cy(r):
+    return 4000.0 - S * r
+
+
+def cell(c, r, z=0.0):
+    return (cx(c), cy(r), z)
+
+
+ZONES = {}
+
+
+def zone(name, c0, c1, r0, r1):
+    for c in range(c0, c1 + 1):
+        for r in range(r0, r1 + 1):
+            ZONES[(c, r)] = name
+
+
+zone("COR", 0, 10, 10, 10)
+zone("COR", 10, 10, 2, 10)
+zone("COR", 11, 12, 2, 2)
+zone("LAB", 13, 18, 0, 4)
+zone("COR", 19, 24, 2, 2)
+zone("COR", 24, 24, 2, 12)
+zone("SERVER", 25, 28, 5, 8)
+zone("COR", 25, 25, 12, 12)
+zone("CAFE", 26, 31, 10, 14)
+zone("COR", 32, 36, 12, 12)
+zone("COR", 36, 36, 12, 20)
+zone("COR", 14, 36, 20, 20)
+zone("CHAMBER", 20, 30, 21, 23)
+zone("LOBBY", 10, 13, 18, 22)
+zone("LIFT", 8, 9, 19, 20)
+zone("OFFICE", 3, 6, 7, 9)
+zone("ARMORY", 5, 8, 11, 12)
+zone("LIFTTOP", 2, 3, 27, 28)
+zone("HANGAR", 4, 11, 24, 31)
+ZONES[(-1, 10)] = "WEST"   # the hand-built west corridor (only its doorway edge counts)
+
+
+def _edge(a, b):
+    return tuple(sorted((a, b)))
+
+
+OPEN = {_edge(a, b) for a, b in (
+    ((12, 2), (13, 2)), ((18, 2), (19, 2)),          # through the lab
+    ((25, 12), (26, 12)), ((31, 12), (32, 12)),      # through the cafeteria
+    ((4, 9), (4, 10)),                               # offices
+    ((6, 10), (6, 11)),                              # armory
+    ((24, 6), (25, 6)),                              # server room
+    ((13, 20), (14, 20)),                            # staff lobby
+)}
+DOORS = {_edge(a, b) for a, b in (
+    ((-1, 10), (0, 10)),                             # Wing C door
+    ((9, 20), (10, 20)),                             # service elevator (bottom)
+    ((3, 28), (4, 28)),                              # service elevator (top) -> hangar
+)}
+GLASS = {_edge((c, 20), (c, 21)) for c in range(20, 31)}   # the 682 chamber's glass front
+
+
+def edge_kind(a, b):
+    za, zb = ZONES.get(a), ZONES.get(b)
+    if za == zb:
+        return None
+    e = _edge(a, b)
+    if e in GLASS:
+        return None
+    if e in DOORS:
+        return "door"
+    if e in OPEN:
+        return "open"
+    return "solid"
+
+
+def build_grid_walls():
+    lines = {}   # ('x', x) or ('y', y) -> set of (start, end, kind)
+    for (c, r), z in ZONES.items():
+        if z == "WEST":
+            continue
+        for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            k = edge_kind((c, r), (c + dc, r + dr))
+            if not k:
+                continue
+            if dc:   # vertical wall at x between the two cells
+                x = cx(c) + dc * S / 2
+                lines.setdefault(("x", round(x)), set()).add((cy(r) - S / 2, cy(r) + S / 2, k))
+            else:    # horizontal wall at y between the two cells
+                y = cy(r) - dr * S / 2
+                lines.setdefault(("y", round(y)), set()).add((cx(c) - S / 2, cx(c) + S / 2, k))
+    n_runs = 0
+    for (axis, pos), edge_set in sorted(lines.items()):
+        edges = sorted(edge_set)
+        runs, run = [], []
+        for e in edges:
+            if run and abs(run[-1][1] - e[0]) > 1:
+                runs.append(run)
+                run = []
+            run.append(e)
+        if run:
+            runs.append(run)
+        for run in runs:
+            a0, a1 = run[0][0] - T / 2, run[-1][1] + T / 2
+            gaps = []
+            for s0, s1, kind in run:
+                if kind == "door":
+                    gaps.append(door_gap((s0 + s1) / 2, 200.0))
+                elif kind == "open":
+                    gaps.append(door_gap((s0 + s1) / 2, 240.0))
+            name = f"W{axis.upper()}{pos}_{n_runs}"
+            if axis == "x":
+                wall_x(name, pos, a0, a1, gaps)
+            else:
+                wall_y(name, pos, a0, a1, gaps)
+            n_runs += 1
+    log(f"grid walls: {n_runs} runs")
+
+# ---------------------------------------------------------------------------
+# Geometry
+# ---------------------------------------------------------------------------
 
 def build_geometry():
-    # floor + ceiling slabs over everything
-    box("Floor", (3100, -100, -10), (6600, 3000, 20), FLOOR)
-    box("Ceiling", (3100, -100, H + 10), (6600, 3000, 20), CEIL)
+    # floor + ceiling: the west part and the whole facility grid
+    box("Floor_West", (1250, 0, -10), (2900, 2800, 20), FLOOR)
+    box("Ceiling_West", (1250, 0, H + 10), (2900, 2800, 20), CEIL)
+    box("Floor_Facility", (10100, -2200, -10), (14800, 12800, 20), FLOOR)
+    box("Ceiling_Facility", (10100, -2200, H + 10), (14800, 12800, 20), CEIL)
 
-    # HUB  x 0..1000, y -600..600
+    # ---- west part (hand-placed)
     wall_x("Hub_W", 0, -600, 600)
     wall_y("Hub_S", -600, 0, 1000)
     wall_y("Hub_N", 600, 0, 1000, [door_gap(600)])
     wall_x("Hub_E", 1000, -600, 600, [open_gap(0, 400)])
-
-    # SECURITY OFFICE  x 300..900, y 600..1200
     wall_x("Sec_W", 300, 600, 1200)
     wall_x("Sec_E", 900, 600, 1200)
     wall_y("Sec_N", 1200, 300, 900)
-
-    # CORRIDOR  y -200..200, x 1000..4400
-    wall_y("Cor_N", 200, 1000, 4400, [door_gap(1700), door_gap(2300), door_gap(4050)])
-    wall_y("Cor_S", -200, 1000, 4400, [door_gap(1700), open_gap(3400, 1000)])
+    wall_y("Cor_N", 200, 1000, 2710, [door_gap(1700), door_gap(2300)])
+    wall_y("Cor_S", -200, 1000, 2710, [door_gap(1700)])
     wall_x("SecDoorWall", 1200, -200, 200, [door_gap(0)])
-    wall_x("WingDoorWall", 2700, -200, 200, [door_gap(0)])
-
-    # OBSERVATION B  x 1400..2000, y 200..800   (glass window into the girl's room)
     wall_x("Obs_W", 1400, 200, 800)
     wall_y("Obs_N", 800, 1400, 2000)
     wall_x("ObsGlassWall", 2000, 200, 800, [(350, 650, 100, 300)])
-    g = box("ObservationGlass", (2000, 500, 200), (8, 300, 200), GLASS, "Geometry/Glass")
-
-    # GIRL'S ROOM (Subject G)  x 2000..2600, y 200..800
+    box("ObservationGlass", (2000, 500, 200), (8, 300, 200), GLASS_M, "Geometry/Glass")
     wall_y("Girl_N", 800, 2000, 2600)
     wall_x("Girl_E", 2600, 200, 800)
-
-    # STORAGE A  x 1400..2000, y -800..-200
     wall_x("Sto_W", 1400, -800, -200)
     wall_x("Sto_E", 2000, -800, -200)
     wall_y("Sto_S", -800, 1400, 2000)
 
-    # SCP-682 CHAMBER  x 2800..4000, y -1400..-200
-    wall_x("Ch_W", 2800, -1400, -200)
-    wall_x("Ch_E", 4000, -1400, -200)
-    wall_y("Ch_S", -1400, 2800, 4000)
+    # ---- the facility
+    build_grid_walls()
+    glass = box("ChamberGlass_682", ((cx(20) + cx(30)) / 2, cy(20) - S / 2, H / 2), (S * 11, 12, H), GLASS_M,
+                "Geometry/Glass")
 
-    # SIDE ROOM B (lockers)  x 3800..4300, y 200..800
-    wall_x("SideB_W", 3800, 200, 800)
-    wall_x("SideB_E", 4300, 200, 800)
-    wall_y("SideB_N", 800, 3800, 4300)
+    # ---- props (west)
+    P = "Props"
+    paper, crayon, orange = mat("MI_Paper"), mat("MI_Crayon"), mat("MI_CrayonOrange")
+    box("SecurityDesk", (600, 1050, 37.5), (220, 80, 75), DESK, P)
+    box("SecurityMonitor", (560, 1075, 100), (60, 8, 45), DARK, P)
+    box("ObservationDesk", (1460, 500, 37.5), (80, 320, 75), DESK, P)
+    box("ObservationMonitor1", (1450, 430, 100), (8, 60, 45), DARK, P)
+    box("ObservationMonitor2", (1450, 570, 100), (8, 60, 45), DARK, P)
+    box("ObservationCoffee", (1470, 640, 81), (9, 9, 12), paper, P, shape=L.CYLINDER)
+    box("GirlBed", (2490, 660, 25), (180, 100, 50), LOCKER, P)
+    box("GirlPillow", (2555, 660, 56), (40, 70, 12), paper, P)
+    box("GirlChair", (2180, 500, 22), (50, 50, 45), DESK, P)
+    box("StorageCrate1", (1500, -300, 50), (100, 100, 100), DESK, P)
+    box("StorageCrate2", (1900, -300, 40), (80, 80, 80), DESK, P)
+    # the girl's drawings on the east wall: paper sheets, each with a tall black figure and orange dots
+    for i, (y, z) in enumerate(((400, 170), (480, 120), (560, 175), (620, 115), (430, 95))):
+        box(f"Drawing_{i}", (2588, y, z), (2, 45, 55), paper, "Props/Drawings", collision="NoCollision")
+        box(f"Drawing_{i}_Figure", (2586, y, z), (2, 8, 36), crayon, "Props/Drawings", collision="NoCollision")
+        for j in range(3):
+            box(f"Drawing_{i}_Dot{j}", (2585, y - 14 + 14 * j, z + 10 - 9 * (j % 2)), (2, 3, 3), orange,
+                "Props/Drawings", collision="NoCollision")
 
-    # EXIT HALL  x 4400..5600, y -600..600
-    wall_x("Exit_W", 4400, -600, 600, [open_gap(0, 400)])
-    wall_y("Exit_S", -600, 4400, 5600)
-    wall_y("Exit_N", 600, 4400, 5600)
-    wall_x("ExitDoorWall", 5600, -600, 600, [door_gap(0)])
+    # ---- props (facility)
+    F = "Props/Facility"
+    for i, (c, r) in enumerate(((14, 1), (16, 1), (14, 3), (16, 3), (17, 1), (17, 3))):
+        box(f"LabTable_{i}", cell(c, r, 45), (300, 120, 90), DESK, F)
+        box(f"LabEquipment_{i}", (cx(c) + 60, cy(r), 120), (60, 50, 60), DARK, F)
+    for i, (c, r) in enumerate(((27, 11), (29, 11), (27, 13), (29, 13), (30, 14), (28, 14))):
+        box(f"CafeTable_{i}", cell(c, r, 38), (160, 100, 76), DESK, F)
+    box("CafeCounter", (cx(31) + 100, cy(10) - 40, 55), (120, 380, 110), LOCKER, F)
+    for i, c in enumerate((3, 4, 5, 6)):
+        box(f"OfficeDesk_{i}", (cx(c), cy(7) + 60, 37.5), (180, 80, 75), DESK, F)
+        box(f"OfficeMonitor_{i}", (cx(c) - 20, cy(7) + 80, 100), (60, 8, 45), DARK, F)
+    for i, c in enumerate((5, 6, 7, 8)):
+        box(f"ArmoryRack_{i}", (cx(c), cy(12) - 140, 100), (300, 60, 200), LOCKER, F)
+    for i, r in enumerate((5, 6, 7, 8)):
+        for j, c in enumerate((26, 27, 28)):
+            box(f"ServerRack_{i}_{j}", (cx(c), cy(r), 110), (80, 160, 220), DARK, F)
+    box("ChamberHazard", (cx(25), cy(20) - 260, 1), (S * 11, 60, 2), HAZARD, F)
+    box("ChamberDebris1", cell(21, 23, 60), (160, 200, 120), WALL, F)
+    box("ChamberDebris2", cell(28, 22, 40), (90, 90, 80), WALL, F)
+    box("ChamberDebris3", cell(25, 23, 30), (120, 80, 60), WALL, F)
+    box("LobbyBench_1", (cx(11) + 200, cy(20) + 120, 22), (240, 60, 45), DESK, F)
+    box("LobbyBench_2", (cx(11) + 200, cy(20) - 120, 22), (240, 60, 45), DESK, F)
+    box("LiftHazard", (cx(9) + 150, cy(20), 1), (60, 300, 2), HAZARD, F)
+    box("LiftWallPanel", (cx(8) - 185, cy(19) - 200, 150), (8, 500, 300), LIFT_M, F)
+    box("LiftTopWallPanel", (cx(2) - 185, cy(27) - 200, 150), (8, 500, 300), LIFT_M, F)
+    for i, (c, r, sx, sy, sz) in enumerate(((5, 25, 300, 200, 160), (10, 25, 200, 200, 200), (10, 30, 400, 250, 220),
+                                            (5, 31, 250, 200, 120), (8, 31, 600, 120, 90))):
+        box(f"HangarCrate_{i}", cell(c, r, sz / 2), (sx, sy, sz), DESK, F)
+    box("HangarTruck", cell(9, 27, 120), (700, 260, 240), DARK, F)
+    return glass
 
-    # END AREA beyond the exit door  x 5600..6200, y -300..300
-    wall_y("End_S", -300, 5600, 6200)
-    wall_y("End_N", 300, 5600, 6200)
-    wall_x("End_E", 6200, -300, 300)
+# ---------------------------------------------------------------------------
+# Fallen Foundation guards (props: body + head + blood)
+# ---------------------------------------------------------------------------
 
-    # props
-    box("SecurityDesk", (600, 1050, 37.5), (220, 80, 75), DESK, "Props")
-    box("SecurityMonitor", (560, 1075, 100), (60, 8, 45), PHONE_M, "Props")
-    box("ObservationDesk", (1460, 500, 37.5), (80, 320, 75), DESK, "Props")
-    box("ObservationMonitor1", (1450, 430, 100), (8, 60, 45), PHONE_M, "Props")
-    box("ObservationMonitor2", (1450, 570, 100), (8, 60, 45), PHONE_M, "Props")
-    box("GirlBed", (2490, 660, 25), (180, 100, 50), LOCKER, "Props")
-    box("GirlChair", (2180, 500, 22), (50, 50, 45), DESK, "Props")
-    box("StorageCrate1", (1500, -300, 50), (100, 100, 100), DESK, "Props")
-    box("StorageCrate2", (1900, -300, 40), (80, 80, 80), DESK, "Props")
-    box("ChamberHazard", (3400, -280, 1), (1000, 60, 2), HAZARD, "Props")
-    box("ChamberHazard2", (3400, -1320, 1), (1100, 60, 2), HAZARD, "Props")
-    box("ChamberDebris1", (3000, -1100, 60), (120, 160, 120), WALL, "Props")
-    box("ChamberDebris2", (3800, -600, 40), (90, 90, 80), WALL, "Props")
-    box("ExitDesk", (5000, 460, 37.5), (220, 80, 75), DESK, "Props")
-    box("ExitHazard", (5560, 0, 1), (60, 400, 2), HAZARD, "Props")
-    return g
+FALLEN = [
+    (3700, 80, 30), (4900, -120, 120), (4300, 900, 200), (5100, 650, 60), (5300, -500, 90), (6100, 60, 170),
+    (6950, 1200, 80), (6820, 2400, 260), (8700, 3450, 10), (9600, 2850, 140), (9200, 3950, 300),
+    (11300, 3150, 200), (12550, 2000, 100), (13300, 1600, 30), (12450, 400, 250), (13900, -300, 45),
+    (14700, -1250, 190), (15000, -600, 320), (16500, -850, 90), (17250, -2400, 10), (16100, -4050, 160),
+    (13300, -3900, 70),
+]
 
+
+def fallen_guard(i, x, y, yaw):
+    """A dead Foundation guard lying on the floor. Returns the body actor."""
+    f = "Story/FallenGuards"
+    body = box(f"Fallen_{i:02d}", (x, y, 28), (55, 55, 180), GUARD_M, f, shape=L.CYLINDER, yaw=yaw, pitch=85.0,
+               collision="NoCollision")
+    hx, hy = x - math.cos(math.radians(yaw)) * 110, y - math.sin(math.radians(yaw)) * 110
+    box(f"Fallen_{i:02d}_Head", (hx, hy, 20), (40, 40, 40), SKIN, f, shape=L.SPHERE, collision="NoCollision")
+    box(f"Fallen_{i:02d}_Blood", (hx * 0.6 + x * 0.4, hy * 0.6 + y * 0.4, 1), (130, 100, 2), BLOOD, f,
+        shape=L.CYLINDER, yaw=yaw + 20, collision="NoCollision")
+    return body
 
 # ---------------------------------------------------------------------------
 # Lights, labels, post process
@@ -232,16 +421,30 @@ def build_lights():
     main, alarm = [], []
     white = unreal.Color(r=255, g=236, b=210, a=255)
     red = unreal.Color(r=255, g=25, b=15, a=255)
-    main_spots = [(250, -300), (250, 300), (750, -300), (750, 300), (600, 900),
-                  (1100, 0), (1700, 0), (2300, 0), (2900, 0), (3500, 0), (4100, 0),
-                  (1700, 500), (2300, 500), (1700, -500), (3100, -800), (3700, -800), (4050, 500),
-                  (4700, -300), (4700, 300), (5300, -300), (5300, 300), (5900, 0)]
+    cold = unreal.Color(r=200, g=220, b=255, a=255)
+    main_spots = [(250, -300), (250, 300), (750, -300), (750, 300), (600, 900), (1100, 0), (1700, 0), (2300, 0),
+                  (1700, 500), (2300, 500), (1700, -500)]
+    alarm_spots = [(500, 0), (600, 900), (1400, 0), (2400, 0), (1700, 500), (2300, 500), (1700, -500)]
+    # facility corridors: a light on every other cell, a red one on every third
+    for (c, r), z in sorted(ZONES.items()):
+        if z != "COR":
+            continue
+        if (c + r) % 2 == 0:
+            main_spots.append((cx(c), cy(r)))
+        if (c + r) % 3 == 0:
+            alarm_spots.append((cx(c), cy(r)))
+    rooms = [(14, 2), (17, 2), (27, 11), (30, 13), (4, 8), (6, 11), (26, 6), (27, 8), (22, 22), (25, 22), (28, 22),
+             (11, 19), (12, 21), (8, 20)]
+    for c, r in rooms:
+        main_spots.append((cx(c), cy(r)))
+        alarm_spots.append((cx(c) + 60, cy(r) + 60))
     for i, (x, y) in enumerate(main_spots):
-        main.append(point_light(f"Light_Main_{i:02d}", (x, y, 360), 3500, 900, white, False, "Lights/Main"))
-    alarm_spots = [(500, 0), (600, 900), (1400, 0), (2600, 0), (3800, 0), (1700, 500), (2300, 500),
-                   (1700, -500), (3400, -800), (4050, 500), (5000, 0), (5900, 0)]
+        main.append(point_light(f"Light_Main_{i:03d}", (x, y, 360), 3500, 950, white, False, "Lights/Main"))
     for i, (x, y) in enumerate(alarm_spots):
-        alarm.append(point_light(f"Light_Alarm_{i:02d}", (x, y, 360), 2200, 1000, red, True, "Lights/Alarm"))
+        alarm.append(point_light(f"Light_Alarm_{i:03d}", (x, y, 360), 2400, 1200, red, i < 7, "Lights/Alarm"))
+    # the hangar and the top of the elevator have their own power: always on
+    for i, (c, r) in enumerate(((5, 25), (9, 25), (5, 29), (9, 29), (7, 27), (2, 27))):
+        point_light(f"Light_Hangar_{i}", (cx(c), cy(r), 370), 6000, 1400, cold, False, "Lights/Hangar")
 
     ppv = spawn(unreal.PostProcessVolume, (500, 0, 200), 0.0, "PostProcess", "Lights")
     setp(ppv, unbound=True)
@@ -274,18 +477,22 @@ def label_text(text, loc, yaw, size=34.0):
 
 
 def build_signs():
-    # yaw: -90 faces south (-Y), 90 faces north (+Y), 180 faces west (-X)
+    # yaw: -90 faces south (-Y), 90 faces north (+Y), 180 faces west (-X), 0 faces east (+X)
     label_text("SECURITY OFFICE", (600, 585, 330), -90)
     label_text("SECURE AREA - LEVEL 2", (1185, 0, 330), 180, 26)
     label_text("OBSERVATION B", (1700, 185, 330), -90, 30)
     label_text("SUBJECT G", (2300, 185, 330), -90, 30)
     label_text("STORAGE A", (1700, -185, 330), 90, 30)
     label_text("WING C", (2685, 0, 330), 180, 30)
-    label_text("SCP-682 CONTAINMENT", (3400, -185, 370), 90, 30)
-    label_text("LOCKERS", (4050, 185, 330), -90, 30)
-    label_text("EXIT HALL", (4385, 0, 330), 180, 30)
-    label_text("EXIT", (5585, 0, 330), 180, 40)
-
+    label_text("OFFICES", (cx(4), 185, 330), -90, 28)
+    label_text("ARMORY", (cx(6), -185, 330), 90, 28)
+    label_text("RESEARCH LAB", (cx(12) + 185, cy(2), 340), 180, 28)
+    label_text("SERVER ROOM", (cx(24) + 185, cy(6), 340), 180, 26)
+    label_text("CAFETERIA", (cx(25) + 185, cy(12), 340), 180, 28)
+    label_text("SCP-682 CONTAINMENT - KETER", ((cx(20) + cx(30)) / 2, cy(20) - 210, 370), 90, 30)
+    label_text("STAFF LOBBY", (cx(14) - 185, cy(20), 340), 0, 28)
+    label_text("SERVICE ELEVATOR", (cx(10) - 185, cy(20) + 140, 340), 0, 22)
+    label_text("HANGAR 2", (cx(4) - 185, cy(28) + 140, 340), 0, 30)
 
 # ---------------------------------------------------------------------------
 # Gameplay actors
@@ -293,26 +500,37 @@ def build_signs():
 
 def door(label, loc, yaw, material, **props):
     d = spawn_bp("BP_Door", loc, yaw, label, "Gameplay/Doors")
-    mesh = [c for c in d.get_components_by_class(unreal.StaticMeshComponent) if c.get_name().startswith("DoorMesh")]
-    if mesh:
-        mesh[0].set_material(0, material)
+    m = [c for c in d.get_components_by_class(unreal.StaticMeshComponent) if c.get_name().startswith("DoorMesh")]
+    if m:
+        m[0].set_material(0, material)
     setp(d, **props)
     return d
 
 
-def story_actor(bp_name, label, loc, scale, material, yaw=0.0, mesh=None, **props):
-    a = spawn_bp(bp_name, loc, yaw, label, "Story")
+def head_of(a):
+    h = [c for c in a.get_components_by_class(unreal.StaticMeshComponent) if c.get_name().startswith("Head")]
+    return h[0] if h else None
+
+
+def story_actor(bp_name, label, loc, scale, material, yaw=0.0, shape=None, head=None, folder="Story", **props):
+    a = spawn_bp(bp_name, loc, yaw, label, folder)
     a.set_actor_scale3d(vec(*scale))
     smc = a.static_mesh_component
-    if mesh:
-        smc.set_static_mesh(unreal.load_asset(mesh))
+    if shape:
+        smc.set_static_mesh(mesh(shape))
     smc.set_material(0, material)
+    smc.set_collision_profile_name("OverlapAllDynamic")   # scripted characters never block the player
+    h = head_of(a)
+    if h:
+        h.set_collision_profile_name("NoCollision")
+        if head is not None:
+            h.set_material(0, head)
     setp(a, **props)
     return a
 
 
-def trigger(beat, loc, scale):
-    t = spawn_bp("BP_StoryTrigger", loc, 0.0, f"Trigger_Beat{beat}", "Story/Triggers")
+def trigger(beat, loc, scale, label=None):
+    t = spawn_bp("BP_StoryTrigger", loc, 0.0, label or f"Trigger_Beat{beat}", "Story/Triggers")
     t.set_actor_scale3d(vec(*scale))
     setp(t, BeatId=beat)
     return t
@@ -322,20 +540,37 @@ def locker(label, loc, yaw):
     return spawn_bp("BP_HidingSpot", loc, yaw, label, "Gameplay/Lockers")
 
 
-def V(x, y, z):
-    return vec(x, y, z)
+def talk_point(label, loc, scale, topic, prompt, attach_to=None):
+    t = spawn_bp("BP_TalkPoint", loc, 0.0, label, "Story/TalkPoints")
+    t.set_actor_scale3d(vec(*scale))
+    setp(t, Topic=topic, Prompt=prompt)
+    if attach_to:
+        t.attach_to_actor(attach_to, "", unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD,
+                          unreal.AttachmentRule.KEEP_WORLD, False)
+    return t
+
+
+def leader_route(dx=0.0, dy=0.0, z=75.0):
+    """Grifinik and the girl: from her room through the whole facility to the staff lobby."""
+    pts = [(2300, 420), (2300, 0), cell(0, 10)[:2], cell(10, 10)[:2], cell(10, 2)[:2], cell(24, 2)[:2],
+           cell(24, 12)[:2], cell(36, 12)[:2], cell(36, 20)[:2], cell(12, 20)[:2]]
+    return [V(x + dx, y + dy, z) for x, y in pts]
+
+
+def route_length():
+    pts = leader_route()
+    return sum(math.dist((a.x, a.y), (b.x, b.y)) for a, b in zip(pts, pts[1:]))
 
 
 def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     spawn(unreal.PlayerStart, (200, 0, 100), 0.0, "PlayerStart", "Gameplay")
 
-    # keycards (the Level 2 card is handed to you by the escort guard at the start)
-    kc3 = spawn_bp("BP_Keycard", (2300, 290, 2), -30.0, "Keycard_Level3_Guard", "Gameplay/Keycards")
+    # the escort guard's Level 3 keycard: he drops it when he shoves you into the girl's room
+    kc3 = spawn_bp("BP_Keycard", (2230, 290, 2), -30.0, "Keycard_Level3_Guard", "Gameplay/Keycards")
     kc3.set_actor_scale3d(vec(1.8, 1.8, 1.8))
     setp(kc3, CardName="Level3", CardLabel="Level 3 keycard", Prompt="[E] Take the guard's Level 3 keycard")
 
-    # doors (BP_Door panel is 200 wide along its local X)
-    # Until the escort reaches them, the doors on the way stay locked: you can't wander off.
+    # doors (BP_Door panel is 200 wide along its local X). Until the escort reaches them they stay locked.
     sec_door = door("Door_Security", (1200, 0, 0), 90.0, mat("MI_SecurityDoor"),
                     bRequiresCard=True, RequiredCard="Level2", CardLabel="the Level 2 keycard",
                     bLocked=True, LockedMessage="Wait for the guard.", Prompt="[E] Open security door")
@@ -350,96 +585,126 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
                      Prompt="[E] Open Wing C door")
     door("Door_Security_Office", (600, 600, 0), 0.0, mat("MI_Door"),
          bLocked=True, LockedMessage="Security Office. Nothing for you in there tonight.")
-    exit_door = door("Door_Exit", (5600, 0, 0), 90.0, mat("MI_ExitDoor"),
+    lift_door = door("Door_Elevator", (cx(9) + S / 2, cy(20), 0), 90.0, mat("MI_ExitDoor"),
                      bRequiresCard=True, RequiredCard="Level3", CardLabel="the Level 3 keycard",
-                     Prompt="[E] Open exit door")
+                     Prompt="[E] Open the service elevator")
+    lift_top_door = door("Door_Elevator_Top", (cx(3) + S / 2, cy(28), 0), 90.0, mat("MI_ExitDoor"), Prompt="")
 
-    # phone on the exit hall desk
-    phone = spawn_bp("BP_Phone", (5000, 460, 75), 180.0, "Phone", "Gameplay")
+    # lockers in the staff lobby (the open side faces the room)
+    locker("Locker_Lobby_1", (cx(11) + 100, cy(18) + 125, 0), 0.0)
+    locker("Locker_Lobby_2", (cx(12) + 100, cy(18) + 125, 0), 0.0)
+    locker("Locker_Lobby_3", (cx(11) + 100, cy(22) - 125, 0), 180.0)
+    locker("Locker_Lobby_4", (cx(12) + 100, cy(22) - 125, 0), 180.0)
 
-    # lockers (open side faces the room)
-    locker("Locker_StorageA_1", (1550, -725, 0), 180.0)
-    locker("Locker_StorageA_2", (1750, -725, 0), 180.0)
-    locker("Locker_SideB_1", (3950, 725, 0), 0.0)
-    locker("Locker_SideB_2", (4150, 725, 0), 0.0)
-    locker("Locker_ExitHall", (4900, -525, 0), 180.0)
-
-    # story characters (placeholders: cylinder body + sphere head)
-    ghost = "OverlapAllDynamic"   # scripted characters never block the player
+    skin, helmet = mat("MI_Skin"), mat("MI_Helmet")
     girl = story_actor("BP_StoryActor", "Girl_SubjectG", (2200, 500, 75), (0.45, 0.45, 1.5), mat("MI_Girl"), 180.0,
-                       DisplayName="Girl", MoveSpeed=230.0, bSweepRoute=False,
-                       RouteA=[V(2300, 420, 75), V(2300, 60, 75), V(2700, 0, 75), V(4300, 0, 75)])
-    # Grifinik waits invisible just inside the door, behind where the guards will stand
+                       head=skin, DisplayName="Girl", MoveSpeed=230.0, bSweepRoute=False,
+                       RouteA=leader_route(), RouteB=[V(2235, 610, 75)])
+    # Grifinik waits invisible just inside the door, behind where the soldiers will stand
     grif = story_actor("BP_StoryActor", "Grifinik", (2300, 250, 110), (0.6, 0.6, 2.2), mat("MI_Grifinik"), 90.0,
-                       DisplayName="Grifinik", MoveSpeed=230.0, bSweepRoute=False,
-                       RouteA=[V(2300, 60, 110), V(2700, -40, 110), V(4300, -40, 110)])
-    # the Foundation guard who walks you from the hub to Observation B
+                       head=mat("MI_Grifinik"), DisplayName="Grifinik", MoveSpeed=230.0, bSweepRoute=False,
+                       RouteA=leader_route(40.0, 40.0, 110.0), RouteB=[V(2300, 400, 110)])
+    # the Foundation guard who walks you from the hub to Observation B and then to the girl's door
     escort = story_actor("BP_StoryActor", "Guard_Escort", (430, 110, 90), (0.55, 0.55, 1.8), mat("MI_Guard"), 180.0,
-                         DisplayName="Guard", MoveSpeed=150.0, bSweepRoute=False,
-                         RouteA=[V(700, 90, 90), V(1090, 95, 90)],                                   # to the security door
-                         RouteB=[V(1300, 95, 90), V(1700, 95, 90), V(1700, 330, 90), V(1600, 680, 90)],  # into Observation B
-                         RouteC=[V(1700, 330, 90), V(1730, 80, 90), V(2120, 70, 90)])               # to the girl's door
-    # the four guards who come for the girl: they line up between the door and the player
-    guards, pools = [], []
-    finals = [(2160, 350), (2250, 330), (2350, 330), (2440, 350)]
-    for i, y0 in enumerate((-150, -50, 50, 150)):
+                         head=skin, DisplayName="Guard", MoveSpeed=150.0, bSweepRoute=False,
+                         RouteA=[V(700, 90, 90), V(1090, 95, 90)],
+                         RouteB=[V(1300, 95, 90), V(1700, 95, 90), V(1700, 330, 90), V(1600, 680, 90)],
+                         RouteC=[V(1700, 330, 90), V(1730, 80, 90), V(2120, 70, 90)])
+    # ...and where he lies afterwards (shown once you get up)
+    fallen_escort = story_actor("BP_StoryActor", "Fallen_Escort", (2450, -110, 28), (0.55, 0.55, 1.8),
+                                mat("MI_Guard"), 30.0, head=skin, folder="Story/FallenGuards", DisplayName="Guard")
+    fallen_escort.set_actor_rotation(rot(30.0, 85.0), False)
+    fe_blood = box("Fallen_Escort_Blood", (2380, -150, 1), (150, 110, 2), BLOOD, "Story/FallenGuards",
+                   shape=L.CYLINDER, yaw=50, collision="NoCollision")
+
+    # the four soldiers in grey and red: first seen down the Wing C corridor, then they come for the girl
+    soldiers, pools = [], []
+    finals = [(2100, 300), (2230, 360), (2400, 350), (2520, 420)]
+    for i, lane in enumerate((-120, -40, 40, 120)):
+        off = -60 + 40 * i
         fx, fy = finals[i]
-        lane = -60 + 40 * i
-        g = story_actor("BP_StoryActor", f"Guard_{i + 1}", (1300, y0, 90), (0.55, 0.55, 1.8), mat("MI_Guard"), 0.0,
-                        DisplayName="Guard", MoveSpeed=260.0, bSweepRoute=False,
-                        RouteA=[V(2300 - 40 * (1.5 - i), y0 * 0.4, 90), V(2300, 260, 90), V(fx, fy, 90)],
-                        RouteB=[V(2300, 260, 90), V(2300, lane, 90), V(2700, lane, 90), V(4300, lane, 90)])
-        guards.append(g)
-        pool = spawn(unreal.StaticMeshActor, (fx, fy, 1), 0.0, f"BloodPool_{i + 1}", "Story")
-        pool.static_mesh_component.set_static_mesh(unreal.load_asset(L.CYLINDER))
-        pool.static_mesh_component.set_material(0, mat("MI_Blood"))
-        pool.static_mesh_component.set_collision_profile_name("NoCollision")
-        pool.set_actor_scale3d(vec(1.3 + 0.2 * (i % 2), 1.1, 0.02))
+        s = story_actor("BP_StoryActor", f"Soldier_{i + 1}", (3300 + 130 * i, lane, 90), (0.55, 0.55, 1.8),
+                        SOLDIER, 180.0, head=helmet, DisplayName="Soldier", MoveSpeed=260.0, bSweepRoute=False,
+                        RouteA=[V(2750, lane, 90), V(2300 + off, 60, 90), V(2300 + off * 0.5, 260, 90), V(fx, fy, 90)])
+        soldiers.append(s)
+        pool = box(f"BloodPool_{i + 1}", (fx, fy, 1), (130 + 20 * (i % 2), 110, 2), BLOOD, "Story", shape=L.CYLINDER,
+                   collision="NoCollision")
         pool.set_actor_hidden_in_game(True)
         pools.append(pool)
-    for a in [girl, grif, escort] + guards:
-        a.static_mesh_component.set_collision_profile_name(ghost)
-    # where the cutscene puts you (facing the door) and the girl (behind you)
+    shadow = box("GrifinikShadow", (2300, 400, 1), (420, 420, 1), mat("MI_Shadow"), "Story", shape=L.CYLINDER,
+                 collision="NoCollision")
+    shadow.set_actor_hidden_in_game(True)
+
+    # where the cutscene puts you (facing the door) and the girl (behind you); where the shove throws you
     player_spot = spawn(unreal.TargetPoint, (2300, 545, 100), -90.0, "Cutscene_PlayerSpot", "Story")
     girl_spot = spawn(unreal.TargetPoint, (2300, 700, 75), 0.0, "Cutscene_GirlSpot", "Story")
+    shove_spot = spawn(unreal.TargetPoint, (2300, 420, 100), -90.0, "ShoveSpot", "Story")
 
-    monster = story_actor("BP_SCP682", "SCP-682", (3400, -800, 60), (4.0, 1.6, 1.2), mat("MI_Monster"), 90.0,
-                          mesh=L.CUBE, DisplayName="SCP-682", bSweepRoute=False, ChaseSpeed=430.0,
-                          RouteB=[V(3400, -60, 60), V(3400, -800, 60)])
+    # things to talk to / look at while you're locked in with her
+    girl_tp = talk_point("Talk_Girl", (2200, 500, 85), (0.7, 0.7, 1.6), 0, "[E] Talk to her", attach_to=girl)
+    talk_point("Talk_Drawings", (2580, 500, 150), (0.35, 2.6, 1.0), 1, "[E] Look at the drawings")
+    talk_point("Talk_Bed", (2490, 660, 40), (1.9, 1.1, 0.7), 2, "[E] Look at the bed")
+    talk_point("Talk_Window", (2025, 500, 200), (0.3, 3.0, 2.0), 3, "[E] Look through the window")
+
+    # SCP-682: leaves the chamber through RouteB[0] (in the corridor), comes back home along RouteB
+    home = (cx(22), cy(22), 60)
+    monster = story_actor("BP_SCP682", "SCP-682", home, (4.0, 1.6, 1.2), mat("MI_Monster"), 90.0,
+                          shape=L.CUBE, DisplayName="SCP-682", bSweepRoute=False, ChaseSpeed=430.0,
+                          RouteB=[V(cx(22), cy(20), 60), V(*home)])
 
     # story triggers (box is 200x200x200 at scale 1)
-    trigger(1, (1850, 500, 0), (1.2, 2.5, 1.5))     # observation room, in front of the glass
-    trigger(2, (2300, 560, 0), (2.4, 1.9, 1.5))     # inside the girl's room
-    trigger(3, (2300, 0, 0), (1.8, 1.6, 1.5))       # corridor outside the girl's room, after the cutscene
-    chase = trigger(4, (3950, 0, 0), (1.0, 2.0, 1.5))  # corridor past the 682 chamber, by the locker room
-    trigger(5, (4600, 0, 0), (1.0, 2.0, 1.5))       # entering the exit hall
-    trigger(6, (5900, 0, 0), (1.5, 2.5, 1.5))       # beyond the exit door
+    trigger(1, (1850, 500, 0), (1.2, 2.5, 1.5))                        # Observation B, in front of the glass
+    trigger(2, (2300, 60, 0), (1.6, 0.9, 1.5))                         # in front of the girl's door: the shove
+    chase = trigger(3, (cx(19), cy(20), 0), (1.0, 2.0, 1.5))           # west end of the 682 chamber
+    trigger(4, (cx(8) + 150, cy(19) - 200, 0), (2.0, 2.0, 1.5))        # inside the service elevator
 
-    checkpoint = spawn(unreal.TargetPoint, (2950, 0, 100), 0.0, "Checkpoint_Chase", "Story")
+    checkpoint = spawn(unreal.TargetPoint, (cx(24), cy(20), 100), 180.0, "Checkpoint_Chase", "Story")
+    lift_bottom = spawn(unreal.TargetPoint, (cx(8) + 200, cy(19) - 200, 100), 0.0, "Elevator_Bottom", "Story")
+    lift_top = spawn(unreal.TargetPoint, (cx(2) + 200, cy(27) - 200, 100), 0.0, "Elevator_Top", "Story")
+
+    # soldiers waiting in the elevator (if you answer the phone) and in the hangar at the top
+    lb = (cx(8) + 200, cy(19) - 200)
+    lift_soldiers = []
+    for i, (dx, dy, yaw) in enumerate(((-300, 300, 0), (-300, -300, 0), (310, 300, -90))):
+        lift_soldiers.append(story_actor("BP_StoryActor", f"Soldier_Elevator_{i + 1}", (lb[0] + dx, lb[1] + dy, 90),
+                                         (0.55, 0.55, 1.8), SOLDIER, yaw, head=helmet, DisplayName="Soldier",
+                                         MoveSpeed=120.0, bSweepRoute=False, WanderSpeed=50.0))
+    end_soldiers = []
+    for i, (c, r) in enumerate(((5, 26), (5, 29), (6, 25), (6, 28), (6, 31), (8, 26), (8, 29), (10, 28))):
+        end_soldiers.append(story_actor("BP_StoryActor", f"Soldier_Hangar_{i + 1}", cell(c, r, 90), (0.55, 0.55, 1.8),
+                                        SOLDIER, 180.0, head=helmet, DisplayName="Soldier", MoveSpeed=120.0,
+                                        bSweepRoute=False, WanderSpeed=60.0))
+
+    # dead Foundation guards all over the facility
+    fallen = [fallen_guard(i + 1, x, y, yaw) for i, (x, y, yaw) in enumerate(FALLEN)]
 
     # director: one actor that runs the whole mission
     d = spawn_bp("BP_StoryDirector", (300, 0, 320), 0.0, "StoryDirector", "Story")
-    setp(d, Girl=girl, Grifinik=grif, Monster=monster, GirlDoor=girl_door, WingDoor=wing_door, ExitDoor=exit_door,
-         Phone=phone, GuardCard=kc3, ChaseTrigger=chase, Checkpoint=checkpoint, ChamberGlass=chamber_glass,
-         Escort=escort, SecurityDoor=sec_door, ObsDoor=obs_door, PlayerSpot=player_spot, GirlSpot=girl_spot,
-         Guards=guards, BloodPools=pools, MainLights=main_lights, AlarmLights=alarm_lights)
-    # sanity check the wiring
-    for prop in ("Girl", "Grifinik", "Monster", "GirlDoor", "WingDoor", "ExitDoor", "Phone", "GuardCard",
-                 "ChaseTrigger", "Checkpoint", "ChamberGlass", "Escort", "SecurityDoor", "ObsDoor", "PlayerSpot",
-                 "GirlSpot"):
+    setp(d, Girl=girl, Grifinik=grif, Monster=monster, GirlDoor=girl_door, WingDoor=wing_door, GuardCard=kc3,
+         ChaseTrigger=chase, Checkpoint=checkpoint, ChamberGlass=chamber_glass, Escort=escort, SecurityDoor=sec_door,
+         ObsDoor=obs_door, PlayerSpot=player_spot, GirlSpot=girl_spot, ShoveSpot=shove_spot, ShadowDisc=shadow,
+         FallenEscort=fallen_escort, FallenEscortBlood=fe_blood, GirlTalkPoint=girl_tp, LiftDoor=lift_door,
+         LiftTopDoor=lift_top_door, LiftBottom=lift_bottom, LiftTop=lift_top, DebugStart=0,
+         Soldiers=soldiers, LiftSoldiers=lift_soldiers, EndSoldiers=end_soldiers, BloodPools=pools,
+         MainLights=main_lights, AlarmLights=alarm_lights)
+    for prop in ("Girl", "Grifinik", "Monster", "GirlDoor", "WingDoor", "GuardCard", "ChaseTrigger", "Checkpoint",
+                 "ChamberGlass", "Escort", "SecurityDoor", "ObsDoor", "PlayerSpot", "GirlSpot", "ShoveSpot",
+                 "ShadowDisc", "FallenEscort", "FallenEscortBlood", "GirlTalkPoint", "LiftDoor", "LiftTopDoor",
+                 "LiftBottom", "LiftTop"):
         try:
             if d.get_editor_property(prop) is None:
                 err(f"director.{prop} is not set")
         except Exception as e:
             err(f"director.{prop}: {e}")
-    for prop, n in (("Guards", 4), ("BloodPools", 4), ("MainLights", len(main_lights)), ("AlarmLights", len(alarm_lights))):
+    for prop, n in (("Soldiers", 4), ("LiftSoldiers", 3), ("EndSoldiers", 8), ("BloodPools", 4),
+                    ("MainLights", len(main_lights)), ("AlarmLights", len(alarm_lights))):
         try:
             got = len(d.get_editor_property(prop))
             if got != n:
                 err(f"director.{prop} has {got}, expected {n}")
         except Exception as e:
             err(f"director.{prop}: {e}")
-
+    log(f"{len(fallen)} fallen guards, leaders' route {route_length():.0f} cm")
 
 # ---------------------------------------------------------------------------
 
@@ -466,15 +731,15 @@ def new_level():
 
 
 def main():
-    global WALL, FLOOR, CEIL, GLASS, DESK, LOCKER, HAZARD, PHONE_M
+    global WALL, FLOOR, CEIL, GLASS_M, DESK, LOCKER, HAZARD, DARK, GUARD_M, SKIN, BLOOD, SOLDIER, LIFT_M
     try:
       with L.tool_raising_exceptions():
         new_level()
         WALL, FLOOR, CEIL = mat("MI_Wall"), mat("MI_Floor"), mat("MI_Ceiling")
-        GLASS, DESK, LOCKER, HAZARD, PHONE_M = mat("M_Glass"), mat("MI_Desk"), mat("MI_Locker"), mat("MI_Hazard"), mat("MI_Phone")
+        GLASS_M, DESK, LOCKER, HAZARD, DARK = mat("M_Glass"), mat("MI_Desk"), mat("MI_Locker"), mat("MI_Hazard"), mat("MI_Phone")
+        GUARD_M, SKIN, BLOOD, SOLDIER, LIFT_M = mat("MI_Guard"), mat("MI_Skin"), mat("MI_Blood"), mat("MI_Soldier"), mat("MI_Lift")
 
-        build_geometry()
-        chamber_glass = box("ChamberGlass_682", (3400, -200, H / 2), (1000, 12, H), GLASS, "Geometry/Glass")
+        chamber_glass = build_geometry()
         main_l, alarm_l = build_lights()
         build_signs()
         build_gameplay_actors(chamber_glass, main_l, alarm_l)
@@ -492,5 +757,5 @@ def main():
     L.report(REPORT)
 
 
-WALL = FLOOR = CEIL = GLASS = DESK = LOCKER = HAZARD = PHONE_M = None
+WALL = FLOOR = CEIL = GLASS_M = DESK = LOCKER = HAZARD = DARK = GUARD_M = SKIN = BLOOD = SOLDIER = LIFT_M = None
 main()
