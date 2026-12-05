@@ -20,11 +20,21 @@ cd "$HOME\Documents\Unreal Projects\SecretOfGrifinik"
 .\Scripts\run_build.ps1 build_gameplay -Phase assets
 .\Scripts\run_build.ps1 build_gameplay -Phase graphs
 .\Scripts\run_build.ps1 build_breakout
-.\Scripts\run_build.ps1 test_breakout      # optional: plays the mission and checks every story beat
+.\Scripts\run_build.ps1 test_breakout -TimeoutSec 600   # optional: plays the mission and checks every story beat
+```
+
+If PowerShell says *"running scripts is disabled on this system"*, start each line with
+`powershell -ExecutionPolicy Bypass -File` instead of `.\`, for example:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Scripts\run_build.ps1 build_gameplay -Phase assets
 ```
 
 Always run them in this order. The level uses the Blueprints, so whenever you rebuild the Blueprints, rebuild the level afterwards too.
 Each script writes a report to `Saved/build_gameplay_report.txt` or `Saved/build_breakout_report.txt`. It should say `ERRORS (0)`.
+The play test writes `Saved/test_breakout_report.txt`. It should say `PASSED n / n`, and it also lists every subtitle with the game time it appeared.
+
+The story text (dialogue lines) and the movement speeds are at the top of `build_gameplay.py`.
 
 The gameplay script runs as two separate editor starts, `assets` and then `graphs`. The second start can then see the Blueprints the first one created.
 

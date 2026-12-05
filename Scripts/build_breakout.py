@@ -6,7 +6,7 @@ It deletes and rebuilds the whole level every time.
 Map (top view, X = east, Y = north, 1 unit = 1 cm, walls 400 high):
 
                  +--------+
-                 |SECURITY|  Level 2 keycard on the desk
+                 |SECURITY|  (locked: the escort guard hands you the Level 2 card in the hub)
    +-------------+--[  ]--+      +------+------+                    +------+
    |                      |      | OBS  | GIRL |                    |SIDE B|  lockers
    |        HUB      start|      |  B  ||glass||                    |      |
@@ -329,26 +329,27 @@ def V(x, y, z):
 def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     spawn(unreal.PlayerStart, (200, 0, 100), 0.0, "PlayerStart", "Gameplay")
 
-    # keycards
-    kc2 = spawn_bp("BP_Keycard", (600, 1035, 76), 20.0, "Keycard_Level2", "Gameplay/Keycards")
-    kc2.set_actor_scale3d(vec(1.8, 1.8, 1.8))
-    setp(kc2, CardName="Level2", CardLabel="Level 2 keycard", Prompt="[E] Take your Level 2 keycard")
-    kc3 = spawn_bp("BP_Keycard", (2330, 470, 2), -30.0, "Keycard_Level3_Guard", "Gameplay/Keycards")
+    # keycards (the Level 2 card is handed to you by the escort guard at the start)
+    kc3 = spawn_bp("BP_Keycard", (2300, 290, 2), -30.0, "Keycard_Level3_Guard", "Gameplay/Keycards")
     kc3.set_actor_scale3d(vec(1.8, 1.8, 1.8))
     setp(kc3, CardName="Level3", CardLabel="Level 3 keycard", Prompt="[E] Take the guard's Level 3 keycard")
 
     # doors (BP_Door panel is 200 wide along its local X)
-    door("Door_Security", (1200, 0, 0), 90.0, mat("MI_SecurityDoor"),
-         bRequiresCard=True, RequiredCard="Level2", CardLabel="the Level 2 keycard (Security Office)",
-         Prompt="[E] Open security door")
-    door("Door_Observation", (1700, 200, 0), 0.0, mat("MI_Door"))
+    # Until the escort reaches them, the doors on the way stay locked: you can't wander off.
+    sec_door = door("Door_Security", (1200, 0, 0), 90.0, mat("MI_SecurityDoor"),
+                    bRequiresCard=True, RequiredCard="Level2", CardLabel="the Level 2 keycard",
+                    bLocked=True, LockedMessage="Wait for the guard.", Prompt="[E] Open security door")
+    obs_door = door("Door_Observation", (1700, 200, 0), 0.0, mat("MI_Door"),
+                    bLocked=True, LockedMessage="Locked. The guard has the code.")
     girl_door = door("Door_SubjectG", (2300, 200, 0), 0.0, mat("MI_Door"),
                      bLocked=True, LockedMessage="Subject G's room. Check on her through the observation window first.")
-    door("Door_StorageA", (1700, -200, 0), 0.0, mat("MI_Door"))
+    door("Door_StorageA", (1700, -200, 0), 0.0, mat("MI_Door"),
+         bLocked=True, LockedMessage="Storage A. Not on your rounds tonight.")
     wing_door = door("Door_WingC", (2700, 0, 0), 90.0, mat("MI_SecurityDoor"),
                      bLocked=True, LockedMessage="Wing C is sealed. Authorized personnel only.",
                      Prompt="[E] Open Wing C door")
-    door("Door_Security_Office", (600, 600, 0), 0.0, mat("MI_Door"))
+    door("Door_Security_Office", (600, 600, 0), 0.0, mat("MI_Door"),
+         bLocked=True, LockedMessage="Security Office. Nothing for you in there tonight.")
     exit_door = door("Door_Exit", (5600, 0, 0), 90.0, mat("MI_ExitDoor"),
                      bRequiresCard=True, RequiredCard="Level3", CardLabel="the Level 3 keycard",
                      Prompt="[E] Open exit door")
@@ -368,19 +369,39 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     girl = story_actor("BP_StoryActor", "Girl_SubjectG", (2200, 500, 75), (0.45, 0.45, 1.5), mat("MI_Girl"), 180.0,
                        DisplayName="Girl", MoveSpeed=230.0, bSweepRoute=False,
                        RouteA=[V(2300, 420, 75), V(2300, 60, 75), V(2700, 0, 75), V(4300, 0, 75)])
-    grif = story_actor("BP_StoryActor", "Grifinik", (2470, 640, 110), (0.6, 0.6, 2.2), mat("MI_Grifinik"), 200.0,
+    # Grifinik waits invisible just inside the door, behind where the guards will stand
+    grif = story_actor("BP_StoryActor", "Grifinik", (2300, 250, 110), (0.6, 0.6, 2.2), mat("MI_Grifinik"), 90.0,
                        DisplayName="Grifinik", MoveSpeed=230.0, bSweepRoute=False,
-                       RouteA=[V(2330, 420, 110), V(2330, 40, 110), V(2700, -40, 110), V(4300, -40, 110)])
-    guards = []
-    finals = [(2150, 380), (2270, 340), (2390, 360), (2510, 420)]
+                       RouteA=[V(2300, 60, 110), V(2700, -40, 110), V(4300, -40, 110)])
+    # the Foundation guard who walks you from the hub to Observation B
+    escort = story_actor("BP_StoryActor", "Guard_Escort", (430, 110, 90), (0.55, 0.55, 1.8), mat("MI_Guard"), 180.0,
+                         DisplayName="Guard", MoveSpeed=150.0, bSweepRoute=False,
+                         RouteA=[V(700, 90, 90), V(1090, 95, 90)],                                   # to the security door
+                         RouteB=[V(1300, 95, 90), V(1700, 95, 90), V(1700, 330, 90), V(1600, 680, 90)],  # into Observation B
+                         RouteC=[V(1700, 330, 90), V(1730, 80, 90), V(2120, 70, 90)])               # to the girl's door
+    # the four guards who come for the girl: they line up between the door and the player
+    guards, pools = [], []
+    finals = [(2160, 350), (2250, 330), (2350, 330), (2440, 350)]
     for i, y0 in enumerate((-150, -50, 50, 150)):
         fx, fy = finals[i]
+        lane = -60 + 40 * i
         g = story_actor("BP_StoryActor", f"Guard_{i + 1}", (1300, y0, 90), (0.55, 0.55, 1.8), mat("MI_Guard"), 0.0,
-                        DisplayName="Guard", MoveSpeed=330.0, bSweepRoute=False,
-                        RouteA=[V(2300 - 40 * (1.5 - i), y0 * 0.4, 90), V(2300, 260, 90), V(fx, fy, 90)])
+                        DisplayName="Guard", MoveSpeed=260.0, bSweepRoute=False,
+                        RouteA=[V(2300 - 40 * (1.5 - i), y0 * 0.4, 90), V(2300, 260, 90), V(fx, fy, 90)],
+                        RouteB=[V(2300, 260, 90), V(2300, lane, 90), V(2700, lane, 90), V(4300, lane, 90)])
         guards.append(g)
-    for a in [girl, grif] + guards:
+        pool = spawn(unreal.StaticMeshActor, (fx, fy, 1), 0.0, f"BloodPool_{i + 1}", "Story")
+        pool.static_mesh_component.set_static_mesh(unreal.load_asset(L.CYLINDER))
+        pool.static_mesh_component.set_material(0, mat("MI_Blood"))
+        pool.static_mesh_component.set_collision_profile_name("NoCollision")
+        pool.set_actor_scale3d(vec(1.3 + 0.2 * (i % 2), 1.1, 0.02))
+        pool.set_actor_hidden_in_game(True)
+        pools.append(pool)
+    for a in [girl, grif, escort] + guards:
         a.static_mesh_component.set_collision_profile_name(ghost)
+    # where the cutscene puts you (facing the door) and the girl (behind you)
+    player_spot = spawn(unreal.TargetPoint, (2300, 545, 100), -90.0, "Cutscene_PlayerSpot", "Story")
+    girl_spot = spawn(unreal.TargetPoint, (2300, 700, 75), 0.0, "Cutscene_GirlSpot", "Story")
 
     monster = story_actor("BP_SCP682", "SCP-682", (3400, -800, 60), (4.0, 1.6, 1.2), mat("MI_Monster"), 90.0,
                           mesh=L.CUBE, DisplayName="SCP-682", bSweepRoute=False, ChaseSpeed=430.0,
@@ -389,7 +410,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     # story triggers (box is 200x200x200 at scale 1)
     trigger(1, (1850, 500, 0), (1.2, 2.5, 1.5))     # observation room, in front of the glass
     trigger(2, (2300, 560, 0), (2.4, 1.9, 1.5))     # inside the girl's room
-    trigger(3, (2900, 0, 0), (1.0, 2.0, 1.5))       # just past the Wing C door
+    trigger(3, (2300, 0, 0), (1.8, 1.6, 1.5))       # corridor outside the girl's room, after the cutscene
     chase = trigger(4, (3950, 0, 0), (1.0, 2.0, 1.5))  # corridor past the 682 chamber, by the locker room
     trigger(5, (4600, 0, 0), (1.0, 2.0, 1.5))       # entering the exit hall
     trigger(6, (5900, 0, 0), (1.5, 2.5, 1.5))       # beyond the exit door
@@ -400,16 +421,18 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     d = spawn_bp("BP_StoryDirector", (300, 0, 320), 0.0, "StoryDirector", "Story")
     setp(d, Girl=girl, Grifinik=grif, Monster=monster, GirlDoor=girl_door, WingDoor=wing_door, ExitDoor=exit_door,
          Phone=phone, GuardCard=kc3, ChaseTrigger=chase, Checkpoint=checkpoint, ChamberGlass=chamber_glass,
-         Guards=guards, MainLights=main_lights, AlarmLights=alarm_lights)
+         Escort=escort, SecurityDoor=sec_door, ObsDoor=obs_door, PlayerSpot=player_spot, GirlSpot=girl_spot,
+         Guards=guards, BloodPools=pools, MainLights=main_lights, AlarmLights=alarm_lights)
     # sanity check the wiring
     for prop in ("Girl", "Grifinik", "Monster", "GirlDoor", "WingDoor", "ExitDoor", "Phone", "GuardCard",
-                 "ChaseTrigger", "Checkpoint", "ChamberGlass"):
+                 "ChaseTrigger", "Checkpoint", "ChamberGlass", "Escort", "SecurityDoor", "ObsDoor", "PlayerSpot",
+                 "GirlSpot"):
         try:
             if d.get_editor_property(prop) is None:
                 err(f"director.{prop} is not set")
         except Exception as e:
             err(f"director.{prop}: {e}")
-    for prop, n in (("Guards", 4), ("MainLights", len(main_lights)), ("AlarmLights", len(alarm_lights))):
+    for prop, n in (("Guards", 4), ("BloodPools", 4), ("MainLights", len(main_lights)), ("AlarmLights", len(alarm_lights))):
         try:
             got = len(d.get_editor_property(prop))
             if got != n:

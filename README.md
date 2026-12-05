@@ -25,13 +25,19 @@ You work the night shift in an SCP facility. Grifinik breaks in, frees a mysteri
 
 ### Walkthrough
 
-1. **Security Office** (north side of the starting hub): take your **Level 2 keycard**.
-2. Open the orange **security door** and go to **Observation B**. Look at the girl through the glass.
-3. Go into **Subject G**'s room. The alarm goes off, the guards come in, and Grifinik appears.
-4. Take the guard's **Level 3 keycard** and follow them east through **Wing C**. Don't look back.
-5. **SCP-682** breaks out. Sprint, or hide in a locker (the room on the left has lockers). If it catches you, you wake up back in the corridor.
-6. In the **Exit Hall** the phone rings. Press **E** to answer or **Q** to ignore it.
-7. Open the green **exit door** with the Level 3 keycard.
+1. **Hub**: a Foundation guard gives you your **Level 2 keycard**. Follow him. He waits if you fall behind, and doors that aren't on the way stay locked.
+2. At the orange **security door**, use your card (**E**).
+3. The guard takes you to **Observation B**. Go to the glass and look at the girl.
+4. Go into **Subject G**'s room. The guard locks the door behind you, then the alarm goes off. You are locked in with her for about a minute.
+5. Four guards burst in. This is a cutscene: you can't move, and you stand between them and the girl. Grifinik appears.
+6. Take the dead guard's **Level 3 keycard** and leave. Behind you, the dead guards get up and follow Grifinik.
+7. **SCP-682** breaks out. Sprint, or hide in a locker (the room on the left has lockers). If it catches you, you wake up back in the corridor.
+8. In the **Exit Hall** the phone rings. Press **E** to answer or **Q** to ignore it.
+9. Open the green **exit door** with the Level 3 keycard.
+
+### Changing the story text or the speeds
+
+All the dialogue lines, and the walk, crouch and escort speeds, are at the top of `Scripts/build_gameplay.py`. Edit them, then rebuild (see `Scripts/README.md`).
 
 ## Project layout
 

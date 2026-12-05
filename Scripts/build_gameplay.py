@@ -14,9 +14,9 @@ What it makes:
              BP_Keycard, BP_Door, BP_Phone
              BP_StoryTrigger         invisible box that fires a story beat once
              BP_HidingSpot           locker; 682 gives up if you are inside
-             BP_StoryActor           placeholder character (girl, Grifinik, guards) that can walk routes
+             BP_StoryActor           placeholder character (girl, Grifinik, guards, escort) that walks routes A/B/C
              BP_SCP682               the big placeholder monster that chases you
-             BP_StoryDirector        runs the whole mission script (beats 1-6)
+             BP_StoryDirector        runs the whole mission script: escort, beats 1-6, the guards' cutscene
              BP_ExplosionShake       camera shake
              BP_BreakoutGameMode
 """
@@ -43,10 +43,66 @@ GUARD = color(0.5, 0.65, 1.0)
 RADIO = color(0.6, 1.0, 0.6)
 PHONE = color(1.0, 0.85, 0.4)
 GOOD = color(0.6, 1.0, 0.6)
+YOU = color(0.95, 0.9, 0.75)
 
 DIRECTOR_C = L.bp_class_path("BP_StoryDirector")
-DIRECTOR_EVENTS = ("Beat1", "Beat2", "Beat3", "Beat4", "Beat5", "Beat6", "StartEscape", "AnswerCall", "IgnoreCall", "AfterCall")
+DIRECTOR_EVENTS = ("Beat1", "Beat2", "Beat3", "Beat4", "Beat5", "Beat6", "StartEscape", "AnswerCall", "IgnoreCall", "AfterCall",
+                   "EscortAtSecurityDoor", "EscortGoObservation", "EscortAtObservation", "GuardsArrive")
 SHAKE_C = L.bp_class_path("BP_ExplosionShake")
+
+# Player movement (cm/s). The template's horror character: walk 250, sprint 600, tired 150.
+WALK_SPEED = 170.0
+TIRED_WALK_SPEED = 120.0     # while the stamina bar refills
+CROUCH_SPEED = 110.0
+CROUCH_CAMERA_DROP = 55.0    # how far the camera goes down when crouching
+ESCORT_SPEED = 150.0         # the guard who walks you to Observation B (a bit slower than you)
+
+# ---------------------------------------------------------------------------
+# Story text you can edit. Each line: (text, colour, seconds on screen).
+# "SHAKE" instead of text = camera shake. Rebuild with run_build.ps1 afterwards.
+# ---------------------------------------------------------------------------
+
+# Locked in the girl's room after the alarm, before the guards arrive (about one minute).
+GIRL_ROOM_TALK = [
+    ("You: Hey... it's okay. It's probably just a drill.", YOU, 4.0),
+    ("The girl doesn't answer. She watches the red light on the ceiling.", W, 5.0),
+    ("You: Are you scared?", YOU, 3.0),
+    ("Girl: No. Not for me.", GIRL, 4.0),
+    ("SHAKE", W, 0.0),
+    ("Somewhere far away, something heavy hits a wall. The floor shakes.", W, 4.5),
+    ("Girl (in your head): You can hear me without my voice. Don't be afraid of that.", WHISPER, 5.5),
+    ("You: How... how are you doing that?", YOU, 3.5),
+    ("Girl: You always say goodnight to me. Nobody else does.", GIRL, 5.0),
+    ("Radio (outside): All units to Wing B. Subject G is priority one. Lethal force authorized.", RADIO, 6.0),
+    ("You: Lethal...? She's just a kid!", YOU, 3.5),
+    ("Girl: They are coming now. It's alright. Stay close to me.", GIRL, 5.0),
+    ("Footsteps. Many of them, running down the corridor toward the door.", W, 4.5),
+]
+
+# The four guards burst in (cutscene, the player stands between them and the girl).
+GUARDS_TALK = [
+    ("Guard: NOBODY MOVE! Hands where we can see them!", GUARD, 4.0),
+    ("You step in front of the girl. She holds on to your sleeve.", W, 4.5),
+    ("Guard: Step away from the subject, doctor. Orders from the top.", GUARD, 4.5),
+    ("You: She's a child! What are you doing?!", YOU, 3.5),
+    ("Guard: Subject G is to be terminated. Tonight. MOVE!", GUARD, 4.0),
+    ("You: No. You'll have to go through me.", YOU, 3.5),
+    ("Girl (in your head): Thank you... Don't be afraid. He is already here.", WHISPER, 5.0),
+    ("Guard: Last warning! Three... two...", GUARD, 3.0),
+]
+
+
+def talk(lines, gap=0.4):
+    """DSL for a list of subtitle lines, each followed by a pause."""
+    out = []
+    for text, col, secs in lines:
+        if text == "SHAKE":
+            out.append("(@Shake)")
+            continue
+        assert '"' not in text and "@" not in text, text
+        out.append(f'(@SayLine "{text}" "{col}" {secs})')
+        out.append(f"(Utilities|FlowControl|Delay {secs + gap})")
+    return "\n  ".join(out)
 
 # ---------------------------------------------------------------------------
 # Input
@@ -94,7 +150,7 @@ def build_materials():
         "MI_Monster": (0.12, 0.17, 0.05), "MI_Keycard": (1.0, 0.75, 0.05), "MI_Door": (0.22, 0.27, 0.32),
         "MI_SecurityDoor": (0.65, 0.3, 0.03), "MI_ExitDoor": (0.03, 0.4, 0.1), "MI_Locker": (0.18, 0.21, 0.19),
         "MI_Desk": (0.28, 0.16, 0.07), "MI_Phone": (0.02, 0.02, 0.02), "MI_Hazard": (0.75, 0.55, 0.0),
-        "MI_Skin": (0.75, 0.6, 0.5),
+        "MI_Skin": (0.75, 0.6, 0.5), "MI_Blood": (0.12, 0.0, 0.0),
     }
     for n, c in colours.items():
         make_mi(n, flat, {"Base Color": c})
@@ -139,12 +195,14 @@ def assets_phase():
     # ---- HUD
     hud = L.create_bp("BP_BreakoutHUD", unreal.HUD.static_class())
     for n, t in (("SubtitleText", "string"), ("SubtitleColor", "LinearColor"), ("SubtitleEnd", "float"),
-                 ("PromptText", "string"), ("ObjectiveText", "string"), ("BigText", "string"), ("BigTextEnd", "float")):
+                 ("PromptText", "string"), ("ObjectiveText", "string"), ("BigText", "string"), ("BigTextEnd", "float"),
+                 ("bCinematic", "bool")):
         L.add_var(hud, n, t)
     L.add_fn(hud, "ShowSubtitle", [("Text", "string"), ("Color", "LinearColor"), ("Duration", "float")])
     L.add_fn(hud, "SetPrompt", [("Text", "string")])
     L.add_fn(hud, "SetObjective", [("Text", "string")])
     L.add_fn(hud, "ShowBigText", [("Text", "string"), ("Duration", "float")])
+    L.add_fn(hud, "SetLetterbox", [("On", "bool")])
     L.compile_bp(hud)
 
     # ---- Interactable base (no components; children add their meshes)
@@ -162,6 +220,11 @@ def assets_phase():
     L.add_var(pl, "Keycards", "name", array=True)
     L.add_var(pl, "FocusActor", Actor)
     L.add_var(pl, "bInHidingSpot", "bool")
+    L.add_var(pl, "CamRig", unreal.SceneComponent.static_class())   # the arms mesh the camera hangs on
+    L.add_var(pl, "CrouchOffset", "float")
+    L.add_var(pl, "CrouchDrop", "float", editable=True)
+    L.add_fn(pl, "FindCamRig")
+    L.add_fn(pl, "CrouchCameraTick", [("DeltaSeconds", "float")])
     L.add_fn(pl, "AddKeycard", [("Card", "name")])
     L.add_fn(pl, "HasKeycard", [("Card", "name")], [("Has", "bool")])
     L.add_fn(pl, "SayLine", [("Text", "string"), ("Color", "LinearColor"), ("Duration", "float")])
@@ -173,18 +236,22 @@ def assets_phase():
     L.add_fn(pl, "DoIgnore")
     L.add_fn(pl, "RespawnAt", [("Location", "Vector")])
     L.compile_bp(pl)
-    # allow crouching
+    # allow crouching + a calmer walking speed (sprint speed and stamina stay as in the template)
     try:
         cdo = BT.get_default_object(pl)
         cm = cdo.get_editor_property("character_movement")
         nav = cm.get_editor_property("nav_agent_props")
         nav.set_editor_property("can_crouch", True)
         cm.set_editor_property("nav_agent_props", nav)
-        cm.set_editor_property("max_walk_speed_crouched", 160.0)
-        log(f"crouch enabled: {cm.get_editor_property('nav_agent_props').get_editor_property('can_crouch')}")
+        cm.set_editor_property("max_walk_speed", WALK_SPEED)
+        cm.set_editor_property("max_walk_speed_crouched", CROUCH_SPEED)
+        cdo.set_editor_property("Walk Speed", WALK_SPEED)                   # template variables (sprint logic)
+        cdo.set_editor_property("Recovering Walk Speed", TIRED_WALK_SPEED)
+        log(f"crouch enabled: {cm.get_editor_property('nav_agent_props').get_editor_property('can_crouch')}, "
+            f"walk {cdo.get_editor_property('Walk Speed')}, sprint {cdo.get_editor_property('Sprint Speed')}")
     except Exception as e:
-        err(f"crouch setup: {e}")
-    L.compile_bp(pl)
+        err(f"movement setup: {e}")
+    L.set_defaults(pl, {"CrouchDrop": CROUCH_CAMERA_DROP})
 
     # ---- Keycard
     key = L.create_bp("BP_Keycard", inter_c)
@@ -229,6 +296,7 @@ def assets_phase():
     trig = L.create_bp("BP_StoryTrigger", Actor)
     L.add_var(trig, "BeatId", "int", editable=True)
     L.add_var(trig, "bFired", "bool")
+    L.add_var(trig, "bPlayerInside", "bool")
     L.add_fn(trig, "Rearm")
     box = L.add_comp(trig, unreal.BoxComponent, "Box")
     L.set_props(box, box_extent=vec(100, 100, 100), relative_location=vec(0, 0, 100))
@@ -246,11 +314,12 @@ def assets_phase():
 
     # ---- Story actor (placeholder character). Root = static mesh so sweeps work.
     sa = L.create_bp("BP_StoryActor", unreal.StaticMeshActor.static_class())
-    for n, t, ed in (("RouteA", "Vector", True), ("RouteB", "Vector", True)):
+    for n, t, ed in (("RouteA", "Vector", True), ("RouteB", "Vector", True), ("RouteC", "Vector", True)):
         L.add_var(sa, n, t, array=True, editable=ed)
     for n, t, ed in (("Waypoints", "Vector", False),):
         L.add_var(sa, n, t, array=True, editable=ed)
     for n, t, ed in (("WpIndex", "int", False), ("MoveSpeed", "float", True), ("bMoving", "bool", False),
+                     ("bPaused", "bool", False),
                      ("bHideAtEnd", "bool", False), ("bSweepRoute", "bool", True), ("DisplayName", "string", True),
                      ("HomeLocation", "Vector", False)):
         L.add_var(sa, n, t, editable=ed)
@@ -318,18 +387,32 @@ def assets_phase():
     door_c = door.generated_class()
     for n, t in (("Girl", sa_c), ("Grifinik", sa_c), ("Monster", mon.generated_class()), ("GirlDoor", door_c),
                  ("WingDoor", door_c), ("ExitDoor", door_c), ("Phone", ph.generated_class()), ("GuardCard", key.generated_class()),
-                 ("ChaseTrigger", trig.generated_class()), ("Checkpoint", Actor), ("ChamberGlass", Actor)):
+                 ("ChaseTrigger", trig.generated_class()), ("Checkpoint", Actor), ("ChamberGlass", Actor),
+                 ("Escort", sa_c), ("SecurityDoor", door_c), ("ObsDoor", door_c), ("PlayerSpot", Actor), ("GirlSpot", Actor)):
         L.add_var(d, n, t, editable=True)
     L.add_var(d, "Guards", sa_c, array=True, editable=True)
+    L.add_var(d, "BloodPools", Actor, array=True, editable=True)
     L.add_var(d, "MainLights", Actor, array=True, editable=True)
     L.add_var(d, "AlarmLights", Actor, array=True, editable=True)
     L.add_var(d, "bPhoneAwaiting", "bool")
     L.add_var(d, "bMonsterOut", "bool")
+    L.add_var(d, "bCinematic", "bool")
+    L.add_var(d, "LookTarget", Actor)
+    L.add_var(d, "UnlockedBeat", "int")   # story triggers above this number are ignored (no skipping ahead)
+    L.add_var(d, "EscortStage", "int")    # 1 walk to security door, 2 wait for you to open it, 3 walk to Observation B, 4 done
     L.add_fn(d, "SayLine", [("Text", "string"), ("Color", "LinearColor"), ("Duration", "float")])
     L.add_fn(d, "Objective", [("Text", "string")])
     L.add_fn(d, "BigText", [("Text", "string"), ("Duration", "float")])
     L.add_fn(d, "SetLights", [("Alarm", "bool")])
     L.add_fn(d, "Shake")
+    L.add_fn(d, "CanFire", [("BeatId", "int")], [("Ok", "bool")])
+    L.add_fn(d, "GiveCard", [("Card", "name")])
+    L.add_fn(d, "Cinematic", [("On", "bool")])
+    L.add_fn(d, "Fade", [("FromAlpha", "float"), ("ToAlpha", "float"), ("Duration", "float")])
+    L.add_fn(d, "PlacePlayer")
+    L.add_fn(d, "FallGuard", [("Index", "int")])
+    L.add_fn(d, "EscortTick")
+    L.add_fn(d, "CinematicLookTick", [("DeltaSeconds", "float")])
     L.add_fn(d, "TriggerBeat", [("BeatId", "int")])
     L.add_fn(d, "PhoneChoice", [("Answer", "bool")])
     L.add_fn(d, "OnMonsterGaveUp")
@@ -389,13 +472,18 @@ def graphs_phase():
     L.write_graph(h, "ShowBigText", """(fn ShowBigText (Text Duration)
   (@SetBigText Text)
   (@SetBigTextEnd (+ (Utilities|Time|GetGameTimeinSeconds) Duration)))""")
+    L.write_graph(h, "SetLetterbox", "(fn SetLetterbox (On) (@SetbCinematic On))")
     L.write_graph(h, "EventGraph", f"""(event EventReceiveDrawHUD (SizeX SizeY)
-  (HUD|DrawRect :RectColor "{color(1, 1, 1, 0.7)}" :ScreenX (- (/ SizeX 2) 2) :ScreenY (- (/ SizeY 2) 2) :ScreenW 4.0 :ScreenH 4.0)
-  (if (> (Utilities|String|Len (@GetObjectiveText)) 0)
-    (HUD|DrawText :Text (Utilities|String|Append "Objective: " (@GetObjectiveText)) :TextColor "{color(0.85, 0.85, 0.85)}" :ScreenX 40.0 :ScreenY 30.0 :Scale 1.3))
-  (if (> (Utilities|String|Len (@GetPromptText)) 0)
-    (bind (pw ph) (HUD|GetTextSize :Text (@GetPromptText) :Scale 1.4))
-    (HUD|DrawText :Text (@GetPromptText) :TextColor "{color(1, 0.9, 0.5)}" :ScreenX (/ (- SizeX pw) 2) :ScreenY (+ (/ SizeY 2) 40) :Scale 1.4))
+  (if (@GetbCinematic)
+    (HUD|DrawRect :RectColor "{color(0, 0, 0, 1)}" :ScreenX 0.0 :ScreenY 0.0 :ScreenW SizeX :ScreenH (/ SizeY 9))
+    (HUD|DrawRect :RectColor "{color(0, 0, 0, 1)}" :ScreenX 0.0 :ScreenY (- SizeY (/ SizeY 9)) :ScreenW SizeX :ScreenH (/ SizeY 9))
+    (else
+      (HUD|DrawRect :RectColor "{color(1, 1, 1, 0.7)}" :ScreenX (- (/ SizeX 2) 2) :ScreenY (- (/ SizeY 2) 2) :ScreenW 4.0 :ScreenH 4.0)
+      (if (> (Utilities|String|Len (@GetObjectiveText)) 0)
+        (HUD|DrawText :Text (Utilities|String|Append "Objective: " (@GetObjectiveText)) :TextColor "{color(0.85, 0.85, 0.85)}" :ScreenX 40.0 :ScreenY 30.0 :Scale 1.3))
+      (if (> (Utilities|String|Len (@GetPromptText)) 0)
+        (bind (pw ph) (HUD|GetTextSize :Text (@GetPromptText) :Scale 1.4))
+        (HUD|DrawText :Text (@GetPromptText) :TextColor "{color(1, 0.9, 0.5)}" :ScreenX (/ (- SizeX pw) 2) :ScreenY (+ (/ SizeY 2) 40) :Scale 1.4))))
   (if (< (Utilities|Time|GetGameTimeinSeconds) (@GetSubtitleEnd))
     (bind (sw sh) (HUD|GetTextSize :Text (@GetSubtitleText) :Scale 1.6))
     (HUD|DrawText :Text (@GetSubtitleText) :TextColor (@GetSubtitleColor) :ScreenX (/ (- SizeX sw) 2) :ScreenY (/ (* SizeY 4) 5) :Scale 1.6))
@@ -440,14 +528,25 @@ def graphs_phase():
     (:CastFailed)))""")
     L.write_graph(p, "StartCrouch", "(fn StartCrouch () (Character|Crouch))")
     L.write_graph(p, "StopCrouch", "(fn StopCrouch () (Character|UnCrouch))")
+    # The template's camera sits on the arms mesh, which Unreal keeps at standing height while crouched,
+    # so we lower that mesh (and with it the camera) ourselves, smoothly.
+    L.write_graph(p, "FindCamRig", """(fn FindCamRig ()
+  (bind camc (Utilities|Casting|CastToCameraComponent (Actor|GetComponentbyClass self "/Script/Engine.CameraComponent"))
+    (:then (@SetCamRig (Transformation|GetAttachParent camc)))
+    (:CastFailed)))""")
+    L.write_graph(p, "CrouchCameraTick", """(fn CrouchCameraTick (DeltaSeconds)
+  (@SetCrouchOffset (Math|Interpolation|FInterpTo (@GetCrouchOffset) (select (Variables|Character|GetIsCrouched) (- 0.0 (@GetCrouchDrop)) 0.0) DeltaSeconds 10.0))
+  (Transformation|SetRelativeLocation (@GetCamRig) (Math|Vector|MakeVector 0.0 0.0 (@GetCrouchOffset))))""")
     L.write_graph(p, "DoIgnore", f"""(fn DoIgnore ()
   (bind dir1 {DIRECTOR}
     (:then (@BP_StoryDirector.PhoneChoice :self dir1 :Answer false))
     (:CastFailed)))""")
     L.write_graph(p, "RespawnAt", "(fn RespawnAt (Location) (Transformation|SetActorLocation :NewLocation Location :bTeleport true))")
     L.write_graph(p, "EventGraph", """(event EventTick (DeltaSeconds)
-  (@UpdateFocus))
+  (@UpdateFocus)
+  (@CrouchCameraTick DeltaSeconds))
 (event EventPossessed (NewController)
+  (@FindCamRig)
   (bind pc (Utilities|Casting|CastToPlayerController NewController)
     (:then
       (Input|AddMappingContext (PlayerController|LocalPlayerSubsystems|GetEnhancedInputLocalPlayerSubsystem pc) "/Game/Breakout/Input/IMC_Breakout.IMC_Breakout" 1))
@@ -508,14 +607,23 @@ def graphs_phase():
     # ---------------- Story trigger
     t = bp["BP_StoryTrigger"]
     L.write_graph(t, "Rearm", "(fn Rearm () (@SetbFired false))")
+    # The trigger remembers whether the player stands in it and fires once the director allows its beat,
+    # so walking into a later beat's area too early does nothing (and it still fires if you wait inside).
     L.write_graph(t, "EventGraph", f"""(event Collision|EventActorBeginOverlap (OtherActor)
-  (if (not (@GetbFired))
-    (bind pt (Utilities|Casting|CastToBP_BreakoutPlayer OtherActor)
+  (bind pt (Utilities|Casting|CastToBP_BreakoutPlayer OtherActor)
+    (:then (@SetbPlayerInside true))
+    (:CastFailed)))
+(event Collision|EventActorEndOverlap (OtherActor)
+  (bind pt2 (Utilities|Casting|CastToBP_BreakoutPlayer OtherActor)
+    (:then (@SetbPlayerInside false))
+    (:CastFailed)))
+(event EventTick (DeltaSeconds)
+  (if (and (@GetbPlayerInside) (not (@GetbFired)))
+    (bind dir3 {DIRECTOR}
       (:then
-        (@SetbFired true)
-        (bind dir3 {DIRECTOR}
-          (:then (@BP_StoryDirector.TriggerBeat :self dir3 :BeatId (@GetBeatId)))
-          (:CastFailed)))
+        (if (@BP_StoryDirector.CanFire :self dir3 :BeatId (@GetBeatId))
+          (@SetbFired true)
+          (@BP_StoryDirector.TriggerBeat :self dir3 :BeatId (@GetBeatId))))
       (:CastFailed))))""")
     L.compile_bp(t)
 
@@ -540,10 +648,13 @@ def graphs_phase():
     L.write_graph(s, "StartRoute", """(fn StartRoute (Route Speed HideAtEnd)
   (if (== Route 0)
     (@SetWaypoints (@GetRouteA))
-    (else (@SetWaypoints (@GetRouteB))))
+    (elif (== Route 1)
+      (@SetWaypoints (@GetRouteB))
+      (else (@SetWaypoints (@GetRouteC)))))
   (@SetWpIndex 0)
   (@SetMoveSpeed Speed)
   (@SetbHideAtEnd HideAtEnd)
+  (@SetbPaused false)
   (@SetbMoving true)
   (@Appear))""")
     L.write_graph(s, "Fall", """(fn Fall ()
@@ -564,7 +675,7 @@ def graphs_phase():
   (Transformation|SetActorLocationAndRotation :NewLocation nxt :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 (.yaw look)) :bSweep Sweep)
   (return (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation) Target) 8.0)))""")
     L.write_graph(s, "MoveTick", """(fn MoveTick (DeltaSeconds)
-  (if (@GetbMoving)
+  (if (and (@GetbMoving) (not (@GetbPaused)))
     (if (< (@GetWpIndex) (Utilities|Array|Length (@GetWaypoints)))
       (bind wp (Utilities|Array|Get(acopy) (@GetWaypoints) (@GetWpIndex)))
       (bind reached (@StepTo wp DeltaSeconds (@GetMoveSpeed) (@GetbSweepRoute)))
@@ -637,6 +748,52 @@ def graphs_phase():
     (Rendering|SetActorHiddenInGame al (not Alarm))))""")
     L.write_graph(d, "Shake", f"""(fn Shake ()
   (Camera|PlayWorldCameraShake :Shake "{SHAKE_C}" :Epicenter (Transformation|GetActorLocation {player0}) :InnerRadius 0.0 :OuterRadius 50000.0))""")
+    L.write_graph(d, "CanFire", "(fn CanFire (BeatId) (return (<= BeatId (@GetUnlockedBeat))))")
+    L.write_graph(d, "GiveCard", f"""(fn GiveCard (Card)
+  (bind pg (Utilities|Casting|CastToBP_BreakoutPlayer {player0})
+    (:then (@BP_BreakoutPlayer.AddKeycard :self pg :Card Card))
+    (:CastFailed)))""")
+    L.write_graph(d, "Fade", """(fn Fade (FromAlpha ToAlpha Duration)
+  (CameraFades|StartCameraFade :self (Game|GetPlayerCameraManager 0) :FromAlpha FromAlpha :ToAlpha ToAlpha :Duration Duration :bHoldWhenFinished true))""")
+    # cutscene mode: no player input, black bars, the camera turns to LookTarget by itself
+    L.write_graph(d, "Cinematic", f"""(fn Cinematic (On)
+  (@SetbCinematic On)
+  (if On
+    (Input|DisableInput {player0} (Game|GetPlayerController 0))
+    (else
+      (Input|EnableInput {player0} (Game|GetPlayerController 0))))""" + hud_call("SetLetterbox", ":On On") + ")")
+    L.write_graph(d, "CinematicLookTick", """(fn CinematicLookTick (DeltaSeconds)
+  (bind cam (Game|GetPlayerCameraManager 0))
+  (bind tl (Transformation|GetActorLocation (@GetLookTarget)))
+  (bind want (Math|Rotator|FindLookatRotation (Camera|GetCameraLocation cam) (Math|Vector|MakeVector (.x tl) (.y tl) (+ (.z tl) 50.0))))
+  (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Interpolation|RInterpTo (Camera|GetCameraRotation cam) want DeltaSeconds 2.5)))""")
+    L.write_graph(d, "PlacePlayer", f"""(fn PlacePlayer ()
+  (Transformation|SetActorLocation :self (@GetGirl) :NewLocation (Transformation|GetActorLocation (@GetGirlSpot)) :bTeleport true)
+  (@BP_StoryActor.FaceActor :self (@GetGirl) :Target (@GetGirlDoor))
+  (Pawn|SetControlRotation (Game|GetPlayerController 0) (Transformation|GetActorRotation (@GetPlayerSpot)))
+  (bind pp (Utilities|Casting|CastToBP_BreakoutPlayer {player0})
+    (:then (@BP_BreakoutPlayer.RespawnAt :self pp :Location (Transformation|GetActorLocation (@GetPlayerSpot))))
+    (:CastFailed)))""")
+    L.write_graph(d, "FallGuard", """(fn FallGuard (Index)
+  (@BP_StoryActor.Fall :self (Utilities|Array|Get(acopy) (@GetGuards) Index))
+  (Rendering|SetActorHiddenInGame (Utilities|Array|Get(acopy) (@GetBloodPools) Index) false))""")
+    # The escort guard walks ahead and waits whenever you fall behind.
+    L.write_graph(d, "EscortTick", f"""(fn EscortTick ()
+  (bind es (@GetEscortStage))
+  (if (or (== es 1) (== es 3))
+    (bind dd (Math|Vector|Distance(Vector) (Transformation|GetActorLocation (@GetEscort)) (Transformation|GetActorLocation {player0})))
+    (@BP_StoryActor.SetbPaused :self (@GetEscort) :bPaused (> dd 420.0))
+    (if (> dd 420.0)
+      (@BP_StoryActor.FaceActor :self (@GetEscort) :Target {player0})))
+  (if (and (== (@GetEscortStage) 1) (not (@BP_StoryActor.GetbMoving :self (@GetEscort))))
+    (@SetEscortStage 2)
+    (@EscortAtSecurityDoor))
+  (if (and (== (@GetEscortStage) 2) (@BP_Door.GetbOpen :self (@GetSecurityDoor)))
+    (@SetEscortStage 3)
+    (@EscortGoObservation))
+  (if (and (== (@GetEscortStage) 3) (not (@BP_StoryActor.GetbMoving :self (@GetEscort))))
+    (@SetEscortStage 4)
+    (@EscortAtObservation)))""")
     L.write_graph(d, "TriggerBeat", """(fn TriggerBeat (BeatId)
   (switch int (- BeatId 1)
     (:0 (@Beat1))
@@ -667,9 +824,13 @@ def graphs_phase():
 
     L.write_graph(d, "EventGraph", f"""(event EventBeginPlay
   (@SetLights false)
+  (@SetUnlockedBeat 0)
+  (@SetEscortStage 0)
   (@BP_StoryActor.Vanish :self (@GetGrifinik))
   (for g0 (@GetGuards)
     (@BP_StoryActor.Vanish :self g0))
+  (for bp0 (@GetBloodPools)
+    (Rendering|SetActorHiddenInGame bp0 true))
   (Rendering|SetActorHiddenInGame (@GetGuardCard) true)
   (Collision|SetActorEnableCollision (@GetGuardCard) false)
   (@BP_Door.SetLockState :self (@GetExitDoor) :Locked true :Message "Emergency lock. It won't open... yet.")
@@ -680,43 +841,118 @@ def graphs_phase():
   (Utilities|FlowControl|Delay 3.5)
   (@SayLine "Night shift. Containment Wing B. Everything is quiet... for now." "{W}" 5.0)
   (Utilities|FlowControl|Delay 5.0)
-  (@SayLine "Radio: Check on Subject G in Observation Room B. Your Level 2 keycard is in the Security Office." "{RADIO}" 7.0)
-  (@Objective "Get your Level 2 keycard from the Security Office (north side of the hub)"))
+  (@BP_StoryActor.FaceActor :self (@GetEscort) :Target {player0})
+  (@SayLine "Guard: Evening, doc. Here - your Level 2 card. You left it on the desk again." "{GUARD}" 5.0)
+  (@GiveCard "Level2")
+  (Utilities|FlowControl|Delay 5.0)
+  (@SayLine "Guard: The Overseer wants Subject G checked tonight. Follow me, and stay close." "{GUARD}" 5.0)
+  (@Objective "Follow the guard")
+  (@SetEscortStage 1)
+  (@BP_StoryActor.StartRoute :self (@GetEscort) :Route 0 :Speed {ESCORT_SPEED} :HideAtEnd false))
+(event EventTick (DeltaSeconds)
+  (@EscortTick)
+  (if (@GetbCinematic)
+    (@CinematicLookTick DeltaSeconds)))
+(event Custom|EscortAtSecurityDoor
+  (@BP_StoryActor.FaceActor :self (@GetEscort) :Target {player0})
+  (@BP_Door.SetLockState :self (@GetSecurityDoor) :Locked false :Message "")
+  (@SayLine "Guard: Security door. Your card opens it - go ahead." "{GUARD}" 4.5)
+  (@Objective "Open the security door with your Level 2 keycard [E]"))
+(event Custom|EscortGoObservation
+  (@BP_Door.SetLockState :self (@GetObsDoor) :Locked false :Message "")
+  (@BP_Door.OpenDoor :self (@GetObsDoor))
+  (@BP_StoryActor.StartRoute :self (@GetEscort) :Route 1 :Speed {ESCORT_SPEED} :HideAtEnd false)
+  (@SayLine "Guard: Observation B is just down here. Stay close." "{GUARD}" 4.0)
+  (@Objective "Follow the guard"))
+(event Custom|EscortAtObservation
+  (@BP_StoryActor.FaceActor :self (@GetEscort) :Target {player0})
+  (@SayLine "Guard: There she is. Subject G. Go to the glass and take a look." "{GUARD}" 4.5)
+  (@Objective "Look at Subject G through the observation glass")
+  (@SetUnlockedBeat 1))
 (event Custom|Beat1
   (@BP_StoryActor.FaceActor :self (@GetGirl) :Target {player0})
-  (@BP_Door.SetLockState :self (@GetGirlDoor) :Locked false :Message "")
   (@SayLine "Behind the glass sits a girl. She is already looking at you." "{W}" 4.0)
+  (Utilities|FlowControl|Delay 4.5)
+  (@SayLine "Girl (in your head): ...you can hear me... can't you?" "{WHISPER}" 4.0)
+  (Utilities|FlowControl|Delay 4.5)
+  (@SayLine "Guard: Something wrong, doc? You look pale." "{GUARD}" 3.5)
   (Utilities|FlowControl|Delay 4.0)
-  (@SayLine "Girl (whisper): ...you can hear me... can't you?" "{WHISPER}" 4.0)
-  (Utilities|FlowControl|Delay 4.0)
-  (@SayLine "Girl (whisper): Open the door. Please. They are coming for me tonight." "{WHISPER}" 5.0)
-  (@Objective "Go into Subject G's room (door further down the corridor)"))
+  (@SayLine "Guard: Go on in and check on her. I lock the door behind you - protocol." "{GUARD}" 5.0)
+  (@BP_Door.SetLockState :self (@GetGirlDoor) :Locked false :Message "")
+  (@BP_StoryActor.StartRoute :self (@GetEscort) :Route 2 :Speed 200.0 :HideAtEnd false)
+  (@SetUnlockedBeat 2)
+  (@Objective "Go into Subject G's room (the next door down the corridor)"))
 (event Custom|Beat2
   (@BP_Door.CloseDoor :self (@GetGirlDoor))
-  (@BP_Door.SetLockState :self (@GetGirlDoor) :Locked true :Message "LOCKDOWN. The door won't move.")
-  (Utilities|FlowControl|Delay 1.0)
+  (@BP_Door.SetLockState :self (@GetGirlDoor) :Locked true :Message "Locked from the outside.")
+  (@SayLine "*click*  Guard (outside): Protocol, doc. Knock when you're done." "{GUARD}" 4.0)
+  (@Objective "Check on Subject G")
+  (Utilities|FlowControl|Delay 4.5)
   (@SetLights true)
   (@Shake)
   (@SayLine "*BOOM*  ALARM: CONTAINMENT BREACH. LOCKDOWN INITIATED." "{ALARM}" 4.0)
-  (@Objective "Stay alive")
-  (Utilities|FlowControl|Delay 4.0)
-  (@SayLine "The door slammed shut behind you. You are locked in with her." "{W}" 4.0)
-  (Utilities|FlowControl|Delay 3.5)
+  (@Objective "Stay with her")
+  (Utilities|FlowControl|Delay 4.5)
+  (@SayLine "Guard (outside): Breach in Wing C! Stay in there, doc - don't open for ANYONE!" "{GUARD}" 4.5)
+  (@BP_StoryActor.Vanish :self (@GetEscort))
+  (@BP_Door.SetLockState :self (@GetGirlDoor) :Locked true :Message "LOCKDOWN. The door won't move.")
+  (Utilities|FlowControl|Delay 5.0)
+  {talk(GIRL_ROOM_TALK)}
+  (@GuardsArrive))
+(event Custom|GuardsArrive
+  (@SetLookTarget (@GetGirlDoor))
+  (@Cinematic true)
+  (@Fade 0.0 1.0 0.8)
+  (Utilities|FlowControl|Delay 1.0)
+  (@PlacePlayer)
+  (@Fade 1.0 0.0 1.2)
+  (Utilities|FlowControl|Delay 1.0)
+  (@BP_Door.SetLockState :self (@GetGirlDoor) :Locked false :Message "")
   (@BP_Door.OpenDoor :self (@GetGirlDoor))
   (for g1 (@GetGuards)
-    (@BP_StoryActor.StartRoute :self g1 :Route 0 :Speed 330.0 :HideAtEnd false))
-  (@SayLine "Guard: NOBODY MOVE! Step away from the subject!" "{GUARD}" 4.0)
-  (Utilities|FlowControl|Delay 5.0)
-  (@BP_Door.CloseDoor :self (@GetGirlDoor))
+    (@BP_StoryActor.StartRoute :self g1 :Route 0 :Speed 260.0 :HideAtEnd false))
+  (Utilities|FlowControl|Delay 0.5)
+  (@SetLookTarget (Utilities|Array|Get(acopy) (@GetGuards) 1))
+  {talk(GUARDS_TALK)}
+  (@SetLookTarget (@GetGrifinik))
+  (@SayLine "Behind the guards, the air starts to ripple..." "{GRIF}" 3.0)
+  (@BP_StoryActor.Appear :self (@GetGrifinik))
+  (Utilities|FlowControl|Delay 0.15)
+  (@BP_StoryActor.Vanish :self (@GetGrifinik))
+  (Utilities|FlowControl|Delay 0.25)
+  (@BP_StoryActor.Appear :self (@GetGrifinik))
+  (Utilities|FlowControl|Delay 0.1)
+  (@BP_StoryActor.Vanish :self (@GetGrifinik))
+  (Utilities|FlowControl|Delay 0.35)
   (@BP_StoryActor.Appear :self (@GetGrifinik))
   (@BP_StoryActor.FaceActor :self (@GetGrifinik) :Target {player0})
-  (@SayLine "The shadows in the corner pull together into a tall, dark figure..." "{GRIF}" 4.0)
-  (Utilities|FlowControl|Delay 3.5)
-  (@Shake)
-  (for g2 (@GetGuards)
-    (@BP_StoryActor.Fall :self g2))
-  (@SayLine "Grifinik: Nobody touches her." "{GRIF}" 4.0)
+  (@SayLine "...and a tall, dark figure steps out of nothing. GRIFINIK." "{GRIF}" 4.0)
   (Utilities|FlowControl|Delay 4.0)
+  (for g5 (@GetGuards)
+    (@BP_StoryActor.FaceActor :self g5 :Target (@GetGrifinik)))
+  (@SayLine "Guard: What the- FIRE! FIRE!" "{GUARD}" 2.5)
+  (Utilities|FlowControl|Delay 2.5)
+  (@SayLine "Grifinik: Nobody touches her." "{GRIF}" 3.5)
+  (Utilities|FlowControl|Delay 1.0)
+  (@Shake)
+  (@FallGuard 0)
+  (Utilities|FlowControl|Delay 0.4)
+  (@FallGuard 1)
+  (Utilities|FlowControl|Delay 0.4)
+  (@FallGuard 2)
+  (Utilities|FlowControl|Delay 0.4)
+  (@FallGuard 3)
+  (Utilities|FlowControl|Delay 2.5)
+  (@SetLookTarget (Utilities|Array|Get(acopy) (@GetGuards) 2))
+  (@SayLine "It is over in a heartbeat. Four guards lie still in pools of blood." "{W}" 4.5)
+  (Utilities|FlowControl|Delay 5.0)
+  (@SetLookTarget (@GetGrifinik))
+  (@SayLine "Grifinik: You stood between them and her. I will remember that." "{GRIF}" 5.0)
+  (Utilities|FlowControl|Delay 5.5)
+  (@SetLookTarget (@GetGirl))
+  (@SayLine "Girl: He is my friend. Come with us... please." "{GIRL}" 4.5)
+  (Utilities|FlowControl|Delay 4.5)
+  (@Cinematic false)
   (@StartEscape))
 (event Custom|StartEscape
   (@BP_Door.SetLockState :self (@GetGirlDoor) :Locked false :Message "")
@@ -727,17 +963,25 @@ def graphs_phase():
   (@BP_StoryActor.StartRoute :self (@GetGirl) :Route 0 :Speed 230.0 :HideAtEnd true)
   (Rendering|SetActorHiddenInGame (@GetGuardCard) false)
   (Collision|SetActorEnableCollision (@GetGuardCard) true)
-  (@SayLine "Girl: Come with us. Take the guard's keycard - you will need it." "{GIRL}" 5.0)
+  (@SetUnlockedBeat 3)
+  (@SayLine "Girl: Take the guard's keycard - you will need it." "{GIRL}" 5.0)
   (@Objective "Take the guard's Level 3 keycard and follow them"))
 (event Custom|Beat3
+  (@SetUnlockedBeat 4)
+  (@SayLine "Behind you... a wet sound. The dead guards are getting up." "{ALARM}" 4.5)
   (for g3 (@GetGuards)
     (@BP_StoryActor.StandUp :self g3)
     (@BP_StoryActor.FaceActor :self g3 :Target {player0}))
-  (@SayLine "Behind you... the dead guards are standing up. Without a sound." "{ALARM}" 4.5)
-  (Utilities|FlowControl|Delay 4.5)
-  (@SayLine "Don't look back. Keep moving." "{WHISPER}" 3.0)
+  (Utilities|FlowControl|Delay 5.0)
+  (@SayLine "Their eyes are empty. They turn away from you... toward Grifinik." "{W}" 4.5)
+  (Utilities|FlowControl|Delay 3.0)
+  (for g4 (@GetGuards)
+    (@BP_StoryActor.StartRoute :self g4 :Route 1 :Speed 200.0 :HideAtEnd true))
+  (Utilities|FlowControl|Delay 2.0)
+  (@SayLine "Girl (in your head): Don't be afraid. They belong to him now." "{WHISPER}" 4.5)
   (@Objective "Follow Grifinik and the girl east"))
 (event Custom|Beat4
+  (@SetUnlockedBeat 5)
   (@Shake)
   (Rendering|SetActorHiddenInGame (@GetChamberGlass) true)
   (Collision|SetActorEnableCollision (@GetChamberGlass) false)
@@ -751,6 +995,7 @@ def graphs_phase():
   (@BP_SCP682.StartChase :self (@GetMonster) :Duration 15.0)
   (@SayLine "RUN! Sprint with SHIFT - or hide inside a locker (room on the left)!" "{ALARM}" 4.0))
 (event Custom|Beat5
+  (@SetUnlockedBeat 6)
   (@BP_Phone.StartRinging :self (@GetPhone))
   (@SetbPhoneAwaiting true)
   (@SayLine "*RIIING*  A phone on the desk is ringing." "{PHONE}" 4.0)
