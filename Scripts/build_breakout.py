@@ -445,6 +445,7 @@ def new_level():
 def main():
     global WALL, FLOOR, CEIL, GLASS, DESK, LOCKER, HAZARD, PHONE_M
     try:
+      with L.tool_raising_exceptions():
         new_level()
         WALL, FLOOR, CEIL = mat("MI_Wall"), mat("MI_Floor"), mat("MI_Ceiling")
         GLASS, DESK, LOCKER, HAZARD, PHONE_M = mat("M_Glass"), mat("MI_Desk"), mat("MI_Locker"), mat("MI_Hazard"), mat("MI_Phone")

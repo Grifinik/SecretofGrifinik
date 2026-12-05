@@ -151,7 +151,7 @@ def assets_phase():
     inter = L.create_bp("BP_Interactable", Actor)
     L.add_var(inter, "Prompt", "string", editable=True)
     L.add_fn(inter, "Interact", [("Player", Actor)], [("Handled", "bool")])  # has an output so children override it as a function
-    L.add_fn(inter, "Say", [("Text", "string"), ("Color", "LinearColor"), ("Duration", "float")])
+    L.add_fn(inter, "SayLine", [("Text", "string"), ("Color", "LinearColor"), ("Duration", "float")])
     L.add_comp(inter, unreal.SceneComponent, "Root")
     L.compile_bp(inter)
     inter_c = inter.generated_class()
@@ -164,7 +164,7 @@ def assets_phase():
     L.add_var(pl, "bInHidingSpot", "bool")
     L.add_fn(pl, "AddKeycard", [("Card", "name")])
     L.add_fn(pl, "HasKeycard", [("Card", "name")], [("Has", "bool")])
-    L.add_fn(pl, "Say", [("Text", "string"), ("Color", "LinearColor"), ("Duration", "float")])
+    L.add_fn(pl, "SayLine", [("Text", "string"), ("Color", "LinearColor"), ("Duration", "float")])
     L.add_fn(pl, "SetHUDPrompt", [("Text", "string")])
     L.add_fn(pl, "UpdateFocus")
     L.add_fn(pl, "DoInteract")
@@ -325,7 +325,7 @@ def assets_phase():
     L.add_var(d, "AlarmLights", Actor, array=True, editable=True)
     L.add_var(d, "bPhoneAwaiting", "bool")
     L.add_var(d, "bMonsterOut", "bool")
-    L.add_fn(d, "Say", [("Text", "string"), ("Color", "LinearColor"), ("Duration", "float")])
+    L.add_fn(d, "SayLine", [("Text", "string"), ("Color", "LinearColor"), ("Duration", "float")])
     L.add_fn(d, "Objective", [("Text", "string")])
     L.add_fn(d, "BigText", [("Text", "string"), ("Duration", "float")])
     L.add_fn(d, "SetLights", [("Alarm", "bool")])
@@ -365,7 +365,7 @@ def hud_call(fn, args):
     (:CastFailed))"""
 
 
-SAY_FN = "(fn Say (Text Color Duration)" + hud_call("ShowSubtitle", ":Text Text :Color Color :Duration Duration") + ")"
+SAY_FN = "(fn SayLine (Text Color Duration)" + hud_call("ShowSubtitle", ":Text Text :Color Color :Duration Duration") + ")"
 
 DIRECTOR = f"""(Utilities|Casting|CastToBP_StoryDirector (Actor|GetActorOfClass "{DIRECTOR_C}"))"""
 
@@ -407,14 +407,14 @@ def graphs_phase():
     # ---------------- Interactable base
     i = bp["BP_Interactable"]
     L.write_graph(i, "Interact", "(fn Interact (Player) (return false))")
-    L.write_graph(i, "Say", SAY_FN)
+    L.write_graph(i, "SayLine", SAY_FN)
     L.compile_bp(i)
 
     # ---------------- Player
     p = bp["BP_BreakoutPlayer"]
     L.write_graph(p, "AddKeycard", "(fn AddKeycard (Card) (Utilities|Array|AddUnique (@GetKeycards) Card))")
     L.write_graph(p, "HasKeycard", "(fn HasKeycard (Card) (return (Utilities|Array|ContainsItem (@GetKeycards) Card)))")
-    L.write_graph(p, "Say", SAY_FN)
+    L.write_graph(p, "SayLine", SAY_FN)
     L.write_graph(p, "SetHUDPrompt", "(fn SetHUDPrompt (Text)" + hud_call("SetPrompt", ":Text Text") + ")")
     L.write_graph(p, "UpdateFocus", """(fn UpdateFocus ()
   (bind cam (Game|GetPlayerCameraManager 0))
@@ -464,7 +464,7 @@ def graphs_phase():
   (bind pk (Utilities|Casting|CastToBP_BreakoutPlayer Player)
     (:then
       (@BP_BreakoutPlayer.AddKeycard :self pk :Card (@GetCardName))
-      (@Say (Utilities|String|Append "Picked up: " (@GetCardLabel)) "{GOOD}" 3.0)
+      (@SayLine (Utilities|String|Append "Picked up: " (@GetCardLabel)) "{GOOD}" 3.0)
       (Actor|DestroyActor))
     (:CastFailed)))""")
     L.compile_bp(k)
@@ -476,7 +476,7 @@ def graphs_phase():
     L.write_graph(dr, "SetLockState", "(fn SetLockState (Locked Message) (@SetbLocked Locked) (@SetLockedMessage Message))")
     L.write_graph(dr, "Interact", f"""(fn Interact (Player)
   (if (@GetbLocked)
-    (@Say (@GetLockedMessage) "{ALARM}" 2.5)
+    (@SayLine (@GetLockedMessage) "{ALARM}" 2.5)
     (elif (@GetbOpen)
       (@CloseDoor)
       (else
@@ -485,7 +485,7 @@ def graphs_phase():
             (if (or (not (@GetbRequiresCard)) (@BP_BreakoutPlayer.HasKeycard :self pd :Card (@GetRequiredCard)))
               (@OpenDoor)
               (else
-                (@Say (Utilities|String|Append "Access denied. You need " (@GetCardLabel)) "{ALARM}" 2.5))))
+                (@SayLine (Utilities|String|Append "Access denied. You need " (@GetCardLabel)) "{ALARM}" 2.5))))
           (:CastFailed))))))""")
     L.write_graph(dr, "EventGraph", """(event EventTick (DeltaSeconds)
   (bind cur (@SetOpenOffset (Math|Interpolation|FInterptoConstant (@GetOpenOffset) (select (@GetbOpen) (@GetOpenHeight) 0.0) DeltaSeconds 350.0)))
@@ -502,7 +502,7 @@ def graphs_phase():
       (:then (@BP_StoryDirector.PhoneChoice :self dir2 :Answer true))
       (:CastFailed))
     (else
-      (@Say "An old desk phone. The line is dead." "{W}" 2.0))))""")
+      (@SayLine "An old desk phone. The line is dead." "{W}" 2.0))))""")
     L.compile_bp(ph)
 
     # ---------------- Story trigger
@@ -524,19 +524,19 @@ def graphs_phase():
     L.write_graph(hs, "EventGraph", f"""(event Collision|EventActorBeginOverlap (OtherActor)
   (bind ph1 (Utilities|Casting|CastToBP_BreakoutPlayer OtherActor)
     (:then
-      (@BP_BreakoutPlayer.SetbInHidingSpot ph1 true)
-      (@BP_BreakoutPlayer.Say :self ph1 :Text "You squeeze into the locker and hold your breath..." :Color "{WHISPER}" :Duration 3.0))
+      (@BP_BreakoutPlayer.SetbInHidingSpot :self ph1 :bInHidingSpot true)
+      (@BP_BreakoutPlayer.SayLine :self ph1 :Text "You squeeze into the locker and hold your breath..." :Color "{WHISPER}" :Duration 3.0))
     (:CastFailed)))
 (event Collision|EventActorEndOverlap (OtherActor)
   (bind ph2 (Utilities|Casting|CastToBP_BreakoutPlayer OtherActor)
-    (:then (@BP_BreakoutPlayer.SetbInHidingSpot ph2 false))
+    (:then (@BP_BreakoutPlayer.SetbInHidingSpot :self ph2 :bInHidingSpot false))
     (:CastFailed)))""")
     L.compile_bp(hs)
 
     # ---------------- Story actor
     s = bp["BP_StoryActor"]
-    L.write_graph(s, "Appear", "(fn Appear () (Rendering|SetActorHiddenInGame false) (Collision|SetActorEnableCollision true))")
-    L.write_graph(s, "Vanish", "(fn Vanish () (Rendering|SetActorHiddenInGame true) (Collision|SetActorEnableCollision false))")
+    L.write_graph(s, "Appear", "(fn Appear () (Rendering|SetActorHiddenInGame self false) (Collision|SetActorEnableCollision self true))")
+    L.write_graph(s, "Vanish", "(fn Vanish () (Rendering|SetActorHiddenInGame self true) (Collision|SetActorEnableCollision self false))")
     L.write_graph(s, "StartRoute", """(fn StartRoute (Route Speed HideAtEnd)
   (if (== Route 0)
     (@SetWaypoints (@GetRouteA))
@@ -627,7 +627,7 @@ def graphs_phase():
     L.write_graph(d, "EventGraph", " ".join(f"(event Custom|{ev})" for ev in DIRECTOR_EVENTS))
     L.compile_bp(d)
     L.refresh_node_cache()
-    L.write_graph(d, "Say", SAY_FN)
+    L.write_graph(d, "SayLine", SAY_FN)
     L.write_graph(d, "Objective", "(fn Objective (Text)" + hud_call("SetObjective", ":Text Text") + ")")
     L.write_graph(d, "BigText", "(fn BigText (Text Duration)" + hud_call("ShowBigText", ":Text Text :Duration Duration") + ")")
     L.write_graph(d, "SetLights", """(fn SetLights (Alarm)
@@ -638,13 +638,13 @@ def graphs_phase():
     L.write_graph(d, "Shake", f"""(fn Shake ()
   (Camera|PlayWorldCameraShake :Shake "{SHAKE_C}" :Epicenter (Transformation|GetActorLocation {player0}) :InnerRadius 0.0 :OuterRadius 50000.0))""")
     L.write_graph(d, "TriggerBeat", """(fn TriggerBeat (BeatId)
-  (switch int BeatId
-    (:1 (@Beat1))
-    (:2 (@Beat2))
-    (:3 (@Beat3))
-    (:4 (@Beat4))
-    (:5 (@Beat5))
-    (:6 (@Beat6))
+  (switch int (- BeatId 1)
+    (:0 (@Beat1))
+    (:1 (@Beat2))
+    (:2 (@Beat3))
+    (:3 (@Beat4))
+    (:4 (@Beat5))
+    (:5 (@Beat6))
     (:Default)))""")
     L.write_graph(d, "PhoneChoice", """(fn PhoneChoice (Answer)
   (if (@GetbPhoneAwaiting)
@@ -654,16 +654,16 @@ def graphs_phase():
       (@AnswerCall)
       (else (@IgnoreCall)))))""")
     L.write_graph(d, "OnMonsterGaveUp", f"""(fn OnMonsterGaveUp ()
-  (@Say "...It stops. Slowly it turns back toward its chamber." "{W}" 4.0)
+  (@SayLine "...It stops. Slowly it turns back toward its chamber." "{W}" 4.0)
   (@Objective "Find the way out - the exit hall is at the far east end"))""")
     L.write_graph(d, "OnPlayerCaught", f"""(fn OnPlayerCaught ()
   (bind cp (Transformation|GetActorLocation (@GetCheckpoint)))
-  (bind pc2 (Utilities|Casting|CastToBP_BreakoutPlayer {player0})
-    (:then (@BP_BreakoutPlayer.RespawnAt :self pc2 :Location cp))
-    (:CastFailed))
   (@BP_SCP682.ReturnHome :self (@GetMonster))
   (@BP_StoryTrigger.Rearm :self (@GetChaseTrigger))
-  (@Say "It caught you... You come to, back in the corridor. Run - or hide in a locker!" "{ALARM}" 5.0))""")
+  (@SayLine "It caught you... You come to, back in the corridor. Run - or hide in a locker!" "{ALARM}" 5.0)
+  (bind pc2 (Utilities|Casting|CastToBP_BreakoutPlayer {player0})
+    (:then (@BP_BreakoutPlayer.RespawnAt :self pc2 :Location cp))
+    (:CastFailed)))""")
 
     L.write_graph(d, "EventGraph", f"""(event EventBeginPlay
   (@SetLights false)
@@ -678,18 +678,18 @@ def graphs_phase():
   (Utilities|FlowControl|Delay 4.5)
   (@BigText "Mission 1 - The Breakout" 3.0)
   (Utilities|FlowControl|Delay 3.5)
-  (@Say "Night shift. Containment Wing B. Everything is quiet... for now." "{W}" 5.0)
+  (@SayLine "Night shift. Containment Wing B. Everything is quiet... for now." "{W}" 5.0)
   (Utilities|FlowControl|Delay 5.0)
-  (@Say "Radio: Check on Subject G in Observation Room B. Your Level 2 keycard is in the Security Office." "{RADIO}" 7.0)
+  (@SayLine "Radio: Check on Subject G in Observation Room B. Your Level 2 keycard is in the Security Office." "{RADIO}" 7.0)
   (@Objective "Get your Level 2 keycard from the Security Office (north side of the hub)"))
 (event Custom|Beat1
   (@BP_StoryActor.FaceActor :self (@GetGirl) :Target {player0})
   (@BP_Door.SetLockState :self (@GetGirlDoor) :Locked false :Message "")
-  (@Say "Behind the glass sits a girl. She is already looking at you." "{W}" 4.0)
+  (@SayLine "Behind the glass sits a girl. She is already looking at you." "{W}" 4.0)
   (Utilities|FlowControl|Delay 4.0)
-  (@Say "Girl (whisper): ...you can hear me... can't you?" "{WHISPER}" 4.0)
+  (@SayLine "Girl (whisper): ...you can hear me... can't you?" "{WHISPER}" 4.0)
   (Utilities|FlowControl|Delay 4.0)
-  (@Say "Girl (whisper): Open the door. Please. They are coming for me tonight." "{WHISPER}" 5.0)
+  (@SayLine "Girl (whisper): Open the door. Please. They are coming for me tonight." "{WHISPER}" 5.0)
   (@Objective "Go into Subject G's room (door further down the corridor)"))
 (event Custom|Beat2
   (@BP_Door.CloseDoor :self (@GetGirlDoor))
@@ -697,25 +697,25 @@ def graphs_phase():
   (Utilities|FlowControl|Delay 1.0)
   (@SetLights true)
   (@Shake)
-  (@Say "*BOOM*  ALARM: CONTAINMENT BREACH. LOCKDOWN INITIATED." "{ALARM}" 4.0)
+  (@SayLine "*BOOM*  ALARM: CONTAINMENT BREACH. LOCKDOWN INITIATED." "{ALARM}" 4.0)
   (@Objective "Stay alive")
   (Utilities|FlowControl|Delay 4.0)
-  (@Say "The door slammed shut behind you. You are locked in with her." "{W}" 4.0)
+  (@SayLine "The door slammed shut behind you. You are locked in with her." "{W}" 4.0)
   (Utilities|FlowControl|Delay 3.5)
   (@BP_Door.OpenDoor :self (@GetGirlDoor))
   (for g1 (@GetGuards)
     (@BP_StoryActor.StartRoute :self g1 :Route 0 :Speed 330.0 :HideAtEnd false))
-  (@Say "Guard: NOBODY MOVE! Step away from the subject!" "{GUARD}" 4.0)
+  (@SayLine "Guard: NOBODY MOVE! Step away from the subject!" "{GUARD}" 4.0)
   (Utilities|FlowControl|Delay 5.0)
   (@BP_Door.CloseDoor :self (@GetGirlDoor))
   (@BP_StoryActor.Appear :self (@GetGrifinik))
   (@BP_StoryActor.FaceActor :self (@GetGrifinik) :Target {player0})
-  (@Say "The shadows in the corner pull together into a tall, dark figure..." "{GRIF}" 4.0)
+  (@SayLine "The shadows in the corner pull together into a tall, dark figure..." "{GRIF}" 4.0)
   (Utilities|FlowControl|Delay 3.5)
   (@Shake)
   (for g2 (@GetGuards)
     (@BP_StoryActor.Fall :self g2))
-  (@Say "Grifinik: Nobody touches her." "{GRIF}" 4.0)
+  (@SayLine "Grifinik: Nobody touches her." "{GRIF}" 4.0)
   (Utilities|FlowControl|Delay 4.0)
   (@StartEscape))
 (event Custom|StartEscape
@@ -727,52 +727,52 @@ def graphs_phase():
   (@BP_StoryActor.StartRoute :self (@GetGirl) :Route 0 :Speed 230.0 :HideAtEnd true)
   (Rendering|SetActorHiddenInGame (@GetGuardCard) false)
   (Collision|SetActorEnableCollision (@GetGuardCard) true)
-  (@Say "Girl: Come with us. Take the guard's keycard - you will need it." "{GIRL}" 5.0)
+  (@SayLine "Girl: Come with us. Take the guard's keycard - you will need it." "{GIRL}" 5.0)
   (@Objective "Take the guard's Level 3 keycard and follow them"))
 (event Custom|Beat3
   (for g3 (@GetGuards)
     (@BP_StoryActor.StandUp :self g3)
     (@BP_StoryActor.FaceActor :self g3 :Target {player0}))
-  (@Say "Behind you... the dead guards are standing up. Without a sound." "{ALARM}" 4.5)
+  (@SayLine "Behind you... the dead guards are standing up. Without a sound." "{ALARM}" 4.5)
   (Utilities|FlowControl|Delay 4.5)
-  (@Say "Don't look back. Keep moving." "{WHISPER}" 3.0)
+  (@SayLine "Don't look back. Keep moving." "{WHISPER}" 3.0)
   (@Objective "Follow Grifinik and the girl east"))
 (event Custom|Beat4
   (@Shake)
   (Rendering|SetActorHiddenInGame (@GetChamberGlass) true)
   (Collision|SetActorEnableCollision (@GetChamberGlass) false)
   (if (@GetbMonsterOut)
-    (@Say "It's coming again!" "{ALARM}" 1.5)
+    (@SayLine "It's coming again!" "{ALARM}" 1.5)
     (else
       (@SetbMonsterOut true)
-      (@Say "*CRASH*  Something HUGE smashes through the containment glass!" "{ALARM}" 1.5)
+      (@SayLine "*CRASH*  Something HUGE smashes through the containment glass!" "{ALARM}" 1.5)
       (@Objective "Escape SCP-682: outrun it or hide in a locker")))
   (Utilities|FlowControl|Delay 1.2)
   (@BP_SCP682.StartChase :self (@GetMonster) :Duration 15.0)
-  (@Say "RUN! Sprint with SHIFT - or hide inside a locker (room on the left)!" "{ALARM}" 4.0))
+  (@SayLine "RUN! Sprint with SHIFT - or hide inside a locker (room on the left)!" "{ALARM}" 4.0))
 (event Custom|Beat5
   (@BP_Phone.StartRinging :self (@GetPhone))
   (@SetbPhoneAwaiting true)
-  (@Say "*RIIING*  A phone on the desk is ringing." "{PHONE}" 4.0)
+  (@SayLine "*RIIING*  A phone on the desk is ringing." "{PHONE}" 4.0)
   (@Objective "[E] Answer the phone   or   [Q] Ignore it"))
 (event Custom|AnswerCall
-  (@Say "Voice: You saw what he did tonight. You saw HER." "{PHONE}" 4.5)
+  (@SayLine "Voice: You saw what he did tonight. You saw HER." "{PHONE}" 4.5)
   (Utilities|FlowControl|Delay 4.5)
-  (@Say "Voice: Walk out that door. And forget the name Grifinik... if you can." "{PHONE}" 5.0)
+  (@SayLine "Voice: Walk out that door. And forget the name Grifinik... if you can." "{PHONE}" 5.0)
   (Utilities|FlowControl|Delay 5.0)
-  (@Say "*click*" "{W}" 2.0)
+  (@SayLine "*click*" "{W}" 2.0)
   (@AfterCall))
 (event Custom|IgnoreCall
-  (@Say "You let it ring. It stops. The silence is worse." "{W}" 4.0)
+  (@SayLine "You let it ring. It stops. The silence is worse." "{W}" 4.0)
   (Utilities|FlowControl|Delay 4.0)
   (@AfterCall))
 (event Custom|AfterCall
   (@BP_Door.SetLockState :self (@GetExitDoor) :Locked false :Message "")
-  (@Say "Somewhere a lock clicks open." "{W}" 3.0)
+  (@SayLine "Somewhere a lock clicks open." "{W}" 3.0)
   (@Objective "Use the Level 3 keycard on the exit door"))
 (event Custom|Beat6
   (@BigText "END OF MISSION 1 - THE BREAKOUT" 8.0)
-  (@Say "To be continued..." "{W}" 8.0)
+  (@SayLine "To be continued..." "{W}" 8.0)
   (@Objective ""))""")
     L.compile_bp(d)
 
@@ -784,10 +784,11 @@ def graphs_phase():
 
 def main():
     try:
-        if PHASE in ("all", "assets"):
-            assets_phase()
-        if PHASE in ("all", "graphs"):
-            graphs_phase()
+        with L.tool_raising_exceptions():   # make toolset errors raise instead of only logging
+            if PHASE in ("all", "assets"):
+                assets_phase()
+            if PHASE in ("all", "graphs"):
+                graphs_phase()
     except Exception:
         import traceback
         err("FATAL: " + traceback.format_exc())

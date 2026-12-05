@@ -16,6 +16,7 @@ import unreal
 from editor_toolset.toolsets.blueprint import BlueprintTools as BT, ContainerType, _BlueprintCache
 from editor_toolset.toolsets.actor import ActorTools as AT
 from editor_toolset.toolsets.object import ObjectTools as OT
+from toolset_registry import tool_raising_exceptions  # noqa: F401  (re-exported for the build scripts)
 
 EAL = unreal.EditorAssetLibrary
 
@@ -239,8 +240,13 @@ def resolve_tokens(graph, code):
 
     def rep(m):
         key = m.group(0)
+        # A call to one of this Blueprint's own functions/events, e.g. (@SayLine "hi" ...):
+        # the DSL writer maps the first positional argument to the hidden 'self' (Target) pin,
+        # so we pass `self` explicitly in that slot.
+        is_head = m.start() > 0 and code[m.start() - 1] == "("
         if key in cache:
-            return cache[key]
+            t = cache[key]
+            return t + " self" if (is_head and _is_own_call(t)) else t
         cls, name = m.group(1), m.group(2)
         names = [name]
         bm = re.match(r"^(Get|Set)b([A-Z]\w*)$", name)
@@ -255,9 +261,9 @@ def resolve_tokens(graph, code):
             if t:
                 break
         if not t:
-            raise RuntimeError(f"cannot resolve {key}")
+            raise RuntimeError(f"cannot resolve {key} (no own/inherited member with that name)")
         cache[key] = t
-        return t
+        return t + " self" if (is_head and not cls and _is_own_call(t)) else t
 
     out = _TOKEN.sub(rep, code)
     if cache:
@@ -289,21 +295,27 @@ def write_graph(bp, graph_name, code):
         return False
 
 
-def find_type(graph, suffix, prefer_prefixes=("|", "CallFunction|", "Default|", "Breakout|", "Variables|Default|",
-                                              "Variables|Breakout|", "Components|"), strict=False):
-    """Find a node type id ending with '|<suffix>' in a graph, preferring self-context categories."""
+def _is_own_call(type_id):
+    """True for a call to a function/event of the Blueprint itself (not a variable get/set)."""
+    return type_id.startswith("|") or type_id.startswith("CallFunction|")
+
+
+def find_type(graph, suffix, prefer_prefixes=("|", "CallFunction|", "Variables|Default|", "Variables|Breakout|",
+                                              "Components|", "Default|", "Breakout|"), strict=True):
+    """Find a node type id ending with '|<suffix>' in a graph, only in the Blueprint's own categories.
+    Returns None instead of guessing (a wrong guess silently builds the wrong node)."""
     cands = [t for t in BT.find_node_types(graph, suffix) if t.split("|")[-1].lower() == suffix.lower()]
     for p in prefer_prefixes:
         for c in cands:
             if c.startswith(p) and c.count("|") == p.count("|"):
                 return c
-    if strict:
-        return None
-    # fall back to anything that is not another class's member
-    for c in cands:
-        if not c.startswith("Class|"):
-            return c
-    return cands[0] if cands else None
+    if not strict:
+        for c in cands:
+            if not c.startswith("Class|"):
+                return c
+    if cands:
+        NOTES.append(f"  find_type {suffix}: no own match among {cands[:6]}")
+    return None
 
 
 def wire_input(bp, action_name, trigger_pin, func_name, pos):

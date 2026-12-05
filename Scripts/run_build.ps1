@@ -61,5 +61,5 @@ $sw = [Diagnostics.Stopwatch]::StartNew()
 $p = Start-Process -FilePath $ue -ArgumentList $quoted -RedirectStandardOutput $log -RedirectStandardError ($log + ".err") -PassThru -NoNewWindow
 if (-not $p.WaitForExit($TimeoutSec * 1000)) { $p.Kill(); Write-Output "TIMEOUT - editor killed" }
 Write-Output "exit=$($p.ExitCode) seconds=$([int]$sw.Elapsed.TotalSeconds) log=$log"
-Select-String -Path $log -Pattern "WRAPPER EXCEPTION|Traceback|\[Breakout\].*(error|finished)|LogPython: Error|LogBlueprint: Error|Assertion failed" |
+Select-String -Path $log -Pattern "WRAPPER EXCEPTION|Traceback|\[Breakout\].*(error|finished)|LogPython: Error|LogBlueprint: Error|LogScript: Warning|Assertion failed" |
     Select-Object -First 60 | ForEach-Object { $_.Line }
