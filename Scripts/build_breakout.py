@@ -34,8 +34,9 @@ Cell (c, r) has its centre at x = 2900 + 400c, y = 4000 - 400r. Row 10 is the co
   r20    corridor (c14-30) in front of the glass wall of the SCP-682 CHAMBER (c20-30, r21-23)
   r24-31 HANGAR (c4-11) and the top of the elevator (c2-3, r27-28): only reached by the elevator
 
-Route of Grifinik and the girl (they never wait for you and never step into the side rooms: Grifinik
-collects every dead guard within reach as he walks past, the ones in the side rooms too): Wing C door ->
+Route of Grifinik and the girl (they never stand and wait where you can see them, only out of your sight, and
+never step into the side rooms: Grifinik collects every dead guard within reach as he walks past, the ones in
+the side rooms too): Wing C door ->
 east on row 10 (past the offices and the armory) -> north on column 10 -> east on row 2 through the lab ->
 south on column 24 (past the server room) -> east on row 12 through the cafeteria -> south on column 32 ->
 west on row 17 (past the medical bay and the dormitory) -> south on column 15 -> east on row 20 to the
@@ -43,7 +44,7 @@ glass of the 682 chamber. You watch from SpySpot at the west end of the chamber;
 to the staff lobby (lockers) and the service elevator.
 
 Hiding spots all along that route (see "Hiding spots" below): get too close to them, or ahead of them, and
-fear takes over: you dive into the nearest one and stay there until they have moved on.
+fear takes over: you run into the nearest one (along its run path) and stay there until they have moved on.
 """
 
 import math
@@ -105,6 +106,7 @@ def V(x, y, z):
 
 _meshes = {}
 _count = {"n": 0}
+SOLIDS = []   # (x, y, half length, half width, yaw, z bottom, z top, label) of every box you can't walk through
 
 
 def mesh(path):
@@ -127,7 +129,41 @@ def box(label, center, size, material, folder="Geometry", shape=L.CUBE, yaw=0.0,
     if collision:
         smc.set_collision_profile_name(collision)
     a.set_actor_scale3d(vec(size[0] / 100.0, size[1] / 100.0, size[2] / 100.0))
+    if collision in (None, "BlockAll") and not pitch and not label.startswith("Rubble"):
+        SOLIDS.append((center[0], center[1], size[0] / 2, size[1] / 2, yaw, center[2] - size[2] / 2,
+                       center[2] + size[2] / 2, label))
     return a
+
+
+def segment_blocked(p, q, margin=15.0, zlo=20.0, zhi=160.0):
+    """Labels of the solid boxes (walls, props) the straight line p -> q runs into at body height
+    (with `margin` cm to spare)."""
+    hits = []
+    for bx, by, hx, hy, yaw, z0, z1, label in SOLIDS:
+        if z1 < zlo or z0 > zhi:
+            continue
+        rr = math.hypot(hx, hy) + margin
+        if max(p[0], q[0]) < bx - rr or min(p[0], q[0]) > bx + rr or max(p[1], q[1]) < by - rr or \
+                min(p[1], q[1]) > by + rr:
+            continue
+        c, s_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        loc = [((x - bx) * c + (y - by) * s_, -(x - bx) * s_ + (y - by) * c) for x, y in (p, q)]
+        (ax, ay), (ex, ey) = loc
+        t0, t1, ok = 0.0, 1.0, True
+        for d, lo, hi, a0 in ((ex - ax, -hx - margin, hx + margin, ax), (ey - ay, -hy - margin, hy + margin, ay)):
+            if abs(d) < 1e-9:
+                if a0 < lo or a0 > hi:
+                    ok = False
+                continue
+            ta, tb = (lo - a0) / d, (hi - a0) / d
+            if ta > tb:
+                ta, tb = tb, ta
+            t0, t1 = max(t0, ta), min(t1, tb)
+            if t0 > t1:
+                ok = False
+        if ok:
+            hits.append(label)
+    return hits
 
 
 def _segments(a0, a1, gaps):
@@ -738,11 +774,13 @@ def locker(label, loc, yaw):
 # ---------------------------------------------------------------------------
 # Hiding spots along the spying route
 # ---------------------------------------------------------------------------
-# Come too close to Grifinik and the girl (or get ahead of them) and fear takes over: you dive into the
+# Come too close to Grifinik and the girl (or get ahead of them) and fear takes over: you run into the
 # nearest hiding spot and stay there, crouched, until they have moved on (BP_StoryDirector.Overwhelm).
 # The spots: nooks between two crates / carts / desks / cabinets against the corridor walls, pillars and
 # tables in the lab and the cafeteria, and in every side room a door left half open (you crouch behind it)
 # and a locker. You can also step into any of them yourself.
+# Every spot has a run path: A (in the corridor; the director only picks spots whose A you can see from
+# where you stand), then B and C, then the spot. The build checks that no part of it runs into anything.
 
 HIDE_REACH = 750.0     # build check: every point of their route has a hiding spot at most this far away
 NOOK_EVERY = 800.0     # roughly one nook per this many cm of corridor
@@ -791,33 +829,46 @@ def corridor_nooks(avoid):
     return out
 
 
-# hand-placed spots: (label, spot x, y, cover pieces [(name, centre xyz, size xyz, material key, yaw)])
+# hand-placed spots: (label, spot x, y, cover pieces [(name, centre xyz, size xyz, material key, yaw)],
+#                     run path [A, B, C] (fewer points are fine))
 def extra_hide_spots():
     lab, cafe = cy(2), cy(12)
     spots = [
         # the west corridor, between the observation room door and the girl's door
         ("Nook_West", 2000, 60, [("Crate_A", (1895, 145, 55), (100, 90, 110), "DESK", 0),
                                  ("Crate_B", (2105, 145, 55), (100, 90, 110), "DESK", 0),
-                                 ("Crate_B_Top", (2105, 150, 135), (70, 70, 50), "DESK", 0)]),
+                                 ("Crate_B_Top", (2105, 150, 135), (70, 70, 50), "DESK", 0)],
+         [(2000, 0)]),
         # the corridor in front of 682's chamber, just past the corner (north side, out of the chase's way)
         ("Nook_Row20", cx(16), cy(20) + SPOT_LAT, [("Crate_A", (cx(16) - 105, cy(20) + 143, 55), (100, 90, 110), "DESK", 0),
                                                  ("Crate_B", (cx(16) + 105, cy(20) + 143, 55), (100, 90, 110), "DESK", 0),
-                                                 ("Crate_A_Top", (cx(16) - 105, cy(20) + 148, 135), (70, 70, 50), "DESK", 0)]),
-        # the lab: two pillars beside the route, and crouched behind the lab tables
-        ("Lab_Pillar_N", cx(15), lab + 370, [("Pillar", (cx(15), lab + 260, H / 2), (60, 60, H), "WALL", 0)]),
-        ("Lab_Pillar_S", cx(15), lab - 370, [("Pillar", (cx(15), lab - 260, H / 2), (60, 60, H), "WALL", 0)]),
-        ("Lab_Table_NW", cx(14), cy(1) + 115, []),
-        ("Lab_Table_NE", cx(17), cy(1) + 115, []),
-        ("Lab_Table_SW", cx(14), cy(3) - 115, []),
-        ("Lab_Table_SE", cx(17), cy(3) - 115, []),
+                                                 ("Crate_A_Top", (cx(16) - 105, cy(20) + 148, 135), (70, 70, 50), "DESK", 0)],
+         [(cx(16), cy(20))]),
+        # the lab: two pillars beside the route (you go round them), and crouched behind the lab tables
+        ("Lab_Pillar_N", cx(15), lab + 370, [("Pillar", (cx(15), lab + 260, H / 2), (60, 60, H), "WALL", 0)],
+         [(cx(15) - 110, lab), (cx(15) - 110, lab + 370)]),
+        ("Lab_Pillar_S", cx(15), lab - 370, [("Pillar", (cx(15), lab - 260, H / 2), (60, 60, H), "WALL", 0)],
+         [(cx(15) - 110, lab), (cx(15) - 110, lab - 370)]),
+        ("Lab_Table_NW", cx(14), cy(1) + 115, [], [(cx(14) + 200, lab), (cx(14) + 200, cy(1) + 115)]),
+        ("Lab_Table_NE", cx(17), cy(1) + 115, [], [(cx(17) + 200, lab), (cx(17) + 200, cy(1) + 115)]),
+        ("Lab_Table_SW", cx(14), cy(3) - 115, [], [(cx(14) + 200, lab), (cx(14) + 200, cy(3) - 115)]),
+        ("Lab_Table_SE", cx(17), cy(3) - 115, [], [(cx(17) + 200, lab), (cx(17) + 200, cy(3) - 115)]),
         # the cafeteria: two pillars, and behind the tables
-        ("Cafe_Pillar_N", cx(26), cafe + 370, [("Pillar", (cx(26), cafe + 260, H / 2), (60, 60, H), "WALL", 0)]),
-        ("Cafe_Pillar_S", cx(26), cafe - 370, [("Pillar", (cx(26), cafe - 260, H / 2), (60, 60, H), "WALL", 0)]),
-        ("Cafe_Table_N", cx(27), cy(11) + 110, []),
-        ("Cafe_Table_S", cx(27), cy(13) - 110, []),
-        ("Cafe_Table_SE", cx(29), cy(13) - 110, []),
+        ("Cafe_Pillar_N", cx(26), cafe + 370, [("Pillar", (cx(26), cafe + 260, H / 2), (60, 60, H), "WALL", 0)],
+         [(cx(26) + 110, cafe), (cx(26) + 110, cafe + 370)]),
+        ("Cafe_Pillar_S", cx(26), cafe - 370, [("Pillar", (cx(26), cafe - 260, H / 2), (60, 60, H), "WALL", 0)],
+         [(cx(26) + 110, cafe), (cx(26) + 110, cafe - 370)]),
+        ("Cafe_Table_N", cx(27), cy(11) + 110, [], [(cx(27) - 150, cafe), (cx(27) - 150, cy(11) + 110)]),
+        ("Cafe_Table_S", cx(27), cy(13) - 110, [], [(cx(27) - 150, cafe), (cx(27) - 150, cy(13) - 110)]),
+        ("Cafe_Table_SE", cx(29), cy(13) - 110, [], [(cx(29) - 150, cafe), (cx(29) - 150, cy(13) - 110)]),
     ]
     return spots
+
+
+def run_path(pts):
+    """[A, B, C] from 1-3 points (the last one repeated)."""
+    pts = list(pts)
+    return (pts + [pts[-1]] * 3)[:3]
 
 
 def cover_spot(label, x, y):
@@ -825,14 +876,14 @@ def cover_spot(label, x, y):
 
 
 def build_hiding_spots(fallen_spots):
-    """Places every hiding spot along the route; returns them (for the director) and checks that the whole
-    route has one within HIDE_REACH."""
+    """Places every hiding spot along the route; returns them and their run paths (for the director) and checks
+    that the whole route has one within HIDE_REACH and that no run path goes through anything."""
     avoid = []
     for x, y, yaw, death in fallen_spots:
         avoid += [(x, y), chest_spot(x, y, yaw, death)]
     keys = {"DESK": DESK, "LOCKER": LOCKER, "DARK": DARK, "WALL": WALL}
     F = "Props/Cover"
-    spots, where = [], []
+    spots, where, paths = [], [], []
 
     for i, (sx, sy, (ux, uy), (lx, ly)) in enumerate(corridor_nooks(avoid)):
         kind = NOOK_KINDS[i % len(NOOK_KINDS)]
@@ -845,12 +896,14 @@ def build_hiding_spots(fallen_spots):
                 box(f"Nook_{i:02d}_{name}_{end}", (bx, by, z), (pl, pd, ph), m, F, yaw=yaw)
         spots.append(cover_spot(f"Hide_Nook_{i:02d}_{kind}", sx, sy))
         where.append((sx, sy))
+        paths.append(run_path([(sx - lx * SPOT_LAT, sy - ly * SPOT_LAT)]))   # from the middle of the corridor
 
-    for label, sx, sy, pieces in extra_hide_spots():
+    for label, sx, sy, pieces, path in extra_hide_spots():
         for name, c, size, m, yaw in pieces:
             box(f"{label}_{name}", c, size, keys[m], F, yaw=yaw)
         spots.append(cover_spot(f"Hide_{label}", sx, sy))
         where.append((sx, sy))
+        paths.append(run_path(path))
 
     for rm in SIDE_ROOMS:
         name, _c, (ix, iy), side = rm
@@ -863,9 +916,12 @@ def build_hiding_spots(fallen_spots):
         sx, sy = room_point(rm, 205, 75)
         spots.append(cover_spot(f"Hide_{name}_BehindDoor", sx, sy))
         where.append((sx, sy))
+        # in through the doorway, round the end of the door, back behind it
+        paths.append(run_path([room_point(rm, 0, -200), room_point(rm, 0, 300), room_point(rm, 230, 300)]))
         lx_, ly_ = room_point(rm, -215, 75)
         spots.append(locker(f"Locker_{name}", (lx_, ly_, 0), math.degrees(math.atan2(ix, -iy))))
         where.append((lx_, ly_))
+        paths.append(run_path([room_point(rm, 0, -200), room_point(rm, 0, 120), room_point(rm, -215, 185)]))
 
     near = [(round(x), round(y), round(min(math.dist((x, y), q) for q in avoid))) for x, y in where
             if min(math.dist((x, y), q) for q in avoid) < KEEP_CLEAR - 60]
@@ -884,7 +940,23 @@ def build_hiding_spots(fallen_spots):
     if worst[0] > HIDE_REACH:
         err(f"no hiding spot within {HIDE_REACH:.0f} cm of the route at {worst[1]} (nearest {worst[0]:.0f} cm)")
     log(f"{len(spots)} hiding spots along the route, the farthest point of the route is {worst[0]:.0f} cm from one")
-    return spots
+    check_run_paths(spots, where, paths)
+    return spots, paths
+
+
+def check_run_paths(spots, where, paths):
+    bad = []
+    for s, w, p in zip(spots, where, paths):
+        pts = p + [w]
+        for a, b in zip(pts, pts[1:]):
+            hits = segment_blocked(a, b)
+            if hits:
+                bad.append((s.get_actor_label() if hasattr(s, "get_actor_label") else s,
+                            tuple(round(v) for v in a), tuple(round(v) for v in b), hits[:3]))
+    if bad:
+        err(f"run paths into hiding spots go through something: {bad}")
+    else:
+        log(f"run paths into all {len(spots)} hiding spots are clear")
 
 
 def talk_point(label, loc, scale, topic, prompt, attach_to=None):
@@ -940,11 +1012,11 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
                      Prompt="[E] Open the service elevator")
     lift_top_door = door("Door_Elevator_Top", (cx(3) + S / 2, cy(28), 0), 90.0, mat("MI_ExitDoor"), Prompt="")
 
-    # lockers in the staff lobby (the open side faces the room)
-    lobby_lockers = [locker("Locker_Lobby_1", (cx(11) + 100, cy(18) + 125, 0), 0.0),
-                     locker("Locker_Lobby_2", (cx(12) + 100, cy(18) + 125, 0), 0.0),
-                     locker("Locker_Lobby_3", (cx(11) + 100, cy(22) - 125, 0), 180.0),
-                     locker("Locker_Lobby_4", (cx(12) + 100, cy(22) - 125, 0), 180.0)]
+    # lockers in the staff lobby (the open side faces the room); you run in from the middle of the lobby
+    lobby = [(cx(11) + 100, cy(18) + 125, 0.0), (cx(12) + 100, cy(18) + 125, 0.0),
+             (cx(11) + 100, cy(22) - 125, 180.0), (cx(12) + 100, cy(22) - 125, 180.0)]
+    lobby_lockers = [locker(f"Locker_Lobby_{i + 1}", (x, y, 0), yaw) for i, (x, y, yaw) in enumerate(lobby)]
+    lobby_paths = [run_path([(cx(12), cy(20)), (x, y - 110 if yaw == 0.0 else y + 110)]) for x, y, yaw in lobby]
 
     skin, helmet = mat("MI_Skin"), mat("MI_Helmet")
     girl = story_actor("BP_StoryActor", "Girl_SubjectG", (2200, 500, 75), (0.45, 0.45, 1.5), mat("MI_Girl"), 180.0,
@@ -1051,14 +1123,19 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
         err(f"fallen guards too far from Grifinik's path to be collected: {far}")
     if not 30 <= len(fallen) + 1 <= 40:
         err(f"{len(fallen) + 1} dead guards, expected 30-40")
-    hide_spots = build_hiding_spots([(x, y, yaw, death_for(x, y, yaw)) for x, y, yaw in spots] +
-                                    [(2450, -110, 30.0, 1)]) + lobby_lockers
+    hide_spots, hide_paths = build_hiding_spots([(x, y, yaw, death_for(x, y, yaw)) for x, y, yaw in spots] +
+                                                [(2450, -110, 30.0, 1)])
+    hide_spots += lobby_lockers
+    hide_paths += lobby_paths
+    check_run_paths(lobby_lockers, [(x, y) for x, y, _w in lobby], lobby_paths)
 
     # director: one actor that runs the whole mission
     d = spawn_bp("BP_StoryDirector", (300, 0, 320), 0.0, "StoryDirector", "Story")
     setp(d, Girl=girl, Grifinik=grif, Monster=monster, GirlDoor=girl_door, WingDoor=wing_door, GuardCard=kc3,
          ChaseTrigger=chase, Checkpoint=checkpoint, ChamberGlass=chamber_glass, Escort=escort, SecurityDoor=sec_door,
          ObsDoor=obs_door, PlayerSpot=player_spot, GirlSpot=girl_spot, ShoveSpot=shove_spot, HideSpots=hide_spots,
+         HideRunA=[V(p[0][0], p[0][1], 100.0) for p in hide_paths], HideRunB=[V(p[1][0], p[1][1], 100.0) for p in hide_paths],
+         HideRunC=[V(p[2][0], p[2][1], 100.0) for p in hide_paths],
          FallenEscort=fallen_escort, FallenEscortBlood=fe_blood, GirlTalkPoint=girl_tp, LiftDoor=lift_door,
          LiftTopDoor=lift_top_door, LiftBottom=lift_bottom, LiftTop=lift_top, DebugStart=0, SpySpot=spy_spot,
          Soldiers=soldiers, LiftSoldiers=lift_soldiers, EndSoldiers=end_soldiers, BloodPools=pools,
@@ -1074,7 +1151,8 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
         except Exception as e:
             err(f"director.{prop}: {e}")
     for prop, n in (("Soldiers", 4), ("LiftSoldiers", 3), ("EndSoldiers", 8), ("BloodPools", 4), ("Fallen", len(fallen) + 1),
-                    ("HideSpots", len(hide_spots)),
+                    ("HideSpots", len(hide_spots)), ("HideRunA", len(hide_spots)), ("HideRunB", len(hide_spots)),
+                    ("HideRunC", len(hide_spots)),
                     ("Rubble", len(rubble)),
                     ("MainLights", len(main_lights)), ("AlarmLights", len(alarm_lights))):
         try:

@@ -11,7 +11,8 @@ What it makes:
   Blueprints BP_BreakoutHUD          subtitles, objective, prompt, crosshair, cutscene bars (HUD canvas)
              BP_BreakoutPlayer       first-person player (child of the template's Horror character:
                                      walk, look, jump, sprint+stamina) + crouch, interact (E), keycards,
-                                     "frozen" (body locked, free look) and "lying on the floor"
+                                     "frozen" (body locked, free look) and "lying on the floor"; when fear
+                                     takes over it runs on its own into the nearest hiding spot (StartRun)
              BP_Interactable         base class for things you can use with E
              BP_TalkPoint            invisible box: talk to the girl / look at things in her room
              BP_Keycard, BP_Door
@@ -95,7 +96,8 @@ COWER_CAMERA_DROP = 60.0     # how far the camera goes down when you cower behin
 GETUP_SPEED = 0.6            # how fast you get back up (smaller = slower; you are a scared scientist)
 GETUP_SECONDS = 6.0          # body locked this long while you struggle to your feet
 ESCORT_SPEED = 150.0         # the guard who walks you to Observation B (a bit slower than you)
-LEAD_SPEED = 115.0           # Grifinik and the girl walking through the facility (slowly). They never wait for you.
+LEAD_SPEED = 115.0           # Grifinik and the girl walking through the facility (slowly). They never visibly
+                             # wait for you, but they don't walk off for ever either (see HOLD_NEAR below).
 
 # The girl's room: the soldiers come after at least ROOM_MIN seconds once you have done ROOM_TALKS
 # things (talked to her / looked at something), and after ROOM_MAX seconds at the latest.
@@ -109,20 +111,32 @@ WALK_TALK_RANGE = 800.0      # you only hear them while you are this close (cm)
 ECHO_RANGE = 2600.0          # a bit further away you hear her voice echo, but not the words
 ECHO_EVERY = 22.0            # seconds between those echo hints
 # You can't outrun them: come closer than SPY_TOO_CLOSE to Grifinik or the girl, or get ahead of them on
-# their route and let them come within SPY_AHEAD_RANGE, and fear takes over (heartbeat, breathing, shaking,
-# the screen goes dark for a moment): you dive into the nearest hiding spot and stay there, crouched, until
-# they have walked on past you (both further than HIDE_RELEASE, and you are behind them again).
+# their route and let them come within SPY_AHEAD_RANGE, and fear takes over (heartbeat, breathing, a jolt of
+# the camera): your legs carry you into the nearest hiding spot (you run there, RUN_SPEED; no teleport) and you
+# stay there, crouched, until they have walked on past you (both further than HIDE_RELEASE, and you are
+# behind them again).
 SPY_TOO_CLOSE = 400.0
 SPY_AHEAD_RANGE = 1200.0
 HIDE_RELEASE = 1100.0
 HIDE_MIN = 3.0               # seconds you stay hidden at least...
 HIDE_MAX = 60.0              # ...and at most (if they are still close then, fear takes over again)
 HIDE_SKIP = 450.0            # never a hiding spot this close to them
-LOST_DISTANCE = 2800.0       # further away than this for LOST_SECONDS = you lost them:
-LOST_SECONDS = 40.0          # the screen fades and you pick up their trail again, a little behind them
+RUN_SPEED = 650.0            # how fast fear carries you into the hiding spot (cm/s): about a second
+# When you stop following them, they walk on only until they are out of your sight (and further away than
+# HOLD_NEAR) for HOLD_AFTER seconds - just around the next corner - and then stand there, out of view, until
+# you come closer again or could see them. So you are always tailing them, and they never visibly wait.
+HOLD_NEAR = 1400.0
+HOLD_AFTER = 2.5
+LOST_DISTANCE = 2800.0       # further away than this for LOST_SECONDS = you lost them: you hear the girl's
+LOST_SECONDS = 20.0          # voice echo from where they are (ahead of you / left / right / behind you)
 COLLECT_RANGE = 750.0        # Grifinik collects every dead guard he passes closer than this (side rooms too)
 DRIFT_SECONDS = 1.6          # a collected body's glow drifting over to Grifinik
 SPY_RANGE = 3200.0           # when they reach SCP-682's chamber and you are this close, the 682 scene starts
+# ...and you back away to SpySpot (the west end of the chamber) on your own legs, if you are in the corridor in
+# front of the chamber (row 20 of build_breakout.py's grid) or in the corridor that leads to it (column 15).
+# Anywhere else (you wandered off) the screen fades and you are put there.
+ROW20_Y, ROW20_X0 = -4000.0, 8350.0
+COL15_X, COL15_Y1 = 8900.0, -2580.0
 
 # How scared the player gets (Fear goes from 0 to 1 and fades by FEAR_FADE per second)
 FEAR_FADE = 0.04
@@ -229,7 +243,13 @@ ECHO_LINE = "Somewhere ahead, the girl's voice echoes off the walls. Too far awa
 OVERWHELM_LINE = "Too close. Fear grabs you by the throat - your legs carry you into cover on their own."
 HIDDEN_LINE = "Don't move. Don't breathe. Wait until they have passed."
 RELEASED_LINE = "They have moved on. Your hands are still shaking."
-LOST_LINE = "You lost them... but there: blood, and orange sparks fading in the air. You hurry after the trail."
+# where you hear the girl's voice from when you have lost them (as seen from where you are looking)
+LOST_LINES = {
+    "ahead": "Far ahead of you, the girl's voice echoes through the corridors. They must be that way.",
+    "left": "Somewhere off to your left, the girl's voice echoes through the corridors. They must be that way.",
+    "right": "Somewhere off to your right, the girl's voice echoes through the corridors. They must be that way.",
+    "behind": "Somewhere behind you, the girl's voice echoes through the corridors. They must be that way.",
+}
 WALK_KIND = {"say": 0, "pause": 1, "halt": 2, "stop": 3}
 WALK_SPEAKER = {"": 0, "narr": 0, "girl": 1, "grif": 2, "whisper": 3, "you": 4}
 
@@ -480,6 +500,11 @@ def assets_phase():
     for n, t in (("Fear", "float"), ("NextFearShake", "float"), ("NextBreath", "float"),
                  ("FearShakes", "int"), ("Flinches", "int"), ("Breaths", "int")):
         L.add_var(pl, n, t)
+    # fear carries you into a hiding spot: you run along RunPath (the last point is the spot), looking where
+    # you run and, on the last stretch, toward RunLook (Grifinik); Runs counts them
+    L.add_var(pl, "RunPath", "Vector", array=True)
+    for n, t in (("RunIndex", "int"), ("bRunning", "bool"), ("RunLook", "Vector"), ("Runs", "int")):
+        L.add_var(pl, n, t)
     L.add_fn(pl, "FindCamRig")
     L.add_fn(pl, "CrouchCameraTick", [("DeltaSeconds", "float")])
     L.add_fn(pl, "AddKeycard", [("Card", "name")])
@@ -499,6 +524,8 @@ def assets_phase():
     L.add_fn(pl, "Scare", [("Amount", "float")])
     L.add_fn(pl, "Flinch")
     L.add_fn(pl, "FearTick", [("DeltaSeconds", "float")])
+    L.add_fn(pl, "StartRun", [("Path", ("array", "Vector")), ("Look", "Vector")])
+    L.add_fn(pl, "RunTick", [("DeltaSeconds", "float")])
     L.compile_bp(pl)
     # allow crouching + a calmer walking speed (sprint speed and stamina stay as in the template)
     try:
@@ -594,6 +621,8 @@ def assets_phase():
                      # Grifinik and the girl walking through the facility: they never wait for the player,
                      # they only stop for a moment when the story says so (HoldUntil)
                      ("bLeading", "bool", False), ("HoldUntil", "float", False),
+                     # ...or when the player has stopped following and they are out of his sight (the director)
+                     ("bHeldBack", "bool", False),
                      # wandering around a spot (soldiers in cutscenes are never frozen in place):
                      # now and then a small step, or a turn of the head (FaceJitter)
                      ("bWander", "bool", False), ("WanderCenter", "Vector", False), ("WanderRadius", "float", False),
@@ -766,6 +795,11 @@ def assets_phase():
         L.add_var(d, n, sa_c, array=True, editable=True)
     L.add_var(d, "BloodPools", Actor, array=True, editable=True)
     L.add_var(d, "HideSpots", Actor, array=True, editable=True)   # lockers + cover spots along the spying route
+    # how you run into each hiding spot (same order as HideSpots): A (in the corridor, must be in a straight
+    # line from you), then B and C, then the spot itself. The level script works them out.
+    for n in ("HideRunA", "HideRunB", "HideRunC"):
+        L.add_var(d, n, "Vector", array=True, editable=True)
+    L.add_var(d, "RunTmp", "Vector", array=True)
     L.add_var(d, "Rubble", Actor, array=True, editable=True)   # the ceiling that falls in front of the staff lobby
     L.add_var(d, "MainLights", Actor, array=True, editable=True)
     L.add_var(d, "AlarmLights", Actor, array=True, editable=True)
@@ -777,12 +811,16 @@ def assets_phase():
                  ("bWalkTalk", "bool"), ("WalkIndex", "int"), ("NextWalkLine", "float"), ("WalkTalkRange", "float"),
                  # spying on Grifinik and the girl
                  ("bFollowing", "bool"), ("bCollecting", "bool"), ("bWingClosed", "bool"), ("bFreed", "bool"),
-                 ("LastNear", "float"), ("NextTrail", "float"), ("TrailOld", "Vector"), ("TrailNew", "Vector"),
-                 ("NextEcho", "float"), ("Collected", "int"), ("LostCount", "int"), ("bCollapsed", "bool"),
+                 ("LastNear", "float"), ("NextEcho", "float"), ("Collected", "int"), ("LostCount", "int"),
+                 ("bCollapsed", "bool"),
+                 # they wait out of your sight when you stop following (HoldTick)
+                 ("HiddenSince", "float"), ("bHeldBack", "bool"), ("HeldCount", "int"), ("Fades", "int"),
                  # fear takes over when you come too close: hiding until they have passed
                  ("bHiding", "bool"), ("HideMin", "float"), ("HideUntil", "float"), ("NextOverwhelm", "float"),
                  ("Overwhelms", "int"), ("Releases", "int"), ("BestSpot", Actor), ("BestScore", "float"),
-                 ("bHasBest", "bool"), ("bSpyFlag", "bool"), ("bAheadFlag", "bool"),
+                 ("BestIndex", "int"),
+                 ("bHasBest", "bool"), ("bSpyFlag", "bool"), ("bAheadFlag", "bool"), ("HideFrom", "Vector"),
+                 ("SpyFadeAlpha", "float"),
                  ("AlarmAudio", unreal.AudioComponent.static_class()), ("RingAudio", unreal.AudioComponent.static_class())):
         L.add_var(d, n, t)
     for n, t in (("WalkKinds", "int"), ("WalkSpeakers", "int"), ("WalkTexts", "string"), ("WalkDurs", "float")):
@@ -807,6 +845,7 @@ def assets_phase():
     L.add_fn(d, "Startle")
     L.add_fn(d, "PlayerCower", [("On", "bool")])
     L.add_fn(d, "PlaceSpy")
+    L.add_fn(d, "SpyRun", [], [("Secs", "float")])
     L.add_fn(d, "CollectTick")
     L.add_fn(d, "FollowTick")
     L.add_fn(d, "PulseTick")
@@ -816,6 +855,8 @@ def assets_phase():
     L.add_fn(d, "NearLeg", [("P", "Vector"), ("A", "Vector"), ("B", "Vector"), ("MinAlong", "float")],
              [("Near", "bool")])
     L.add_fn(d, "SeenFrom", [("From", "Vector"), ("To", "Vector")], [("Seen", "bool")])
+    L.add_fn(d, "ClearLine", [("From", "Vector"), ("To", "Vector")], [("Clear", "bool")])
+    L.add_fn(d, "HoldTick", [("Loc", "Vector"), ("Dist", "float")])
     L.add_fn(d, "HideAtNearest")
     L.add_fn(d, "ReleaseHide")
     L.add_fn(d, "SoldiersFace", [("Target", Actor)])
@@ -1032,9 +1073,36 @@ def graphs_phase():
     (:then (@BP_StoryDirector.PhoneChoice :self dir1 :Answer false))
     (:CastFailed)))""")
     L.write_graph(p, "RespawnAt", "(fn RespawnAt (Location) (Transformation|SetActorLocation :NewLocation Location :bTeleport true))")
+    # Fear carries you into cover: no teleport. You run along Path (the body is locked, the camera turns where
+    # you run and, on the last stretch, toward Look), then crouch down there (Cower).
+    L.write_graph(p, "StartRun", """(fn StartRun (Path Look)
+  (@SetRunPath Path)
+  (@SetRunIndex 0)
+  (@SetRunLook Look)
+  (@SetRuns (+ (@GetRuns) 1))
+  (@SetbRunning true))""")
+    L.write_graph(p, "RunTick", f"""(fn RunTick (DeltaSeconds)
+  (if (@GetbRunning)
+    (bind rn (Utilities|Array|Length (@GetRunPath)))
+    (if (< (@GetRunIndex) rn)
+      (bind here (Transformation|GetActorLocation))
+      (bind rw (Utilities|Array|Get(acopy) (@GetRunPath) (@GetRunIndex)))
+      (bind rt (Math|Vector|MakeVector (.x rw) (.y rw) (.z here)))
+      (Transformation|SetActorLocation :NewLocation (Math|Interpolation|VInterptoConstant here rt DeltaSeconds {RUN_SPEED}) :bSweep false :bTeleport false)
+      (bind rlast (>= (@GetRunIndex) (- rn 1)))
+      (bind ry (select rlast (.yaw (Math|Rotator|FindLookatRotation rt (@GetRunLook))) (.yaw (Math|Rotator|FindLookatRotation here rt))))
+      (if (or rlast (> (Math|Vector|Distance(Vector) here rt) 20.0))
+        (bind crot (Camera|GetCameraRotation (Game|GetPlayerCameraManager 0)))
+        (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Interpolation|RInterpTo crot (Math|Rotator|MakeRotator 0.0 0.0 ry) DeltaSeconds 9.0)))
+      (if (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation) rt) 5.0)
+        (@SetRunIndex (+ (@GetRunIndex) 1)))
+      (else
+        (@SetbRunning false)
+        (@Cower true)))))""")
     L.write_graph(p, "EventGraph", """(event EventTick (DeltaSeconds)
   (@UpdateFocus)
   (@CrouchCameraTick DeltaSeconds)
+  (@RunTick DeltaSeconds)
   (@FearTick DeltaSeconds))
 (event EventPossessed (NewController)
   (@FindCamRig)
@@ -1250,13 +1318,14 @@ def graphs_phase():
   (@SetNextWander (+ {NOW} (Math|Random|RandomFloatinRange 0.3 2.0)))
   (@SetbWander true))""")
     L.write_graph(s, "StopWander", "(fn StopWander () (@SetbWander false) (@SetbMoving false) (@SetFaceJitter 0.0))")
-    # Leading: Grifinik and the girl never wait for the player; they only stop when the story holds them.
+    # Leading: Grifinik and the girl never visibly wait for the player; they only stop when the story holds
+    # them, or out of his sight when he has stopped following (bHeldBack, see the director's HoldTick).
     # Wander: every few seconds either a small step to a random spot near WanderCenter, or a turn of the
     # head (a few degrees away from FaceTarget).
     L.write_graph(s, "MoveTick", f"""(fn MoveTick (DeltaSeconds)
   (bind now {NOW})
   (if (@GetbLeading)
-    (@SetbPaused (< now (@GetHoldUntil))))
+    (@SetbPaused (or (< now (@GetHoldUntil)) (@GetbHeldBack))))
   (if (and (@GetbMoving) (not (@GetbPaused)))
     (if (< (@GetWpIndex) (Utilities|Array|Length (@GetWaypoints)))
       (bind wp (Utilities|Array|Get(acopy) (@GetWaypoints) (@GetWpIndex)))
@@ -1515,6 +1584,7 @@ def build_director(d):
     (:then (@BP_BreakoutPlayer.AddKeycard :self pg :Card Card))
     (:CastFailed)))""")
     L.write_graph(d, "Fade", """(fn Fade (FromAlpha ToAlpha Duration)
+  (@SetFades (+ (@GetFades) 1))
   (CameraFades|StartCameraFade :self (Game|GetPlayerCameraManager 0) :FromAlpha FromAlpha :ToAlpha ToAlpha :Duration Duration :bHoldWhenFinished true))""")
     # cutscene look: black bars. The body is locked separately (PlayerFreeze); the mouse always looks around freely.
     L.write_graph(d, "Cinematic", "(fn Cinematic (On)\n  (@SetbCinematic On)" + hud_call("SetLetterbox", ":On On") + ")")
@@ -1542,6 +1612,27 @@ def build_director(d):
     (:CastFailed)))""")
     L.write_graph(d, "Startle", "(fn Startle () (@Shake) (@Flinch))")
     # 682 scene: you press yourself against the wall at SpySpot, looking at the chamber
+    L.write_graph(d, "SpyRun", f"""(fn SpyRun ()
+  (bind fp (Transformation|GetActorLocation {PLAYER}))
+  (bind fs (Transformation|GetActorLocation (@GetSpySpot)))
+  (Utilities|Array|Clear (@GetRunTmp))
+  (@SetSpyFadeAlpha 0.0)
+  (bind onrow (and (and (< (.y fp) {ROW20_Y + 220.0}) (> (.y fp) {ROW20_Y - 220.0})) (> (.x fp) {ROW20_X0})))
+  (bind oncol (and (and (< (.x fp) {COL15_X + 220.0}) (> (.x fp) {COL15_X - 220.0})) (and (> (.y fp) {ROW20_Y + 150.0}) (< (.y fp) {COL15_Y1}))))
+  (if oncol
+    (Utilities|Array|Add (@GetRunTmp) (Math|Vector|MakeVector {COL15_X} {ROW20_Y} (.z fp))))
+  (Utilities|Array|Add (@GetRunTmp) fs)
+  (bind rfirst (Utilities|Array|Get(acopy) (@GetRunTmp) 0))
+  (bind rlen (+ (Math|Vector|Distance(Vector) fp rfirst) (Math|Vector|Distance(Vector) rfirst fs)))
+  (bind canrun (or onrow oncol))
+  (if canrun
+    (bind psr (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
+      (:then (@BP_BreakoutPlayer.StartRun :self psr :Path (@GetRunTmp) :Look (Math|Vector|MakeVector (+ (.x fs) 1000.0) (.y fs) (.z fs))))
+      (:CastFailed))
+    (else
+      (@SetSpyFadeAlpha 1.0)
+      (@Fade 0.0 1.0 0.6)))
+  (return (select canrun (+ 0.5 (* rlen {1.0 / RUN_SPEED})) 0.8)))""")
     L.write_graph(d, "PlaceSpy", f"""(fn PlaceSpy ()
   (Pawn|SetControlRotation (Game|GetPlayerController 0) (Transformation|GetActorRotation (@GetSpySpot)))
   (bind psp (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
@@ -1559,10 +1650,11 @@ def build_director(d):
         (if (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation fg) gp) {COLLECT_RANGE})
           (@BP_StoryActor.Collect :self fg :By {grif})
           (@SetCollected (+ (@GetCollected) 1)))))))""")
-    # Spying on them: they never wait. Keeps a trail of where the girl was, notices when you are lost
-    # (LOST_SECONDS further than LOST_DISTANCE), makes fear take over when you come too close or get ahead of
-    # them (you hide until they have passed, see Overwhelm), closes the Wing C door behind them (the guard's
-    # Level 3 card opens it) and starts the 682 scene when they reach its chamber and you are near.
+    # Spying on them: they never visibly wait, but out of your sight they wait for you to catch up (HoldTick).
+    # Notices when you are lost (LOST_SECONDS further than LOST_DISTANCE: you hear where they are, see Lost),
+    # makes fear take over when you come too close or get ahead of them (you hide until they have passed, see
+    # Overwhelm), closes the Wing C door behind them (the guard's Level 3 card opens it) and starts the 682
+    # scene when they reach its chamber and you are near.
     L.write_graph(d, "FollowTick", f"""(fn FollowTick ()
   (if (@GetbFollowing)
     (bind now {NOW})
@@ -1572,16 +1664,12 @@ def build_director(d):
     (if (and (not (@GetbWingClosed)) (and (> (.x gl) 3100.0) (> (.x (Transformation|GetActorLocation {grif})) 3100.0)))
       (@SetbWingClosed true)
       (@BP_Door.CloseDoor :self (@GetWingDoor)))
-    (if (and (> now (@GetNextTrail)) (> (.x gl) 3000.0))
-      (@SetNextTrail (+ now 6.0))
-      (@SetTrailOld (@GetTrailNew))
-      (@SetTrailNew gl))
+    (@HoldTick pl dg)
     (if (or (< dg {LOST_DISTANCE}) (< (.x pl) 2750.0))
       (@SetLastNear now)
       (elif (> (- now (@GetLastNear)) {LOST_SECONDS})
         (@SetLastNear now)
-        (if (> (.x (@GetTrailOld)) 3000.0)
-          (@Lost))))
+        (@Lost)))
     (if (@GetbHiding)
       (@CheckRelease pl)
       (if (@GetbSpyFlag)
@@ -1593,7 +1681,39 @@ def build_director(d):
           (@Overwhelm))))
     (if (and (not (@BP_StoryActor.GetbMoving :self {girl})) (< dg {SPY_RANGE}))
       (@SetbFollowing false)
+      (@SetbHeldBack false)
+      (@BP_StoryActor.SetbHeldBack :self {girl} :bHeldBack false)
+      (@BP_StoryActor.SetbHeldBack :self {grif} :bHeldBack false)
       (@Free682))))""")
+    # You stopped following: once both of them have been out of your sight (and further than HOLD_NEAR) for
+    # HOLD_AFTER seconds, they stand still there until you come closer or could see them again. Never while
+    # you are hiding from them.
+    L.write_graph(d, "HoldTick", f"""(fn HoldTick (Loc Dist)
+  (bind eye (Math|Vector|MakeVector (.x Loc) (.y Loc) (+ (.z Loc) 60.0)))
+  (bind hgl (Transformation|GetActorLocation {girl}))
+  (bind hgr (Transformation|GetActorLocation {grif}))
+  (bind sg (@ClearLine eye (Math|Vector|MakeVector (.x hgl) (.y hgl) 120.0)))
+  (bind sr (@ClearLine eye (Math|Vector|MakeVector (.x hgr) (.y hgr) 160.0)))
+  (if (or (or sg sr) (or (< Dist {HOLD_NEAR}) (@GetbHiding)))
+    (@SetHiddenSince {NOW}))
+  (bind held (> (- {NOW} (@GetHiddenSince)) {HOLD_AFTER}))
+  (if (and held (not (@GetbHeldBack)))
+    (@SetHeldCount (+ (@GetHeldCount) 1)))
+  (@SetbHeldBack held)
+  (@BP_StoryActor.SetbHeldBack :self {girl} :bHeldBack held)
+  (@BP_StoryActor.SetbHeldBack :self {grif} :bHeldBack held))""")
+    # Nothing solid between From and To? (the line starts and ends 60 cm short of both, so neither the player's
+    # nor their own bodies count)
+    L.write_graph(d, "ClearLine", """(fn ClearLine (From To)
+  (bind cd (Math|Vector|Distance(Vector) From To))
+  (bind ck (/ 60.0 (select (> cd 120.0) cd 120.0)))
+  (bind cvx (* (- (.x To) (.x From)) ck))
+  (bind cvy (* (- (.y To) (.y From)) ck))
+  (bind cvz (* (- (.z To) (.z From)) ck))
+  (bind cs (Math|Vector|MakeVector (+ (.x From) cvx) (+ (.y From) cvy) (+ (.z From) cvz)))
+  (bind ce (Math|Vector|MakeVector (- (.x To) cvx) (- (.y To) cvy) (- (.z To) cvz)))
+  (bind (chit cok) (Collision|LineTraceByChannel :Start cs :End ce :TraceChannel "TraceTypeQuery1" :bIgnoreSelf true))
+  (return (not cok)))""")
     L.write_graph(d, "PlacePlayer", f"""(fn PlacePlayer ()
   (Transformation|SetActorLocation :self {girl} :NewLocation (Transformation|GetActorLocation (@GetGirlSpot)) :bTeleport true)
   (@BP_StoryActor.FaceActor :self {girl} :Target (@GetGirlDoor))
@@ -1666,49 +1786,60 @@ def build_director(d):
   (bind se (Math|Vector|MakeVector (.x To) (.y To) 60.0))
   (bind (lhit lok) (Collision|LineTraceByChannel :Start ss :End se :TraceChannel "TraceTypeQuery1" :bIgnoreSelf true))
   (return (not lok)))""")
-    # The nearest hiding spot that is not right next to them (one Grifinik can't see counts as much nearer):
-    # you are there in a blink, crouched, looking toward him.
+    # The nearest hiding spot that is not right next to them (one Grifinik can't see counts as much nearer)
+    # and that you can run to: its first run point (A) must be in a straight line from you. You run there
+    # (A, B, C, the spot) and crouch, looking toward him. If there is none, you crouch where you are.
     L.write_graph(d, "HideAtNearest", f"""(fn HideAtNearest ()
   (bind hp (Transformation|GetActorLocation {PLAYER}))
   (bind hg (Transformation|GetActorLocation {grif}))
   (bind hgl (Transformation|GetActorLocation {girl}))
+  (bind spots (@GetHideSpots))
   (@SetBestScore 10000000.0)
   (@SetbHasBest false)
-  (for hs (@GetHideSpots)
-    (bind hl (Transformation|GetActorLocation hs))
+  (for hi (range (Utilities|Array|Length spots))
+    (bind hl (Transformation|GetActorLocation (Utilities|Array|Get(acopy) spots hi)))
+    (bind ha (Utilities|Array|Get(acopy) (@GetHideRunA) hi))
     (if (and (> (Math|Vector|Distance(Vector) hl hg) {HIDE_SKIP}) (> (Math|Vector|Distance(Vector) hl hgl) {HIDE_SKIP}))
-      (bind sc (+ (Math|Vector|Distance(Vector) hl hp) (select (@SeenFrom hg hl) 2500.0 0.0)))
+      (bind sc (+ (+ (Math|Vector|Distance(Vector) hp ha) (Math|Vector|Distance(Vector) ha hl)) (select (@SeenFrom hg hl) 2500.0 0.0)))
       (if (< sc (@GetBestScore))
-        (@SetBestScore sc)
-        (@SetBestSpot hs)
-        (@SetbHasBest true))))
+        (if (@ClearLine hp (Math|Vector|MakeVector (.x ha) (.y ha) (.z hp)))
+          (@SetBestScore sc)
+          (@SetBestIndex hi)
+          (@SetbHasBest true)))))
+  (@SetHideFrom hp)
   (if (not (@GetbHasBest))
     (@PlayerCower true)
     (else
-      (bind bl (Transformation|GetActorLocation (@GetBestSpot)))
-      (bind tgt (Math|Vector|MakeVector (.x bl) (.y bl) 100.0))
-      (bind lk (Math|Rotator|FindLookatRotation tgt hg))
-      (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|MakeRotator 0.0 0.0 (.yaw lk)))
+      (bind bi (@GetBestIndex))
+      (@SetHideFrom (Utilities|Array|Get(acopy) (@GetHideRunA) bi))
+      (@SetBestSpot (Utilities|Array|Get(acopy) spots bi))
+      (Utilities|Array|Clear (@GetRunTmp))
+      (Utilities|Array|Add (@GetRunTmp) (Utilities|Array|Get(acopy) (@GetHideRunA) bi))
+      (Utilities|Array|Add (@GetRunTmp) (Utilities|Array|Get(acopy) (@GetHideRunB) bi))
+      (Utilities|Array|Add (@GetRunTmp) (Utilities|Array|Get(acopy) (@GetHideRunC) bi))
+      (Utilities|Array|Add (@GetRunTmp) (Transformation|GetActorLocation (@GetBestSpot)))
       (bind phs (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
-        (:then
-          (@BP_BreakoutPlayer.RespawnAt :self phs :Location tgt)
-          (@BP_BreakoutPlayer.Cower :self phs :On true))
+        (:then (@BP_BreakoutPlayer.StartRun :self phs :Path (@GetRunTmp) :Look hg))
         (:CastFailed)))))""")
-    # Out again once they have walked on past you (or after HIDE_MAX). Sets bSpyFlag.
+    # Out again once they have walked on past you (or after HIDE_MAX). Sets bSpyFlag. "Past you" is judged
+    # from HideFrom, where you left their route to run into cover.
     L.write_graph(d, "CheckRelease", f"""(fn CheckRelease (Loc)
   (@SetbSpyFlag false)
   (if (> {NOW} (@GetHideMin))
     (if (> {NOW} (@GetHideUntil))
       (@SetbSpyFlag true)
       (elif (and (> (Math|Vector|Distance(Vector) (Transformation|GetActorLocation {grif}) Loc) {HIDE_RELEASE}) (> (Math|Vector|Distance(Vector) (Transformation|GetActorLocation {girl}) Loc) {HIDE_RELEASE}))
-        (@SetbSpyFlag (not (@PlayerAhead Loc)))))))""")
+        (@SetbSpyFlag (not (@PlayerAhead (@GetHideFrom))))))))""")
     L.write_graph(d, "ReleaseHide", f"""(fn ReleaseHide ()
   (@SetbHiding false)
   (@SetReleases (+ (@GetReleases) 1))
   (@SetNextOverwhelm (+ {NOW} 1.0))
   (@PlayerCower false)
   (@PlayerFreeze false)
-  {say(RELEASED_LINE, W, 4.0)})""")
+  {say(RELEASED_LINE, W, 4.0)}
+  (bind prh (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
+    (:then (@BP_BreakoutPlayer.SetbRunning :self prh :bRunning false))
+    (:CastFailed)))""")
     # In the girl's room the soldiers stay where they stopped: now and then a small shift or a turn of the head.
     L.write_graph(d, "SoldiersHold", f"""(fn SoldiersHold ()
   (for sp (@GetSoldiers)
@@ -2183,13 +2314,21 @@ def build_director(d):
   {say("Sprint with SHIFT - west, to the staff lobby!", ALARM, 4.0)})
 (event Custom|Lost
   (@SetLostCount (+ (@GetLostCount) 1))
-  (@Fade 0.0 1.0 0.7)
-  {wait(0.8)}
-  (bind tr (@GetTrailOld))
-  (Transformation|SetActorLocation :self {PLAYER} :NewLocation (Math|Vector|MakeVector (.x tr) (.y tr) 100.0) :bTeleport true)
-  (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|FindLookatRotation (Math|Vector|MakeVector (.x tr) (.y tr) 160.0) (Transformation|GetActorLocation {girl})))
-  (@Fade 1.0 0.0 1.0)
-  {say(LOST_LINE, W, 5.0)})
+  (bind lp (Transformation|GetActorLocation {PLAYER}))
+  (bind lg (Transformation|GetActorLocation {girl}))
+  (bind lf (Math|Vector|GetForwardVector (Camera|GetCameraRotation (Game|GetPlayerCameraManager 0))))
+  (bind ldx (- (.x lg) (.x lp)))
+  (bind ldy (- (.y lg) (.y lp)))
+  (bind lfa (+ (* (.x lf) ldx) (* (.y lf) ldy)))
+  (bind lra (- (* (.x lf) ldy) (* (.y lf) ldx)))
+  (bind lab (select (< lra 0.0) (- 0.0 lra) lra))
+  (if (> lfa lab)
+    {say(LOST_LINES["ahead"], W, 5.0)}
+    (elif (> (- 0.0 lfa) lab)
+      {say(LOST_LINES["behind"], W, 5.0)}
+      (elif (> lra 0.0)
+        {say(LOST_LINES["right"], W, 5.0)}
+        (else {say(LOST_LINES["left"], W, 5.0)})))))
 (event Custom|Overwhelm
   (@SetbHiding true)
   (@SetOverwhelms (+ (@GetOverwhelms) 1))
@@ -2200,12 +2339,8 @@ def build_director(d):
   (@Startle)
   {sfx("S_Heartbeat", 1.0)}
   {sfx("S_Breath_Scared", 0.8)}
-  (@Fade 0.0 0.85 0.3)
-  {wait(0.4)}
-  (if (@GetbHiding)
-    (@HideAtNearest)
-    {say(OVERWHELM_LINE, ALARM, 4.5)}
-    (@Fade 0.85 0.0 1.2))
+  (@HideAtNearest)
+  {say(OVERWHELM_LINE, ALARM, 4.5)}
   {wait(5.0)}
   (if (@GetbHiding)
     {say(HIDDEN_LINE, WHISPER, 4.0)}))
@@ -2215,12 +2350,13 @@ def build_director(d):
   (@Objective "")
   (@Cinematic true)
   (@PlayerFreeze true)
-  (@Fade 0.0 1.0 0.6)
-  {wait(0.8)}
+  (bind spys (@SpyRun))
+  (Utilities|FlowControl|Delay spys)
   (@PlaceSpy)
   (@BP_StoryActor.FaceActor :self {grif} :Target (@GetChamberGlass))
   (@BP_StoryActor.FaceActor :self {girl} :Target (@GetChamberGlass))
-  (@Fade 1.0 0.0 1.0)
+  (if (> (@GetSpyFadeAlpha) 0.5)
+    (@Fade 1.0 0.0 1.0))
   {say("You press yourself against the wall and hold your breath.", W, 4.0)}
   {wait(4.3)}
   {say("Grifinik and the girl stand at the glass wall of SCP-682's chamber.", GRIF, 4.5)}

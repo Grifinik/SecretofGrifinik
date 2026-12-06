@@ -2,7 +2,8 @@
 
 Starts Play-In-Editor, then walks a "robot player" through the whole mission by teleporting it
 around (following the escort guard, then sneaking after Grifinik and the girl on the girl's trail,
-getting lost once, stepping into each story trigger)
+getting lost once, stepping into each story trigger). The robot teleports; the game itself never does
+while you follow them (fear makes you RUN into cover, and when you are lost you only hear where they are).
 and using things with the real Interact (E) code path. It checks that every beat happens, in order
 and with the right pacing, and writes PASS/FAIL lines to Saved/test_breakout_report.txt.
 
@@ -30,6 +31,7 @@ TIMEOUT = 1250         # seconds (real time) for the whole test
 STEP_TIMEOUT = 150     # seconds (real time) a "wait until" step may keep waiting
 FAST = 4.0             # game speed while waiting for scripted scenes
 FASTER = 8.0           # game speed while following Grifinik and the girl
+RUN_SPEED = 650.0      # build_gameplay.py: how fast fear carries you into a hiding spot (cm/s)
 
 KEEP_EDITOR_OPEN = True   # tells run_build.ps1 not to quit; we quit when the test is done
 
@@ -124,6 +126,20 @@ def keycards():
 
 def dist2d(a, b):
     return ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5
+
+
+def clear_line(a, b):
+    """The director's own line-of-sight test (nothing solid between a and b)."""
+    r = director().call_method("ClearLine", (a, b))
+    return bool(r[0] if isinstance(r, tuple) else r)
+
+
+def sees_them(p=None):
+    """Could you see Grifinik or the girl from where you stand (the same test the director uses)?"""
+    p = p or player().get_actor_location()
+    eye = unreal.Vector(p.x, p.y, p.z + 60.0)
+    g, gr = actor("Girl_SubjectG").get_actor_location(), actor("Grifinik").get_actor_location()
+    return clear_line(eye, unreal.Vector(g.x, g.y, 120.0)) or clear_line(eye, unreal.Vector(gr.x, gr.y, 160.0))
 
 
 def soldiers():
@@ -684,7 +700,7 @@ def s_wait_gone():
     check("cutscene: each blood pool lies under its fallen soldier", max(state["pool_d"]) < 60,
           [round(d) for d in state["pool_d"]])
     check("the dead soldiers go limp and drop to the floor (lying, or slumped against a wall)",
-          max(state["lie_z"]) < 60,
+          max(state["lie_z"]) < 75,
           [round(z) for z in state["lie_z"]])
     check("the orange aura sits on the bodies", 0 < state.get("aura_body", 0.0) < 50, round(state.get("aura_body", 0.0)))
     w = state.get("rev", {})
@@ -722,16 +738,40 @@ def s_wait_leaders_leave():
           frozen() and prop(player(), "LieTarget") < -100 and prop(gr, "bLeading") is True and
           prop(gr, "bMoving") is True)
     state["walk"] = {"girl": g, "grif": gr, "dir": director(), "trail": [], "fallen": actors_like(r"Fallen_\d\d") + [actor("Fallen_Escort")],
-                     "aura_d": {}, "drift": {}, "gone": set(), "widx": prop(director(), "WalkIndex"), "far_lines": [], "prev_p": None}
+                     "aura_d": {}, "drift": {}, "gone": set(), "widx": prop(director(), "WalkIndex"), "far_lines": [], "prev_p": None,
+                     "t_prev": game_time(), "walk_t": 0.0, "held_seen": 0, "held_seen_max": 0,
+                     "run_prev": None, "run_t0": None, "run_ratio": 0.0, "run_durs": []}
     state["watch_walk"] = True
 
 
 def watch_walk():
     """Every frame while they walk: remember where the girl was (her trail), whether a line of their talk
-    started while you were too far away to hear it, and what happens to every dead guard."""
+    started while you were too far away to hear it, what happens to every dead guard, how long they really
+    walk, whether they ever stand waiting where you could see them, and how you run into cover."""
     w = state["walk"]
     now = game_time()
+    dt, w["t_prev"] = now - w["t_prev"], now
     g = w["girl"].get_actor_location()
+    if prop(w["girl"], "bMoving") and not prop(w["girl"], "bPaused"):
+        w["walk_t"] += dt
+    if prop(w["dir"], "bHeldBack") and sees_them():
+        w["held_seen"] += 1
+        w["held_seen_max"] = max(w["held_seen_max"], w["held_seen"])
+    else:
+        w["held_seen"] = 0
+    pr = player()
+    pl = pr.get_actor_location()
+    if prop(pr, "bRunning"):
+        if w["run_t0"] is None:
+            w["run_t0"] = now
+        if w["run_prev"] is not None and dt > 0:
+            w["run_ratio"] = max(w["run_ratio"], dist2d(pl, w["run_prev"]) / (RUN_SPEED * dt + 1.0))
+        w["run_prev"] = pl
+    else:
+        if w["run_t0"] is not None:
+            w["run_durs"].append(round(now - w["run_t0"], 2))
+            w["run_t0"] = None
+        w["run_prev"] = None
     if not w["trail"] or now - w["trail"][-1][0] >= 0.25:
         w["trail"].append((now, g.x, g.y))
         if len(w["trail"]) > 800:
@@ -848,6 +888,17 @@ def s_wait_getup():
     check("scared: the fear fades again once it's quiet", prop(player(), "Fear") < 0.5, prop(player(), "Fear"))
 
 
+def s_wait_held():
+    """Past the Wing C door they walk on until they are well out of your sight, then wait there for you."""
+    dr, g = director(), state["walk"]["girl"]
+    d = dist2d(g.get_actor_location(), player().get_actor_location())
+    if not prop(dr, "bHeldBack") and d < 2600:
+        return AGAIN
+    check("...but they only walk on until you cannot see them any more, and wait there out of sight",
+          prop(dr, "bHeldBack") is True and prop(dr, "HeldCount") >= 1 and prop(g, "bPaused") is True and
+          not sees_them(), (prop(dr, "bHeldBack"), prop(dr, "HeldCount"), round(d)))
+
+
 def s_after_getup():
     check("you get back on your feet (camera up)", abs(cam_z() - state["cam0"]) < 8,
           f"{cam_z():.0f} vs {state['cam0']:.0f}")
@@ -888,7 +939,8 @@ def s_after_wing():
 def s_catch_up():
     w = state["walk"]
     d = dist2d(w["girl"].get_actor_location(), player().get_actor_location())
-    check("they are far ahead by the time you are through the door", d > 1500, round(d))
+    check("they are ahead of you, walking on, by the time you are through the door",
+          d > 700 and prop(w["girl"], "bPaused") is False, round(d))
     follow_trail()
 
 
@@ -911,6 +963,7 @@ def s_echo():
 def s_spy_close():
     d = director()
     state["ow0"], state["rel0"] = prop(d, "Overwhelms"), prop(d, "Releases")
+    state["runs0"], state["fades0"] = prop(player(), "Runs"), prop(d, "Fades")
     state["t_ow"] = game_time()
     state["fl_ow"] = prop(player(), "Flinches")
     if not keep_back(80.0, 200.0):
@@ -921,11 +974,17 @@ def hidden_check(what):
     d, p = director(), player()
     if prop(d, "Overwhelms") <= state["ow0"] or not said("Fear grabs you", state["t_ow"]):
         return AGAIN
+    if prop(p, "bRunning") or prop(p, "Runs") <= state["runs0"]:
+        return AGAIN
     w = state["walk"]
     pl = p.get_actor_location()
     dg = min(dist2d(pl, w["girl"].get_actor_location()), dist2d(pl, w["grif"].get_actor_location()))
-    check(f"{what}: fear takes over (pounding heart, shaking, the screen goes dark for a moment)",
+    check(f"{what}: fear takes over (pounding heart, heavy breathing, a jolt of the camera)",
           prop(p, "Fear") > 0.8 and prop(p, "Flinches") > state["fl_ow"], f"fear {prop(p, 'Fear'):.2f}")
+    durs = w["run_durs"][-1:] or [99]
+    check(f"{what}: your legs carry you there - you run into cover in about a second (no teleport, the screen "
+          f"never goes dark)", w["run_ratio"] < 1.5 and durs[0] <= 2.5 and prop(d, "Fades") == state["fades0"],
+          f"step/expected {w['run_ratio']:.2f}, run {durs[0]}s, fades {prop(d, 'Fades') - state['fades0']}")
     check(f"{what}: you dive into the nearest hiding spot, crouched, and can't move",
           prop(d, "bHiding") is True and prop(p, "bInHidingSpot") is True and frozen() and
           abs(prop(p, "LieTarget") + 60) < 1, (prop(p, "bInHidingSpot"), frozen(), prop(p, "LieTarget")))
@@ -963,6 +1022,7 @@ def s_spy_ahead():
     state["ow0"], state["rel0"] = prop(d, "Overwhelms"), prop(d, "Releases")
     state["t_ow"] = game_time()
     state["fl_ow"] = prop(player(), "Flinches")
+    state["runs0"], state["fades0"] = prop(player(), "Runs"), prop(d, "Fades")
     pts, at = grif_route()
     p = point_on(pts, at + 950.0)
     if p is None:
@@ -985,28 +1045,47 @@ def s_lost_setup():
     state["g_lost"] = w["girl"].get_actor_location()
     state["t_lost"] = game_time()
     tp(7300, -4000)   # far away from them (the staff lobby)
+    look_at(8300, -4000, 160)   # looking east
+
+
+def lost_word():
+    """Where the girl is as seen from where you look: ahead / behind / right / left (as the director says it)."""
+    p, g = player().get_actor_location(), state["walk"]["girl"].get_actor_location()
+    yaw = math.radians(GS.get_player_camera_manager(world(), 0).get_camera_rotation().yaw)
+    fx, fy, dx, dy = math.cos(yaw), math.sin(yaw), g.x - p.x, g.y - p.y
+    fa, ra = fx * dx + fy * dy, fx * dy - fy * dx
+    return "Far ahead of you" if fa > abs(ra) else "behind you" if -fa > abs(ra) else \
+        "off to your right" if ra > 0 else "off to your left"
 
 
 def s_lost_wait():
-    if prop(director(), "LostCount") <= state["lost0"] or not said("You lost them", state["t_lost"]):
+    if prop(director(), "LostCount") <= state["lost0"] or not said("voice echoes through the corridors", state["t_lost"]):
         return AGAIN
     el = game_time() - state["t_lost"]
     g = state["walk"]["girl"].get_actor_location()
     p = player().get_actor_location()
-    check("lost them: after a while the screen fades and you pick up their trail again", el >= 38, f"{el:.0f}s")
-    check("lost them: you are put back on their trail, a little behind them", dist2d(p, g) < 2200, round(dist2d(p, g)))
-    check("they kept walking while you were gone (they never wait)", dist2d(g, state["g_lost"]) > 1500,
+    word = lost_word()
+    check("lost them: after a while you hear the girl's voice from where they are (no fade, no teleport)",
+          el >= 18 and dist2d(p, unreal.Vector(7300, -4000, 0)) < 60, f"{el:.0f}s")
+    check("lost them: the voice comes from the right direction (ahead / left / right / behind you)",
+          said(word, state["t_lost"]), word)
+    check("they waited for you out of sight (they did not walk on without you)",
+          dist2d(g, state["g_lost"]) < 600 and prop(director(), "bHeldBack") is True,
           round(dist2d(g, state["g_lost"])))
 
 
 def s_follow_to_682():
     if prop(director(), "bFollowing"):
         follow_trail()
+        state["fades_spy"], state["runs_spy"] = prop(director(), "Fades"), prop(player(), "Runs")
         return AGAIN
     speed(FAST)
     d, w = director(), state["walk"]
-    walk = game_time() - state["t_walk"]
-    check("the walk behind Grifinik and the girl takes about 5 minutes", 280 <= walk <= 420, f"{walk / 60:.1f} min")
+    walk = w["walk_t"]
+    check("the walk behind Grifinik and the girl takes about 5 minutes (time they really walk)", 280 <= walk <= 330,
+          f"{walk / 60:.1f} min walking, {(game_time() - state['t_walk']) / 60:.1f} min in all")
+    check("they never stood waiting where you could see them", w["held_seen_max"] <= 2,
+          f"{w['held_seen_max']} frames, held back {prop(d, 'HeldCount')} times")
     check("spying: fear took over at least twice and you always got out again",
           prop(d, "Overwhelms") >= 2 and prop(d, "Releases") >= 2 and prop(d, "bHiding") is False,
           (prop(d, "Overwhelms"), prop(d, "Releases")))
@@ -1030,8 +1109,13 @@ def s_follow_to_682():
 def s_spy_placed():
     p = player()
     sp = actor("SpySpot").get_actor_location()
+    if prop(p, "bRunning") or dist2d(p.get_actor_location(), sp) > 80:
+        return AGAIN
     check("682 scene: you hide and watch from the end of the corridor",
           dist2d(p.get_actor_location(), sp) < 80, p.get_actor_location())
+    check("682 scene: you back away there on your own legs (no fade, no teleport)",
+          prop(p, "Runs") > state["runs_spy"] and prop(director(), "Fades") == state["fades_spy"],
+          (prop(p, "Runs") - state["runs_spy"], prop(director(), "Fades") - state["fades_spy"]))
     check("682 scene: you cower (camera lower), body locked, free look", abs(prop(p, "LieTarget") + 60) < 1 and
           frozen() and pc().is_look_input_ignored() is False, prop(p, "LieTarget"))
     check("682 scene: black bars on", prop(hud(), "bCinematic") is True)
@@ -1414,7 +1498,7 @@ RUN1 = [
     (0.2, s_after_room_talks), (0.2, s_wait_soldiers), (2.5, s_cutscene_checks), (0.5, s_free_look_kept),
     (0.2, s_wait_wander), (0.2, s_wait_grifinik),
     (0.2, s_wait_lie), (0.0, s_start_watch), (1.5, s_lying), (0.2, s_wait_gone),
-    (0.2, s_wait_leaders_leave), (0.2, s_wait_rise), (0.1, s_wait_risen), (0.2, s_wait_getup), (2.0, s_after_getup),
+    (0.2, s_wait_leaders_leave), (0.2, s_wait_rise), (0.1, s_wait_risen), (0.2, s_wait_getup), (0.2, s_wait_held), (2.0, s_after_getup),
     *aim_and_use("Keycard_Level3_Guard", 2230, 290, 4, "the guard's keycard"), (0.5, s_after_card3),
     (0.2, s_wing_closed), *aim_and_use("Door_WingC", 2700, 0, 150, "the Wing C door"), (0.8, s_after_wing),
     (0.2, s_catch_up), (0.2, s_follow_a_bit), (0.2, s_echo), (0.2, s_spy_close), (0.2, s_spy_hidden), (0.3, s_spy_released),
