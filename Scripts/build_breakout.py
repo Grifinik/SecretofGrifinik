@@ -34,6 +34,16 @@ Cell (c, r) has its centre at x = 2900 + 400c, y = 4000 - 400r. Row 10 is the co
   r20    corridor (c14-30) in front of the glass wall of the SCP-682 CHAMBER (c20-30, r21-23)
   r24-31 HANGAR (c4-11) and the top of the elevator (c2-3, r27-28): only reached by the elevator
 
+Around the route, the rest of the facility (MAZE_CORRIDORS / MAZE_ROOMS below): a ring corridor on row -3
+with the archive, records, four cells, generator hall, pump room and high security storage north of it;
+quarters, security, lab storage, a clean room, decontamination, specimen and cold storage between the ring and
+row 2; showers, a locker room, a break room and the west maintenance block along the west spine (column 1);
+safe-class storage, research lab B, three cells, surgery, imaging, storage B, kennels, a library and a quiet
+room in the middle block (row 7, column 17, row 13); the east wing along the east spine (column 38): isolation,
+quarantine, morgue, security, reactor control, three cells, the incinerator and the motor pool; and the lower
+level along row 26 (maintenance, the 682 service access, storage, pump room 2, three cells, deep storage, the
+transformer room). Nothing out there is needed for the story.
+
 Route of Grifinik and the girl (they never stand and wait where you can see them, only out of your sight, and
 never step into the side rooms: Grifinik collects every dead guard within reach as he walks past, the ones in
 the side rooms too): Wing C door ->
@@ -286,6 +296,240 @@ DOORS = {_edge(a, b) for a, b in (
 GLASS = {_edge((c, 20), (c, 21)) for c in range(20, 31)}   # the 682 chamber's glass front
 
 
+# ---------------------------------------------------------------------------
+# The rest of the facility: a maze of corridors and 63 more rooms around the route
+# ---------------------------------------------------------------------------
+# Grifinik's route stays where it is. New corridors branch off it (a sign hangs where they do), loop back
+# into it or end in dead ends, and every new room has a sign over its doorway. You can explore all of it
+# while you follow them (they wait for you out of sight), but nothing out there is needed for the story.
+
+# corridors: (c0, c1, r0, r1) rectangles of corridor cells
+MAZE_CORRIDORS = [
+    (1, 30, -3, -3),      # the north ring
+    (31, 37, -3, -3),     # ...on to the east wing
+    (1, 1, -2, 9),        # west spine, north part (joins the first corridor at row 10)
+    (1, 1, 11, 20),       # west spine, south part
+    (2, 9, 2, 2),         # row 2 west: from the west spine to the corner at column 10
+    (10, 10, -2, 1),      # column 10 goes on north to the ring
+    (24, 24, -2, 1),      # column 24 goes on north to the ring
+    (12, 12, 3, 6),       # from the corridor to the lab south into the middle block
+    (11, 23, 7, 7),       # row 7 across the middle block: column 10 to column 24
+    (17, 17, 8, 13),      # column 17 south
+    (11, 16, 13, 13),     # row 13 west (dead end)
+    (2, 7, 15, 15),       # row 15 in the west maintenance block (dead end at the supply room)
+    (30, 30, -2, 9),      # column 30: from the ring past cold storage down into the cafeteria
+    (31, 37, 5, 5),       # row 5 east
+    (38, 38, -3, 26),     # the east spine
+    (33, 37, 15, 15),     # row 15 east: from column 32 to the east spine
+    (13, 37, 26, 26),     # the lower corridor along the south (dead end in the west)
+]
+
+# rooms: (zone, sign, kind, c0, c1, r0, r1, doorways); a doorway is (cell in the room, the cell outside it)
+MAZE_ROOMS = [
+    # north of the ring
+    ("ARCHIVE", "ARCHIVE", "shelves", 2, 5, -7, -4, [((3, -4), (3, -3))]),
+    ("RECORDS", "RECORDS", "shelves", 6, 9, -7, -4, [((8, -4), (8, -3))]),
+    ("CELL_N1", "CELL N-1", "cell", 11, 12, -6, -4, [((11, -4), (11, -3))]),
+    ("CELL_N2", "CELL N-2", "cell", 13, 14, -6, -4, [((13, -4), (13, -3))]),
+    ("CELL_N3", "CELL N-3", "cell", 15, 16, -6, -4, [((15, -4), (15, -3))]),
+    ("CELL_N4", "CELL N-4", "cell", 17, 18, -6, -4, [((17, -4), (17, -3))]),
+    ("OBS_N", "OBSERVATION N", "office", 19, 21, -7, -4, [((20, -4), (20, -3))]),
+    ("GENERATOR", "GENERATOR HALL", "machines", 22, 27, -7, -4, [((23, -4), (23, -3)), ((26, -4), (26, -3))]),
+    ("PUMPS_N", "PUMP ROOM 1", "tanks", 28, 30, -7, -4, [((29, -4), (29, -3))]),
+    ("HIGH_SEC", "HIGH SECURITY STORAGE", "vault", 31, 37, -7, -4, [((34, -4), (34, -3))]),
+    # between the ring and the corridor through the lab
+    ("QUARTERS_A", "QUARTERS A", "bunks", 2, 5, -2, 1, [((3, 1), (3, 2))]),
+    ("QUARTERS_B", "QUARTERS B", "bunks", 6, 9, -2, 1, [((7, 1), (7, 2)), ((8, -2), (8, -3))]),
+    ("SECURITY_N", "SECURITY N", "security", 11, 12, -2, 1, [((11, 0), (10, 0))]),
+    ("LAB_STORE", "LAB STORAGE", "storage", 13, 15, -2, -1, [((14, -2), (14, -3))]),
+    ("CLEAN_ROOM", "CLEAN ROOM", "lab", 16, 18, -2, -1, [((17, -2), (17, -3))]),
+    ("DECON", "DECONTAMINATION", "showers", 19, 20, -2, 1, [((19, -2), (19, -3))]),
+    ("SPECIMENS", "SPECIMEN STORAGE", "storage", 21, 23, -2, 1, [((23, 0), (24, 0))]),
+    ("COLD_STORE", "COLD STORAGE", "storage", 25, 29, -2, 1, [((25, 0), (24, 0)), ((29, -1), (30, -1))]),
+    ("RECEIVING", "RECEIVING", "crates", 25, 29, 2, 4, [((29, 3), (30, 3))]),
+    ("COMMS", "COMMUNICATIONS", "servers", 31, 34, -2, 4, [((32, 4), (32, 5))]),
+    ("ARCHIVE_E", "ARCHIVE E", "shelves", 35, 37, -2, 4, [((36, 4), (36, 5))]),
+    # the west wing
+    ("SHOWERS", "SHOWERS", "showers", 2, 4, 3, 5, [((3, 3), (3, 2))]),
+    ("LOCKER_RM", "LOCKER ROOM", "lockers", 5, 6, 3, 5, [((5, 3), (5, 2))]),
+    ("BREAK_W", "BREAK ROOM", "kitchen", 7, 9, 3, 6, [((9, 5), (10, 5))]),
+    ("JANITOR", "JANITOR", "storage", 2, 2, 6, 9, [((2, 7), (1, 7))]),
+    # the middle block (between column 10, column 24, the lab and row 17)
+    ("CONT_LOW", "SAFE-CLASS STORAGE", "lockers", 13, 16, 5, 6, [((14, 6), (14, 7))]),
+    ("LAB_B", "RESEARCH LAB B", "lab", 19, 23, 3, 6, [((21, 6), (21, 7)), ((23, 4), (24, 4))]),
+    ("CELL_M1", "CELL M-1", "cell", 11, 12, 8, 9, [((11, 8), (11, 7))]),
+    ("CELL_M2", "CELL M-2", "cell", 13, 14, 8, 9, [((13, 8), (13, 7))]),
+    ("CELL_M3", "CELL M-3", "cell", 15, 16, 8, 9, [((15, 8), (15, 7))]),
+    ("SURGERY", "SURGERY", "medical", 18, 20, 8, 10, [((18, 9), (17, 9))]),
+    ("IMAGING", "IMAGING", "medical", 21, 23, 8, 10, [((22, 8), (22, 7))]),
+    ("STORAGE_B", "STORAGE B", "crates", 11, 16, 10, 12, [((16, 11), (17, 11))]),
+    ("KENNELS", "KENNELS", "kennels", 18, 23, 11, 13, [((18, 12), (17, 12))]),
+    ("LIBRARY", "LIBRARY", "shelves", 11, 13, 14, 16, [((12, 14), (12, 13))]),
+    ("QUIET_RM", "QUIET ROOM", "benches", 14, 16, 14, 16, [((15, 14), (15, 13))]),
+    # the west maintenance block
+    ("MAINT_W", "MAINTENANCE", "machines", 2, 4, 11, 14, [((2, 12), (1, 12))]),
+    ("WORKSHOP", "WORKSHOP", "workshop", 5, 7, 13, 14, [((6, 14), (6, 15))]),
+    ("BOILER", "BOILER ROOM", "machines", 2, 4, 16, 19, [((3, 16), (3, 15))]),
+    ("WATER", "WATER TREATMENT", "tanks", 5, 7, 16, 18, [((6, 16), (6, 15))]),
+    ("SUPPLY", "SUPPLY", "crates", 8, 9, 13, 18, [((8, 15), (7, 15))]),
+    ("SECURITY_W", "SECURITY W", "security", 2, 7, 20, 22, [((2, 20), (1, 20))]),
+    # the east wing
+    ("ISOLATION", "ISOLATION WARD", "medical", 33, 37, 6, 9, [((34, 6), (34, 5))]),
+    ("QUARANTINE", "QUARANTINE", "medical", 33, 37, 10, 14, [((35, 14), (35, 15))]),
+    ("MORGUE", "MORGUE", "morgue", 33, 37, 16, 19, [((35, 16), (35, 15))]),
+    ("SECURITY_E", "SECURITY E", "security", 33, 37, 20, 23, [((37, 21), (38, 21))]),
+    ("REACTOR", "REACTOR CONTROL", "consoles", 39, 43, -3, 2, [((39, 0), (38, 0))]),
+    ("CELL_E1", "CELL E-1", "cell", 39, 41, 4, 6, [((39, 5), (38, 5))]),
+    ("CELL_E2", "CELL E-2", "cell", 39, 41, 8, 10, [((39, 9), (38, 9))]),
+    ("CELL_E3", "CELL E-3", "cell", 39, 41, 12, 14, [((39, 13), (38, 13))]),
+    ("INCINERATOR", "INCINERATOR", "machines", 39, 43, 16, 19, [((39, 17), (38, 17))]),
+    ("MOTOR_POOL", "MOTOR POOL", "vehicles", 39, 43, 21, 25, [((39, 23), (38, 23))]),
+    # the lower level along the south
+    ("MAINT_S", "MAINTENANCE S", "machines", 13, 18, 24, 25, [((16, 25), (16, 26))]),
+    ("CHAMBER_SVC", "682 SERVICE ACCESS", "machines", 20, 26, 24, 25, [((23, 25), (23, 26))]),
+    ("STORE_D", "STORAGE D", "crates", 27, 33, 24, 25, [((30, 25), (30, 26))]),
+    ("BREAK_S", "BREAK ROOM S", "kitchen", 34, 37, 24, 25, [((35, 25), (35, 26))]),
+    ("STORAGE_C", "STORAGE C", "crates", 13, 17, 27, 30, [((15, 27), (15, 26))]),
+    ("PUMPS_S", "PUMP ROOM 2", "tanks", 18, 21, 27, 30, [((19, 27), (19, 26))]),
+    ("CELL_S1", "CELL S-1", "cell", 22, 23, 27, 29, [((22, 27), (22, 26))]),
+    ("CELL_S2", "CELL S-2", "cell", 24, 25, 27, 29, [((24, 27), (24, 26))]),
+    ("CELL_S3", "CELL S-3", "cell", 26, 27, 27, 29, [((26, 27), (26, 26))]),
+    ("DEEP_STORE", "DEEP STORAGE", "crates", 28, 33, 27, 31, [((30, 27), (30, 26))]),
+    ("TRANSFORMER", "TRANSFORMER ROOM", "machines", 34, 37, 27, 30, [((35, 27), (35, 26))]),
+]
+
+# Doorways with a real door (BP_Door, slides up); every other doorway is open. locked: says its message;
+# open: the door stands open, slid up into the wall (a 200 cm doorway, no door actor); shut: closed, [E] opens it; card3: needs the Level 3 keycard (you have it by then);
+# card4: needs Level 4 clearance (nobody has it). Rooms behind a locked door stay dark and empty.
+ROOM_DOORS = {
+    "ARCHIVE": ("shut", ""),
+    "HIGH_SEC": ("card4", ""),
+    "CELL_N1": ("locked", "Cell N-1. Sealed. The lock panel is dead."),
+    "CELL_N2": ("open", ""),
+    "CELL_N3": ("locked", "Cell N-3. Sealed from the inside."),
+    "CELL_N4": ("open", ""),
+    "SECURITY_N": ("card3", ""),
+    "COMMS": ("shut", ""),
+    "CELL_M1": ("open", ""),
+    "CELL_M2": ("locked", "Cell M-2. The door will not move."),
+    "CELL_M3": ("open", ""),
+    "SECURITY_W": ("card3", ""),
+    "ISOLATION": ("shut", ""),
+    "QUARANTINE": ("locked", "Quarantine. Locked down by order of the site director."),
+    "MORGUE": ("shut", ""),
+    "SECURITY_E": ("card3", ""),
+    "REACTOR": ("shut", ""),
+    "CELL_E1": ("locked", "Cell E-1. Locked. Nothing answers when you knock."),
+    "CELL_E2": ("open", ""),
+    "CELL_E3": ("locked", "Cell E-3. Sealed. The lock panel is dead."),
+    "INCINERATOR": ("shut", ""),
+    "CELL_S1": ("open", ""),
+    "CELL_S2": ("locked", "Cell S-2. Locked. The door is warm to the touch."),
+    "CELL_S3": ("open", ""),
+}
+
+# Signs where a new corridor leaves the route (and two more inside the maze): (cell you come from, cell of the
+# new corridor, text seen from where you come from, text seen from the new corridor). Where a corridor meets
+# a corridor the sign hangs from the ceiling; where the new corridor goes out through a wall it is on the wall.
+JUNCTION_SIGNS = [
+    ((1, 10), (1, 9), "WEST WING", "WING C"),
+    ((1, 10), (1, 11), "MAINTENANCE", "WING C"),
+    ((10, 2), (10, 1), "NORTH WING", "WING C"),
+    ((10, 2), (9, 2), "WEST WING", "WING C"),
+    ((12, 2), (12, 3), "CONTAINMENT M", "WING C"),
+    ((10, 7), (11, 7), "CONTAINMENT M", "WING C"),
+    ((24, 7), (23, 7), "CONTAINMENT M", "WING C"),
+    ((24, 2), (24, 1), "NORTH WING", "WING C"),
+    ((30, 10), (30, 9), "NORTH WING", ""),
+    ((32, 15), (33, 15), "EAST WING", "WING C"),
+    ((37, -3), (38, -3), "EAST WING", "NORTH WING"),
+    ((38, 26), (37, 26), "LOWER LEVEL", "EAST WING"),
+]
+
+# More dead guards out in the rest of the facility, far from Grifinik's route: he never comes near them, so
+# they stay where they fell. (x, y, yaw, death animation: 0 falls backward, 1 forward)
+DEAD_ELSEWHERE = [
+    (cx(5), cy(-3) + 60, 0.0, 1),          # the north ring
+    (cx(27), cy(-3) - 50, 180.0, 0),
+    (cx(38) + 50, cy(8), -90.0, 1),        # the east spine
+    (cx(38) - 40, cy(20), 90.0, 0),
+    (cx(20), cy(26) + 50, 0.0, 1),         # the lower corridor
+    (cx(33), cy(26) - 40, 180.0, 1),
+    (cx(1) + 40, cy(16), 90.0, 1),         # the west spine
+    (cx(19), cy(7) - 50, 180.0, 0),        # row 7
+    (cx(24), cy(-5), 0.0, 1),              # generator hall
+    (cx(3), cy(-5), 90.0, 0),              # archive
+    (cx(35), cy(18), 0.0, 1),              # morgue
+    (cx(35), cy(22), 180.0, 0),            # security E
+    (cx(40), cy(0), 90.0, 1),              # reactor control
+    (cx(20), cy(12), 0.0, 1),              # kennels
+    (cx(4), cy(-1), 0.0, 0),               # quarters A
+    (cx(30), cy(29), 90.0, 1),             # deep storage
+    (cx(41), cy(23), 180.0, 0),            # motor pool
+]
+
+MAZE_CELLS = set()   # the new corridor cells (lit a little more sparsely than the route)
+
+
+def add_maze():
+    for c0, c1, r0, r1 in MAZE_CORRIDORS:
+        for c in range(c0, c1 + 1):
+            for r in range(r0, r1 + 1):
+                if ZONES.get((c, r), "COR") != "COR":
+                    err(f"maze corridor over {ZONES[(c, r)]} at {(c, r)}")
+                if (c, r) not in ZONES:
+                    MAZE_CELLS.add((c, r))
+                    ZONES[(c, r)] = "COR"
+    for zn, _sign, _kind, c0, c1, r0, r1, _doors in MAZE_ROOMS:
+        for c in range(c0, c1 + 1):
+            for r in range(r0, r1 + 1):
+                if (c, r) in ZONES:
+                    err(f"room {zn} over {ZONES[(c, r)]} at {(c, r)}")
+                ZONES[(c, r)] = zn
+    for zn, _sign, _kind, _c0, _c1, _r0, _r1, doors in MAZE_ROOMS:
+        for a, b in doors:
+            if ZONES.get(a) != zn or not ZONES.get(b) or ZONES.get(b) == zn or abs(a[0] - b[0]) + abs(a[1] - b[1]) != 1:
+                err(f"bad doorway of {zn}: {a} -> {b}")
+            (DOORS if zn in ROOM_DOORS else OPEN).add(_edge(a, b))
+    OPEN.add(_edge((30, 9), (30, 10)))   # column 30 comes down into the cafeteria
+
+
+add_maze()
+
+
+def doorway(a, b):
+    """The middle of the edge between cell a and the next cell b, and the unit vector from a toward b."""
+    return ((cx(a[0]) + cx(b[0])) / 2, (cy(a[1]) + cy(b[1])) / 2), (b[0] - a[0], a[1] - b[1])
+
+
+def facing(ux, uy):
+    """Yaw of the direction (ux, uy)."""
+    return math.degrees(math.atan2(uy, ux))
+
+
+def zone_at(x, y):
+    return ZONES.get((round((x - 2900.0) / S), round((4000.0 - y) / S)))
+
+
+def check_maze():
+    """Every room and corridor can be reached on foot from the Wing C door (all doors open)."""
+    def passable(a, b):
+        za, zb = ZONES.get(a), ZONES.get(b)
+        return bool(za and zb) and (za == zb or _edge(a, b) in OPEN or _edge(a, b) in DOORS)
+    seen, todo = {(0, 10)}, [(0, 10)]
+    while todo:
+        c, r = todo.pop()
+        for n in ((c + 1, r), (c - 1, r), (c, r + 1), (c, r - 1)):
+            if n not in seen and passable((c, r), n):
+                seen.add(n)
+                todo.append(n)
+    lost = sorted({z for k, z in ZONES.items() if k not in seen} - {"CHAMBER", "HANGAR", "LIFTTOP", "WEST"})
+    if lost:
+        err(f"rooms you cannot reach from the Wing C door: {lost}")
+    log(f"facility: {len(set(ZONES.values())) - 2} rooms, {sum(1 for z in ZONES.values() if z == 'COR')} corridor cells "
+        f"({len(MAZE_CELLS)} new), all reachable from the Wing C door")
+
+
 def edge_kind(a, b):
     za, zb = ZONES.get(a), ZONES.get(b)
     if za == zb:
@@ -350,8 +594,12 @@ def build_geometry():
     # floor + ceiling: the west part and the whole facility grid
     box("Floor_West", (1250, 0, -10), (2900, 2800, 20), FLOOR)
     box("Ceiling_West", (1250, 0, H + 10), (2900, 2800, 20), CEIL)
-    box("Floor_Facility", (10100, -2200, -10), (14800, 12800, 20), FLOOR)
-    box("Ceiling_Facility", (10100, -2200, H + 10), (14800, 12800, 20), CEIL)
+    cs = [c for (c, r), z in ZONES.items() if z != "WEST"]
+    rs = [r for (c, r), z in ZONES.items() if z != "WEST"]
+    fx0, fx1, fy0, fy1 = room_rect(min(cs), max(cs), min(rs), max(rs))
+    fc, fs = ((fx0 + fx1) / 2, (fy0 + fy1) / 2), (fx1 - fx0, fy1 - fy0)
+    box("Floor_Facility", (*fc, -10), (*fs, 20), FLOOR)
+    box("Ceiling_Facility", (*fc, H + 10), (*fs, 20), CEIL)
 
     # ---- west part (hand-placed)
     wall_x("Hub_W", 0, -600, 600)
@@ -436,7 +684,166 @@ def build_geometry():
                                             (5, 31, 250, 200, 120), (8, 31, 600, 120, 90))):
         box(f"HangarCrate_{i}", cell(c, r, sz / 2), (sx, sy, sz), DESK, F)
     box("HangarTruck", cell(9, 27, 120), (700, 260, 240), DARK, F)
+    build_room_props()
+    check_maze()
     return glass
+
+
+# ---------------------------------------------------------------------------
+# Furniture of the new rooms (graybox)
+# ---------------------------------------------------------------------------
+# Things against the walls: parts (name, offset along the wall, distance of its centre from the wall face,
+# z of its centre, (along, depth, height), material)
+WALL_ITEMS = {
+    "shelf": [("Shelf", 0, 25, 110, (180, 50, 220), "LOCKER")],
+    "cabinet": [("Cabinet", 0, 30, 90, (100, 60, 180), "LOCKER")],
+    "desk": [("Desk", 0, 40, 37.5, (180, 80, 75), "DESK"), ("Monitor", -20, 25, 100, (60, 8, 45), "DARK")],
+    "console": [("Console", 0, 45, 55, (200, 90, 110), "DARK"), ("Screen", 0, 12, 160, (160, 8, 80), "DARK")],
+    "bunk": [("Bunk", 0, 45, 45, (200, 90, 90), "LOCKER"), ("BunkTop", 0, 45, 150, (200, 90, 15), "LOCKER")],
+    "lockers": [("Lockers", 0, 30, 100, (200, 60, 200), "LOCKER")],
+    "counter": [("Counter", 0, 35, 47.5, (200, 70, 95), "LOCKER")],
+    "fridge": [("Fridge", 0, 40, 100, (90, 80, 200), "PAPER")],
+    "stall": [("Stall", 0, 60, 105, (8, 120, 210), "WALL")],
+    "cage": [("Cage", 0, 60, 75, (180, 120, 150), "DARK")],
+    "drawers": [("Drawers", 0, 40, 110, (200, 80, 220), "LOCKER")],
+    "bench": [("Bench", 0, 30, 22, (200, 60, 45), "DESK")],
+    "workbench": [("Workbench", 0, 40, 45, (200, 80, 90), "DESK"), ("Vice", 50, 25, 100, (30, 20, 20), "DARK")],
+    "pump": [("Pump", 0, 40, 60, (100, 80, 120), "DARK")],
+    "crate": [("Crate", 0, 50, 50, (100, 100, 100), "DESK")],
+    "bed": [("Bed", 0, 45, 40, (200, 90, 80), "PAPER")],
+    "pipes": [("Pipes", 0, 25, 150, (180, 50, 300), "DARK")],
+}
+# Things in the middle of a room (one in every cell that is not against a wall): parts (name, offset along
+# the room's long side, offset across it, z of its centre, size (along, across, height), material, shape)
+MID_ITEMS = {
+    "shelfrow": [("ShelfRow", 0, 0, 110, (300, 60, 220), "LOCKER", "cube")],
+    "table": [("Table", 0, 0, 45, (300, 120, 90), "DESK", "cube"), ("Equipment", 60, 0, 120, (60, 50, 60), "DARK", "cube")],
+    "desk": [("Desk", 0, 0, 37.5, (180, 80, 75), "DESK", "cube"), ("Monitor", -20, 20, 100, (60, 8, 45), "DARK", "cube")],
+    "machine": [("Machine", 0, 0, 125, (260, 220, 250), "DARK", "cube"),
+                ("MachineTop", 0, 0, 262, (160, 120, 25), "LOCKER", "cube")],
+    "tank": [("Tank", 0, 0, 150, (200, 200, 300), "LOCKER", "cyl"), ("TankBase", 0, 0, 5, (240, 240, 10), "DARK", "cyl")],
+    "rack": [("Rack", 0, 0, 110, (160, 80, 220), "DARK", "cube")],
+    "medbed": [("Bed", 0, 0, 40, (200, 90, 80), "PAPER", "cube"), ("Drip", 60, 70, 90, (10, 10, 180), "DARK", "cube")],
+    "cafetable": [("Table", 0, 0, 38, (160, 100, 76), "DESK", "cube")],
+    "bench": [("Bench", 0, 0, 22, (240, 60, 45), "DESK", "cube")],
+    "autopsy": [("Table", 0, 0, 42, (200, 90, 85), "PAPER", "cube"), ("Drain", 0, 0, 86, (40, 40, 2), "DARK", "cyl")],
+    "vehicle": [("Vehicle", 0, 0, 110, (500, 220, 220), "DARK", "cube"), ("Cab", 150, 0, 255, (180, 200, 70), "DARK", "cube")],
+}
+# kind: (wall items, chance a place along the wall stays empty, gap between things (min, max), middle item,
+#        middle items in every cell (1) or every other (2); "core" = one reactor core in the middle of the room)
+ROOM_KINDS = {
+    "shelves": (["shelf"], 0.15, (20, 60), "shelfrow", 1),
+    "cell": (["bed"], 0.5, (150, 300), None, 1),
+    "office": (["desk", "cabinet"], 0.3, (40, 120), "desk", 1),
+    "machines": (["pipes", "cabinet"], 0.4, (60, 200), "machine", 1),
+    "tanks": (["pump"], 0.3, (80, 200), "tank", 1),
+    "bunks": (["bunk", "lockers"], 0.15, (40, 80), None, 1),
+    "security": (["desk", "console", "lockers"], 0.3, (40, 120), None, 1),
+    "storage": (["shelf"], 0.2, (20, 60), "shelfrow", 1),
+    "lab": (["cabinet", "counter"], 0.3, (40, 120), "table", 1),
+    "showers": (["stall"], 0.0, (120, 120), "bench", 1),
+    "crates": (["shelf", "crate"], 0.3, (40, 120), "crates", 1),
+    "servers": (["console"], 0.3, (40, 120), "rack", 1),
+    "lockers": (["lockers"], 0.1, (10, 30), "bench", 1),
+    "kitchen": (["counter", "fridge"], 0.2, (20, 80), "cafetable", 1),
+    "medical": (["cabinet", "bed"], 0.3, (60, 150), "medbed", 1),
+    "kennels": (["cage"], 0.1, (20, 40), None, 1),
+    "benches": (["bench"], 0.3, (60, 160), "bench", 1),
+    "workshop": (["workbench", "cabinet"], 0.2, (40, 100), "machine", 1),
+    "morgue": (["drawers"], 0.0, (10, 20), "autopsy", 1),
+    "consoles": (["console"], 0.1, (40, 80), "core", 0),
+    "vehicles": (["crate", "shelf"], 0.4, (80, 200), "vehicle", 2),
+}
+WALL_INSET = 135.0   # things along a wall keep this far from the room's corners
+DOOR_CLEAR = 200.0   # ...and this far (plus half their size) from a doorway
+
+
+def room_rect(c0, c1, r0, r1):
+    """The wall lines of a room: west x, east x, south y, north y."""
+    return cx(c0) - S / 2, cx(c1) + S / 2, cy(r1) - S / 2, cy(r0) + S / 2
+
+
+def dead_elsewhere_spots():
+    """Where the dead out in the facility lie (feet and chest), so the furniture leaves them room."""
+    out = []
+    for x, y, yaw, death in DEAD_ELSEWHERE:
+        out += [(x, y), chest_spot(x, y, yaw, death)]
+    return out
+
+
+def mid_parts(mid, rng):
+    if mid != "crates":
+        return MID_ITEMS[mid]
+    parts = []
+    for k in range(rng.randint(1, 3)):
+        s = rng.uniform(90, 170)
+        ox, oy = rng.uniform(-70, 70), rng.uniform(-70, 70)
+        parts.append((f"Crate{k}", ox, oy, s / 2, (s, s, s), "DESK", "cube"))
+        if rng.random() < 0.4:
+            parts.append((f"Crate{k}Top", ox, oy, s + s * 0.3, (s * 0.6, s * 0.6, s * 0.6), "DESK", "cube"))
+        if k == 0 and s > 150:
+            break
+    return parts
+
+
+def build_room_props():
+    """Graybox furniture in every new room: things along the walls and, in the bigger rooms, a row in the
+    middle; never in front of a doorway or on one of the dead. Rooms behind a locked door stay empty."""
+    keys = {"DESK": DESK, "LOCKER": LOCKER, "DARK": DARK, "WALL": WALL, "PAPER": mat("MI_Paper"), "HAZARD": HAZARD}
+    shapes = {"cube": L.CUBE, "cyl": L.CYLINDER}
+    avoid = dead_elsewhere_spots()
+    n = 0
+    for zn, _sign, kind, c0, c1, r0, r1, doors in MAZE_ROOMS:
+        if ROOM_DOORS.get(zn, ("",))[0] == "locked" or kind not in ROOM_KINDS:
+            continue
+        walls, skip, (g0, g1), mid, every = ROOM_KINDS[kind]
+        rng = random.Random(sum((i + 1) * ord(ch) for i, ch in enumerate(zn)))
+        x0, x1, y0, y1 = room_rect(c0, c1, r0, r1)
+        dpts = [doorway(a, b)[0] for a, b in doors]
+        f = f"Props/Rooms/{zn}"
+
+        def free(x, y, half):
+            return all(math.dist((x, y), q) > DOOR_CLEAR + half for q in dpts) and \
+                all(math.dist((x, y), q) > 120 + half for q in avoid)
+
+        for (sx, sy), (ux, uy), (nx, ny), length in (((x0, y1), (1, 0), (0, -1), x1 - x0), ((x0, y0), (1, 0), (0, 1), x1 - x0),
+                                                     ((x0, y0), (0, 1), (1, 0), y1 - y0), ((x1, y0), (0, 1), (-1, 0), y1 - y0)):
+            pos = WALL_INSET
+            while True:
+                item = WALL_ITEMS[rng.choice(walls)]
+                along = max(p[4][0] for p in item)
+                depth = max(p[2] + p[4][1] / 2 for p in item)
+                if pos + along > length - WALL_INSET:
+                    break
+                ax, ay = sx + ux * (pos + along / 2), sy + uy * (pos + along / 2)
+                if rng.random() >= skip and free(ax + nx * depth / 2, ay + ny * depth / 2, max(along, depth) / 2):
+                    for name, off, dist, z, size, m in item:
+                        box(f"{zn}_{name}_{n:03d}", (ax + ux * off + nx * (T / 2 + 2 + dist), ay + uy * off + ny * (T / 2 + 2 + dist), z),
+                            size, keys[m], f, yaw=facing(ux, uy))
+                    n += 1
+                pos += along + rng.uniform(g0, g1)
+
+        if mid == "core":   # the reactor: one core in the middle, a hazard ring on the floor round it
+            mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+            box(f"{zn}_CoreRing", (mx, my, 1), (420, 420, 2), HAZARD, f, shape=L.CYLINDER, collision="NoCollision")
+            box(f"{zn}_Core", (mx, my, 170), (300, 300, 340), DARK, f, shape=L.CYLINDER)
+            box(f"{zn}_CoreBand", (mx, my, 200), (310, 310, 40), HAZARD, f, shape=L.CYLINDER, collision="NoCollision")
+            n += 1
+        elif mid:
+            long_x = (c1 - c0) >= (r1 - r0)
+            for c in range(c0 + 1, c1):
+                for r in range(r0 + 1, r1):
+                    if every > 1 and (c + r) % every:
+                        continue
+                    mx, my = cx(c), cy(r)
+                    if not free(mx, my, 160):
+                        continue
+                    for name, oa, oc, z, (sa, sc, sh), m, shape in mid_parts(mid, rng):
+                        px, py = (mx + oa, my + oc) if long_x else (mx - oc, my + oa)
+                        box(f"{zn}_{name}_{n:03d}", (px, py, z), (sa, sc, sh), keys[m], f, shape=shapes[shape],
+                            yaw=0.0 if long_x else 90.0)
+                    n += 1
+    log(f"furniture in the new rooms: {n} pieces")
 
 # ---------------------------------------------------------------------------
 # Fallen Foundation guards (props: body + head + blood)
@@ -567,6 +974,12 @@ def build_lights():
     for (c, r), z in sorted(ZONES.items()):
         if z != "COR":
             continue
+        if (c, r) in MAZE_CELLS:   # the new corridors: a little darker
+            if (c + r) % 3 == 0:
+                main_spots.append((cx(c), cy(r)))
+            if (c + r) % 5 == 0:
+                alarm_spots.append((cx(c), cy(r)))
+            continue
         if (c + r) % 2 == 0:
             main_spots.append((cx(c), cy(r)))
         if (c + r) % 3 == 0:
@@ -576,6 +989,17 @@ def build_lights():
     for c, r in rooms:
         main_spots.append((cx(c), cy(r)))
         alarm_spots.append((cx(c) + 60, cy(r) + 60))
+    for zn, _sign, kind, c0, c1, r0, r1, _d in MAZE_ROOMS:
+        if ROOM_DOORS.get(zn, ("",))[0] == "locked" or kind == "vault":
+            continue   # nobody gets in there: left dark
+        x0, x1, y0, y1 = room_rect(c0, c1, r0, r1)
+        if (c1 - c0 + 1) * (r1 - r0 + 1) >= 12:   # bigger rooms: two lights along the long side
+            spots = [(x0 + (x1 - x0) * k / 3, (y0 + y1) / 2) if x1 - x0 >= y1 - y0 else
+                     ((x0 + x1) / 2, y0 + (y1 - y0) * k / 3) for k in (1, 2)]
+        else:
+            spots = [((x0 + x1) / 2, (y0 + y1) / 2)]
+        main_spots += spots
+        alarm_spots.append((spots[0][0] + 60, spots[0][1] + 60))
     for i, (x, y) in enumerate(main_spots):
         main.append(point_light(f"Light_Main_{i:03d}", (x, y, 360), 3500, 950, white, False, "Lights/Main"))
     for i, (x, y) in enumerate(alarm_spots):
@@ -598,9 +1022,9 @@ def build_lights():
     return main, alarm
 
 
-def label_text(text, loc, yaw, size=34.0):
+def label_text(text, loc, yaw, size=34.0, label=None):
     """Wall sign. The text faces the actor's +X direction (yaw 0 = readable from +X)."""
-    a = spawn(unreal.TextRenderActor, loc, yaw, "Sign_" + text.replace(" ", "_"), "Signs")
+    a = spawn(unreal.TextRenderActor, loc, yaw, label or "Sign_" + text.replace(" ", "_"), "Signs")
     c = a.get_component_by_class(unreal.TextRenderComponent)
     try:
         c.set_text(unreal.Text(text))
@@ -633,6 +1057,23 @@ def build_signs():
     label_text("STAFF LOBBY", (cx(14) - 185, cy(20), 340), 0, 28)
     label_text("SERVICE ELEVATOR", (cx(10) - 185, cy(20) + 140, 340), 0, 22)
     label_text("HANGAR 2", (cx(4) - 185, cy(28) + 140, 340), 0, 30)
+    # the new rooms: a sign over every doorway, on the corridor side
+    for zn, sign, _kind, _c0, _c1, _r0, _r1, doors in MAZE_ROOMS:
+        for k, (a, b) in enumerate(doors):
+            (mx, my), (ux, uy) = doorway(a, b)
+            label_text(sign, (mx + ux * 15, my + uy * 15, 340), facing(ux, uy), 24 if len(sign) < 14 else 20,
+                       label=f"Sign_Room_{zn}" + (f"_{k + 1}" if k else ""))
+    # where the new corridors branch off: a plate hanging from the ceiling, readable from both sides
+    for i, (a, b, front, back) in enumerate(JUNCTION_SIGNS):
+        (mx, my), (ux, uy) = doorway(b, a)   # (ux, uy) points back to where you come from
+        if edge_kind(a, b) is None:
+            box(f"Sign_Junction_{i:02d}_Plate", (mx, my, 337), (230, 6, 46), DARK, "Signs", yaw=facing(ux, uy) + 90,
+                collision="NoCollision")
+            label_text(front, (mx + ux * 5, my + uy * 5, 352), facing(ux, uy), 24, label=f"Sign_Junction_{i:02d}")
+            if back:
+                label_text(back, (mx - ux * 5, my - uy * 5, 352), facing(-ux, -uy), 24, label=f"Sign_Junction_{i:02d}_Back")
+        else:
+            label_text(front, (mx + ux * 15, my + uy * 15, 340), facing(ux, uy), 24, label=f"Sign_Junction_{i:02d}")
 
 # ---------------------------------------------------------------------------
 # Gameplay actors
@@ -839,6 +1280,12 @@ def extra_hide_spots():
                                  ("Crate_B", (2105, 145, 55), (100, 90, 110), "DESK", 0),
                                  ("Crate_B_Top", (2105, 150, 135), (70, 70, 50), "DESK", 0)],
          [(2000, 0)]),
+        # just round the corner into the west spine, south of the first corridor (the crossing at column 1
+        # has no wall left for a corridor nook)
+        ("Nook_Spine", cx(1) - SPOT_LAT, cy(11), [("Crate_A", (cx(1) - 145, cy(11) + 105, 55), (90, 100, 110), "DESK", 0),
+                                                ("Crate_B", (cx(1) - 145, cy(11) - 105, 55), (90, 100, 110), "DESK", 0),
+                                                ("Crate_B_Top", (cx(1) - 150, cy(11) - 105, 135), (70, 70, 50), "DESK", 0)],
+         [(cx(1), cy(10)), (cx(1), cy(11))]),
         # the corridor in front of 682's chamber, just past the corner (north side, out of the chase's way)
         ("Nook_Row20", cx(16), cy(20) + SPOT_LAT, [("Crate_A", (cx(16) - 105, cy(20) + 143, 55), (100, 90, 110), "DESK", 0),
                                                  ("Crate_B", (cx(16) + 105, cy(20) + 143, 55), (100, 90, 110), "DESK", 0),
@@ -957,6 +1404,54 @@ def check_run_paths(spots, where, paths):
         err(f"run paths into hiding spots go through something: {bad}")
     else:
         log(f"run paths into all {len(spots)} hiding spots are clear")
+
+
+def build_room_doors():
+    """The real doors of the new rooms (see ROOM_DOORS); the BP_Door panel is 200 wide along its local X."""
+    out = []
+    for zn, _sign, _kind, _c0, _c1, _r0, _r1, doors in MAZE_ROOMS:
+        if zn not in ROOM_DOORS:
+            continue
+        how, msg = ROOM_DOORS[zn]
+        if how == "open":
+            continue
+        props = {"locked": dict(bLocked=True, LockedMessage=msg), "shut": {},
+                 "card3": dict(bRequiresCard=True, RequiredCard="Level3", CardLabel="the Level 3 keycard",
+                               Prompt="[E] Open security door"),
+                 "card4": dict(bRequiresCard=True, RequiredCard="Level4", CardLabel="Level 4 clearance",
+                               Prompt="[E] Open the vault door")}[how]
+        for k, (a, b) in enumerate(doors):
+            (mx, my), (ux, _uy) = doorway(a, b)
+            out.append(door(f"Door_Room_{zn}" + (f"_{k + 1}" if k else ""), (mx, my, 0), 90.0 if ux else 0.0,
+                            mat("MI_SecurityDoor") if how.startswith("card") else mat("MI_Door"), **props))
+    return out
+
+
+def build_dead_elsewhere(grif_path):
+    """The dead out in the rest of the facility (DEAD_ELSEWHERE): lying dead like the others, but not in the
+    director's Fallen list, and far enough from Grifinik's route that nothing ever happens to them."""
+    f = "Story/DeadElsewhere"
+    out, bad = [], []
+    for i, (x, y, yaw, death) in enumerate(DEAD_ELSEWHERE):
+        label = f"Dead_{i + 1:02d}"
+        body = story_actor("BP_StoryActor", label, (x, y, 90), (0.55, 0.55, 1.8), GUARD_M, yaw, head=SKIN, folder=f,
+                           DisplayName="Guard")
+        give_body(body, "Guard", dead=True, death=death)
+        bx, by = chest_spot(x, y, yaw, death)
+        blood = box(f"{label}_Blood", (bx, by, 1), (130, 100, 2), BLOOD, f, shape=L.CYLINDER, yaw=yaw + 20,
+                    collision="NoCollision")
+        bleed(body, blood)
+        out.append(body)
+        if dist_to_path(x, y, grif_path) < COLLECT_RANGE + 350 or dist_to_path(bx, by, grif_path) < COLLECT_RANGE + 350:
+            bad.append((label, "near Grifinik's route", round(dist_to_path(x, y, grif_path))))
+        if not zone_at(x, y) or zone_at(x, y) != zone_at(bx, by):
+            bad.append((label, "falls out of", zone_at(x, y), zone_at(bx, by)))
+        hits = segment_blocked((x, y), (bx, by), margin=40.0)
+        if hits:
+            bad.append((label, "falls onto", hits[:3]))
+    if bad:
+        err(f"dead guards out in the facility: {bad}")
+    return out
 
 
 def talk_point(label, loc, scale, topic, prompt, attach_to=None):
@@ -1123,6 +1618,9 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
         err(f"fallen guards too far from Grifinik's path to be collected: {far}")
     if not 30 <= len(fallen) + 1 <= 40:
         err(f"{len(fallen) + 1} dead guards, expected 30-40")
+    dead_far = build_dead_elsewhere(grif_path)
+    room_doors = build_room_doors()
+    log(f"the rest of the facility: {len(room_doors)} room doors, {len(dead_far)} more dead guards far from the route")
     hide_spots, hide_paths = build_hiding_spots([(x, y, yaw, death_for(x, y, yaw)) for x, y, yaw in spots] +
                                                 [(2450, -110, 30.0, 1)])
     hide_spots += lobby_lockers

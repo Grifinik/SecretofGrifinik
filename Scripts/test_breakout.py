@@ -57,9 +57,25 @@ def world():
     return UES.get_game_world()
 
 
+_found = {"world": None, "actors": {}}
+
+
 def actor(label):
-    for a in GS.get_all_actors_of_class(world(), unreal.Actor):
+    """The actor with this label in the running game. Remembered per Play session: the level has thousands of
+    actors, and some are looked up every frame."""
+    w = world()
+    try:
+        same = _found["world"] is not None and w is not None and _found["world"] == w
+    except Exception:
+        same = False
+    if not same:
+        _found["world"], _found["actors"] = w, {}
+    a = _found["actors"].get(label)
+    if a is not None and unreal.SystemLibrary.is_valid(a):
+        return a
+    for a in GS.get_all_actors_of_class(w, unreal.Actor):
         if a.get_actor_label() == label:
+            _found["actors"][label] = a
             return a
     return None
 
@@ -320,6 +336,22 @@ def s_start_checks():
     check("sprint speed unchanged (600)", abs(prop(p, "Sprint Speed") - 600) < 1, prop(p, "Sprint Speed"))
     n = len(actors_like(r"Fallen_\d\d")) + 1   # + the escort guard
     check("30-40 dead Foundation guards along the route (with the escort)", 30 <= n <= 40, n)
+    rooms = {re.sub(r"_\d$", "", a.get_actor_label()[len("Sign_Room_"):]) for a in actors_like(r"Sign_Room_.+")}
+    junctions = actors_like(r"Sign_Junction_\d\d")
+    check("the facility is much bigger: 60+ more rooms, each with a sign over its doorway, and signs where the "
+          "maze corridors branch off", len(rooms) >= 60 and len(junctions) >= 10,
+          f"{len(rooms)} rooms, {len(junctions)} junction signs")
+    rd = actors_like(r"Door_Room_.+")
+    locked = [a for a in rd if prop(a, "bLocked")]
+    opened = [n for n in ("CELL_N2", "CELL_N4", "CELL_M1", "CELL_M3", "CELL_E2", "CELL_S1", "CELL_S3")
+              if actor(f"Sign_Room_{n}") and not actor(f"Door_Room_{n}")]
+    check("doors of the new rooms: some cells stand open, some rooms are locked, the rest open with E",
+          len(rd) >= 15 and len(opened) >= 5 and len(locked) >= 5 and not any(prop(a, "bOpen") for a in rd),
+          f"{len(rd)} doors, {len(opened)} cells open, {len(locked)} locked")
+    far = actors_like(r"Dead_\d\d")
+    check("more dead guards lie out in the rest of the facility, in death poses",
+          len(far) >= 12 and all(prop(a, "bDead") and prop(a, "CurAnim") == 9 for a in far), len(far))
+    state["dead_far"] = far
     sm, gm = material_name(soldiers()[0]), material_name(actor("Guard_Escort"))
     check("the 4 soldiers wear a different uniform than the Foundation guards",
           sm == "MI_Soldier" and gm == "MI_Guard" and material_name(actors_like(r"Fallen_\d\d")[0]) == "MI_Guard",
@@ -333,7 +365,7 @@ def s_start_checks():
     looks = {n: body_look(actor(n)) for n in want}
     bad = {n: looks[n] for n in want if not looks[n] or looks[n][:2] != want[n]}
     check("characters are the template mannequins, one colour per group (Quinn for the girl)", not bad, bad)
-    every = actors_like(r"Fallen_\d\d") + soldiers() + lift_soldiers() + end_soldiers() + \
+    every = actors_like(r"Fallen_\d\d") + actors_like(r"Dead_\d\d") + soldiers() + lift_soldiers() + end_soldiers() + \
         [actor(n) for n in ("Girl_SubjectG", "Grifinik", "Guard_Escort", "Fallen_Escort")]
     shown = [a.get_actor_label() for a in every if not (body_look(a) and body_look(a)[2] and not body_look(a)[3])]
     check("every character shows its mannequin, no placeholder cylinders", not shown and len(every) > 50, shown[:5])
@@ -421,7 +453,7 @@ def s_escort_waits():
     moved = dist2d(e.get_actor_location(), state["e0"])
     check("escort: guard stops and waits when you fall behind", prop(e, "bPaused") is True and moved < 40,
           f"moved {moved:.0f}")
-    dead = actors_like(r"Fallen_\d\d") + [actor("Fallen_Escort")]
+    dead = actors_like(r"Fallen_\d\d") + [actor("Fallen_Escort")] + actors_like(r"Dead_\d\d")
     hz = {a.get_actor_label(): (round(body(a).get_socket_location("head").z),
                                 round(body(a).get_socket_location("pelvis").z)) for a in dead}
     up = {k: v for k, v in hz.items() if not (v[0] < 60 and -10 < v[1] < 40)}
@@ -1074,6 +1106,39 @@ def s_lost_wait():
           round(dist2d(g, state["g_lost"])))
 
 
+def door_said(label, text, what):
+    """After pressing E on a door: it said `text` (or None), and it is open or not as `opened` says."""
+    def fn():
+        if text and not said(text, state["t_door"]):
+            return AGAIN
+        d = actor(label)
+        opened = what.endswith("opens")
+        check(f"maze door: {what}", prop(d, "bOpen") is opened, (prop(d, "bOpen"), prop(d, "bLocked")))
+    fn.__name__ = f"door_{label}"
+    return (0.3, fn)
+
+
+def at_door(x, y, dx, dy):
+    """Stand 140 cm in front of a door (in the corridor), then aim at it and press E."""
+    def fn():
+        tp(x + dx * 140, y + dy * 140)
+        state["t_door"] = game_time()
+    return (0.2, fn)
+
+
+def maze_doors():
+    out = []
+    for label, (x, y), (dx, dy), text, what in (
+            ("Door_Room_CELL_N1", (7300, 5400), (0, -1), "Cell N-1. Sealed", "a locked cell says so and stays shut"),
+            ("Door_Room_HIGH_SEC", (16500, 5400), (0, -1), "You need Level 4 clearance",
+             "the vault needs Level 4 clearance (you don't have it)"),
+            ("Door_Room_SECURITY_N", (7100, 4000), (-1, 0), None, "a security room door: your Level 3 card opens"),
+            ("Door_Room_ARCHIVE", (4100, 5400), (0, -1), None, "the archive door opens")):
+        out += [at_door(x, y, dx, dy), *aim_and_use(label, x, y, 150, label[len("Door_Room_"):].lower()),
+                door_said(label, text, what)]
+    return out
+
+
 def s_follow_to_682():
     if prop(director(), "bFollowing"):
         follow_trail()
@@ -1103,6 +1168,9 @@ def s_follow_to_682():
     check("walking: Grifinik and the girl walk with the walk animation and stand idle when they stop",
           all({(True, 2), (False, 1)} <= seen.get(n, set()) for n in ("Grifinik", "Girl_SubjectG")), an)
     check("his visor stays green the whole walk", visor_modes() == ["red", "green"], state["anims"]["visor"])
+    gone = [a.get_actor_label() for a in state["dead_far"] if hidden(a) or prop(a, "CollectStage") != 0]
+    check("the dead out in the rest of the facility are still lying there (Grifinik never came near them)",
+          not gone, gone)
 
 # --- SCP-682: Grifinik breaks it out, the girl greets it, it sniffs you, then the chase ------------------
 
@@ -1503,7 +1571,7 @@ RUN1 = [
     (0.2, s_wing_closed), *aim_and_use("Door_WingC", 2700, 0, 150, "the Wing C door"), (0.8, s_after_wing),
     (0.2, s_catch_up), (0.2, s_follow_a_bit), (0.2, s_echo), (0.2, s_spy_close), (0.2, s_spy_hidden), (0.3, s_spy_released),
     (0.2, s_spy_ahead), (0.2, s_spy_ahead_hidden), (0.3, s_spy_ahead_released),
-    (0.2, s_lost_setup), (0.2, s_lost_wait), (0.2, s_follow_to_682),
+    (0.2, s_lost_setup), (0.2, s_lost_wait), *maze_doors(), (0.2, s_follow_to_682),
     (1.5, s_spy_placed), (0.2, s_wait_glass), (0.2, s_wait_greet), (0.2, s_wait_sniff), (0.1, s_wait_run),
     (0.1, s_chase_on), (0.4, chase_moves("chase: 682 runs at you")), (0.1, s_get_caught), (1.0, s_after_caught),
     (0.5, s_chase_again), (2.0, s_after_chase_again), (0.1, s_wait_out),
