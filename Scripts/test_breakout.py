@@ -704,7 +704,7 @@ def s_wait_gone():
     gr = actor("Grifinik")
     check("revival: the sparks gather around Grifinik (his aura flares up with each one, and stays)",
           prop(gr, "Pulses") >= 4 and prop(gr, "bAuraOn") is True, prop(gr, "Pulses"))
-    check("revival: said so", said("flare up... and are gone") and said("gathers around him"))
+    check("revival: said so", said("flare up... and are gone"))
     check("revival: their aura is off once they are gone", not any(prop(s, "bAuraOn") for s in soldiers()))
     v = state["anims"]["visor"]
     check("after the kill his visor turns calm green", visor_modes() == ["red", "green"] and green(v[-1][1]) and
@@ -717,11 +717,12 @@ def s_wait_leaders_leave():
     if not (prop(g, "bLeading") and prop(g, "bMoving")):
         return AGAIN
     state["t_walk"] = game_time()
+    check("revival: said that their glow gathers around Grifinik", said("gathers around him"))
     check("Grifinik and the girl leave while you are still on the floor (they don't wait for you)",
           frozen() and prop(player(), "LieTarget") < -100 and prop(gr, "bLeading") is True and
           prop(gr, "bMoving") is True)
     state["walk"] = {"girl": g, "grif": gr, "dir": director(), "trail": [], "fallen": actors_like(r"Fallen_\d\d") + [actor("Fallen_Escort")],
-                     "aura_d": {}, "drift": {}, "gone": set(), "widx": prop(director(), "WalkIndex"), "far_lines": []}
+                     "aura_d": {}, "drift": {}, "gone": set(), "widx": prop(director(), "WalkIndex"), "far_lines": [], "prev_p": None}
     state["watch_walk"] = True
 
 
@@ -736,11 +737,15 @@ def watch_walk():
         if len(w["trail"]) > 800:
             del w["trail"][:200]
     wi = prop(w["dir"], "WalkIndex")
+    p = player().get_actor_location()
     if wi != w["widx"]:
-        dp = dist2d(g, player().get_actor_location())
+        # the line may have started in the same frame as fear pulled you into cover (at 8x speed): where you
+        # stood one frame earlier counts too
+        dp = dist2d(g, p) if w["prev_p"] is None else min(dist2d(g, p), dist2d(g, w["prev_p"]))
         if dp > 850:
             w["far_lines"].append((wi, round(dp)))
         w["widx"] = wi
+    w["prev_p"] = p
     gp = w["grif"].get_actor_location()
     for f in w["fallen"]:
         n = f.get_actor_label()
@@ -1001,7 +1006,7 @@ def s_follow_to_682():
     speed(FAST)
     d, w = director(), state["walk"]
     walk = game_time() - state["t_walk"]
-    check("the walk behind Grifinik and the girl takes 4+ minutes", walk >= 240, f"{walk / 60:.1f} min")
+    check("the walk behind Grifinik and the girl takes about 5 minutes", 280 <= walk <= 420, f"{walk / 60:.1f} min")
     check("spying: fear took over at least twice and you always got out again",
           prop(d, "Overwhelms") >= 2 and prop(d, "Releases") >= 2 and prop(d, "bHiding") is False,
           (prop(d, "Overwhelms"), prop(d, "Releases")))

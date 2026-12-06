@@ -183,9 +183,9 @@ SOLDIERS_TALK = [
 WALK_TALK = [
     ("pause", "", "", 3.0),
     ("say", "girl", "Girl: You took the nice guard too. Good. He shouldn't stay here alone.", 4.5),
-    ("say", "grif", "Grifinik walks on. Behind him, his shadow is darker than the floor around it.", 4.5),
+    ("say", "grif", "Grifinik walks on. A few orange sparks drift along behind him.", 4.5),
     ("pause", "", "", 8.0),
-    ("say", "narr", "Wherever Grifinik passes, the dead begin to glow - and slide into his shadow.", 5.0),
+    ("say", "narr", "Wherever Grifinik passes, the dead begin to glow - then they are gone, and their light drifts over to him.", 5.0),
     ("say", "girl", "Girl: They were brave. Now they can be brave for you.", 4.0),
     ("pause", "", "", 8.0),
     ("say", "girl", "Girl: Do you remember the snow? You promised me snow.", 4.5),
@@ -603,7 +603,8 @@ def assets_phase():
                      ("bSinking", "bool", False), ("SinkFrom", "Vector", False), ("SinkTo", "Vector", False),
                      ("SinkScale", "Vector", False), ("SinkT", "float", False), ("SinkDuration", "float", False),
                      ("bSinkFollow", "bool", False), ("SinkActor", Actor, False),
-                     # collected by Grifinik on his way: 1 glow up, 2 glow fades (aura stays), 3 sinks into his shadow
+                     # collected by Grifinik on his way: 1 glow up, 2 the body is gone and its glow drifts to him,
+                     # 3 the glow has reached him, 4 his own sparks flared up for it (see the director's PulseTick)
                      ("CollectStage", "int", False), ("CollectT", "float", False), ("CollectBy", Actor, False),
                      # ...then the body is gone and its glow drifts over to him (DriftFrom: where it starts).
                      # Grifinik: each glow that reaches him makes his own sparks flare up (PulseT counts down)
@@ -812,6 +813,8 @@ def assets_phase():
     L.add_fn(d, "CheckTooClose", [("Loc", "Vector")])
     L.add_fn(d, "CheckRelease", [("Loc", "Vector")])
     L.add_fn(d, "PlayerAhead", [("Loc", "Vector")], [("Ahead", "bool")])
+    L.add_fn(d, "NearLeg", [("P", "Vector"), ("A", "Vector"), ("B", "Vector"), ("MinAlong", "float")],
+             [("Near", "bool")])
     L.add_fn(d, "SeenFrom", [("From", "Vector"), ("To", "Vector")], [("Seen", "bool")])
     L.add_fn(d, "HideAtNearest")
     L.add_fn(d, "ReleaseHide")
@@ -1627,7 +1630,20 @@ def build_director(d):
           (elif (< dgr {SPY_AHEAD_RANGE})
             (@SetbSpyFlag (@PlayerAhead Loc))))))
     (:CastFailed)))""")
-    # Ahead of them: nearer to the waypoint Grifinik is walking to than he is, or already along the leg after it.
+    # Is P in the corridor of the leg A->B (within 3 m of the line, between A and B) and more than MinAlong
+    # past A? Squared, so no square root or division is needed (cr = lateral distance * leg length).
+    L.write_graph(d, "NearLeg", """(fn NearLeg (P A B MinAlong)
+  (bind vx (- (.x B) (.x A)))
+  (bind vy (- (.y B) (.y A)))
+  (bind px (- (.x P) (.x A)))
+  (bind py (- (.y P) (.y A)))
+  (bind l2 (+ (* vx vx) (* vy vy)))
+  (bind dp (+ (* px vx) (* py vy)))
+  (bind cr (- (* px vy) (* py vx)))
+  (return (and (and (> dp 0.0) (<= dp l2)) (and (< (* cr cr) (* 90000.0 l2)) (> (* dp dp) (* (* MinAlong MinAlong) l2))))))""")
+    # Ahead of them: in the corridor in front of Grifinik, on the leg he is walking (more than 1.5 m ahead of him)
+    # or on the leg after the next corner. (Only the corridor counts: where the route doubles back, a player
+    # behind them is never "ahead" just because he is near the next corner.)
     L.write_graph(d, "PlayerAhead", f"""(fn PlayerAhead (Loc)
   (@SetbAheadFlag false)
   (bind wps (@BP_StoryActor.GetWaypoints :self {grif}))
@@ -1635,11 +1651,11 @@ def build_director(d):
   (bind wi (@BP_StoryActor.GetWpIndex :self {grif}))
   (if (< wi wn)
     (bind w0 (Utilities|Array|Get(acopy) wps wi))
-    (if (< (+ (Math|Vector|Distance(Vector) Loc w0) 150.0) (Math|Vector|Distance(Vector) (Transformation|GetActorLocation {grif}) w0))
+    (if (@NearLeg Loc (Transformation|GetActorLocation {grif}) w0 150.0)
       (@SetbAheadFlag true)
       (elif (< (+ wi 1) wn)
         (bind w1 (Utilities|Array|Get(acopy) wps (+ wi 1)))
-        (if (< (+ (Math|Vector|Distance(Vector) Loc w1) 150.0) (Math|Vector|Distance(Vector) w0 w1))
+        (if (@NearLeg Loc w0 w1 0.0)
           (@SetbAheadFlag true)))))
   (return (@GetbAheadFlag)))""")
     # Could Grifinik see someone crouching at To from where he is (From)? (used to pick a hiding spot)
