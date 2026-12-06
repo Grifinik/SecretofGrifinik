@@ -6,8 +6,8 @@ The game itself is plain Blueprints plus one level, so you don't need the script
 | Script | What it builds |
 |---|---|
 | `build_fx.py` | `Content/Breakout/FX/NS_ArmyAura` (the particle aura of Grifinik's army, with the colour parameter `AuraColor`) and the placeholder sounds in `Content/Breakout/Audio`. It never deletes anything: it only adds what is missing (so real sounds you imported over a placeholder are kept), and the other scripts never touch these two folders |
-| `build_gameplay.py` | Everything in `Content/Breakout/Blueprints`, `Content/Breakout/Input` and `Content/Breakout/Materials`: the player, HUD/subtitles, doors, keycards, talk points, lockers, story triggers, the story characters, SCP-682 and the Story Director |
-| `build_breakout.py` | The graybox level `Content/Breakout/Maps/L_Breakout`: the west part, the big facility (built from a grid of 400 cm cells), lights, signs, the route of Grifinik and the girl with about 35 dead guards along it (it checks that each one is close enough to the route for Grifinik to collect), all gameplay actors and the Director wiring |
+| `build_gameplay.py` | Everything in `Content/Breakout/Blueprints`, `Content/Breakout/Input` and `Content/Breakout/Materials`: the player, HUD/subtitles, doors, keycards, talk points, lockers and cover spots (hiding places), story triggers, the story characters, SCP-682 and the Story Director |
+| `build_breakout.py` | The graybox level `Content/Breakout/Maps/L_Breakout`: the west part, the big facility (built from a grid of 400 cm cells), lights, signs, the route of Grifinik and the girl with about 35 dead guards along it (it checks that each one is close enough to the route for Grifinik to collect), the hiding spots along that route (it checks that there is always one within 7.5 m), all gameplay actors and the Director wiring |
 | `test_breakout.py` | Automatic play test: starts Play-In-Editor and plays the mission twice with a "robot player" (once answering the phone, once ignoring it). It sneaks after Grifinik and the girl on the girl's trail, comes too close once, gets lost once, watches the 682 scene, the chase, the near miss and the cave-in, and checks the animations and the colour of Grifinik's visor. Writes PASS/FAIL to `Saved/test_breakout_report.txt` |
 | `bo_lib.py` | Shared helpers |
 | `run_build.ps1` | Starts the editor without a window, runs one script, then closes the editor |
@@ -41,7 +41,7 @@ Each script writes a report to `Saved/build_gameplay_report.txt` or `Saved/build
 The play test writes `Saved/test_breakout_report.txt`. It should say `PASSED n / n`, and it also lists every subtitle with the game time it appeared.
 
 The story text (dialogue lines), the movement speeds, the spying distances and the fear settings are at the top of `build_gameplay.py`.
-The route of Grifinik and the girl is `girl_path()` in `build_breakout.py`; the dead guards are placed along it by `fallen_positions()`.
+The route of Grifinik and the girl is `girl_path()` in `build_breakout.py`; the dead guards are placed along it by `fallen_positions()` (the side rooms' ones from `SIDE_ROOMS`), the hiding spots by `build_hiding_spots()`.
 The facility layout (which grid cells are corridors and rooms, where the doors are) is the `ZONES` list in `build_breakout.py`.
 
 To test the end of the mission quickly, select **StoryDirector** in the level and set **Debug Start** to 1: Play then

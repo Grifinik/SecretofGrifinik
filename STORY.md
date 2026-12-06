@@ -12,8 +12,9 @@ the one who glows red").
 
 - A tall, dark figure with orange sparks around him. He **never speaks**: what he does is told in
   the subtitles, and he answers with gestures or silence.
-- He can bring the dead into his army: their bodies glow orange, the glow fades (an orange aura of
-  sparks stays) and they sink into his shadow. Later he can summon them again.
+- He can bring the dead into his army: their bodies glow orange, then they are gone, and their glow
+  drifts over to him and joins the swarm of orange sparks around him. He does not have to touch them
+  or go to them: walking past is enough. Later he can summon them again.
 - He can only take people who were **really alive**. That is why he can take the grey soldiers and
   the Foundation guards: they are ordinary, living people.
 - He has **many, many soldiers** and many more kinds of things than the villain. The Foundation

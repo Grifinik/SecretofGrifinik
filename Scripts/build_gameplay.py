@@ -17,8 +17,10 @@ What it makes:
              BP_Keycard, BP_Door
              BP_StoryTrigger         invisible box that fires a story beat once
              BP_HidingSpot           locker you can hide in
+             BP_CoverSpot            an invisible place to crouch behind cover (crates, desks, pillars, a door)
              BP_StoryActor           placeholder character (girl, Grifinik, guards, soldiers) that walks routes,
-                                     leads the player, wanders around, has the army aura, sinks into a shadow
+                                     leads the player, wanders around, has the army aura; Grifinik collects the
+                                     dead: the body glows, vanishes, and its glow drifts to him (Collect, Absorb)
              BP_SCP682               the big placeholder monster that chases you
              BP_Grifinik             Grifinik: a story actor with armour and a helmet whose visor slit glows
                                      green (calm) or red (hostile): SetVisor
@@ -57,7 +59,7 @@ DIRECTOR_EVENTS = ("Intro", "DebugSkip", "Beat1", "Shove", "Chase", "Ride",
                    "TalkGirl", "LookDrawings", "LookBed", "LookWindow",
                    "GuardsArrive", "Revival", "GetUp", "PhoneRing", "AnswerCall", "IgnoreCall", "AfterCall",
                    "RideTalkAnswer", "RideTalkIgnore", "RideArrive", "EndingAnswer", "EndingIgnore", "MissionEnd",
-                   "Free682", "Lost", "SpyNoticed", "NearMiss")
+                   "Free682", "Lost", "Overwhelm", "NearMiss")
 SHAKE_C = L.bp_class_path("BP_ExplosionShake")
 FEAR_SHAKE_C = L.bp_class_path("BP_FearShake")      # slow, subtle camera sway while you are scared
 FLINCH_SHAKE_C = L.bp_class_path("BP_FlinchShake")  # a quick jolt at loud noises
@@ -93,7 +95,7 @@ COWER_CAMERA_DROP = 60.0     # how far the camera goes down when you cower behin
 GETUP_SPEED = 0.6            # how fast you get back up (smaller = slower; you are a scared scientist)
 GETUP_SECONDS = 6.0          # body locked this long while you struggle to your feet
 ESCORT_SPEED = 150.0         # the guard who walks you to Observation B (a bit slower than you)
-LEAD_SPEED = 135.0           # Grifinik and the girl walking through the facility. They never wait for you.
+LEAD_SPEED = 115.0           # Grifinik and the girl walking through the facility (slowly). They never wait for you.
 
 # The girl's room: the soldiers come after at least ROOM_MIN seconds once you have done ROOM_TALKS
 # things (talked to her / looked at something), and after ROOM_MAX seconds at the latest.
@@ -106,11 +108,20 @@ ROOM_SOLDIER_STEP = 20.0     # the soldiers in her room only shift about one sma
 WALK_TALK_RANGE = 800.0      # you only hear them while you are this close (cm)
 ECHO_RANGE = 2600.0          # a bit further away you hear her voice echo, but not the words
 ECHO_EVERY = 22.0            # seconds between those echo hints
-SPY_TOO_CLOSE = 320.0        # closer than this, Grifinik stops and turns his head toward you
-SPY_NOTICE_EVERY = 35.0      # ...at most this often (seconds)
+# You can't outrun them: come closer than SPY_TOO_CLOSE to Grifinik or the girl, or get ahead of them on
+# their route and let them come within SPY_AHEAD_RANGE, and fear takes over (heartbeat, breathing, shaking,
+# the screen goes dark for a moment): you dive into the nearest hiding spot and stay there, crouched, until
+# they have walked on past you (both further than HIDE_RELEASE, and you are behind them again).
+SPY_TOO_CLOSE = 400.0
+SPY_AHEAD_RANGE = 1200.0
+HIDE_RELEASE = 1100.0
+HIDE_MIN = 3.0               # seconds you stay hidden at least...
+HIDE_MAX = 60.0              # ...and at most (if they are still close then, fear takes over again)
+HIDE_SKIP = 450.0            # never a hiding spot this close to them
 LOST_DISTANCE = 2800.0       # further away than this for LOST_SECONDS = you lost them:
 LOST_SECONDS = 40.0          # the screen fades and you pick up their trail again, a little behind them
-COLLECT_RANGE = 450.0        # Grifinik collects every dead guard he passes closer than this
+COLLECT_RANGE = 750.0        # Grifinik collects every dead guard he passes closer than this (side rooms too)
+DRIFT_SECONDS = 1.6          # a collected body's glow drifting over to Grifinik
 SPY_RANGE = 3200.0           # when they reach SCP-682's chamber and you are this close, the 682 scene starts
 
 # How scared the player gets (Fear goes from 0 to 1 and fades by FEAR_FADE per second)
@@ -215,8 +226,9 @@ WALK_TALK = [
     ("stop", "", "", 0.0),
 ]
 ECHO_LINE = "Somewhere ahead, the girl's voice echoes off the walls. Too far away to make out the words."
-SPY_NOTICED = [("Grifinik stops. Without a sound, he turns his head toward you. He knows you're there.", GRIF, 4.5),
-               ("Your heart is pounding. Then he walks on, as if you were never there.", W, 4.0)]
+OVERWHELM_LINE = "Too close. Fear grabs you by the throat - your legs carry you into cover on their own."
+HIDDEN_LINE = "Don't move. Don't breathe. Wait until they have passed."
+RELEASED_LINE = "They have moved on. Your hands are still shaking."
 LOST_LINE = "You lost them... but there: blood, and orange sparks fading in the air. You hurry after the trail."
 WALK_KIND = {"say": 0, "pause": 1, "halt": 2, "stop": 3}
 WALK_SPEAKER = {"": 0, "narr": 0, "girl": 1, "grif": 2, "whisper": 3, "you": 4}
@@ -564,6 +576,11 @@ def assets_phase():
     L.mesh_comp(hide, "Right", L.CUBE, loc=(60, 0, 110), scale=(0.1, 1.3, 2.2), material=mat("MI_Locker"))
     L.mesh_comp(hide, "Top", L.CUBE, loc=(0, 0, 225), scale=(1.3, 1.3, 0.1), material=mat("MI_Locker"))
     L.compile_bp(hide)
+    # ---- Cover spot: an invisible place to crouch behind cover (the level puts crates, desks, pillars around it)
+    cov = L.create_bp("BP_CoverSpot", Actor)
+    cvb = L.add_comp(cov, unreal.BoxComponent, "Box")
+    L.set_props(cvb, box_extent=vec(45, 45, 90), relative_location=vec(0, 0, 95))
+    L.compile_bp(cov)
 
     # ---- Story actor (placeholder character). Root = static mesh so sweeps work.
     sa = L.create_bp("BP_StoryActor", unreal.StaticMeshActor.static_class())
@@ -588,6 +605,9 @@ def assets_phase():
                      ("bSinkFollow", "bool", False), ("SinkActor", Actor, False),
                      # collected by Grifinik on his way: 1 glow up, 2 glow fades (aura stays), 3 sinks into his shadow
                      ("CollectStage", "int", False), ("CollectT", "float", False), ("CollectBy", Actor, False),
+                     # ...then the body is gone and its glow drifts over to him (DriftFrom: where it starts).
+                     # Grifinik: each glow that reaches him makes his own sparks flare up (PulseT counts down)
+                     ("DriftFrom", "Vector", False), ("PulseT", "float", False), ("Pulses", "int", False),
                      # the mannequin body (set up per character by the level script). AnimSet 0 unarmed, 1 rifle;
                      # DeathAnim 0-3 front/back/left/right; CurAnim 1 idle, 2 walk, 3 jog, 9 dead;
                      # DeathOffset: where the chest ends up after the death animation (x forward, y right, cm)
@@ -624,6 +644,8 @@ def assets_phase():
     L.add_fn(sa, "Sink", [("Target", "Vector"), ("Duration", "float")])
     L.add_fn(sa, "SinkInto", [("Target", Actor), ("Duration", "float")])
     L.add_fn(sa, "Collect", [("By", Actor)])
+    L.add_fn(sa, "Absorb", [("By", Actor)])
+    L.add_fn(sa, "Pulse")
     L.add_fn(sa, "AnimTick")
     L.add_fn(sa, "PlayDeath", [("Instant", "bool")])
     L.add_fn(sa, "Ragdoll")
@@ -734,7 +756,7 @@ def assets_phase():
                  ("WingDoor", door_c), ("GuardCard", key.generated_class()),
                  ("ChaseTrigger", trig.generated_class()), ("Checkpoint", Actor), ("ChamberGlass", Actor),
                  ("Escort", sa_c), ("SecurityDoor", door_c), ("ObsDoor", door_c), ("PlayerSpot", Actor), ("GirlSpot", Actor),
-                 ("ShoveSpot", Actor), ("ShadowDisc", Actor), ("FallenEscort", Actor), ("FallenEscortBlood", Actor),
+                 ("ShoveSpot", Actor), ("FallenEscort", Actor), ("FallenEscortBlood", Actor),
                  ("GirlTalkPoint", Actor), ("SpySpot", Actor), ("LobbySpot", Actor),
                  ("LiftDoor", door_c), ("LiftTopDoor", door_c), ("LiftBottom", Actor), ("LiftTop", Actor),
                  ("DebugStart", "int")):
@@ -742,6 +764,7 @@ def assets_phase():
     for n in ("Soldiers", "LiftSoldiers", "EndSoldiers", "Fallen"):   # Fallen: the dead guards Grifinik collects
         L.add_var(d, n, sa_c, array=True, editable=True)
     L.add_var(d, "BloodPools", Actor, array=True, editable=True)
+    L.add_var(d, "HideSpots", Actor, array=True, editable=True)   # lockers + cover spots along the spying route
     L.add_var(d, "Rubble", Actor, array=True, editable=True)   # the ceiling that falls in front of the staff lobby
     L.add_var(d, "MainLights", Actor, array=True, editable=True)
     L.add_var(d, "AlarmLights", Actor, array=True, editable=True)
@@ -754,8 +777,11 @@ def assets_phase():
                  # spying on Grifinik and the girl
                  ("bFollowing", "bool"), ("bCollecting", "bool"), ("bWingClosed", "bool"), ("bFreed", "bool"),
                  ("LastNear", "float"), ("NextTrail", "float"), ("TrailOld", "Vector"), ("TrailNew", "Vector"),
-                 ("NextEcho", "float"), ("NextNotice", "float"), ("Collected", "int"), ("LostCount", "int"),
-                 ("Notices", "int"), ("bCollapsed", "bool"),
+                 ("NextEcho", "float"), ("Collected", "int"), ("LostCount", "int"), ("bCollapsed", "bool"),
+                 # fear takes over when you come too close: hiding until they have passed
+                 ("bHiding", "bool"), ("HideMin", "float"), ("HideUntil", "float"), ("NextOverwhelm", "float"),
+                 ("Overwhelms", "int"), ("Releases", "int"), ("BestSpot", Actor), ("BestScore", "float"),
+                 ("bHasBest", "bool"), ("bSpyFlag", "bool"), ("bAheadFlag", "bool"),
                  ("AlarmAudio", unreal.AudioComponent.static_class()), ("RingAudio", unreal.AudioComponent.static_class())):
         L.add_var(d, n, t)
     for n, t in (("WalkKinds", "int"), ("WalkSpeakers", "int"), ("WalkTexts", "string"), ("WalkDurs", "float")):
@@ -773,7 +799,7 @@ def assets_phase():
     L.add_fn(d, "Fade", [("FromAlpha", "float"), ("ToAlpha", "float"), ("Duration", "float")])
     L.add_fn(d, "PlacePlayer")
     L.add_fn(d, "FallGuard", [("Index", "int")])
-    L.add_fn(d, "SinkSoldier", [("Index", "int"), ("Duration", "float")])
+    L.add_fn(d, "AbsorbSoldier", [("Index", "int")])
     L.add_fn(d, "SoldiersHold")
     L.add_fn(d, "Scare", [("Amount", "float")])
     L.add_fn(d, "Flinch")
@@ -782,6 +808,13 @@ def assets_phase():
     L.add_fn(d, "PlaceSpy")
     L.add_fn(d, "CollectTick")
     L.add_fn(d, "FollowTick")
+    L.add_fn(d, "PulseTick")
+    L.add_fn(d, "CheckTooClose", [("Loc", "Vector")])
+    L.add_fn(d, "CheckRelease", [("Loc", "Vector")])
+    L.add_fn(d, "PlayerAhead", [("Loc", "Vector")], [("Ahead", "bool")])
+    L.add_fn(d, "SeenFrom", [("From", "Vector"), ("To", "Vector")], [("Seen", "bool")])
+    L.add_fn(d, "HideAtNearest")
+    L.add_fn(d, "ReleaseHide")
     L.add_fn(d, "SoldiersFace", [("Target", Actor)])
     L.add_fn(d, "EscortTick")
     L.add_fn(d, "StartShove")
@@ -861,7 +894,8 @@ def lines_then(lines, tail):
 def graphs_phase():
     L.refresh_node_cache()
     bp = {n: L.load_bp(n) for n in ("BP_BreakoutHUD", "BP_Interactable", "BP_BreakoutPlayer", "BP_Keycard",
-                                     "BP_TalkPoint", "BP_Door", "BP_StoryTrigger", "BP_HidingSpot", "BP_StoryActor",
+                                     "BP_TalkPoint", "BP_Door", "BP_StoryTrigger", "BP_HidingSpot", "BP_CoverSpot",
+                                     "BP_StoryActor",
                                      "BP_SCP682", "BP_Grifinik", "BP_StoryDirector")}
     for b in bp.values():
         L.clear_event_graph(b)
@@ -1089,6 +1123,18 @@ def graphs_phase():
     (:then (@BP_BreakoutPlayer.SetbInHidingSpot :self ph2 :bInHidingSpot false))
     (:CastFailed)))""")
     L.compile_bp(hs)
+    cs = bp["BP_CoverSpot"]
+    L.write_graph(cs, "EventGraph", f"""(event Collision|EventActorBeginOverlap (OtherActor)
+  (bind pc1 (Utilities|Casting|CastToBP_BreakoutPlayer OtherActor)
+    (:then
+      (@BP_BreakoutPlayer.SetbInHidingSpot :self pc1 :bInHidingSpot true)
+      (@BP_BreakoutPlayer.SayLine :self pc1 :Text "You crouch down out of sight..." :Color "{WHISPER}" :Duration 3.0))
+    (:CastFailed)))
+(event Collision|EventActorEndOverlap (OtherActor)
+  (bind pc2 (Utilities|Casting|CastToBP_BreakoutPlayer OtherActor)
+    (:then (@BP_BreakoutPlayer.SetbInHidingSpot :self pc2 :bInHidingSpot false))
+    (:CastFailed)))""")
+    L.compile_bp(cs)
 
     # ---------------- Story actor
     s = bp["BP_StoryActor"]
@@ -1274,21 +1320,47 @@ def graphs_phase():
   (@SetCollectStage 1)
   (@SetAura true)
   (@SetGlow 0.1))""")
-    # Collected by Grifinik: the body glows up, the glow fades (the orange sparks stay), then it slides
-    # into his shadow (following him) and is gone.
-    L.write_graph(s, "EffectsTick", """(fn EffectsTick (DeltaSeconds)
+    L.write_graph(s, "Absorb", """(fn Absorb (By)
+  (@SetCollectBy By)
+  (@SetCollectT 0.0)
+  (@SetCollectStage 2)
+  (@SetAura true)
+  (@SetGlow 1.0)
+  (@SetDriftFrom (Transformation|GetSocketLocation :self (@GetBody) :InSocketName "spine_03"))
+  (if (@GetbRagdoll)
+    (Physics|SetSimulatePhysics :self (@GetBody) :bSimulate false))
+  (Rendering|SetVisibility (@GetBody) false)
+  (Rendering|SetVisibility (@GetGun) false)
+  (Rendering|SetVisibility (@GetHead) false))""")
+    L.write_graph(s, "Pulse", """(fn Pulse ()
+  (@SetPulses (+ (@GetPulses) 1))
+  (@SetPulseT 2.0)
+  (@SetAura true)
+  (@SetGlow 0.8))""")
+    # Collected by Grifinik: the body glows up (stage 1), then it is gone and its glow drifts through the air
+    # to him (stage 2, Absorb); when it reaches him the body's actor vanishes (stage 3) and the director makes
+    # his own sparks flare up (Pulse, see BP_StoryDirector.PulseTick). The blood stays.
+    L.write_graph(s, "EffectsTick", f"""(fn EffectsTick (DeltaSeconds)
   (if (> (@GetCollectStage) 0)
     (bind ct (@SetCollectT (+ (@GetCollectT) DeltaSeconds)))
     (if (== (@GetCollectStage) 1)
       (@SetGlow (select (> ct 1.0) 1.0 ct))
-      (if (> ct 1.5)
-        (@SetCollectStage 2)
-        (@SetCollectT 0.0))
+      (if (> ct 1.2)
+        (@Absorb (@GetCollectBy)))
       (elif (== (@GetCollectStage) 2)
-        (@SetGlow (select (> ct 1.0) 0.0 (- 1.0 ct)))
-        (if (> ct 1.6)
+        (bind k (select (> ct {DRIFT_SECONDS}) 1.0 (/ ct {DRIFT_SECONDS})))
+        (bind df (@GetDriftFrom))
+        (bind gt (Transformation|GetActorLocation (@GetCollectBy)))
+        (bind dp (Math|Vector|MakeVector (Math|Float|Lerp (.x df) (.x gt) k) (Math|Float|Lerp (.y df) (.y gt) k) (Math|Float|Lerp (.z df) (+ (.z gt) 30.0) k)))
+        (Transformation|SetWorldLocation :self (@GetAura) :NewLocation dp)
+        (Transformation|SetWorldLocation :self (@GetAuraLight) :NewLocation dp)
+        (@SetGlow (- 1.0 (* 0.6 k)))
+        (if (> ct (+ {DRIFT_SECONDS} 0.1))
           (@SetCollectStage 3)
-          (@SinkInto (@GetCollectBy) 3.5)))))
+          (@Vanish)))))
+  (if (> (@GetPulseT) 0.0)
+    (bind pt (@SetPulseT (- (@GetPulseT) DeltaSeconds)))
+    (@SetGlow (select (> pt 0.0) (* 0.4 pt) 0.0)))
   (if (@GetbSinking)
     (if (@GetbSinkFollow)
       (bind ta (Transformation|GetActorLocation (@GetSinkActor)))
@@ -1474,21 +1546,20 @@ def build_director(d):
       (@BP_BreakoutPlayer.RespawnAt :self psp :Location (Transformation|GetActorLocation (@GetSpySpot)))
       (@BP_BreakoutPlayer.Cower :self psp :On true))
     (:CastFailed)))""")
-    # Grifinik collects every dead guard he passes: his shadow follows him, and each body that is close
-    # enough glows, keeps its orange sparks and slides into that shadow (see BP_StoryActor.Collect).
+    # Grifinik collects every dead guard he passes (the ones in the side rooms too, through the walls): the
+    # body glows, is gone, and its glow drifts over to him and joins the sparks around him (BP_StoryActor.Collect).
     L.write_graph(d, "CollectTick", f"""(fn CollectTick ()
   (if (@GetbCollecting)
     (bind gp (Transformation|GetActorLocation {grif}))
-    (Transformation|SetActorLocation :self (@GetShadowDisc) :NewLocation (Math|Vector|MakeVector (.x gp) (.y gp) 1.0) :bTeleport true)
     (for fg (@GetFallen)
       (if (== (@BP_StoryActor.GetCollectStage :self fg) 0)
         (if (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation fg) gp) {COLLECT_RANGE})
           (@BP_StoryActor.Collect :self fg :By {grif})
           (@SetCollected (+ (@GetCollected) 1)))))))""")
     # Spying on them: they never wait. Keeps a trail of where the girl was, notices when you are lost
-    # (LOST_SECONDS further than LOST_DISTANCE), lets Grifinik notice you when you come too close, closes
-    # the Wing C door behind them (the guard's Level 3 card opens it) and starts the 682 scene when they
-    # reach its chamber and you are near.
+    # (LOST_SECONDS further than LOST_DISTANCE), makes fear take over when you come too close or get ahead of
+    # them (you hide until they have passed, see Overwhelm), closes the Wing C door behind them (the guard's
+    # Level 3 card opens it) and starts the 682 scene when they reach its chamber and you are near.
     L.write_graph(d, "FollowTick", f"""(fn FollowTick ()
   (if (@GetbFollowing)
     (bind now {NOW})
@@ -1508,9 +1579,15 @@ def build_director(d):
         (@SetLastNear now)
         (if (> (.x (@GetTrailOld)) 3000.0)
           (@Lost))))
-    (if (and (> now (@GetNextNotice)) (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation {grif}) pl) {SPY_TOO_CLOSE}))
-      (@SetNextNotice (+ now {SPY_NOTICE_EVERY}))
-      (@SpyNoticed))
+    (if (@GetbHiding)
+      (@CheckRelease pl)
+      (if (@GetbSpyFlag)
+        (@ReleaseHide))
+      (elif (> now (@GetNextOverwhelm))
+        (@CheckTooClose pl)
+        (if (@GetbSpyFlag)
+          (@SetNextOverwhelm (+ now 1.0))
+          (@Overwhelm))))
     (if (and (not (@BP_StoryActor.GetbMoving :self {girl})) (< dg {SPY_RANGE}))
       (@SetbFollowing false)
       (@Free682))))""")
@@ -1525,8 +1602,97 @@ def build_director(d):
   (bind sd (Utilities|Array|Get(acopy) (@GetSoldiers) Index))
   (@BP_StoryActor.StopWander :self sd)
   (@BP_StoryActor.Fall :self sd))""")
-    L.write_graph(d, "SinkSoldier", f"""(fn SinkSoldier (Index Duration)
-  (@BP_StoryActor.Sink :self (Utilities|Array|Get(acopy) (@GetSoldiers) Index) :Target (Transformation|GetActorLocation {grif}) :Duration Duration))""")
+    # A body's glow has reached Grifinik (stage 3): his sparks flare up. Stage 4 = done.
+    L.write_graph(d, "PulseTick", f"""(fn PulseTick ()
+  (for pf (@GetFallen)
+    (if (== (@BP_StoryActor.GetCollectStage :self pf) 3)
+      (@BP_StoryActor.SetCollectStage :self pf :CollectStage 4)
+      (@BP_StoryActor.Pulse :self {grif})))
+  (for ps (@GetSoldiers)
+    (if (== (@BP_StoryActor.GetCollectStage :self ps) 3)
+      (@BP_StoryActor.SetCollectStage :self ps :CollectStage 4)
+      (@BP_StoryActor.Pulse :self {grif}))))""")
+    L.write_graph(d, "AbsorbSoldier", f"""(fn AbsorbSoldier (Index)
+  (@BP_StoryActor.Absorb :self (Utilities|Array|Get(acopy) (@GetSoldiers) Index) :By {grif}))""")
+    # Fear: too close to Grifinik or the girl, or ahead of them on their route and they come near (not while
+    # your body is locked, and not while you are already hiding somewhere yourself). Sets bSpyFlag.
+    L.write_graph(d, "CheckTooClose", f"""(fn CheckTooClose (Loc)
+  (@SetbSpyFlag false)
+  (bind ptc (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
+    (:then
+      (if (and (not (@BP_BreakoutPlayer.GetbFrozen :self ptc)) (not (@BP_BreakoutPlayer.GetbInHidingSpot :self ptc)))
+        (bind dgr (Math|Vector|Distance(Vector) (Transformation|GetActorLocation {grif}) Loc))
+        (if (or (< dgr {SPY_TOO_CLOSE}) (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation {girl}) Loc) {SPY_TOO_CLOSE}))
+          (@SetbSpyFlag true)
+          (elif (< dgr {SPY_AHEAD_RANGE})
+            (@SetbSpyFlag (@PlayerAhead Loc))))))
+    (:CastFailed)))""")
+    # Ahead of them: nearer to the waypoint Grifinik is walking to than he is, or already along the leg after it.
+    L.write_graph(d, "PlayerAhead", f"""(fn PlayerAhead (Loc)
+  (@SetbAheadFlag false)
+  (bind wps (@BP_StoryActor.GetWaypoints :self {grif}))
+  (bind wn (Utilities|Array|Length wps))
+  (bind wi (@BP_StoryActor.GetWpIndex :self {grif}))
+  (if (< wi wn)
+    (bind w0 (Utilities|Array|Get(acopy) wps wi))
+    (if (< (+ (Math|Vector|Distance(Vector) Loc w0) 150.0) (Math|Vector|Distance(Vector) (Transformation|GetActorLocation {grif}) w0))
+      (@SetbAheadFlag true)
+      (elif (< (+ wi 1) wn)
+        (bind w1 (Utilities|Array|Get(acopy) wps (+ wi 1)))
+        (if (< (+ (Math|Vector|Distance(Vector) Loc w1) 150.0) (Math|Vector|Distance(Vector) w0 w1))
+          (@SetbAheadFlag true)))))
+  (return (@GetbAheadFlag)))""")
+    # Could Grifinik see someone crouching at To from where he is (From)? (used to pick a hiding spot)
+    L.write_graph(d, "SeenFrom", """(fn SeenFrom (From To)
+  (bind sd0 (Math|Vector|Distance(Vector) From To))
+  (bind sk (/ 80.0 (select (> sd0 100.0) sd0 100.0)))
+  (bind ss (Math|Vector|MakeVector (+ (.x From) (* (- (.x To) (.x From)) sk)) (+ (.y From) (* (- (.y To) (.y From)) sk)) (+ (.z From) 60.0)))
+  (bind se (Math|Vector|MakeVector (.x To) (.y To) 60.0))
+  (bind (lhit lok) (Collision|LineTraceByChannel :Start ss :End se :TraceChannel "TraceTypeQuery1" :bIgnoreSelf true))
+  (return (not lok)))""")
+    # The nearest hiding spot that is not right next to them (one Grifinik can't see counts as much nearer):
+    # you are there in a blink, crouched, looking toward him.
+    L.write_graph(d, "HideAtNearest", f"""(fn HideAtNearest ()
+  (bind hp (Transformation|GetActorLocation {PLAYER}))
+  (bind hg (Transformation|GetActorLocation {grif}))
+  (bind hgl (Transformation|GetActorLocation {girl}))
+  (@SetBestScore 10000000.0)
+  (@SetbHasBest false)
+  (for hs (@GetHideSpots)
+    (bind hl (Transformation|GetActorLocation hs))
+    (if (and (> (Math|Vector|Distance(Vector) hl hg) {HIDE_SKIP}) (> (Math|Vector|Distance(Vector) hl hgl) {HIDE_SKIP}))
+      (bind sc (+ (Math|Vector|Distance(Vector) hl hp) (select (@SeenFrom hg hl) 2500.0 0.0)))
+      (if (< sc (@GetBestScore))
+        (@SetBestScore sc)
+        (@SetBestSpot hs)
+        (@SetbHasBest true))))
+  (if (not (@GetbHasBest))
+    (@PlayerCower true)
+    (else
+      (bind bl (Transformation|GetActorLocation (@GetBestSpot)))
+      (bind tgt (Math|Vector|MakeVector (.x bl) (.y bl) 100.0))
+      (bind lk (Math|Rotator|FindLookatRotation tgt hg))
+      (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|MakeRotator 0.0 0.0 (.yaw lk)))
+      (bind phs (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
+        (:then
+          (@BP_BreakoutPlayer.RespawnAt :self phs :Location tgt)
+          (@BP_BreakoutPlayer.Cower :self phs :On true))
+        (:CastFailed)))))""")
+    # Out again once they have walked on past you (or after HIDE_MAX). Sets bSpyFlag.
+    L.write_graph(d, "CheckRelease", f"""(fn CheckRelease (Loc)
+  (@SetbSpyFlag false)
+  (if (> {NOW} (@GetHideMin))
+    (if (> {NOW} (@GetHideUntil))
+      (@SetbSpyFlag true)
+      (elif (and (> (Math|Vector|Distance(Vector) (Transformation|GetActorLocation {grif}) Loc) {HIDE_RELEASE}) (> (Math|Vector|Distance(Vector) (Transformation|GetActorLocation {girl}) Loc) {HIDE_RELEASE}))
+        (@SetbSpyFlag (not (@PlayerAhead Loc)))))))""")
+    L.write_graph(d, "ReleaseHide", f"""(fn ReleaseHide ()
+  (@SetbHiding false)
+  (@SetReleases (+ (@GetReleases) 1))
+  (@SetNextOverwhelm (+ {NOW} 1.0))
+  (@PlayerCower false)
+  (@PlayerFreeze false)
+  {say(RELEASED_LINE, W, 4.0)})""")
     # In the girl's room the soldiers stay where they stopped: now and then a small shift or a turn of the head.
     L.write_graph(d, "SoldiersHold", f"""(fn SoldiersHold ()
   (for sp (@GetSoldiers)
@@ -1628,8 +1794,6 @@ def build_director(d):
   (@BP_StoryActor.StartRoute :self {girl} :Route 0 :Speed {LEAD_SPEED} :HideAtEnd false)
   (@BP_StoryActor.SetbLeading :self {grif} :bLeading true)
   (@BP_StoryActor.SetbLeading :self {girl} :bLeading true)
-  (Transformation|SetActorScale3D :self (@GetShadowDisc) :NewScale3D (Math|Vector|MakeVector 2.6 2.6 0.01))
-  (Rendering|SetActorHiddenInGame (@GetShadowDisc) false)
   (@SetbCollecting true)
   (@SetLastNear {NOW})
   (@SetbFollowing true)
@@ -1715,7 +1879,7 @@ def build_director(d):
 
     shots = f"{sfx('S_Gunshot', 0.9)}\n  {wait(0.15)}\n  {sfx('S_Gunshot', 0.8)}\n  {wait(0.2)}\n  {sfx('S_Gunshot', 0.9)}"
     falls = "\n  ".join(f"(@FallGuard {n})\n  {sfx('S_Thud', 0.7)}\n  {wait(0.4)}" for n in range(4))
-    sinks = "\n  ".join(f"(@SinkSoldier {n} 8.0)\n  {wait(1.5)}" for n in range(4))
+    absorbs = "\n  ".join(f"(@AbsorbSoldier {n})\n  {sfx('S_Glow', 0.6)}\n  {wait(1.3)}" for n in range(4))
 
     L.write_graph(d, "EventGraph", f"""(event EventBeginPlay
   (@SetLights false)
@@ -1733,7 +1897,6 @@ def build_director(d):
   (for rb0 (@GetRubble)
     (Rendering|SetActorHiddenInGame rb0 true)
     (Collision|SetActorEnableCollision rb0 false))
-  (Rendering|SetActorHiddenInGame (@GetShadowDisc) true)
   (Rendering|SetActorHiddenInGame (@GetFallenEscort) true)
   (Rendering|SetActorHiddenInGame (@GetFallenEscortBlood) true)
   (Rendering|SetActorHiddenInGame (@GetGuardCard) true)
@@ -1750,6 +1913,7 @@ def build_director(d):
   (@WalkTalkTick)
   (@CardTick)
   (@CollectTick)
+  (@PulseTick)
   (@FollowTick))
 (event Custom|Intro
   {wait(0.5)}
@@ -1966,16 +2130,12 @@ def build_director(d):
     (@BP_StoryActor.SetGlow :self a6 :Level 0.0))
   {say("The light goes out... but a haze of orange sparks stays around them.", W, 5.0)}
   {wait(5.5)}
-  (bind gl (Transformation|GetActorLocation {grif}))
-  (Transformation|SetActorLocation :self (@GetShadowDisc) :NewLocation (Math|Vector|MakeVector (.x gl) (.y gl) 1.0) :bTeleport true)
-  (Rendering|SetActorHiddenInGame (@GetShadowDisc) false)
-  {sfx("S_Shadow", 1.0)}
-  {say("Grifinik's shadow spreads across the floor. One by one, the bodies sink into it.", GRIF, 5.5)}
-  {sinks}
-  {wait(8.0)}
-  {say("...and they are gone. Only the blood is left.", W, 4.0)}
-  (Rendering|SetActorHiddenInGame (@GetShadowDisc) true)
-  {wait(4.5)}
+  {say("Grifinik raises his hand. One by one, the bodies flare up... and are gone.", GRIF, 5.0)}
+  {wait(1.0)}
+  {absorbs}
+  {wait(1.5)}
+  {say("Their glow drifts through the air to Grifinik and gathers around him: a swarm of orange sparks. Only the blood is left.", W, 6.0)}
+  {wait(6.5)}
   (@BP_StoryActor.StartRoute :self {girl} :Route 1 :Speed 120.0 :HideAtEnd false)
   {wait(2.0)}
   (@BP_StoryActor.FaceActor :self {girl} :Target {PLAYER})
@@ -2014,14 +2174,28 @@ def build_director(d):
   (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|FindLookatRotation (Math|Vector|MakeVector (.x tr) (.y tr) 160.0) (Transformation|GetActorLocation {girl})))
   (@Fade 1.0 0.0 1.0)
   {say(LOST_LINE, W, 5.0)})
-(event Custom|SpyNoticed
-  (@SetNotices (+ (@GetNotices) 1))
-  (@HoldLeaders 4.0)
-  (@BP_StoryActor.FaceActor :self {grif} :Target {PLAYER})
-  (@Scare 0.8)
-  {talk(SPY_NOTICED)})
+(event Custom|Overwhelm
+  (@SetbHiding true)
+  (@SetOverwhelms (+ (@GetOverwhelms) 1))
+  (@SetHideMin (+ {NOW} {HIDE_MIN}))
+  (@SetHideUntil (+ {NOW} {HIDE_MAX}))
+  (@PlayerFreeze true)
+  (@Scare 1.0)
+  (@Startle)
+  {sfx("S_Heartbeat", 1.0)}
+  {sfx("S_Breath_Scared", 0.8)}
+  (@Fade 0.0 0.85 0.3)
+  {wait(0.4)}
+  (if (@GetbHiding)
+    (@HideAtNearest)
+    {say(OVERWHELM_LINE, ALARM, 4.5)}
+    (@Fade 0.85 0.0 1.2))
+  {wait(5.0)}
+  (if (@GetbHiding)
+    {say(HIDDEN_LINE, WHISPER, 4.0)}))
 (event Custom|Free682
   (@SetbWalkTalk false)
+  (@SetbHiding false)
   (@Objective "")
   (@Cinematic true)
   (@PlayerFreeze true)
@@ -2051,7 +2225,6 @@ def build_director(d):
   (Rendering|SetActorHiddenInGame (@GetChamberGlass) true)
   (Collision|SetActorEnableCollision (@GetChamberGlass) false)
   (@BP_StoryActor.SetGlow :self {grif} :Level 0.0)
-  (@BP_StoryActor.SetAura :self {grif} :On false)
   {say("*CRASH*  The whole glass wall bursts into pieces.", ALARM, 3.0)}
   {wait(3.0)}
   (@SetbMonsterOut true)
@@ -2137,7 +2310,6 @@ def build_director(d):
   (@BP_StoryActor.Vanish :self {grif})
   (@BP_StoryActor.Vanish :self {girl})
   (@SetbCollecting false)
-  (Rendering|SetActorHiddenInGame (@GetShadowDisc) true)
   (@SetbLeadersGone true)
   (@Cinematic false)
   (@PlayerFreeze false)

@@ -10,7 +10,7 @@ What it makes:
   /Game/Breakout/Audio/S_*         PLACEHOLDER sounds, generated from maths in this script (no recordings):
                                    muffled gunfire, gunshot, muffled alarm, revival glow, shadow, phone ring,
                                    elevator hum and ding, body thud, 682 roar, glass smash,
-                                   the player's scared breathing, 682 sniffing.
+                                   the player's scared breathing and pounding heart, 682 sniffing.
                                    Replace them with real sounds later (keep the names, or change the paths
                                    at the top of build_gameplay.py).
 
@@ -327,6 +327,20 @@ def snd_sniff():
     return fade(normalize(x, 0.8), 0.005, 0.2)
 
 
+def snd_heartbeat():
+    # 4.4 s: a fast, pounding heartbeat (lub-dub about 130 times a minute), felt more than heard
+    x = silence(4.4)
+    beat = 0.46
+    t0 = 0.05
+    while t0 < 4.2:
+        for dt, amp, f in ((0.0, 1.0, 52.0), (0.16, 0.65, 64.0)):
+            n = int(0.22 * RATE)
+            thump = [math.sin(2 * math.pi * f * (i / RATE)) * math.exp(-(i / RATE) / 0.06) * amp for i in range(n)]
+            mix(x, lowpass(thump, 260, 2), t0 + dt, 1.0)
+        t0 += beat
+    return fade(normalize(x, 0.95), 0.005, 0.3)
+
+
 SOUNDS = {   # name: (generator, looping)
     "S_Gunfire_Muffled": (snd_gunfire_muffled, False),
     "S_Gunshot": (snd_gunshot, False),
@@ -341,6 +355,7 @@ SOUNDS = {   # name: (generator, looping)
     "S_Glass": (snd_glass, False),
     "S_Breath_Scared": (snd_breath_scared, False),
     "S_Sniff": (snd_sniff, False),
+    "S_Heartbeat": (snd_heartbeat, False),
 }
 
 
