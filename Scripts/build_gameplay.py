@@ -63,7 +63,7 @@ DIRECTOR_EVENTS = ("Intro", "DebugSkip", "DebugRoom", "Beat1", "Shove", "Chase",
                    "LookDrawings", "LookBed", "LookWindow",
                    "GuardsArrive", "Revival", "GetUp", "PhoneRing", "AnswerCall", "IgnoreCall", "AfterCall",
                    "RideTalkAnswer", "RideTalkIgnore", "RideArrive", "EndingAnswer", "EndingIgnore", "MissionEnd",
-                   "Free682", "Lost", "Overwhelm", "NearMiss", "TakePistol", "Board", "AfterCollapse", "PistolSceneEnd")
+                   "Free682", "Lost", "Overwhelm", "NearMiss", "TakePistol", "Board", "AfterCollapse", "PistolSceneEnd", "WalkedOut")
 SHAKE_C = L.bp_class_path("BP_ExplosionShake")
 SAVE_C = L.bp_class_path("BP_BreakoutSave")
 SAVE_SLOT = "Breakout"       # the save file (Saved/SaveGames/Breakout.sav)
@@ -140,12 +140,18 @@ DRIFT_SECONDS = 1.6          # a collected body's glow drifting over to Grifinik
 # glow drifts away to Grifinik.
 SIGHT_COS = 0.85
 SIGHT_RANGE = 6000.0
-SEEN_DELAY = (2.0, 4.0)
+SEEN_DELAY = (2.1, 2.5)        # + 1.2 s of glowing: the body is gone about 3.5 s after you saw it
 GIRL_SIDE = -70.0            # the girl walks right beside Grifinik: 70 cm to his left (his route is 35 cm right
                              # of the corridor's middle, so the two of them walk down the middle together)
 GATE_NEAR = 260.0            # while you follow them, come this close to the way into another section and you
                              # think "I don't think they went this way" (an invisible wall stops you there)
-SPY_RANGE = 3200.0           # when they reach SCP-682's chamber and you are this close, the 682 scene starts
+SPY_RANGE = 3200.0           # when they reach SCP-682's chamber and you are this close, you are told to sneak up
+SPY_SPOT_RANGE = 380.0       # ...walk up to the corner (SpySpot, behind the crate) yourself and the 682 scene starts
+SPY_HINT = "Sneak up to the end of the corridor - stay behind the crate"
+PISTOL_GRAB_RANGE = 190.0    # walk up to the slumped guard and you kneel and take his pistol (no key)
+SPRINT_SECONDS = 9.0         # how long you can sprint before you have to catch your breath (the template: 3)
+WALK_OUT = [(4150.0, -7200.0), (4720.0, -7230.0)]   # the end: you walk out of the elevator
+WALK_OUT_SPEED = 190.0
 # ...and you back away to SpySpot (the west end of the chamber) on your own legs, if you are in the corridor in
 # front of the chamber (row 20 of build_breakout.py's grid) or in the corridor that leads to it (column 15).
 # Anywhere else (you wandered off) the screen fades and you are put there.
@@ -360,11 +366,10 @@ HIT_682_SLOW = 1.0          # seconds it stumbles when hit
 NO_SHOOT_LINE = "You (to yourself): No. Not them. Your arm won't do it."
 CLICK_LINE = "*click*  Empty. That was the only magazine."
 HIT_682_LINE = "It barely flinches. The bullet might as well be a pebble."
-PISTOL_GUARD = [   # the slumped guard about halfway along their route: you take his pistol (a short scene)
-    ("You kneel beside him. He sits slumped against the wall, as if he had only sat down to rest.", W, 4.5),
-    ("His hand is still around the grip of his pistol. You open his fingers, one by one.", W, 4.5),
-    ("You: I'm sorry. I... I need this more than you now.", YOU, 3.5),
-    ("One magazine. Eight rounds. Your hands won't stop shaking.", W, 4.0),
+PISTOL_GUARD = [   # the slumped guard about halfway along their route: walk up to him and you take his pistol
+    ("You kneel beside him and open his fingers, one by one, from the grip of his pistol.", W, 3.5),
+    ("You: Sorry. I need this more than you now.", YOU, 2.5),
+    ("One magazine. Eight rounds.", W, 2.5),
 ]
 PISTOL_GUARD_AFTER = [("As you stand up, his body begins to glow - and then he is gone, too.", W, 4.0),
                       ("Hold the RIGHT mouse button to raise the pistol, LEFT to fire. TAB: your notebook.", GOOD, 5.0)]
@@ -727,7 +732,8 @@ def assets_phase():
     # fear carries you into a hiding spot: you run along RunPath (the last point is the spot), looking where
     # you run and, on the last stretch, toward RunLook (Grifinik); Runs counts them
     L.add_var(pl, "RunPath", "Vector", array=True)
-    for n, t in (("RunIndex", "int"), ("bRunning", "bool"), ("RunLook", "Vector"), ("Runs", "int")):
+    for n, t in (("RunIndex", "int"), ("bRunning", "bool"), ("RunLook", "Vector"), ("Runs", "int"),
+                 ("RunSpeed", "float"), ("bRunNoCower", "bool")):   # walking out of the elevator: slower, standing
         L.add_var(pl, n, t)
     L.add_fn(pl, "FindCamRig")
     L.add_fn(pl, "CrouchCameraTick", [("DeltaSeconds", "float")])
@@ -795,11 +801,13 @@ def assets_phase():
         cm.set_editor_property("max_walk_speed_crouched", CROUCH_SPEED)
         cdo.set_editor_property("Walk Speed", WALK_SPEED)                   # template variables (sprint logic)
         cdo.set_editor_property("Recovering Walk Speed", TIRED_WALK_SPEED)
+        cdo.set_editor_property("Sprint Time", SPRINT_SECONDS)                # a longer sprint (the chase)
+        cdo.set_editor_property("Sprint Meter", SPRINT_SECONDS)
         log(f"crouch enabled: {cm.get_editor_property('nav_agent_props').get_editor_property('can_crouch')}, "
             f"walk {cdo.get_editor_property('Walk Speed')}, sprint {cdo.get_editor_property('Sprint Speed')}")
     except Exception as e:
         err(f"movement setup: {e}")
-    L.set_defaults(pl, {"CrouchDrop": CROUCH_CAMERA_DROP, "LieSpeed": 5.0})
+    L.set_defaults(pl, {"CrouchDrop": CROUCH_CAMERA_DROP, "LieSpeed": 5.0, "RunSpeed": RUN_SPEED})
     try:   # your own body (only seen by others, e.g. its shadow): a white lab coat
         pm = BT.get_default_object(pl).get_editor_property("mesh")
         pm.set_material(0, unreal.load_asset(mat("MI_Body_Scientist_A")))
@@ -1152,7 +1160,7 @@ def assets_phase():
                  ("Overwhelms", "int"), ("Releases", "int"), ("BestSpot", Actor), ("BestScore", "float"),
                  ("BestIndex", "int"),
                  ("bHasBest", "bool"), ("bSpyFlag", "bool"), ("bAheadFlag", "bool"), ("HideFrom", "Vector"),
-                 ("SpyFadeAlpha", "float"), ("bPistolTaken", "bool"), ("bBackupShown", "bool"), ("bBackupSaid", "bool"),
+                 ("SpyFadeAlpha", "float"), ("bPistolTaken", "bool"), ("bBackupShown", "bool"), ("bBackupSaid", "bool"), ("bSpyHinted", "bool"),
                  ("AlarmAudio", unreal.AudioComponent.static_class()), ("RingAudio", unreal.AudioComponent.static_class())):
         L.add_var(d, n, t)
     for n, t in (("WalkKinds", "int"), ("WalkSpeakers", "int"), ("WalkTexts", "string"), ("WalkDurs", "float"),
@@ -1222,6 +1230,7 @@ def assets_phase():
     L.add_fn(d, "OnNearMiss")
     L.add_fn(d, "OnPlayerCaught")
     L.add_fn(d, "BackupTick")
+    L.add_fn(d, "PistolTick")
     for ev in DIRECTOR_EVENTS:
         L.add_event(d, ev)
     L.add_comp(d, unreal.BillboardComponent, "Icon")
@@ -1505,7 +1514,7 @@ def graphs_phase():
       (bind here (Transformation|GetActorLocation))
       (bind rw (Utilities|Array|Get(acopy) (@GetRunPath) (@GetRunIndex)))
       (bind rt (Math|Vector|MakeVector (.x rw) (.y rw) (.z here)))
-      (Transformation|SetActorLocation :NewLocation (Math|Interpolation|VInterptoConstant here rt DeltaSeconds {RUN_SPEED}) :bSweep false :bTeleport false)
+      (Transformation|SetActorLocation :NewLocation (Math|Interpolation|VInterptoConstant here rt DeltaSeconds (@GetRunSpeed)) :bSweep false :bTeleport false)
       (bind rlast (>= (@GetRunIndex) (- rn 1)))
       (bind ry (select rlast (.yaw (Math|Rotator|FindLookatRotation rt (@GetRunLook))) (.yaw (Math|Rotator|FindLookatRotation here rt))))
       (if (or rlast (> (Math|Vector|Distance(Vector) here rt) 20.0))
@@ -1516,7 +1525,8 @@ def graphs_phase():
         (@SetRunIndex (+ (@GetRunIndex) 1)))
       (else
         (@SetbRunning false)
-        (@Cower true)))))""")
+        (if (not (@GetbRunNoCower))
+          (@Cower true))))))""")
     # The camera is never left tilted sideways (it used to be, sometimes, after fear carried you into cover:
     # the run turned the view from the camera's rotation, which includes the scared sway, and kept its roll).
     L.write_graph(p, "LevelCamera", """(fn LevelCamera ()
@@ -2301,14 +2311,9 @@ def build_director(d):
     (:CastFailed)))""")
     # The dead guards: a few seconds after you have SEEN one (SeesBody: any distance, near the middle of your view,
     # nothing in between) his body glows, is gone, and its glow drifts away to Grifinik and joins the sparks
-    # around him (BP_StoryActor.Collect). The escort guard (Fallen[0]) Grifinik takes himself, walking past him.
+    # around him (BP_StoryActor.Collect). The escort guard who shoved you is not one of them: he stays lying there.
     L.write_graph(d, "CollectTick", f"""(fn CollectTick ()
   (if (@GetbCollecting)
-    (bind esc (Utilities|Array|Get(acopy) (@GetFallen) 0))
-    (if (== (@BP_StoryActor.GetCollectStage :self esc) 0)
-      (if (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation esc) (Transformation|GetActorLocation {grif})) {COLLECT_RANGE})
-        (@BP_StoryActor.Collect :self esc :By {grif})
-        (@SetCollected (+ (@GetCollected) 1))))
     (bind cam (Game|GetPlayerCameraManager 0))
     (bind eye (Camera|GetCameraLocation cam))
     (bind fwd (Math|Vector|GetForwardVector (Camera|GetCameraRotation cam)))
@@ -2374,7 +2379,11 @@ def build_director(d):
         (if (@GetbSpyFlag)
           (@SetNextOverwhelm (+ now 1.0))
           (@Overwhelm))))
-    (if (and (not (@BP_StoryActor.GetbMoving :self {grif})) (< dg {SPY_RANGE}))
+    (bind spyd (Math|Vector|Distance(Vector) pl (Transformation|GetActorLocation (@GetSpySpot))))
+    (if (and (and (not (@BP_StoryActor.GetbMoving :self {grif})) (< dg {SPY_RANGE})) (not (@GetbSpyHinted)))
+      (@SetbSpyHinted true)
+      (@Objective "{SPY_HINT}"))
+    (if (and (not (@BP_StoryActor.GetbMoving :self {grif})) (< spyd {SPY_SPOT_RANGE}))
       (@SetbFollowing false)
       (@SetbHeldBack false)
       (@BP_StoryActor.SetbHeldBack :self {girl} :bHeldBack false)
@@ -2673,6 +2682,10 @@ def build_director(d):
     (if (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation {PLAYER}) (Transformation|GetActorLocation (@GetBackupCard))) 900.0)
       (@SetbBackupSaid true)
       {say(BACKUP_CARD_LINE, GOOD, 3.5)})))""")
+    L.write_graph(d, "PistolTick", f"""(fn PistolTick ()
+  (if (and (and (@GetbFollowing) (not (@GetbPistolTaken))) (not (@GetbHiding)))
+    (if (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation {PLAYER}) (Transformation|GetActorLocation (@GetPistolGuard))) {PISTOL_GRAB_RANGE})
+      (@TakePistol))))""")
     L.write_graph(d, "RoomTalkDone", """(fn RoomTalkDone ()
   (@SetbRoomBusy false)
   (if (@GetbInRoom)
@@ -2834,6 +2847,7 @@ def build_director(d):
   (@PulseTick)
   (@FollowTick)
   (@BackupTick)
+  (@PistolTick)
   (@GateTick))
 (event Custom|Intro
   {wait(0.5)}
@@ -3150,8 +3164,6 @@ def build_director(d):
   (@Objective "")
   (@Cinematic true)
   (@PlayerFreeze true)
-  (bind spys (@SpyRun))
-  (Utilities|FlowControl|Delay spys)
   (@PlaceSpy)
   (@BP_StoryActor.FaceActor :self {grif} :Target (@GetChamberGlass))
   (@BP_StoryActor.FaceActor :self {girl} :Target (@GetChamberGlass))
@@ -3353,6 +3365,17 @@ def build_director(d):
   {wait(1.0)}
   (@BP_Door.SetLockState :self (@GetLiftTopDoor) :Locked false :Message "")
   (@BP_Door.OpenDoor :self (@GetLiftTopDoor))
+  {wait(0.8)}
+  (Utilities|Array|Clear (@GetRunTmp))
+  {"  ".join(f"(Utilities|Array|Add (@GetRunTmp) (Math|Vector|MakeVector {x} {y} 100.0)){chr(10)}" for x, y in WALK_OUT)}
+  (bind wop (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
+    (:then
+      (@BP_BreakoutPlayer.SetRunSpeed :self wop :RunSpeed {WALK_OUT_SPEED})
+      (@BP_BreakoutPlayer.SetbRunNoCower :self wop :bRunNoCower true)
+      (@BP_BreakoutPlayer.StartRun :self wop :Path (@GetRunTmp) :Look (Transformation|GetActorLocation (@GetHelicopter)))
+      (@WalkedOut))
+    (:CastFailed (@WalkedOut))))
+(event Custom|WalkedOut
   {talk(OUTSIDE_LINES)}
   (if (@GetbAnswered)
     (@EndingAnswer)
@@ -3382,8 +3405,9 @@ def build_director(d):
   (bind td (Transformation|GetActorLocation (@GetLiftTopDoor)))
   (for e3 (@GetEndSoldiers)
     (@BP_StoryActor.Wander :self e3 :Center (Transformation|GetActorLocation e3) :Radius 50.0 :Face {PLAYER}))
-  (bind gun1 (Math|Vector|MakeVector (+ (.x td) 160.0) (- (.y td) 90.0) 90.0))
-  (bind gun2 (Math|Vector|MakeVector (+ (.x td) 160.0) (+ (.y td) 90.0) 90.0))
+  (bind wo (Transformation|GetActorLocation {PLAYER}))
+  (bind gun1 (Math|Vector|MakeVector (+ (.x wo) 230.0) (- (.y wo) 100.0) 90.0))
+  (bind gun2 (Math|Vector|MakeVector (+ (.x wo) 230.0) (+ (.y wo) 100.0) 90.0))
   (Transformation|SetActorLocation :self (Utilities|Array|Get(acopy) (@GetEndSoldiers) 0) :NewLocation gun1 :bTeleport true)
   (Transformation|SetActorLocation :self (Utilities|Array|Get(acopy) (@GetEndSoldiers) 1) :NewLocation gun2 :bTeleport true)
   (@BP_StoryActor.Wander :self (Utilities|Array|Get(acopy) (@GetEndSoldiers) 0) :Center gun1 :Radius 15.0 :Face {PLAYER})
@@ -3413,6 +3437,7 @@ def build_director(d):
         (@PistolSceneEnd))
       (:CastFailed (@PistolSceneEnd)))))
 (event Custom|PistolSceneEnd
+    (@SetLastNear {NOW})
     (@PlayerCower false)
     (@Cinematic false)
     (@PlayerFreeze false)

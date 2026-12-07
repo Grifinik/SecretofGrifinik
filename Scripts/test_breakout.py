@@ -364,6 +364,9 @@ def s_start_checks():
     check("slower walk speed (170)", abs(cm.get_editor_property("max_walk_speed") - 170) < 1 and
           abs(prop(p, "Walk Speed") - 170) < 1, cm.get_editor_property("max_walk_speed"))
     check("sprint speed unchanged (600)", abs(prop(p, "Sprint Speed") - 600) < 1, prop(p, "Sprint Speed"))
+    check("a longer sprint: 9 s before you are out of breath (the template: 3)",
+          abs(prop(p, "Sprint Time") - 9.0) < 0.01 and abs(prop(p, "Sprint Meter") - 9.0) < 0.01,
+          (prop(p, "Sprint Time"), prop(p, "Sprint Meter")))
     n = len(actors_like(r"Fallen_\d\d")) + 1   # + the escort guard
     check("30-40 dead Foundation guards along the route (with the escort)", 30 <= n <= 40, n)
     rooms = {re.sub(r"_\d$", "", a.get_actor_label()[len("Sign_Room_"):]) for a in actors_like(r"Sign_Room_.+")}
@@ -894,7 +897,7 @@ def s_wait_leaders_leave():
     check("Grifinik and the girl leave while you are still on the floor (they don't wait for you)",
           frozen() and prop(player(), "LieTarget") < -100 and prop(gr, "bLeading") is True and
           prop(gr, "bMoving") is True)
-    state["walk"] = {"girl": g, "grif": gr, "dir": director(), "trail": [], "fallen": actors_like(r"Fallen_\d\d") + [actor("Fallen_Escort")],
+    state["walk"] = {"girl": g, "grif": gr, "dir": director(), "trail": [], "fallen": actors_like(r"Fallen_\d\d"),
                      "dead": state["dead_far"], "glow_at": {}, "seen_d": {}, "pair": [],
                      "drift": {}, "gone": set(), "widx": prop(director(), "WalkIndex"), "far_lines": [], "prev_p": None,
                      "t_prev": game_time(), "walk_t": 0.0, "held_seen": 0, "held_seen_max": 0,
@@ -934,6 +937,8 @@ def watch_walk():
             w["run_durs"].append(round(now - w["run_t0"], 2))
             w["run_t0"] = None
         w["run_prev"] = None
+    if "pistol_at" not in state and prop(w["dir"], "bPistolTaken"):   # you walked past the slumped guard
+        state["pistol_at"] = (now, prop(hud(), "bCinematic"), frozen(), prop(pr, "LieTarget"))
     if not w["trail"] or now - w["trail"][-1][0] >= 0.25:
         w["trail"].append((now, g.x, g.y))
         if len(w["trail"]) > 800:
@@ -1098,11 +1103,13 @@ def s_after_card3():
     check("picked up the guard's Level 3 keycard", "Level3" in keycards(), keycards())
     check("objective: follow them, keep your distance", "follow" in objective().lower() and
           "see you" in objective().lower(), objective())
-    check("the dead escort guard was collected too (gone, only his blood is left)",
-          hidden(actor("Fallen_Escort")) is True and hidden(actor("Fallen_Escort_Blood")) is False)
+    esc = actor("Fallen_Escort")
+    check("the escort guard who shoved you stays lying there dead (he does not vanish)",
+          hidden(esc) is False and body(esc).is_visible() and prop(esc, "CollectStage") == 0 and
+          esc not in prop(director(), "Fallen") and hidden(actor("Fallen_Escort_Blood")) is False)
     gr = state["walk"]["grif"]
     check("Grifinik walks with his army's orange sparks around him (one more for every body he takes)",
-          prop(gr, "bAuraOn") is True and prop(gr, "Pulses") >= 5, prop(gr, "Pulses"))
+          prop(gr, "bAuraOn") is True and prop(gr, "Pulses") >= 4, prop(gr, "Pulses"))   # the 4 soldiers (the escort stays)
     d = director()
     spots = prop(d, "HideSpots")
     kinds = {k: len(actors_like(rx)) for k, rx in (
@@ -1380,8 +1387,8 @@ def s_dead_far_seen():
         return AGAIN
     w = state["walk"]
     seen, ga = prop(b, "SeenAt"), w["glow_at"].get(DEAD_FAR)
-    check(f"you look at him from {state['dead_far_from'] / 100:.0f} m away: a few seconds later (2-4 s) his body "
-          f"starts to glow", seen > 0 and ga is not None and 1.7 <= ga[0] - seen <= 4.6,
+    check(f"you look at him from {state['dead_far_from'] / 100:.0f} m away: about 2 s later his body "
+          f"starts to glow (gone about 3.5 s after you saw him)", seen > 0 and ga is not None and 1.8 <= ga[0] - seen <= 3.1,
           f"seen at {seen:.1f}, glowing at {ga[0] if ga else None}")
 
 
@@ -1427,6 +1434,10 @@ def use_at(label, z, name):
 
 def s_pistol_setup():
     g = actor("Guard_Slumped_Pistol")
+    if "pistol_at" in state:   # sneaking after them on her trail you came close to him: the scene already ran
+        state["t_pistol"] = state["pistol_at"][0] - 0.05
+        state["items0"] = items()
+        return
     t = actor("Talk_PistolGuard").get_actor_location()
     gl = g.get_actor_location()
     check("the slumped guard with the pistol is still there - he does not vanish when you see him",
@@ -1434,18 +1445,29 @@ def s_pistol_setup():
           g not in prop(director(), "Fallen"), prop(g, "SeenAt"))
     ux, uy = t.x - gl.x, t.y - gl.y
     n = max(1.0, (ux * ux + uy * uy) ** 0.5)
-    tp(gl.x - ux / n * 60, gl.y - uy / n * 60)   # stand at his feet, his chest in front of you
+    state["pistol_dir"] = (ux / n, uy / n)
+    near = [(x, y) for _t, x, y in state["walk"]["trail"] if 300 < math.dist((x, y), (gl.x, gl.y)) < 550]
+    x, y = near[-1] if near else (gl.x - ux / n * 60, gl.y - uy / n * 60)
+    tp(x, y)   # on the girl's trail, a few steps before him: nothing happens yet
     state["t_pistol"] = game_time()
     state["items0"] = items()
+
+
+def s_pistol_walk_up():
+    if "pistol_at" in state:
+        return
+    check("a few steps away from him nothing happens yet", prop(director(), "bPistolTaken") is False)
+    gl, (ux, uy) = actor("Guard_Slumped_Pistol").get_actor_location(), state["pistol_dir"]
+    tp(gl.x - ux * 60, gl.y - uy * 60)   # walk up to him: at his feet
 
 
 def s_pistol_scene():
     d = director()
     if not prop(d, "bPistolTaken"):
         return AGAIN
-    check("[E] on him: a short scene - you kneel, the camera on him, body locked",
-          prop(hud(), "bCinematic") is True and frozen() and prop(player(), "LieTarget") < -30,
-          prop(player(), "LieTarget"))
+    _t, cine, frz, lie = state.get("pistol_at") or (0, prop(hud(), "bCinematic"), frozen(), prop(player(), "LieTarget"))
+    check("walk up to him: the short scene starts by itself - you kneel, the camera on him, body locked",
+          cine is True and frz and lie < -30, (lie, "walking past on their trail" if "pistol_at" in state else "walked up"))
 
 
 def s_pistol_after():
@@ -1497,9 +1519,17 @@ def s_pockets_full():
 
 
 def s_follow_to_682():
-    if prop(director(), "bFollowing"):
+    d0 = director()
+    if prop(d0, "bFollowing"):
+        state["fades_spy"], state["runs_spy"] = prop(d0, "Fades"), prop(player(), "Runs")
+        if prop(d0, "bSpyHinted") and not prop(state["walk"]["grif"], "bMoving"):
+            if "spy_hint" not in state:
+                state["spy_hint"] = objective()
+                sp = actor("SpySpot").get_actor_location()
+                state["spy_wait_from"] = round(dist2d(player().get_actor_location(), sp))
+                tp(sp.x, sp.y)   # sneak up to the corner yourself
+            return AGAIN
         follow_trail()
-        state["fades_spy"], state["runs_spy"] = prop(director(), "Fades"), prop(player(), "Runs")
         return AGAIN
     speed(FAST)
     d, w = director(), state["walk"]
@@ -1518,10 +1548,10 @@ def s_follow_to_682():
     esc = "Fallen_Escort"
     ga = w["glow_at"]
     never = sorted(n for n, (t, sn, at) in ga.items() if n != esc and sn <= 0)
-    late = {n: round(t - sn, 1) for n, (t, sn, at) in ga.items() if n != esc and sn > 0 and not 1.7 <= t - sn <= 4.6}
+    late = {n: round(t - sn, 1) for n, (t, sn, at) in ga.items() if n != esc and sn > 0 and not 1.8 <= t - sn <= 3.1}
     late.update({n + " (planned)": round(at - sn, 2) for n, (t, sn, at) in ga.items()
-                 if n != esc and sn > 0 and not 1.99 <= at - sn <= 4.01})
-    check("the dead guards: a few seconds (2-4 s) after you have seen one his body starts to glow - never before",
+                 if n != esc and sn > 0 and not 2.09 <= at - sn <= 2.51})
+    check("the dead guards: about 2 s after you have seen one his body starts to glow (gone ~3.5 s) - never before",
           len(ga) > 10 and not never and not late, f"{len(ga)} glowed; without being seen: {never[:4]}; delay: {late}")
     far_seen = max(list(w["seen_d"].values()) or [0.0])
     check("...at any distance (you saw some of them from far away)", far_seen > 1000, f"up to {far_seen / 100:.0f} m")
@@ -1554,8 +1584,11 @@ def s_spy_placed():
         return AGAIN
     check("682 scene: you hide and watch from the end of the corridor",
           dist2d(p.get_actor_location(), sp) < 80, p.get_actor_location())
-    check("682 scene: you back away there on your own legs (no fade, no teleport)",
-          prop(p, "Runs") > state["runs_spy"] and prop(director(), "Fades") == state["fades_spy"],
+    check("682: when they stop you are told to sneak up, and the scene waits until you come around the corner",
+          "sneak up" in state.get("spy_hint", "").lower() and state.get("spy_wait_from", 0) > 380,
+          (state.get("spy_hint"), state.get("spy_wait_from")))
+    check("682 scene: no scripted backing away, no fade", prop(p, "Runs") == state["runs_spy"] and
+          prop(director(), "Fades") == state["fades_spy"],
           (prop(p, "Runs") - state["runs_spy"], prop(director(), "Fades") - state["fades_spy"]))
     check("682 scene: you cower (camera lower), body locked, free look", abs(prop(p, "LieTarget") + 60) < 1 and
           frozen() and pc().is_look_input_ignored() is False, prop(p, "LieTarget"))
@@ -1864,6 +1897,12 @@ def s_rubble_blocks():
     p.set_actor_location(unreal.Vector(cx(10), NEAR_MISS_Y - 300, z), True, False)   # try to go back through
     y = p.get_actor_location().y
     check("the rubble blocks the way back: the only way is forward, to the elevator", y > NEAR_MISS_Y + 50, round(y))
+    east = actor("Rubble_Heap_East").get_actor_location()
+    tp(east.x - 250, east.y, z)
+    p.set_actor_location(unreal.Vector(east.x + 300, east.y, z), True, False)   # try the corridor east of the lobby
+    x = p.get_actor_location().x
+    check("...and the lobby's east side is buried too: no way back to the cells", x < east.x - 50 and
+          hidden(actor("Rubble_Heap_East")) is False, round(x))
     tp(cx(12), cy(20), z)
     check("Grifinik and the girl are gone when the dust settles", hidden(actor("Girl_SubjectG")) is True and
           hidden(actor("Grifinik")) is True)
@@ -1948,6 +1987,7 @@ def s_wait_top_door():
     if not prop(actor("Door_Elevator_Top"), "bOpen"):
         return AGAIN
     check("the top doors open: you are outside", True)
+    state["runs_top"] = prop(player(), "Runs")
     rot = comp(actor("Helicopter"), "Rotor")
     state["rotor0"] = rot.get_editor_property("relative_rotation").yaw
 
@@ -1955,6 +1995,8 @@ def s_wait_top_door():
 def s_wait_outside():
     if not said("you are OUTSIDE"):
         return AGAIN
+    check("the end: you walk out of the elevator yourself (cutscene), into the yard",
+          prop(player(), "Runs") > state["runs_top"] and frozen() and prop(hud(), "bCinematic") is True, prop(player(), "Runs"))
     heli = actor("Helicopter")
     check("outside: open sky over the yard (no ceiling), a helicopter on the pad, its rotor turning",
           not actors_like(r"Ceiling_Facility$") and len(actors_like(r"Ceiling_Facility_.*")) >= 3 and
@@ -1966,6 +2008,9 @@ def s_walk_to_heli():
     d = director()
     if prop(d, "UnlockedBeat") < 6 or frozen():
         return AGAIN
+    pl = player().get_actor_location()
+    check("...and you are standing outside, not in the elevator", pl.x > 4600 and prop(player(), "bRunning") is False and
+          prop(player(), "LieTarget") > -10, (round(pl.x), round(pl.y), prop(player(), "LieTarget")))
     check("answered: they lead you to the helicopter", "helicopter" in objective().lower() and
           all(prop(s, "bMoving") for s in lift_soldiers()), objective())
     heli = actor("Helicopter").get_actor_location()
@@ -2133,9 +2178,10 @@ def s_window():
 def s_ending_ignore():
     check("ignored: you ride up alone", said("You are alone"))
     check("ending (ignored): soldiers point guns at you and take you", said("ON THE FLOOR") and said("Take him"))
-    door = actor("Door_Elevator_Top").get_actor_location()
-    near = [round(dist2d(s.get_actor_location(), door)) for s in end_soldiers()[:2]]
-    check("ignored: two soldiers wait right at the elevator doors", all(n < 260 for n in near), near)
+    me = player().get_actor_location()
+    near = [round(dist2d(s.get_actor_location(), me)) for s in end_soldiers()[:2]]
+    check("ignored: you walk out of the elevator, two soldiers right in front of you", me.x > 4600 and
+          all(n < 320 for n in near), (round(me.x), near))
     check("ignored: you are knocked down", prop(player(), "LieTarget") < -100)
     check("ending: soldiers outside are moving, not frozen",
           all(prop(s, "bWander") for s in end_soldiers()))
@@ -2165,7 +2211,7 @@ RUN1 = [
     (0.2, s_lost_setup), (0.2, s_lost_wait), *maze_doors(),
     (0.2, s_gate_try), (0.3, s_gate_walk), (0.2, s_gate_said),
     (0.2, s_dead_far_setup), (0.3, s_dead_far_seen), (0.2, s_dead_far_gone),
-    (0.2, s_pistol_setup), *use_at("Talk_PistolGuard", 40.0, "the slumped guard"), (0.2, s_pistol_scene),
+    (0.2, s_pistol_setup), (1.0, s_pistol_walk_up), (0.2, s_pistol_scene),
     (0.5, s_pistol_after), (0.2, s_notebook_open), *use_at("Item_lighter", 82.0, "the lighter"), (0.3, s_item_taken),
     (0.2, s_pockets_full), (0.2, s_follow_to_682),
     (1.5, s_spy_placed), (0.2, s_wait_glass), (0.2, s_wait_greet), (0.2, s_wait_sniff), (0.1, s_wait_run),

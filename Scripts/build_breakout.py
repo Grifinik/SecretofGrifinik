@@ -1245,6 +1245,7 @@ def build_rubble():
     """The ceiling that comes down in the doorway between the changing room and the staff lobby when SCP-682's
     tail smashes the wall. Hidden until then (the director shows it). Only the big heap blocks; the rest is looks."""
     x0, y0, f = cx(10), NEAR_MISS_Y, "Story/Rubble"
+    ex, ey = cx(13) + S / 2, cy(20)   # the open edge between the lobby (13,20) and the corridor (14,20)
     nc = "NoCollision"
     parts = [
         box("Rubble_Heap", (x0, y0 - 20, 115), (390, 260, 230), WALL, f, collision="BlockAll"),
@@ -1257,6 +1258,14 @@ def build_rubble():
         box("Rubble_Chunk_3", (x0 + 140, y0 + 135, 15), (30, 30, 30), WALL, f, yaw=10, collision=nc),
         box("Rubble_Chunk_4", (x0 - 40, y0 + 185, 12), (24, 26, 24), CEIL, f, yaw=45, collision=nc),
         box("Rubble_Hole", (x0, y0, H - 3), (380, 300, 4), DARK, f, collision=nc),   # the hole in the ceiling
+        # the same collapse also closes the lobby's east side (the corridor back to the cells): after the
+        # chase the only way left is the elevator
+        box("Rubble_Heap_East", (ex, ey, 115), (260, 390, 230), WALL, f, collision="BlockAll"),
+        box("Rubble_Heap_East_Top", (ex - 10, ey + 20, 245), (180, 300, 60), CEIL, f, yaw=-10, collision=nc),
+        box("Rubble_Slab_East", (ex + 30, ey - 80, 180), (240, 160, 22), CEIL, f, yaw=20, pitch=50, collision=nc),
+        box("Rubble_Chunk_East_1", (ex - 160, ey + 60, 20), (40, 46, 40), WALL, f, yaw=30, collision=nc),
+        box("Rubble_Chunk_East_2", (ex - 150, ey - 110, 15), (30, 30, 30), CEIL, f, yaw=60, collision=nc),
+        box("Rubble_Hole_East", (ex, ey, H - 3), (300, 380, 4), DARK, f, collision=nc),
     ]
     return [p for p in parts if p]
 
@@ -1899,7 +1908,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
          FallenEscort=fallen_escort, FallenEscortBlood=fe_blood, GirlTalkPoint=girl_tp, LiftDoor=lift_door,
          LiftTopDoor=lift_top_door, LiftBottom=lift_bottom, LiftTop=lift_top, DebugStart=0, SpySpot=spy_spot,
          Soldiers=soldiers, LiftSoldiers=lift_soldiers, EndSoldiers=end_soldiers, BloodPools=pools,
-         Fallen=[fallen_escort] + fallen + dead_far, Rubble=rubble, LobbySpot=lobby_spot, Gates=gates,
+         Fallen=fallen + dead_far, Rubble=rubble, LobbySpot=lobby_spot, Gates=gates,
          MainLights=main_lights, AlarmLights=alarm_lights, PistolGuard=pistol_guard, PistolPoint=pistol_point,
          Shutter=shutter, BackupCard=backup, Helicopter=heli, HeliTrigger=heli_trigger)
     for prop in ("Girl", "Grifinik", "Monster", "GirlDoor", "WingDoor", "GuardCard", "ChaseTrigger", "Checkpoint",
@@ -1913,7 +1922,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
         except Exception as e:
             err(f"director.{prop}: {e}")
     for prop, n in (("Soldiers", 4), ("LiftSoldiers", 3), ("EndSoldiers", 8), ("BloodPools", 4),
-                    ("Fallen", len(fallen) + 1 + len(dead_far)), ("Gates", len(gates)),
+                    ("Fallen", len(fallen) + len(dead_far)), ("Gates", len(gates)),
                     ("HideSpots", len(hide_spots)), ("HideRunA", len(hide_spots)), ("HideRunB", len(hide_spots)),
                     ("HideRunC", len(hide_spots)),
                     ("Rubble", len(rubble)),
