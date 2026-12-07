@@ -25,6 +25,8 @@ What it makes:
              BP_SCP682               the big placeholder monster that chases you
              BP_Grifinik             Grifinik: a story actor with armour and a helmet whose visor slit glows
                                      green (calm) or red (hostile): SetVisor
+             BP_Guard, BP_Soldier,   story actors with graybox gear on their bones (gear_parts): the guards'
+             BP_Girl                 helmets and vests, the soldiers' grey kit with red stripes, the girl's hair
              BP_StoryDirector        runs the whole mission script
              BP_BreakoutSave         what the game remembers between playthroughs (you heard the girl's talk)
              BP_ExplosionShake       camera shake
@@ -501,6 +503,9 @@ def build_materials():
         "MI_Skin": (0.75, 0.6, 0.5), "MI_Blood": (0.12, 0.0, 0.0), "MI_Helmet": (0.03, 0.03, 0.035),
         "MI_Shadow": (0.0, 0.0, 0.0), "MI_Paper": (0.85, 0.83, 0.75), "MI_Crayon": (0.02, 0.02, 0.02),
         "MI_CrayonOrange": (1.0, 0.45, 0.05), "MI_Lift": (0.35, 0.36, 0.38),
+        # the characters' gear (gear_parts): Foundation guards' navy kit, the soldiers' grey kit with red stripes
+        "MI_GearGuard": (0.02, 0.028, 0.05), "MI_GearSoldier": (0.16, 0.16, 0.17), "MI_GearRed": (0.5, 0.02, 0.025),
+        "MI_GearBlack": (0.012, 0.012, 0.014), "MI_GearWhite": (0.8, 0.8, 0.78), "MI_Hair": (0.05, 0.032, 0.02),
     }
     for n, c in colours.items():
         make_mi(n, flat, {"Base Color": c})
@@ -559,9 +564,9 @@ def mat(name):
     return f"{L.MAT_DIR}/{name}.{name}"
 
 
-def armor_parts():
-    """Grifinik's armour, laid out on the mannequin in its reference pose (mesh space: +Y forward, +Z up,
-    +X his left) and returned relative to the bone each piece is attached to:
+def part_tools():
+    """Helpers to lay pieces out on the mannequin in its reference pose (mesh space: +Y forward, +Z up, +X his
+    left). Each piece is stored relative to the bone it is attached to:
     (component name, shape, material, bone, transform relative to the bone)."""
     sk = unreal.load_asset(MANNY)
     pose = unreal.AnimPoseExtensions.get_reference_pose(sk.get_editor_property("skeleton"))
@@ -586,6 +591,40 @@ def armor_parts():
             r = unreal.MathLibrary.make_rot_from_xy(d, unreal.Vector(*n))
             add(f"{prefix}{i + 1}", L.CUBE, material, b, m, (r.roll, r.pitch, r.yaw),
                 ((ln + 0.6) / 100.0, depth / 100.0, width / 100.0))
+
+    def along(b0, b1, t):
+        """The point t of the way from bone b0 to bone b1, and the direction from b0 to b1."""
+        a, c = bone(b0).translation, bone(b1).translation
+        d = unreal.Vector(c.x - a.x, c.y - a.y, c.z - a.z)
+        return (a.x + t * d.x, a.y + t * d.y, a.z + t * d.z), d
+
+    def band(name, material, b0, b1, t, radius, length):
+        """A ring (a short cylinder) around a limb, t of the way from bone b0 to b1."""
+        p, d = along(b0, b1, t)
+        r = unreal.MathLibrary.make_rot_from_z(d)
+        add(name, L.CYLINDER, material, b0, p, (r.roll, r.pitch, r.yaw), (radius / 50.0, radius / 50.0, length / 100.0))
+
+    def on_limb(name, shape, material, b0, b1, t, out, size, side):
+        """A piece lying on the outer side of a limb (side +1 left, -1 right), t of the way from b0 to b1,
+        `out` cm off the bone line; size = (thickness, width, length along the limb) in cm."""
+        p, d = along(b0, b1, t)
+        ln = math.sqrt(d.x * d.x + d.y * d.y + d.z * d.z)
+        dn = (d.x / ln, d.y / ln, d.z / ln)
+        w = (side * 1.0, 0.25, 0.0)
+        k = sum(a * b for a, b in zip(w, dn))
+        n = tuple(a - k * b for a, b in zip(w, dn))
+        nl = math.sqrt(sum(a * a for a in n))
+        n = tuple(a / nl for a in n)
+        r = unreal.MathLibrary.make_rot_from_xz(unreal.Vector(*n), unreal.Vector(*dn))
+        add(name, shape, material, b0, (p[0] + n[0] * out, p[1] + n[1] * out, p[2] + n[2] * out),
+            (r.roll, r.pitch, r.yaw), (size[0] / 100.0, size[1] / 100.0, size[2] / 100.0))
+
+    return parts, bone, add, strip, band, on_limb
+
+
+def armor_parts():
+    """Grifinik's armour (see part_tools)."""
+    parts, bone, add, strip, _band, _on_limb = part_tools()
 
     def unit(v):
         ln = math.sqrt(sum(c * c for c in v))
@@ -651,6 +690,59 @@ def armor_parts():
         add(f"Bracer{side.upper()}", L.CYLINDER, armour, f"lowerarm_{side}",
             (e.x + 0.6 * d.x, e.y + 0.6 * d.y, e.z + 0.6 * d.z), (r.roll, r.pitch, r.yaw), (0.11, 0.11, 0.13))
     return parts
+
+GEAR_BPS = {"Guard": "BP_Guard", "Soldier": "BP_Soldier", "Girl": "BP_Girl"}   # the story actors with gear
+
+
+def gear_parts(group):
+    """Graybox gear for the other characters, fixed to their bones like Grifinik's armour (see part_tools).
+    Guard: the Foundation guards (navy helmet, vest with pouches, radio, belt, holster, white arm patch).
+    Soldier: the soldiers in grey with red stripes (helmet with a red stripe, goggles, face mask, grey plate
+    carrier with a red stripe, backpack, red armbands, knee pads, belt with pouches).
+    Girl: Subject G (dark hair down to her shoulders, a white hospital band on her wrist)."""
+    parts, bone, add, strip, band, on_limb = part_tools()
+    black, white, red = mat("MI_GearBlack"), mat("MI_GearWhite"), mat("MI_GearRed")
+    if group == "Guard":
+        kit = mat("MI_GearGuard")
+        add("GearHelmet", L.SPHERE, kit, "head", (0, -0.5, 174), scale=(0.24, 0.27, 0.2))
+        add("GearVestF", L.CUBE, kit, "spine_05", (0, 12.0, 134), scale=(0.31, 0.055, 0.27))
+        add("GearVestB", L.CUBE, kit, "spine_05", (0, -11.5, 134), scale=(0.30, 0.05, 0.27))
+        for i, x in enumerate((-8.0, 0.0, 8.0)):
+            add(f"GearPouch{i + 1}", L.CUBE, black, "spine_03", (x, 16.0, 125), scale=(0.07, 0.035, 0.075))
+        add("GearRadio", L.CUBE, black, "spine_05", (9, 15.5, 145), scale=(0.05, 0.035, 0.08))
+        add("GearAntenna", L.CYLINDER, black, "spine_05", (10.5, 15.5, 153), scale=(0.012, 0.012, 0.08))
+        add("GearBelt", L.CYLINDER, black, "pelvis", (0, 2, 100), scale=(0.34, 0.26, 0.045))
+        on_limb("GearHolster", L.CUBE, black, "thigh_r", "calf_r", 0.22, 9.0, (5.0, 8.0, 17.0), -1)
+        on_limb("GearPatch", L.CUBE, white, "upperarm_l", "lowerarm_l", 0.3, 5.5, (0.8, 5.5, 7.0), 1)
+    elif group == "Soldier":
+        kit = mat("MI_GearSoldier")
+        hc, hr = (0.0, -0.5, 174.0), (12.5, 14.0, 10.5)
+        add("GearHelmet", L.SPHERE, kit, "head", hc, scale=(0.25, 0.28, 0.21))
+        top = [(0.0, hc[1] + (hr[1] + 0.3) * math.cos(math.radians(a)), hc[2] + (hr[2] + 0.3) * math.sin(math.radians(a)))
+               for a in (25, 50, 75, 100, 125, 150)]
+        strip("GearStripe", top, red, "head", 2.6, 0.8, center=hc)
+        add("GearGoggles", L.CUBE, black, "head", (0, 11.0, 168.5), scale=(0.17, 0.035, 0.05))
+        add("GearMask", L.CUBE, black, "head", (0, 9.0, 160.5), scale=(0.14, 0.05, 0.08))
+        add("GearVestF", L.CUBE, kit, "spine_05", (0, 12.5, 133), scale=(0.33, 0.06, 0.29))
+        add("GearVestB", L.CUBE, kit, "spine_05", (0, -12.0, 133), scale=(0.32, 0.055, 0.29))
+        add("GearVestStripe", L.CUBE, red, "spine_05", (0, 15.6, 139), scale=(0.335, 0.008, 0.03))
+        add("GearPack", L.CUBE, kit, "spine_05", (0, -20.0, 135), scale=(0.26, 0.11, 0.3))
+        add("GearBelt", L.CYLINDER, black, "pelvis", (0, 2, 100), scale=(0.35, 0.27, 0.05))
+        for side, sx in (("L", 1.0), ("R", -1.0)):
+            s_ = side.lower()
+            band(f"GearArmband{side}", red, f"upperarm_{s_}", f"lowerarm_{s_}", 0.45, 6.3, 5.0)
+            kn = bone(f"calf_{s_}").translation
+            add(f"GearKnee{side}", L.SPHERE, kit, f"calf_{s_}", (kn.x, kn.y + 6.5, kn.z + 1.0), scale=(0.075, 0.06, 0.085))
+            add(f"GearBeltPouch{side}", L.CUBE, kit, "pelvis", (sx * 15.5, 5.0, 97), scale=(0.05, 0.08, 0.08))
+    elif group == "Girl":
+        hair = mat("MI_Hair")
+        add("GearHair", L.SPHERE, hair, "head", (0, -2.0, 171.5), scale=(0.2, 0.22, 0.19))
+        add("GearHairBack", L.CUBE, hair, "head", (0, -8.5, 159), scale=(0.17, 0.05, 0.2))
+        band("GearWristband", white, "lowerarm_l", "hand_l", 0.86, 4.2, 2.5)
+    else:
+        err(f"gear_parts: unknown group {group}")
+    return parts
+
 
 # ---------------------------------------------------------------------------
 # Phase 1: Blueprint assets, variables, components, function signatures
@@ -1074,6 +1166,18 @@ def assets_phase():
         L.set_props(c, visible=False, cast_shadow=True)
     L.compile_bp(grf)
 
+    # ---- The guards, the soldiers and the girl: story actors with graybox gear on their bones (gear_parts)
+    for group, bp_name in GEAR_BPS.items():
+        gbp = L.create_bp(bp_name, sa_c)
+        L.add_fn(gbp, "ExtraSetup")   # override: attach the gear to the mannequin's bones
+        for name, shape, material, bone_name, rel in gear_parts(group):
+            r = rel.rotation.rotator()
+            c = L.mesh_comp(gbp, name, shape, loc=(rel.translation.x, rel.translation.y, rel.translation.z),
+                            scale=(rel.scale3d.x, rel.scale3d.y, rel.scale3d.z), rot=(r.roll, r.pitch, r.yaw),
+                            material=material, collision="NoCollision")
+            L.set_props(c, visible=False, cast_shadow=True)
+        L.compile_bp(gbp)
+
     # ---- Camera shakes: explosions, the scared sway, the flinch at loud noises
     def make_shake(name, duration, blend_in, blend_out, rot, loc_z):
         shake = L.create_bp(name, unreal.LegacyCameraShake.static_class())
@@ -1296,7 +1400,7 @@ def graphs_phase():
                                      "BP_TalkPoint", "BP_Door", "BP_StoryTrigger", "BP_HidingSpot", "BP_CoverSpot",
                                      "BP_StoryActor",
                                      "BP_SCP682", "BP_Grifinik", "BP_StoryDirector", "BP_BreakoutSave",
-                                     "BP_Pickup", "BP_Helicopter")}
+                                     "BP_Pickup", "BP_Helicopter", *GEAR_BPS.values())}
     for b in bp.values():
         L.clear_event_graph(b)
 
@@ -1994,7 +2098,7 @@ def graphs_phase():
   (@SetDriftDur (select (> dd1 4.0) 4.0 (select (< dd1 1.6) 1.6 dd1)))
   (if (@GetbRagdoll)
     (Physics|SetSimulatePhysics :self (@GetBody) :bSimulate false))
-  (Rendering|SetVisibility (@GetBody) false)
+  (Rendering|SetVisibility (@GetBody) false true)
   (Rendering|SetVisibility (@GetGun) false)
   (Rendering|SetVisibility (@GetHead) false))""")
     L.write_graph(s, "Pulse", """(fn Pulse ()
@@ -2177,6 +2281,17 @@ def graphs_phase():
       {paint("0.05 1.0 0.25")}))
   (return true))""")
     L.compile_bp(gb)
+
+    for group, bp_name in GEAR_BPS.items():
+        gp = gear_parts(group)
+        attach = "\n  ".join(f'(Transformation|AttachComponentToComponent :self (@Get{n}) :Parent (@GetBody) :SocketName "{b}")'
+                             for n, _s, _m, b, _r in gp)
+        show = "\n  ".join(f"(Rendering|SetVisibility (@Get{n}) true)" for n, _s, _m, _b, _r in gp)
+        L.write_graph(bp[bp_name], "ExtraSetup", f"""(fn ExtraSetup ()
+  {attach}
+  {show}
+  (return true))""")
+        L.compile_bp(bp[bp_name])
 
     build_director(bp["BP_StoryDirector"])
 

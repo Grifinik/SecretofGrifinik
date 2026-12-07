@@ -983,7 +983,7 @@ def fallen_guard(i, x, y, yaw):
     nearer the middle of the corridor."""
     f = "Story/FallenGuards"
     death = death_for(x, y, yaw)
-    body = story_actor("BP_StoryActor", f"Fallen_{i:02d}", (x, y, 90), (0.55, 0.55, 1.8), GUARD_M, yaw,
+    body = story_actor("BP_Guard", f"Fallen_{i:02d}", (x, y, 90), (0.55, 0.55, 1.8), GUARD_M, yaw,
                        head=SKIN, folder=f, DisplayName="Guard")
     give_body(body, "Guard", dead=True, death=death)
     bx, by = chest_spot(x, y, yaw, death)
@@ -1525,7 +1525,7 @@ def build_dead_elsewhere():
     out, bad = [], []
     for i, (x, y, yaw, death) in enumerate(DEAD_ELSEWHERE):
         label = f"Dead_{i + 1:02d}"
-        body = story_actor("BP_StoryActor", label, (x, y, 90), (0.55, 0.55, 1.8), GUARD_M, yaw, head=SKIN, folder=f,
+        body = story_actor("BP_Guard", label, (x, y, 90), (0.55, 0.55, 1.8), GUARD_M, yaw, head=SKIN, folder=f,
                            DisplayName="Guard")
         give_body(body, "Guard", dead=True, death=death)
         bx, by = chest_spot(x, y, yaw, death)
@@ -1757,7 +1757,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     lobby_paths = [run_path([(cx(12), cy(20)), (x, y - 110 if yaw == 0.0 else y + 110)]) for x, y, yaw in lobby]
 
     skin, helmet = mat("MI_Skin"), mat("MI_Helmet")
-    girl = story_actor("BP_StoryActor", "Girl_SubjectG", (2200, 500, 75), (0.45, 0.45, 1.5), mat("MI_Girl"), 180.0,
+    girl = story_actor("BP_Girl", "Girl_SubjectG", (2200, 500, 75), (0.45, 0.45, 1.5), mat("MI_Girl"), 180.0,
                        head=skin, DisplayName="Girl", MoveSpeed=230.0, bSweepRoute=False,
                        RouteA=leader_route(), RouteB=[V(2235, 610, 75)])
     give_body(girl, "Girl", 0.83, quinn=True)
@@ -1767,14 +1767,14 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
                        RouteA=leader_route(GRIF_SIDE, 110.0, end=GRIF_END), RouteB=[V(2300, 400, 110)])
     give_body(grif, "Grifinik", 1.22)
     # the Foundation guard who walks you from the hub to Observation B and then to the girl's door
-    escort = story_actor("BP_StoryActor", "Guard_Escort", (430, 110, 90), (0.55, 0.55, 1.8), mat("MI_Guard"), 180.0,
+    escort = story_actor("BP_Guard", "Guard_Escort", (430, 110, 90), (0.55, 0.55, 1.8), mat("MI_Guard"), 180.0,
                          head=skin, DisplayName="Guard", MoveSpeed=150.0, bSweepRoute=False,
                          RouteA=[V(700, 90, 90), V(1090, 95, 90)],
                          RouteB=[V(1300, 95, 90), V(1700, 95, 90), V(1700, 330, 90), V(1600, 680, 90)],
                          RouteC=[V(1700, 330, 90), V(1730, 80, 90), V(2120, 70, 90)])
     give_body(escort, "Guard")
     # ...and where he lies afterwards (shown once you get up)
-    fallen_escort = story_actor("BP_StoryActor", "Fallen_Escort", (2450, -110, 90), (0.55, 0.55, 1.8),
+    fallen_escort = story_actor("BP_Guard", "Fallen_Escort", (2450, -110, 90), (0.55, 0.55, 1.8),
                                 mat("MI_Guard"), 30.0, head=skin, folder="Story/FallenGuards", DisplayName="Guard")
     give_body(fallen_escort, "Guard", dead=True, death=1)
     fe_blood = box("Fallen_Escort_Blood", (*chest_spot(2450, -110, 30.0, 1), 1), (150, 110, 2), BLOOD,
@@ -1787,7 +1787,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     for i, lane in enumerate((-120, -40, 40, 120)):
         off = -60 + 40 * i
         fx, fy = finals[i]
-        s = story_actor("BP_StoryActor", f"Soldier_{i + 1}", (3300 + 130 * i, lane, 90), (0.55, 0.55, 1.8),
+        s = story_actor("BP_Soldier", f"Soldier_{i + 1}", (3300 + 130 * i, lane, 90), (0.55, 0.55, 1.8),
                         SOLDIER, 180.0, head=helmet, DisplayName="Soldier", MoveSpeed=260.0, bSweepRoute=False,
                         WanderSpeed=40.0, RouteA=[V(2750, lane, 90), V(2300 + off, 60, 90), V(2300 + off * 0.5, 260, 90), V(fx, fy, 90)])
         give_body(s, "Soldier", rifle=True, death=0)   # shot from the front: they fall back, into the room
@@ -1856,7 +1856,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     to_heli = [(hx - 650, hy + 300), (hx - 650, hy - 300), (hx - 800, hy)]
     for i, (dx, dy, yaw) in enumerate(((-300, 300, 0), (-300, -300, 0), (310, 300, -90))):
         tx, ty = to_heli[i]
-        lift_soldiers.append(give_body(story_actor("BP_StoryActor", f"Soldier_Elevator_{i + 1}",
+        lift_soldiers.append(give_body(story_actor("BP_Soldier", f"Soldier_Elevator_{i + 1}",
                                                    (lb[0] + dx, lb[1] + dy, 90), (0.55, 0.55, 1.8), SOLDIER, yaw,
                                                    head=helmet, DisplayName="Soldier", MoveSpeed=120.0,
                                                    bSweepRoute=False, WanderSpeed=50.0,
@@ -1864,7 +1864,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
                                        "Soldier", rifle=True))
     end_soldiers = []
     for i, (c, r) in enumerate(((5, 26), (6, 25), (8, 26), (10, 28), (9, 30), (5, 30), (6, 34), (10, 33))):
-        end_soldiers.append(give_body(story_actor("BP_StoryActor", f"Soldier_Outside_{i + 1}", cell(c, r, 90),
+        end_soldiers.append(give_body(story_actor("BP_Soldier", f"Soldier_Outside_{i + 1}", cell(c, r, 90),
                                                   (0.55, 0.55, 1.8), SOLDIER, 180.0, head=helmet, DisplayName="Soldier",
                                                   MoveSpeed=120.0, bSweepRoute=False, WanderSpeed=60.0),
                                       "Soldier", rifle=True))
@@ -1878,7 +1878,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     # the slumped guard about halfway along their route: he keeps lying there until you take his pistol
     (gx, gy), gyaw, gchest = pistol_guard_spot([(x, y) for x, y, _w in spots] + [chest_spot(x, y, w, death_for(x, y, w))
                                                                                for x, y, w in spots])
-    pistol_guard = story_actor("BP_StoryActor", "Guard_Slumped_Pistol", (gx, gy, 90), (0.55, 0.55, 1.8), GUARD_M,
+    pistol_guard = story_actor("BP_Guard", "Guard_Slumped_Pistol", (gx, gy, 90), (0.55, 0.55, 1.8), GUARD_M,
                                gyaw, head=SKIN, folder="Story/PistolGuard", DisplayName="Guard")
     give_body(pistol_guard, "Guard", dead=True, death=1)
     pg_blood = box("Guard_Slumped_Pistol_Blood", (*gchest, 1), (110, 90, 2), BLOOD, "Story/PistolGuard",

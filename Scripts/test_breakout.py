@@ -434,6 +434,25 @@ def s_start_checks():
     check("Grifinik wears the armour from the sketch: helmet with a curved visor, chest plate with a curved line, "
           "brackets down his sides, lightning down his arms, orbs on his shoulders and knees, belt, bracers "
           "(fixed to his bones)", not bad and "BP_Grifinik" in gr.get_class().get_name(), bad)
+    gear_bad = {}
+    for who, cls, want in GEAR_CHECK:
+        a = actor(who)
+        if not a or cls not in a.get_class().get_name():
+            gear_bad[who] = a.get_class().get_name() if a else None
+            continue
+        for n, b in want.items():
+            c = comp(a, n)
+            got = (c.get_attach_parent().get_name() if c and c.get_attach_parent() else None,
+                   str(c.get_attach_socket_name()) if c else None, c.is_visible() if c else None)
+            if not c or not got[0].startswith("Body") or got[1] != b or not got[2]:
+                gear_bad[f"{who}.{n}"] = got
+    check("the guards, the soldiers and the girl wear their gear, fixed to their bones (guards: navy helmet, vest, "
+          "radio, holster; soldiers: helmet with a red stripe, goggles, grey vest, backpack, red armbands; girl: hair, "
+          "hospital band)", not gear_bad, gear_bad)
+    hd = comp(actor("Guard_Escort"), "GearHelmet").get_world_location()
+    hs = body(actor("Guard_Escort")).get_socket_location("head")
+    check("...and the helmets sit on their heads", dist2d(hd, hs) < 8 and 5 < hd.z - hs.z < 20,
+          (round(dist2d(hd, hs)), round(hd.z - hs.z)))
     names = [c.get_name() for c in gr.get_components_by_class(unreal.SceneComponent)]
     old = [n for n in names if re.match(r"(Visor|Crest|Chevron[LR]|Buckle)(_|$)", n)]
     check("the old orange V stripe on his chest (and the old visor slit) are gone", not old, old)
@@ -1392,6 +1411,18 @@ def s_dead_far_seen():
           f"seen at {seen:.1f}, glowing at {ga[0] if ga else None}")
 
 
+GUARD_GEAR = {"GearHelmet": "head", "GearVestF": "spine_05", "GearVestB": "spine_05", "GearPouch2": "spine_03",
+              "GearRadio": "spine_05", "GearBelt": "pelvis", "GearHolster": "thigh_r", "GearPatch": "upperarm_l"}
+SOLDIER_GEAR = {"GearHelmet": "head", "GearStripe3": "head", "GearGoggles": "head", "GearMask": "head",
+                "GearVestF": "spine_05", "GearVestStripe": "spine_05", "GearPack": "spine_05", "GearBelt": "pelvis",
+                "GearArmbandL": "upperarm_l", "GearArmbandR": "upperarm_r", "GearKneeL": "calf_l", "GearKneeR": "calf_r"}
+GIRL_GEAR = {"GearHair": "head", "GearHairBack": "head", "GearWristband": "lowerarm_l"}
+GEAR_CHECK = [("Guard_Escort", "BP_Guard", GUARD_GEAR), ("Fallen_01", "BP_Guard", GUARD_GEAR),
+              ("Guard_Slumped_Pistol", "BP_Guard", GUARD_GEAR), ("Soldier_1", "BP_Soldier", SOLDIER_GEAR),
+              ("Soldier_Elevator_1", "BP_Soldier", SOLDIER_GEAR), ("Soldier_Outside_1", "BP_Soldier", SOLDIER_GEAR),
+              ("Girl_SubjectG", "BP_Girl", GIRL_GEAR)]
+
+
 def s_dead_far_gone():
     b = actor(DEAD_FAR)
     if "t_dead_far" not in state or prop(b, "CollectStage") == 0:
@@ -1400,6 +1431,8 @@ def s_dead_far_gone():
         return AGAIN
     w = state["walk"]
     dr = w["drift"].get(DEAD_FAR, 1e9)
+    shown = [n for n in GUARD_GEAR if comp(b, n) and comp(b, n).is_visible()]
+    check("...his helmet and vest go with him (nothing of his gear is left lying there)", not shown, shown)
     check("...then he is gone, and his glow drifts all the way over to Grifinik (only his blood is left)",
           DEAD_FAR in w["gone"] and dr < 150 and hidden(b) and hidden(actor(DEAD_FAR + "_Blood")) is False,
           f"glow came within {dr:.0f} cm of him")
