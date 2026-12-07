@@ -32,7 +32,10 @@ Cell (c, r) has its centre at x = 2900 + 400c, y = 4000 - 400r. Row 10 is the co
   r18-19 MEDICAL BAY (c26-30), south of the corridor on row 17
   r18-22 STAFF LOBBY (c10-13) with lockers; SERVICE ELEVATOR (c8-9, r19-20) behind it
   r20    corridor (c14-30) in front of the glass wall of the SCP-682 CHAMBER (c20-30, r21-23)
-  r24-31 HANGAR (c4-11) and the top of the elevator (c2-3, r27-28): only reached by the elevator
+  r21-23 the six HOLDING cells (c14-19) the chase runs through, then MAINTENANCE S (c13-18, r24-25) and the
+         CHANGING ROOM (c10-13, r23) into the staff lobby
+  r24-35 OUTSIDE (c4-11): the yard behind the facility with the helicopter, open to the sky; the top of the
+         elevator (c2-3, r27-28) opens onto it. Only reached by the elevator
 
 Around the route, the rest of the facility (MAZE_CORRIDORS / MAZE_ROOMS below): a ring corridor on row -3
 with the archive, records, four cells, generator hall, pump room and high security storage north of it;
@@ -142,7 +145,7 @@ def box(label, center, size, material, folder="Geometry", shape=L.CUBE, yaw=0.0,
     if collision:
         smc.set_collision_profile_name(collision)
     a.set_actor_scale3d(vec(size[0] / 100.0, size[1] / 100.0, size[2] / 100.0))
-    if collision in (None, "BlockAll") and not pitch and not label.startswith("Rubble"):
+    if collision in (None, "BlockAll") and not pitch and not label.startswith(("Rubble", "Shutter")):
         SOLIDS.append((center[0], center[1], size[0] / 2, size[1] / 2, yaw, center[2] - size[2] / 2,
                        center[2] + size[2] / 2, label))
     return a
@@ -273,7 +276,7 @@ zone("LIFT", 8, 9, 19, 20)
 zone("OFFICE", 3, 6, 7, 9)
 zone("ARMORY", 5, 8, 11, 12)
 zone("LIFTTOP", 2, 3, 27, 28)
-zone("HANGAR", 4, 11, 24, 31)
+zone("OUTSIDE", 4, 11, 24, 35)
 ZONES[(-1, 10)] = "WEST"   # the hand-built west corridor (only its doorway edge counts)
 
 
@@ -294,9 +297,15 @@ OPEN = {_edge(a, b) for a, b in (
 DOORS = {_edge(a, b) for a, b in (
     ((-1, 10), (0, 10)),                             # Wing C door
     ((9, 20), (10, 20)),                             # service elevator (bottom)
-    ((3, 28), (4, 28)),                              # service elevator (top) -> hangar
+    ((3, 28), (4, 28)),                              # service elevator (top) -> outside
 )}
 GLASS = {_edge((c, 20), (c, 21)) for c in range(20, 31)}   # the 682 chamber's glass front
+# the walls between the holding cells that SCP-682 smashes through during the chase (row 22, the middle of each
+# cell): built as separate pieces (SmashWall_N) instead of being part of the grid walls
+SMASH_EDGES = [_edge((c, 22), (c - 1, 22)) for c in range(19, 14, -1)]
+# where it runs (through those walls): out of the corridor into HOLDING 1, west along row 22, then the doors of
+# the maintenance room and the changing room, to the staff lobby
+CHASE_PATH = [(19, 20), (19, 22), (14, 22), (14, 24), (13, 24), (13, 23), (10, 23), (10, 22)]
 
 
 # ---------------------------------------------------------------------------
@@ -387,8 +396,18 @@ MAZE_ROOMS = [
     ("CELL_E3", "CELL E-3", "cell", 39, 41, 12, 14, [((39, 13), (38, 13))]),
     ("INCINERATOR", "INCINERATOR", "machines", 39, 43, 16, 19, [((39, 17), (38, 17))]),
     ("MOTOR_POOL", "MOTOR POOL", "vehicles", 39, 43, 21, 25, [((39, 23), (38, 23))]),
+    # the chase (v8): six narrow holding cells south of the 682 corridor, their doors zig-zag (top, bottom, top...),
+    # then the maintenance room and the changing room into the staff lobby. SCP-682 goes straight through
+    # the walls between the cells (SMASH_EDGES).
+    ("HOLD_1", "HOLDING 1", "holding", 19, 19, 21, 23, [((19, 21), (19, 20)), ((19, 23), (18, 23))]),
+    ("HOLD_2", "HOLDING 2", "holding", 18, 18, 21, 23, [((18, 21), (17, 21))]),
+    ("HOLD_3", "HOLDING 3", "holding", 17, 17, 21, 23, [((17, 23), (16, 23))]),
+    ("HOLD_4", "HOLDING 4", "holding", 16, 16, 21, 23, [((16, 21), (15, 21))]),
+    ("HOLD_5", "HOLDING 5", "holding", 15, 15, 21, 23, [((15, 23), (14, 23))]),
+    ("HOLD_6", "HOLDING 6", "holding", 14, 14, 21, 23, [((14, 23), (14, 24))]),
+    ("CHANGING", "CHANGING ROOM", "lockers", 10, 13, 23, 23, [((13, 23), (13, 24)), ((10, 23), (10, 22))]),
     # the lower level along the south
-    ("MAINT_S", "MAINTENANCE S", "machines", 13, 18, 24, 25, [((16, 25), (16, 26))]),
+    ("MAINT_S", "MAINTENANCE S", "machines", 13, 18, 24, 25, [((14, 24), (14, 23))]),
     ("CHAMBER_SVC", "682 SERVICE ACCESS", "machines", 20, 26, 24, 25, [((23, 25), (23, 26))]),
     ("STORE_D", "STORAGE D", "crates", 27, 33, 24, 25, [((30, 25), (30, 26))]),
     ("BREAK_S", "BREAK ROOM S", "kitchen", 34, 37, 24, 25, [((35, 25), (35, 26))]),
@@ -526,7 +545,7 @@ def check_maze():
             if n not in seen and passable((c, r), n):
                 seen.add(n)
                 todo.append(n)
-    lost = sorted({z for k, z in ZONES.items() if k not in seen} - {"CHAMBER", "HANGAR", "LIFTTOP", "WEST"})
+    lost = sorted({z for k, z in ZONES.items() if k not in seen} - {"CHAMBER", "OUTSIDE", "LIFTTOP", "WEST"})
     if lost:
         err(f"rooms you cannot reach from the Wing C door: {lost}")
     log(f"facility: {len(set(ZONES.values())) - 2} rooms, {sum(1 for z in ZONES.values() if z == 'COR')} corridor cells "
@@ -538,7 +557,7 @@ def edge_kind(a, b):
     if za == zb:
         return None
     e = _edge(a, b)
-    if e in GLASS:
+    if e in GLASS or e in SMASH_EDGES:
         return None
     if e in DOORS:
         return "door"
@@ -602,7 +621,11 @@ def build_geometry():
     fx0, fx1, fy0, fy1 = room_rect(min(cs), max(cs), min(rs), max(rs))
     fc, fs = ((fx0 + fx1) / 2, (fy0 + fy1) / 2), (fx1 - fx0, fy1 - fy0)
     box("Floor_Facility", (*fc, -10), (*fs, 20), FLOOR)
-    box("Ceiling_Facility", (*fc, H + 10), (*fs, 20), CEIL)
+    # the ceiling over everything but the yard outside (open sky there)
+    ox0, ox1, oy0, oy1 = OUTSIDE_RECT
+    for name, x0, x1, y0, y1 in (("West", fx0, ox0, fy0, fy1), ("East", ox1, fx1, fy0, fy1),
+                                 ("North", ox0, ox1, oy1, fy1), ("South", ox0, ox1, fy0, oy0)):
+        box(f"Ceiling_Facility_{name}", ((x0 + x1) / 2, (y0 + y1) / 2, H + 10), (x1 - x0, y1 - y0, 20), CEIL)
 
     # ---- west part (hand-placed)
     wall_x("Hub_W", 0, -600, 600)
@@ -683,13 +706,36 @@ def build_geometry():
     box("LiftHazard", (cx(9) + 150, cy(20), 1), (60, 300, 2), HAZARD, F)
     box("LiftWallPanel", (cx(8) - 185, cy(19) - 200, 150), (8, 500, 300), LIFT_M, F)
     box("LiftTopWallPanel", (cx(2) - 185, cy(27) - 200, 150), (8, 500, 300), LIFT_M, F)
-    for i, (c, r, sx, sy, sz) in enumerate(((5, 25, 300, 200, 160), (10, 25, 200, 200, 200), (10, 30, 400, 250, 220),
-                                            (5, 31, 250, 200, 120), (8, 31, 600, 120, 90))):
-        box(f"HangarCrate_{i}", cell(c, r, sz / 2), (sx, sy, sz), DESK, F)
-    box("HangarTruck", cell(9, 27, 120), (700, 260, 240), DARK, F)
+    build_outside()
     build_room_props()
     check_maze()
     return glass
+
+
+# ---------------------------------------------------------------------------
+# Outside: the yard behind the facility (no ceiling, night sky), the helipad and the waiting helicopter
+# ---------------------------------------------------------------------------
+OUTSIDE_RECT = (cx(4) - S / 2, cx(11) + S / 2, cy(35) - S / 2, cy(24) + S / 2)   # west x, east x, south y, north y
+HELI_SPOT = (cx(8), cy(32))   # the helicopter (nose toward the elevator, west)
+FLOOD_POLES = [(7200, -7900), (7200, -9700), (4800, -9800), (4700, -6100)]
+
+
+def build_outside():
+    O = "Outside"
+    x0, x1, y0, y1 = OUTSIDE_RECT
+    box("Outside_Ground", ((x0 + x1) / 2, (y0 + y1) / 2, 0.5), (x1 - x0, y1 - y0, 1), WALL, O)
+    hx, hy = HELI_SPOT
+    box("Helipad", (hx, hy, 1.5), (1500, 1500, 2), DARK, O, shape=L.CYLINDER, collision="NoCollision")
+    box("Helipad_Ring", (hx, hy, 1.2), (1580, 1580, 2), HAZARD, O, shape=L.CYLINDER, collision="NoCollision")
+    for name, dx, dy, sx, sy in (("H_L", 0, -170, 400, 50), ("H_R", 0, 170, 400, 50), ("H_M", 0, 0, 50, 340)):
+        box(f"Helipad_{name}", (hx + dx, hy + dy, 3), (sx, sy, 2), HAZARD, O, collision="NoCollision")
+    for i, (c, r, sx, sy, sz) in enumerate(((4, 33, 300, 200, 160), (11, 32, 200, 200, 200), (10, 35, 400, 250, 220),
+                                            (5, 25, 250, 200, 120))):
+        box(f"Outside_Crate_{i}", cell(c, r, sz / 2), (sx, sy, sz), DESK, O)
+    box("Outside_Truck", cell(10, 25, 120), (700, 260, 240), DARK, O)
+    for i, (x, y) in enumerate(FLOOD_POLES):
+        box(f"Floodlight_{i}_Pole", (x, y, 400), (20, 20, 800), DARK, O)
+        box(f"Floodlight_{i}_Lamp", (x, y, 800), (70, 70, 40), LOCKER, O)
 
 
 # ---------------------------------------------------------------------------
@@ -1007,9 +1053,18 @@ def build_lights():
         main.append(point_light(f"Light_Main_{i:03d}", (x, y, 360), 3500, 950, white, False, "Lights/Main"))
     for i, (x, y) in enumerate(alarm_spots):
         alarm.append(point_light(f"Light_Alarm_{i:03d}", (x, y, 360), 2400, 1200, red, i < 7, "Lights/Alarm"))
-    # the hangar and the top of the elevator have their own power: always on
-    for i, (c, r) in enumerate(((5, 25), (9, 25), (5, 29), (9, 29), (7, 27), (2, 27))):
-        point_light(f"Light_Hangar_{i}", (cx(c), cy(r), 370), 6000, 1400, cold, False, "Lights/Hangar")
+    # the top of the elevator and the yard outside have their own power: always on
+    point_light("Light_LiftTop", (cx(2), cy(27), 370), 6000, 1400, cold, False, "Lights/Outside")
+    for i, (c, r) in enumerate(((5, 27), (6, 25), (9, 26), (5, 31))):
+        point_light(f"Light_Outside_{i}", (cx(c), cy(r), 500), 9000, 1800, cold, False, "Lights/Outside")
+    hx, hy = HELI_SPOT
+    for i, (x, y) in enumerate(FLOOD_POLES):   # floodlights on the poles, pointed at the helipad
+        a = spawn(unreal.SpotLight, (x, y, 780), 0.0, f"Light_Flood_{i}", "Lights/Outside")
+        a.set_actor_rotation(unreal.MathLibrary.find_look_at_rotation(vec(x, y, 780), vec(hx, hy, 0)), False)
+        c = a.get_component_by_class(unreal.SpotLightComponent)
+        c.set_mobility(unreal.ComponentMobility.MOVABLE)
+        setp(c, intensity_units=unreal.LightUnits.LUMENS)
+        setp(c, intensity=40000.0, attenuation_radius=4500.0, outer_cone_angle=35.0, light_color=cold, cast_shadows=i < 2)
 
     ppv = spawn(unreal.PostProcessVolume, (500, 0, 200), 0.0, "PostProcess", "Lights")
     setp(ppv, unbound=True)
@@ -1059,7 +1114,7 @@ def build_signs():
     label_text("SCP-682 CONTAINMENT - KETER", ((cx(20) + cx(30)) / 2, cy(20) - 210, 370), 90, 30)
     label_text("STAFF LOBBY", (cx(14) - 185, cy(20), 340), 0, 28)
     label_text("SERVICE ELEVATOR", (cx(10) - 185, cy(20) + 140, 340), 0, 22)
-    label_text("HANGAR 2", (cx(4) - 185, cy(28) + 140, 340), 0, 30)
+    label_text("HELIPAD", (cx(4) - 185, cy(28) + 140, 340), 0, 30)
     # the new rooms: a sign over every doorway, on the corridor side
     for zn, sign, _kind, _c0, _c1, _r0, _r1, doors in MAZE_ROOMS:
         for k, (a, b) in enumerate(doors):
@@ -1183,26 +1238,50 @@ def story_actor(bp_name, label, loc, scale, material, yaw=0.0, shape=None, head=
 
 
 NEAR_MISS_X = 2900.0 + S * 14 - S / 2   # the staff lobby's east wall (between columns 13 and 14)
+NEAR_MISS_Y = cy(22) - S / 2            # ...and its south wall: come in from the changing room and 682 nearly gets you
 
 
 def build_rubble():
-    """The ceiling that comes down in the corridor just outside the staff lobby (cell 14, 20) when SCP-682's
+    """The ceiling that comes down in the doorway between the changing room and the staff lobby when SCP-682's
     tail smashes the wall. Hidden until then (the director shows it). Only the big heap blocks; the rest is looks."""
-    x0, y0, f = cx(14), cy(20), "Story/Rubble"
+    x0, y0, f = cx(10), NEAR_MISS_Y, "Story/Rubble"
     nc = "NoCollision"
     parts = [
-        box("Rubble_Heap", (x0 + 60, y0, 115), (240, 400, 230), WALL, f, collision="BlockAll"),
-        box("Rubble_Heap_Top", (x0 + 40, y0 + 30, 245), (180, 300, 60), CEIL, f, yaw=12, collision=nc),
-        box("Rubble_Slab_1", (x0 - 30, y0 - 90, 170), (260, 170, 22), CEIL, f, yaw=20, pitch=50, collision=nc),
-        box("Rubble_Slab_2", (x0 + 20, y0 + 100, 200), (240, 160, 22), WALL, f, yaw=-25, pitch=-55, collision=nc),
-        box("Rubble_Beam", (x0, y0 - 10, 290), (420, 26, 26), DARK, f, yaw=80, pitch=25, collision=nc),
-        box("Rubble_Chunk_1", (x0 - 90, y0 + 50, 22), (50, 45, 44), WALL, f, yaw=30, collision=nc),
-        box("Rubble_Chunk_2", (x0 - 105, y0 - 120, 18), (40, 36, 36), CEIL, f, yaw=65, collision=nc),
-        box("Rubble_Chunk_3", (x0 - 75, y0 + 140, 15), (30, 30, 30), WALL, f, yaw=10, collision=nc),
-        box("Rubble_Chunk_4", (x0 - 120, y0 - 40, 12), (26, 24, 24), CEIL, f, yaw=45, collision=nc),
-        box("Rubble_Hole", (x0 + 60, y0, H - 3), (260, 380, 4), DARK, f, collision=nc),   # the hole in the ceiling
+        box("Rubble_Heap", (x0, y0 - 20, 115), (390, 260, 230), WALL, f, collision="BlockAll"),
+        box("Rubble_Heap_Top", (x0 + 20, y0 - 30, 245), (300, 180, 60), CEIL, f, yaw=12, collision=nc),
+        box("Rubble_Slab_1", (x0 - 90, y0 + 40, 170), (260, 170, 22), CEIL, f, yaw=110, pitch=50, collision=nc),
+        box("Rubble_Slab_2", (x0 + 100, y0 + 20, 200), (240, 160, 22), WALL, f, yaw=65, pitch=-55, collision=nc),
+        box("Rubble_Beam", (x0 - 10, y0, 290), (26, 420, 26), DARK, f, yaw=10, pitch=25, collision=nc),
+        box("Rubble_Chunk_1", (x0 + 50, y0 + 150, 22), (45, 50, 44), WALL, f, yaw=30, collision=nc),
+        box("Rubble_Chunk_2", (x0 - 120, y0 + 165, 18), (36, 40, 36), CEIL, f, yaw=65, collision=nc),
+        box("Rubble_Chunk_3", (x0 + 140, y0 + 135, 15), (30, 30, 30), WALL, f, yaw=10, collision=nc),
+        box("Rubble_Chunk_4", (x0 - 40, y0 + 185, 12), (24, 26, 24), CEIL, f, yaw=45, collision=nc),
+        box("Rubble_Hole", (x0, y0, H - 3), (380, 300, 4), DARK, f, collision=nc),   # the hole in the ceiling
     ]
     return [p for p in parts if p]
+
+
+def build_chase():
+    """The lockdown shutter that cuts the corridor off west of the 682 chamber (hidden until 682 is out), the
+    walls between the holding cells that 682 bursts through (SmashWall_N) and the debris each one leaves
+    (SmashWall_N_Debris_K, hidden until it bursts)."""
+    f = "Story/Chase"
+    shutter = box("Shutter_Lockdown", (cx(19) - S / 2 - 18, cy(20), H / 2), (30, S - T, H), HAZARD, f, collision="BlockAll")
+    walls, debris = [], []
+    for i, (a, b) in enumerate(SMASH_EDGES):
+        c = max(a[0], b[0])
+        x, y = cx(c) - S / 2, cy(22)
+        w = box(f"SmashWall_{i + 1}", (x, y, H / 2), (T + 6, S - T, H), WALL, f, collision="BlockAll")
+        w.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)   # it is moved away when it bursts
+        walls.append(w)
+        for k, (dx, dy, z, sz, yaw) in enumerate(((-90, -70, 30, (90, 70, 60), 25), (-150, 60, 22, (70, 60, 44), 70),
+                                                   (-60, 110, 15, (120, 40, 30), -15))):
+            d = box(f"SmashWall_{i + 1}_Debris_{k + 1}", (x + dx, y + dy, z), sz, WALL, f, yaw=yaw, collision="NoCollision")
+            d.set_actor_hidden_in_game(True)
+            debris.append(d)
+    if len(walls) != 5 or len(debris) != 15:
+        err(f"chase: {len(walls)} smash walls, {len(debris)} debris")
+    return shutter, walls, debris
 
 
 def trigger(beat, loc, scale, label=None):
@@ -1457,7 +1536,7 @@ def build_dead_elsewhere():
 
 def section_of(c, r):
     """The parts of the facility that are closed while you follow Grifinik and the girl (None = open)."""
-    if ZONES.get((c, r)) in (None, "CHAMBER", "HANGAR", "LIFTTOP", "WEST"):
+    if ZONES.get((c, r)) in (None, "CHAMBER", "OUTSIDE", "LIFTTOP", "WEST"):
         return None
     if r <= -3:
         return "NORTH"   # the north ring and everything north of it
@@ -1544,6 +1623,94 @@ def route_length():
     return sum(math.dist((a.x, a.y), (b.x, b.y)) for a, b in zip(pts, pts[1:]))
 
 
+# ---------------------------------------------------------------------------
+# v8: the slumped guard with the pistol, things to find in the empty rooms, the backup keycard
+# ---------------------------------------------------------------------------
+PISTOL_TOPIC = 10   # BP_TalkPoint topic: the director's TakePistol scene
+
+
+def pistol_guard_spot(avoid):
+    """About halfway along their route: a corridor spot against a solid wall, well away from the other dead.
+    Returns the feet (x, y), the yaw (facing the wall: he fell forward onto it) and the chest (x, y)."""
+    pts = girl_path()
+    legs = [(a, b, math.dist(a, b)) for a, b in zip(pts, pts[1:])]
+    total = sum(n for _a, _b, n in legs)
+    for frac in [0.5 + k * 0.02 * sgn for k in range(0, 12) for sgn in (1, -1)]:
+        d = total * frac
+        for (ax, ay), (bx, by), n in legs:
+            if d > n:
+                d -= n
+                continue
+            ux, uy = (bx - ax) / n, (by - ay) / n
+            px, py = ax + ux * d, ay + uy * d
+            cell_here = (round((px - 2900.0) / S), round((4000.0 - py) / S))
+            for side in (1, -1):
+                nx, ny = -uy * side, ux * side                       # toward the wall on this side
+                wall_cell = (cell_here[0] + round(nx), cell_here[1] - round(ny))
+                if ZONES.get(cell_here) != "COR" or edge_kind(cell_here, wall_cell) != "solid":
+                    continue
+                yaw = facing(nx, ny)
+                lat = 110.0 - death_offset(1)[0]                      # his chest ends up 110 cm off the middle
+                fx, fy = cx(cell_here[0]) + nx * lat, cy(cell_here[1]) + ny * lat
+                fx, fy = (fx, py) if abs(ux) < 0.5 else (px, fy)       # stay on the walking line along the corridor
+                ch = chest_spot(fx, fy, yaw, 1)
+                if all(math.dist((fx, fy), q) > 450 and math.dist(ch, q) > 450 for q in avoid):
+                    return (fx, fy), yaw, ch
+            break
+    err("no spot for the slumped guard with the pistol")
+    return (cx(24), cy(8)), 0.0, (cx(24) + 100, cy(8))
+
+
+# (room, item key in build_gameplay.py ITEMS order, what you think when you take it, label)
+ITEM_IDS = {"memo": 7, "badge": 8, "photo": 9, "lighter": 10, "tape": 11, "key": 12}
+ROOM_ITEMS = [
+    ("QUARTERS_A", "badge", "An ID badge on a bunk. Agent R. Kowal. I take it - someone should remember him."),
+    ("LOCKER_RM", "photo", "A photo taped inside a locker door. A family at the sea. I keep it."),
+    ("BREAK_W", "lighter", "A lighter by the coffee machine. Almost empty. Into the pocket."),
+    ("LAB_B", "tape", "A cassette: 'G - session 14'. Her sessions... I take it."),
+    ("WORKSHOP", "key", "A small key with a tag: LOCKER 9. Might be useful."),
+    ("LIBRARY", "memo", "A torn memo about Subject G. My hands go cold reading it."),
+]
+ROOM_LOOKS = [   # too big to carry: [E] only looks at them
+    ("MAINT_W", "Extinguisher", "A fire extinguisher. Too heavy to run with.", (30, 30, 70), "HAZARD", L.CYLINDER),
+    ("WORKSHOP", "Toolbox", "A toolbox. Everything in it is too big for my pockets.", (60, 30, 30), "DARK", L.CUBE),
+]
+
+
+def room_table_spot(zn, side=1):
+    """A small table just inside the room's first doorway, to one side of the way in."""
+    for z, _sign, _kind, _c0, _c1, _r0, _r1, doors in MAZE_ROOMS:
+        if z == zn:
+            a, b = doors[0]
+            (mx, my), (ux, uy) = doorway(b, a)   # (ux, uy): from the doorway into the room
+            px, py = -uy * side, ux * side
+            return mx + ux * 130 + px * 130, my + uy * 130 + py * 130
+    err(f"no room {zn}")
+    return 0.0, 0.0
+
+
+def build_room_items():
+    out, keys = [], {"DESK": DESK, "DARK": DARK, "HAZARD": HAZARD}
+    for zn, key, text in ROOM_ITEMS:
+        x, y = room_table_spot(zn)
+        box(f"ItemTable_{zn}", (x, y, 40), (70, 70, 80), DESK, "Gameplay/Items")
+        it = spawn_bp("BP_Pickup", (x, y, 82), 30.0, f"Item_{key}", "Gameplay/Items")
+        setp(it, ItemId=ITEM_IDS[key], ExamineText="You: " + text, Prompt="[E] Take it")
+        out.append(it)
+    for zn, name, text, size, m, shape in ROOM_LOOKS:
+        x, y = room_table_spot(zn, -1)
+        lk = spawn_bp("BP_Pickup", (x, y, size[2] / 2), 0.0, f"Look_{name}", "Gameplay/Items")
+        setp(lk, ItemId=-1, ExamineText=text, Prompt="[E] Look at it")
+        im = [c for c in lk.get_components_by_class(unreal.StaticMeshComponent) if c.get_name().startswith("ItemMesh")]
+        if im:
+            im[0].set_static_mesh(mesh(shape))
+            im[0].set_material(0, keys[m])
+            im[0].set_relative_scale3d(vec(size[0] / 100, size[1] / 100, size[2] / 100))
+        out.append(lk)
+    log(f"things to find: {len(ROOM_ITEMS)} to take, {len(ROOM_LOOKS)} to look at")
+    return out
+
+
 def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     spawn(unreal.PlayerStart, (200, 0, 100), 0.0, "PlayerStart", "Gameplay")
 
@@ -1562,11 +1729,11 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
                      bLocked=True, LockedMessage="Subject G's room. Check on her through the observation window first.")
     door("Door_StorageA", (1700, -200, 0), 0.0, mat("MI_Door"),
          bLocked=True, LockedMessage="Storage A. Not on your rounds tonight.")
-    # Wing C: after Grifinik and the girl go through, it shuts behind them; the guard's Level 3 card opens it
+    # Wing C: after Grifinik and the girl go through, it shuts behind them; it opens again without a card
+    # (the guard's card is yours to take or leave)
     wing_door = door("Door_WingC", (2700, 0, 0), 90.0, mat("MI_SecurityDoor"),
                      bLocked=True, LockedMessage="Wing C is sealed. Authorized personnel only.",
-                     bRequiresCard=True, RequiredCard="Level3", CardLabel="the Level 3 keycard",
-                     Prompt="[E] Open Wing C door")
+                     bRequiresCard=False, Prompt="[E] Open Wing C door")
     door("Door_Security_Office", (600, 600, 0), 0.0, mat("MI_Door"),
          bLocked=True, LockedMessage="Security Office. Nothing for you in there tonight.")
     lift_door = door("Door_Elevator", (cx(9) + S / 2, cy(20), 0), 90.0, mat("MI_ExitDoor"),
@@ -1642,12 +1809,22 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
                           RouteA=[V(cx(25), cy(20) - 380, 60)],
                           RouteB=[V(cx(25), cy(20), 60), V(*home)],
                           RouteC=[V(cx(24), cy(20), 60), V(*sniff)])
+    # the pistol's shots (a Visibility trace) hit it
+    monster.static_mesh_component.set_collision_response_to_channel(unreal.CollisionChannel.ECC_VISIBILITY,
+                                                                    unreal.CollisionResponseType.ECR_BLOCK)
     # where you hide and watch the 682 scene (west end of the chamber, looking east along the glass)
     spy_spot = spawn(unreal.TargetPoint, (cx(19), cy(20), 100), 0.0, "SpySpot", "Story")
-    # the chase: run west into the staff lobby; once you cross into it, 682 nearly gets you, turns back, and its
-    # tail brings the ceiling down in the corridor behind you
-    setp(monster, NearMissX=NEAR_MISS_X)
+    # the chase: a shutter cuts the corridor off, so you run through the holding cells, the maintenance room and
+    # the changing room into the staff lobby while 682 bursts through the walls between the cells. Once you are
+    # in the lobby it nearly gets you, turns back, and its tail brings the ceiling down in the doorway.
+    shutter, smash_walls, smash_debris = build_chase()
+    setp(monster, NearMissX=NEAR_MISS_X, NearMissY=NEAR_MISS_Y, ChasePath=[V(cx(c), cy(r), 60) for c, r in CHASE_PATH],
+         SmashWalls=smash_walls, SmashDebris=smash_debris)
     rubble = build_rubble()
+    # another Level 3 keycard on the changing room floor (shown only if you left the guard's card by the door)
+    backup = spawn_bp("BP_Keycard", (cx(11) + 60, cy(23) + 40, 2), 20.0, "Keycard_Level3_Backup", "Gameplay/Keycards")
+    backup.set_actor_scale3d(vec(1.8, 1.8, 1.8))
+    setp(backup, CardName="Level3", CardLabel="Level 3 keycard", Prompt="[E] Take the Level 3 keycard")
     lobby_spot = spawn(unreal.TargetPoint, (cx(12), cy(20), 100), 180.0, "LobbySpot", "Story")
 
     # story triggers (box is 200x200x200 at scale 1)
@@ -1655,6 +1832,9 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     trigger(2, (2300, 60, 0), (1.6, 0.9, 1.5))                         # in front of the girl's door: the shove
     chase = trigger(3, (cx(19), cy(20), 0), (1.0, 2.0, 1.5))           # west end of the 682 chamber (chase again)
     trigger(4, (cx(8) + 150, cy(19) - 200, 0), (2.0, 2.0, 1.5))        # inside the service elevator
+    hx, hy = HELI_SPOT
+    heli = spawn_bp("BP_Helicopter", (hx, hy, 0), 180.0, "Helicopter", "Outside")
+    heli_trigger = trigger(6, (hx, hy, 0), (6.0, 5.0, 1.5), "Trigger_Beat6_Helicopter")   # walk up to it: you board
 
     checkpoint = spawn(unreal.TargetPoint, (cx(23), cy(20), 100), 180.0, "Checkpoint_Chase", "Story")
     lift_bottom = spawn(unreal.TargetPoint, (cx(8) + 200, cy(19) - 200, 100), 0.0, "Elevator_Bottom", "Story")
@@ -1663,14 +1843,19 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     # soldiers waiting in the elevator (if you answer the phone) and in the hangar at the top
     lb = (cx(8) + 200, cy(19) - 200)
     lift_soldiers = []
+    # RouteA (if you answered): from outside the elevator at the top to the helicopter (top coordinates)
+    to_heli = [(hx - 650, hy + 300), (hx - 650, hy - 300), (hx - 800, hy)]
     for i, (dx, dy, yaw) in enumerate(((-300, 300, 0), (-300, -300, 0), (310, 300, -90))):
+        tx, ty = to_heli[i]
         lift_soldiers.append(give_body(story_actor("BP_StoryActor", f"Soldier_Elevator_{i + 1}",
                                                    (lb[0] + dx, lb[1] + dy, 90), (0.55, 0.55, 1.8), SOLDIER, yaw,
                                                    head=helmet, DisplayName="Soldier", MoveSpeed=120.0,
-                                                   bSweepRoute=False, WanderSpeed=50.0), "Soldier", rifle=True))
+                                                   bSweepRoute=False, WanderSpeed=50.0,
+                                                   RouteA=[V(cx(5), cy(28) + 150 - 150 * i, 90), V(tx, ty, 90)]),
+                                       "Soldier", rifle=True))
     end_soldiers = []
-    for i, (c, r) in enumerate(((5, 26), (5, 29), (6, 25), (6, 28), (6, 31), (8, 26), (8, 29), (10, 28))):
-        end_soldiers.append(give_body(story_actor("BP_StoryActor", f"Soldier_Hangar_{i + 1}", cell(c, r, 90),
+    for i, (c, r) in enumerate(((5, 26), (6, 25), (8, 26), (10, 28), (9, 30), (5, 30), (6, 34), (10, 33))):
+        end_soldiers.append(give_body(story_actor("BP_StoryActor", f"Soldier_Outside_{i + 1}", cell(c, r, 90),
                                                   (0.55, 0.55, 1.8), SOLDIER, 180.0, head=helmet, DisplayName="Soldier",
                                                   MoveSpeed=120.0, bSweepRoute=False, WanderSpeed=60.0),
                                       "Soldier", rifle=True))
@@ -1681,12 +1866,25 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     if not 30 <= len(fallen) + 1 <= 40:
         err(f"{len(fallen) + 1} dead guards, expected 30-40")
     dead_far = build_dead_elsewhere()
+    # the slumped guard about halfway along their route: he keeps lying there until you take his pistol
+    (gx, gy), gyaw, gchest = pistol_guard_spot([(x, y) for x, y, _w in spots] + [chest_spot(x, y, w, death_for(x, y, w))
+                                                                               for x, y, w in spots])
+    pistol_guard = story_actor("BP_StoryActor", "Guard_Slumped_Pistol", (gx, gy, 90), (0.55, 0.55, 1.8), GUARD_M,
+                               gyaw, head=SKIN, folder="Story/PistolGuard", DisplayName="Guard")
+    give_body(pistol_guard, "Guard", dead=True, death=1)
+    pg_blood = box("Guard_Slumped_Pistol_Blood", (*gchest, 1), (110, 90, 2), BLOOD, "Story/PistolGuard",
+                   shape=L.CYLINDER, collision="NoCollision")
+    bleed(pistol_guard, pg_blood)
+    pistol_point = talk_point("Talk_PistolGuard", (gchest[0], gchest[1], 60), (1.4, 1.4, 1.0), PISTOL_TOPIC,
+                              "[E] Take his pistol")
+    log(f"the slumped guard with the pistol: ({gx:.0f}, {gy:.0f}), facing {gyaw:.0f}")
+    items = build_room_items()
     room_doors = build_room_doors()
     gates = build_gates()
     log(f"the rest of the facility: {len(room_doors)} room doors, {len(dead_far)} more dead guards far from the "
         f"route, {len(gates)} invisible walls into the other sections")
     hide_spots, hide_paths = build_hiding_spots([(x, y, yaw, death_for(x, y, yaw)) for x, y, yaw in spots] +
-                                                [(2450, -110, 30.0, 1)])
+                                                [(2450, -110, 30.0, 1), (gx, gy, gyaw, 1)])
     hide_spots += lobby_lockers
     hide_paths += lobby_paths
     check_run_paths(lobby_lockers, [(x, y) for x, y, _w in lobby], lobby_paths)
@@ -1702,11 +1900,13 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
          LiftTopDoor=lift_top_door, LiftBottom=lift_bottom, LiftTop=lift_top, DebugStart=0, SpySpot=spy_spot,
          Soldiers=soldiers, LiftSoldiers=lift_soldiers, EndSoldiers=end_soldiers, BloodPools=pools,
          Fallen=[fallen_escort] + fallen + dead_far, Rubble=rubble, LobbySpot=lobby_spot, Gates=gates,
-         MainLights=main_lights, AlarmLights=alarm_lights)
+         MainLights=main_lights, AlarmLights=alarm_lights, PistolGuard=pistol_guard, PistolPoint=pistol_point,
+         Shutter=shutter, BackupCard=backup, Helicopter=heli, HeliTrigger=heli_trigger)
     for prop in ("Girl", "Grifinik", "Monster", "GirlDoor", "WingDoor", "GuardCard", "ChaseTrigger", "Checkpoint",
                  "ChamberGlass", "Escort", "SecurityDoor", "ObsDoor", "PlayerSpot", "GirlSpot", "ShoveSpot",
                  "FallenEscort", "FallenEscortBlood", "GirlTalkPoint", "LiftDoor", "LiftTopDoor",
-                 "LiftBottom", "LiftTop", "SpySpot", "LobbySpot"):
+                 "LiftBottom", "LiftTop", "SpySpot", "LobbySpot", "PistolGuard", "PistolPoint", "Shutter",
+                 "BackupCard", "Helicopter", "HeliTrigger"):
         try:
             if d.get_editor_property(prop) is None:
                 err(f"director.{prop} is not set")

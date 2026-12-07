@@ -63,7 +63,7 @@ DIRECTOR_EVENTS = ("Intro", "DebugSkip", "DebugRoom", "Beat1", "Shove", "Chase",
                    "LookDrawings", "LookBed", "LookWindow",
                    "GuardsArrive", "Revival", "GetUp", "PhoneRing", "AnswerCall", "IgnoreCall", "AfterCall",
                    "RideTalkAnswer", "RideTalkIgnore", "RideArrive", "EndingAnswer", "EndingIgnore", "MissionEnd",
-                   "Free682", "Lost", "Overwhelm", "NearMiss", "TakePistol", "Board")
+                   "Free682", "Lost", "Overwhelm", "NearMiss", "TakePistol", "Board", "AfterCollapse", "PistolSceneEnd")
 SHAKE_C = L.bp_class_path("BP_ExplosionShake")
 SAVE_C = L.bp_class_path("BP_BreakoutSave")
 SAVE_SLOT = "Breakout"       # the save file (Saved/SaveGames/Breakout.sav)
@@ -381,7 +381,7 @@ SMASH_RANGE = 320.0         # 682 this close to a scripted wall: it bursts
 HOME_IN_RANGE = 430.0       # this close (in the same room) it comes straight at you
 SHUTTER_LINE = "Behind you, a lockdown shutter slams down across the corridor. The only way is through the cells!"
 CHASE_LINE = "RUN! Through the cells - sprint with SHIFT!"
-BACKUP_CARD_LINE = "By a dead guard's hand on the floor ahead: another Level 3 keycard!"
+BACKUP_CARD_LINE = "On the floor between the lockers: another Level 3 keycard! Someone dropped it running."
 
 # The ending, outside: the service elevator comes up into a yard behind the facility. Open ground, cold night
 # air, floodlights - and a helicopter with its rotors turning.
@@ -683,7 +683,7 @@ def assets_phase():
     L.add_fn(hud, "ShowBigText", [("Text", "string"), ("Duration", "float")])
     L.add_fn(hud, "SetLetterbox", [("On", "bool")])
     L.add_fn(hud, "SetChoices", [("Title", "string"), ("A", "string"), ("B", "string"), ("C", "string")])
-    L.add_fn(hud, "SetNotebook", [("On", "bool")])
+    L.add_fn(hud, "ShowNotebook", [("On", "bool")])   # not SetNotebook: that is bNotebook's setter
     L.add_fn(hud, "DrawNotebook", [("SizeX", "int"), ("SizeY", "int")])
     L.compile_bp(hud)
     sx1, sy1, sx2, sy2, first, last = [], [], [], [], [], []
@@ -710,7 +710,7 @@ def assets_phase():
     # ---- Player (child of the template's horror character: sprint + stamina bar)
     horror = unreal.load_asset("/Game/Variant_Horror/Blueprints/BP_HorrorCharacter")
     pl = L.create_bp("BP_BreakoutPlayer", horror.generated_class())
-    L.add_var(pl, "Keycards", "name", array=True)
+    L.add_var(pl, "Keycards", "name", array=True, editable=True)
     L.add_var(pl, "FocusActor", Actor)
     L.add_var(pl, "bInHidingSpot", "bool")
     L.add_var(pl, "CamRig", unreal.SceneComponent.static_class())   # the arms mesh the camera hangs on
@@ -754,7 +754,7 @@ def assets_phase():
     for n in ("Choose1", "Choose2", "Choose3"):   # keys 1 2 3: pick a question in the girl's conversation
         L.add_fn(pl, n)
     # what you carry (item ids, see ITEMS), the notebook (Tab) and the pistol (right mouse raises it, left fires)
-    L.add_var(pl, "Items", "int", array=True)
+    L.add_var(pl, "Items", "int", array=True, editable=True)
     L.add_var(pl, "ItemSlots", "int", array=True)    # pockets each item takes (by id)
     L.add_var(pl, "ItemKinds", "int", array=True)    # 0 worn, 1 story, 2 found in a room (by id)
     L.add_var(pl, "SlotCount", "int")
@@ -1152,7 +1152,7 @@ def assets_phase():
                  ("Overwhelms", "int"), ("Releases", "int"), ("BestSpot", Actor), ("BestScore", "float"),
                  ("BestIndex", "int"),
                  ("bHasBest", "bool"), ("bSpyFlag", "bool"), ("bAheadFlag", "bool"), ("HideFrom", "Vector"),
-                 ("SpyFadeAlpha", "float"), ("bPistolTaken", "bool"), ("bBackupShown", "bool"),
+                 ("SpyFadeAlpha", "float"), ("bPistolTaken", "bool"), ("bBackupShown", "bool"), ("bBackupSaid", "bool"),
                  ("AlarmAudio", unreal.AudioComponent.static_class()), ("RingAudio", unreal.AudioComponent.static_class())):
         L.add_var(d, n, t)
     for n, t in (("WalkKinds", "int"), ("WalkSpeakers", "int"), ("WalkTexts", "string"), ("WalkDurs", "float"),
@@ -1221,7 +1221,7 @@ def assets_phase():
     L.add_fn(d, "PhoneChoice", [("Answer", "bool")])
     L.add_fn(d, "OnNearMiss")
     L.add_fn(d, "OnPlayerCaught")
-    L.add_fn(d, "PlayerHasItem", [("Id", "int")], [("Has", "bool")])
+    L.add_fn(d, "BackupTick")
     for ev in DIRECTOR_EVENTS:
         L.add_event(d, ev)
     L.add_comp(d, unreal.BillboardComponent, "Icon")
@@ -1308,7 +1308,7 @@ def graphs_phase():
   (@SetChoiceA A)
   (@SetChoiceB B)
   (@SetChoiceC C))""")
-    L.write_graph(h, "SetNotebook", "(fn SetNotebook (On) (@SetbNotebook On))")
+    L.write_graph(h, "ShowNotebook", "(fn ShowNotebook (On) (@SetbNotebook On))")
     # The notebook: a page of ruled paper; for every thing you carry its pencil sketch, its name and two lines
     # of notes. Top right: your pockets (a filled box per pocket in use). The pistol's rounds are tally marks.
     paper, rule, margin = color(0.86, 0.83, 0.72, 0.97), color(0.35, 0.5, 0.8, 0.35), color(0.75, 0.15, 0.15, 0.7)
@@ -1539,13 +1539,10 @@ def graphs_phase():
     (@SetSlotCount (+ (@GetSlotCount) (Utilities|Array|Get(acopy) (@GetItemSlots) ui))))
   (return (@GetSlotCount)))""")
     L.write_graph(p, "AddItem", f"""(fn AddItem (Id)
-  (if (@HasItem Id)
-    (return true)
-    (elif (and (== (Utilities|Array|Get(acopy) (@GetItemKinds) Id) 2) (> (+ (@UsedSlots) (Utilities|Array|Get(acopy) (@GetItemSlots) Id)) {POCKET_SLOTS}))
-      (return false))
-    (else
-      (Utilities|Array|AddUnique (@GetItems) Id)
-      (return true))))""")
+  (bind full (and (not (@HasItem Id)) (and (== (Utilities|Array|Get(acopy) (@GetItemKinds) Id) 2) (> (+ (@UsedSlots) (Utilities|Array|Get(acopy) (@GetItemSlots) Id)) {POCKET_SLOTS}))))
+  (if (not full)
+    (Utilities|Array|AddUnique (@GetItems) Id))
+  (return (not full)))""")
     L.write_graph(p, "DropRoomItem", f"""(fn DropRoomItem (N)
   (@SetDropTmp 0)
   (@SetSlotCount -1)
@@ -1560,7 +1557,7 @@ def graphs_phase():
     L.write_graph(p, "ToggleNotebook", f"""(fn ToggleNotebook ()
   (@SetbNotebookOpen (not (@GetbNotebookOpen)))
   (bind nhud (Utilities|Casting|CastToBP_BreakoutHUD (HUD|GetHUD (Game|GetPlayerController 0)))
-    (:then (@BP_BreakoutHUD.SetNotebook :self nhud :On (@GetbNotebookOpen)))
+    (:then (@BP_BreakoutHUD.ShowNotebook :self nhud :On (@GetbNotebookOpen)))
     (:CastFailed)))""")
     # ---- the pistol: right mouse raises it (your hands shake), left mouse fires (it kicks). Never at the
     # girl or Grifinik: aiming at them, the gun goes down by itself (bNoShoot) and won't fire.
@@ -1594,9 +1591,9 @@ def graphs_phase():
         (bind acf (Math|Vector|GetForwardVector (Camera|GetCameraRotation acam)))
         (bind ad {DIRECTOR}
           (:then
-            (@SetbNoShoot (or (@AimedAt ace acf (Transformation|GetActorLocation (@BP_StoryDirector.GetGirl :self ad))) (@AimedAt ace acf (Transformation|GetActorLocation (@BP_StoryDirector.GetGrifinik :self ad))))))
-          (:CastFailed))
-        (Transformation|SetRelativeLocation (@GetPistolMesh) (Math|Vector|MakeVector 38.0 14.0 (select (@GetbNoShoot) -45.0 -14.0)))))))""")
+            (@SetbNoShoot (or (@AimedAt ace acf (Transformation|GetActorLocation (@BP_StoryDirector.GetGirl :self ad))) (@AimedAt ace acf (Transformation|GetActorLocation (@BP_StoryDirector.GetGrifinik :self ad)))))
+            (Transformation|SetRelativeLocation (@GetPistolMesh) (Math|Vector|MakeVector 38.0 14.0 (select (@GetbNoShoot) -45.0 -14.0))))
+          (:CastFailed))))))""")
     L.write_graph(p, "Fire", f"""(fn Fire ()
   (if (and (@GetbAiming) (not (@GetbFrozen)))
     (if (@GetbNoShoot)
@@ -1609,6 +1606,8 @@ def graphs_phase():
           (@SetShots (+ (@GetShots) 1))
           (Audio|PlaySound2D :Sound "{snd('S_Gunshot')}" :VolumeMultiplier 1.0)
           (@Flinch)
+          (bind kr (Pawn|GetControlRotation (Game|GetPlayerController 0)))
+          (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|MakeRotator 0.0 (+ (.pitch kr) {PISTOL_KICK}) (+ (.yaw kr) (Math|Random|RandomFloatinRange -1.0 1.0))))
           (bind fcam (Game|GetPlayerCameraManager 0))
           (bind fs (Camera|GetCameraLocation fcam))
           (bind ff (Math|Vector|GetForwardVector (Camera|GetCameraRotation fcam)))
@@ -1622,9 +1621,7 @@ def graphs_phase():
                 (@BP_SCP682.Hurt :self m682)
                 (if (== (@GetHits682) 1)
                   (@SayLine "{HIT_682_LINE}" "{W}" 3.0)))
-              (:CastFailed)))
-          (bind kr (Pawn|GetControlRotation (Game|GetPlayerController 0)))
-          (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|MakeRotator 0.0 (+ (.pitch kr) {PISTOL_KICK}) (+ (.yaw kr) (Math|Random|RandomFloatinRange -1.0 1.0)))))))))""")
+              (:CastFailed))))))))""")
     L.write_graph(p, "EventGraph", """(event EventTick (DeltaSeconds)
   (@UpdateFocus)
   (@CrouchCameraTick DeltaSeconds)
@@ -2658,7 +2655,9 @@ def build_director(d):
         (@GirlAnswer)))))""")
     write_save_graphs(d)
     L.write_graph(d, "RoomInteract", """(fn RoomInteract (Topic)
-  (if (not (@GetbRoomBusy))
+  (if (== Topic 10)
+    (@TakePistol)
+    (elif (not (@GetbRoomBusy))
     (@SetbRoomBusy true)
     (if (== Topic 0)
       (@TalkGirl)
@@ -2666,17 +2665,24 @@ def build_director(d):
         (@LookDrawings)
         (elif (== Topic 2)
           (@LookBed)
-          (else (@LookWindow)))))))""")
+          (else (@LookWindow))))))))""")
+    # the backup Level 3 card (only there if you left the guard's card by the girl's door): the first time you
+    # come near it, you notice it
+    L.write_graph(d, "BackupTick", f"""(fn BackupTick ()
+  (if (and (@GetbBackupShown) (not (@GetbBackupSaid)))
+    (if (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation {PLAYER}) (Transformation|GetActorLocation (@GetBackupCard))) 900.0)
+      (@SetbBackupSaid true)
+      {say(BACKUP_CARD_LINE, GOOD, 3.5)})))""")
     L.write_graph(d, "RoomTalkDone", """(fn RoomTalkDone ()
   (@SetbRoomBusy false)
   (if (@GetbInRoom)
     (@SetRoomTalks (+ (@GetRoomTalks) 1))))""")
     # Once you have the guard's keycard: follow them (they left without you while you were on the floor).
     L.write_graph(d, "CardTick", f"""(fn CardTick ()
-  (if (and (@GetbFollowing) (not (@GetbCardDone)))
+  (if (not (@GetbCardDone))
     (bind pk (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
       (:then
-        (if (@BP_BreakoutPlayer.HasKeycard :self pk :Card "Level3")
+        (if (and (@GetbFollowing) (or (@BP_BreakoutPlayer.HasKeycard :self pk :Card "Level3") (> (.x (Transformation|GetActorLocation {PLAYER})) 2750.0)))
           (@SetbCardDone true)
           (@Objective "Follow Grifinik and the girl. Keep your distance - don't let them see you")))
       (:CastFailed))))""")
@@ -2758,7 +2764,9 @@ def build_director(d):
       (elif (== BeatId 3)
         (@Chase)
         (elif (== BeatId 4)
-          (@Ride))))))""")
+          (@Ride)
+          (elif (== BeatId 6)
+            (@Board)))))))""")
     L.write_graph(d, "PhoneChoice", """(fn PhoneChoice (Answer)
   (if (@GetbPhoneAwaiting)
     (@SetbPhoneAwaiting false)
@@ -2772,7 +2780,7 @@ def build_director(d):
   (@BP_SCP682.ReturnHome :self (@GetMonster))
   (@BP_StoryTrigger.Rearm :self (@GetChaseTrigger))
   (@Startle)
-  (@SayLine "It slams you to the floor... You come to further back, shaking. Run - west, to the staff lobby!" "{ALARM}" 5.0)
+  (@SayLine "It slams you to the floor... You come to further back, shaking. Run - through the cells!" "{ALARM}" 5.0)
   (bind pc2 (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
     (:then (@BP_BreakoutPlayer.RespawnAt :self pc2 :Location cp))
     (:CastFailed)))""")
@@ -2803,6 +2811,12 @@ def build_director(d):
   (Rendering|SetActorHiddenInGame (@GetFallenEscortBlood) true)
   (Rendering|SetActorHiddenInGame (@GetGuardCard) true)
   (Collision|SetActorEnableCollision (@GetGuardCard) false)
+  (Rendering|SetActorHiddenInGame (@GetShutter) true)
+  (Collision|SetActorEnableCollision (@GetShutter) false)
+  (Rendering|SetActorHiddenInGame (@GetBackupCard) true)
+  (Collision|SetActorEnableCollision (@GetBackupCard) false)
+  (for sd0 (@BP_SCP682.GetSmashDebris :self (@GetMonster))
+    (Rendering|SetActorHiddenInGame sd0 true))
   (@BP_Door.SetLockState :self (@GetLiftDoor) :Locked true :Message "The elevator doesn't respond. Lockdown.")
   (@BP_Door.SetLockState :self (@GetLiftTopDoor) :Locked true :Message "")
   (if (== (@GetDebugStart) 1)
@@ -2819,6 +2833,7 @@ def build_director(d):
   (@CollectTick)
   (@PulseTick)
   (@FollowTick)
+  (@BackupTick)
   (@GateTick))
 (event Custom|Intro
   {wait(0.5)}
@@ -3086,14 +3101,15 @@ def build_director(d):
   (@PlayerLie false)
   {wait(GETUP_SECONDS)}
   (@PlayerFreeze false)
-  (@Objective "Take the guard's keycard - it fell by the door. Then go after them"))
+  (@Objective "Go after them (the guard's keycard fell by the door - take it if you want)")
+  (@SetbCardDone false))
 (event Custom|Chase
   (@Startle)
   {sfx("S_Roar", 1.0)}
   {say("It smelled you again - it's coming! RUN!", ALARM, 2.5)}
   {wait(1.0)}
   (@BP_SCP682.StartChase :self (@GetMonster) :Duration 60.0 :Exit true)
-  {say("Sprint with SHIFT - west, to the staff lobby!", ALARM, 4.0)})
+  {say(CHASE_LINE, ALARM, 4.0)})
 (event Custom|Lost
   (@SetLostCount (+ (@GetLostCount) 1))
   (bind lp (Transformation|GetActorLocation {PLAYER}))
@@ -3205,19 +3221,33 @@ def build_director(d):
   (@PlayerFreeze false)
   (@SetUnlockedBeat 3)
   (@BP_StoryTrigger.SetbFired :self (@GetChaseTrigger) :bFired true)
-  (@Objective "Escape SCP-682: run back down the corridor to the staff lobby")
-  {say("RUN! Sprint with SHIFT - back down the corridor, west, to the staff lobby!", ALARM, 4.0)}
+  (@Objective "Escape SCP-682: run through the cells to the staff lobby")
+  (Rendering|SetActorHiddenInGame (@GetShutter) false)
+  (Collision|SetActorEnableCollision (@GetShutter) true)
+  {sfx("S_Thud", 1.0)}
+  {say(SHUTTER_LINE, ALARM, 3.5)}
   {wait(1.3)}
-  (@BP_SCP682.StartChase :self (@GetMonster) :Duration 60.0 :Exit false))
+  (@BP_SCP682.StartChase :self (@GetMonster) :Duration 60.0 :Exit false)
+  {say(CHASE_LINE, ALARM, 3.5)}
+  (bind bcp (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
+    (:then
+      (if (not (@BP_BreakoutPlayer.HasKeycard :self bcp :Card "Level3"))
+        (@SetbBackupShown true)
+        (Rendering|SetActorHiddenInGame (@GetBackupCard) false)
+        (Collision|SetActorEnableCollision (@GetBackupCard) true)))
+    (:CastFailed)))
 (event Custom|NearMiss
   (@Cinematic true)
   (@PlayerFreeze true)
-  (bind pl (Transformation|GetActorLocation {PLAYER}))
+  (bind pl0 (Transformation|GetActorLocation {PLAYER}))
   (bind mz (.z (Transformation|GetActorLocation (@GetMonster))))
-  (bind cy (.y (Transformation|GetActorLocation (@GetChaseTrigger))))
-  (Transformation|SetActorLocation :self (@GetMonster) :NewLocation (Math|Vector|MakeVector (+ (.x pl) 260.0) cy mz) :bTeleport true)
+  (bind ny0 (@BP_SCP682.GetNearMissY :self (@GetMonster)))
+  (bind pl (Math|Vector|MakeVector (.x pl0) (+ ny0 260.0) (.z pl0)))
+  (Transformation|SetActorLocation :self {PLAYER} :NewLocation pl :bTeleport true)
+  (bind mloc (Math|Vector|MakeVector (.x pl) (- ny0 230.0) mz))
+  (Transformation|SetActorLocation :self (@GetMonster) :NewLocation mloc :bTeleport true)
   (@BP_StoryActor.FaceActor :self (@GetMonster) :Target {PLAYER})
-  (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|FindLookatRotation (Math|Vector|MakeVector (.x pl) (.y pl) (+ (.z pl) 60.0)) (Math|Vector|MakeVector (+ (.x pl) 260.0) cy (+ mz 30.0))))
+  (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|FindLookatRotation (Math|Vector|MakeVector (.x pl) (.y pl) (+ (.z pl) 60.0)) (Math|Vector|MakeVector (.x mloc) (.y mloc) (+ mz 30.0))))
   (@Startle)
   {sfx("S_Roar", 1.0)}
   (@Scare 1.0)
@@ -3249,7 +3279,16 @@ def build_director(d):
   (@SetbLeadersGone true)
   (@Cinematic false)
   (@PlayerFreeze false)
-  {say("Silence. The corridor behind you is gone. The only way left is the service elevator.", W, 4.5)}
+  (bind bkp (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
+    (:then
+      (if (and (@GetbBackupShown) (not (@BP_BreakoutPlayer.HasKeycard :self bkp :Card "Level3")))
+        (Transformation|SetActorLocation :self (@GetBackupCard) :NewLocation (Math|Vector|MakeVector (.x pl) (+ (.y pl) 200.0) 2.0) :bTeleport true)
+        {say("The keycard skidded across the floor in front of you. Take it.", GOOD, 3.5)}
+        {wait(3.7)})
+      (@AfterCollapse))
+    (:CastFailed (@AfterCollapse))))
+(event Custom|AfterCollapse
+  {say("Silence. The way behind you is gone. The only way left is the service elevator.", W, 4.5)}
   {wait(4.7)}
   (@PhoneRing))
 (event Custom|PhoneRing
@@ -3314,6 +3353,7 @@ def build_director(d):
   {wait(1.0)}
   (@BP_Door.SetLockState :self (@GetLiftTopDoor) :Locked false :Message "")
   (@BP_Door.OpenDoor :self (@GetLiftTopDoor))
+  {talk(OUTSIDE_LINES)}
   (if (@GetbAnswered)
     (@EndingAnswer)
     (else (@EndingIgnore))))
@@ -3323,10 +3363,20 @@ def build_director(d):
   (for e2 (@GetLiftSoldiers)
     (bind e2l (Transformation|GetActorLocation e2))
     (@BP_StoryActor.Wander :self e2 :Center (Math|Vector|MakeVector (+ (.x e2l) 900.0) (.y e2l) (.z e2l)) :Radius 80.0 :Face {PLAYER}))
-  {talk([("The doors open onto a hangar full of soldiers in grey, with red stripes.", W, 5.0),
-         ("None of them raise their weapons. Some of them nod to you.", W, 4.5),
-         ("Soldier: This way, doctor. Someone wants to meet you.", SOLDIER, 4.5),
-         ("Soldier: Don't worry. We're the good guys. ...Tonight, anyway.", SOLDIER, 4.5)])}
+  {talk(ENDING_ANSWER)}
+  (@Cinematic false)
+  (@PlayerFreeze false)
+  (for e4 (@GetLiftSoldiers)
+    (@BP_StoryActor.StopWander :self e4)
+    (@BP_StoryActor.StartRoute :self e4 :Route 0 :Speed 150.0 :HideAtEnd false))
+  (@SetUnlockedBeat 6)
+  (@Objective "Walk with them to the helicopter"))
+(event Custom|Board
+  (@Objective "")
+  (@Cinematic true)
+  (@PlayerFreeze true)
+  (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|FindLookatRotation (Transformation|GetActorLocation {PLAYER}) (Transformation|GetActorLocation (@GetHelicopter))))
+  {talk(ENDING_BOARD)}
   (@MissionEnd))
 (event Custom|EndingIgnore
   (bind td (Transformation|GetActorLocation (@GetLiftTopDoor)))
@@ -3339,15 +3389,36 @@ def build_director(d):
   (@BP_StoryActor.Wander :self (Utilities|Array|Get(acopy) (@GetEndSoldiers) 0) :Center gun1 :Radius 15.0 :Face {PLAYER})
   (@BP_StoryActor.Wander :self (Utilities|Array|Get(acopy) (@GetEndSoldiers) 1) :Center gun2 :Radius 15.0 :Face {PLAYER})
   (@Scare 1.0)
-  {talk([("The doors open. Rifles. A dozen red dots crawl over your chest.", W, 4.5),
-         ("Soldier: DOWN! ON THE FLOOR! NOW!", SOLDIER, 3.0),
-         ("Soldier: He didn't answer the call. Take him.", SOLDIER, 3.5)])}
+  {talk(ENDING_IGNORE)}
   (@Startle)
   {sfx("S_Thud", 1.0)}
   {say("Something hits the back of your head.", W, 3.0)}
   (@PlayerLie true)
-  {wait(2.0)}
+  {wait(3.2)}
+  {talk(ENDING_IGNORE_AFTER)}
   (@MissionEnd))
+(event Custom|TakePistol
+  (if (not (@GetbPistolTaken))
+    (@SetbPistolTaken true)
+    (Collision|SetActorEnableCollision (@GetPistolPoint) false)
+    (@Cinematic true)
+    (@PlayerFreeze true)
+    (@PlayerCower true)
+    (bind gpl (Transformation|GetActorLocation (@GetPistolGuard)))
+    (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|FindLookatRotation (Camera|GetCameraLocation (Game|GetPlayerCameraManager 0)) (Math|Vector|MakeVector (.x gpl) (.y gpl) 20.0)))
+    {talk(PISTOL_GUARD)}
+    (bind tpp (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
+      (:then
+        (@BP_BreakoutPlayer.GivePistol :self tpp)
+        (@PistolSceneEnd))
+      (:CastFailed (@PistolSceneEnd)))))
+(event Custom|PistolSceneEnd
+    (@PlayerCower false)
+    (@Cinematic false)
+    (@PlayerFreeze false)
+    (@BP_StoryActor.Collect :self (@GetPistolGuard) :By {grif})
+    (@SetCollected (+ (@GetCollected) 1))
+    {talk(PISTOL_GUARD_AFTER)})
 (event Custom|MissionEnd
   {wait(1.5)}
   (@Fade 0.0 1.0 2.5)

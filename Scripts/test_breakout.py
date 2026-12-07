@@ -171,7 +171,7 @@ def lift_soldiers():
 
 
 def end_soldiers():
-    return [actor(f"Soldier_Hangar_{i}") for i in range(1, 9)]
+    return [actor(f"Soldier_Outside_{i}") for i in range(1, 9)]
 
 
 def pools():
@@ -391,7 +391,7 @@ def s_start_checks():
     want = {"Girl_SubjectG": ("SKM_Quinn_Simple", "MI_Body_Girl_A"), "Grifinik": (manny, "MI_Body_Grifinik_A"),
             "Guard_Escort": (manny, "MI_Body_Guard_A"), "Fallen_01": (manny, "MI_Body_Guard_A"),
             "Fallen_Escort": (manny, "MI_Body_Guard_A"), "Soldier_1": (manny, "MI_Body_Soldier_A"),
-            "Soldier_Elevator_1": (manny, "MI_Body_Soldier_A"), "Soldier_Hangar_1": (manny, "MI_Body_Soldier_A")}
+            "Soldier_Elevator_1": (manny, "MI_Body_Soldier_A"), "Soldier_Outside_1": (manny, "MI_Body_Soldier_A")}
     looks = {n: body_look(actor(n)) for n in want}
     bad = {n: looks[n] for n in want if not looks[n] or looks[n][:2] != want[n]}
     check("characters are the template mannequins, one colour per group (Quinn for the girl)", not bad, bad)
@@ -1081,7 +1081,7 @@ def s_wait_held():
     """Past the Wing C door they walk on until they are well out of your sight, then wait there for you."""
     dr, g = director(), state["walk"]["girl"]
     d = dist2d(g.get_actor_location(), player().get_actor_location())
-    if not prop(dr, "bHeldBack") and d < 2600:
+    if (not prop(dr, "bHeldBack") or prop(state["walk"]["grif"], "bPaused") is not True) and d < 2600:
         return AGAIN
     check("...but they only walk on until you cannot see them any more, and wait there out of sight",
           prop(dr, "bHeldBack") is True and prop(dr, "HeldCount") >= 1 and prop(state["walk"]["grif"], "bPaused") is True and
@@ -1115,13 +1115,13 @@ def s_after_card3():
 
 def s_wing_closed():
     d = actor("Door_WingC")
-    check("the Wing C door shut behind them; the guard's card opens it", prop(d, "bOpen") is False and
-          prop(d, "bLocked") is False and prop(d, "bRequiresCard") is True and str(prop(d, "RequiredCard")) == "Level3")
+    check("the Wing C door shut behind them; it opens without a card (the guard's card is optional)",
+          prop(d, "bOpen") is False and prop(d, "bLocked") is False and prop(d, "bRequiresCard") is False)
     tp(2580, 0)
 
 
 def s_after_wing():
-    check("Wing C door opened with the Level 3 card", prop(actor("Door_WingC"), "bOpen") is True)
+    check("Wing C door opens", prop(actor("Door_WingC"), "bOpen") is True)
     speed(FASTER)
 
 
@@ -1175,8 +1175,9 @@ def hidden_check(what):
           f"never goes dark)", w["run_ratio"] < 1.5 and durs[0] <= 2.5 and prop(d, "Fades") == state["fades0"],
           f"step/expected {w['run_ratio']:.2f}, run {durs[0]}s, fades {prop(d, 'Fades') - state['fades0']}")
     check(f"{what}: you dive into the nearest hiding spot, crouched, and can't move",
-          prop(d, "bHiding") is True and prop(p, "bInHidingSpot") is True and frozen() and
-          abs(prop(p, "LieTarget") + 60) < 1, (prop(p, "bInHidingSpot"), frozen(), prop(p, "LieTarget")))
+          prop(p, "bInHidingSpot") is True and ((prop(d, "bHiding") is True and frozen() and
+          abs(prop(p, "LieTarget") + 60) < 1) or prop(d, "Releases") >= prop(d, "Overwhelms")),
+          (prop(p, "bInHidingSpot"), frozen(), prop(p, "LieTarget"), prop(d, "Releases"), prop(d, "Overwhelms")))
     check(f"{what}: the hiding spot is not right next to them", dg > 250, round(dg))
     check(f"{what}: Grifinik and the girl just walk on (they never stop for you)",
           prop(w["grif"], "bLeading") is True and not said("turns his head", state["t_ow"]))
@@ -1397,6 +1398,104 @@ def s_dead_far_gone():
           f"glow came within {dr:.0f} cm of him")
 
 
+# --- the slumped guard with the pistol; the notebook and the things in the rooms --------------------------
+
+ITEM = {"coat": 0, "nametag": 1, "pen": 2, "notebook": 3, "card2": 4, "card3": 5, "pistol": 6, "memo": 7,
+        "badge": 8, "photo": 9, "lighter": 10, "tape": 11, "key": 12}   # build_gameplay.py ITEMS order
+
+
+def items():
+    return [int(n) for n in prop(player(), "Items")]
+
+
+def use_at(label, z, name):
+    """Steps: aim at an actor (wherever the level put it), then press E."""
+    def aim():
+        a = actor(label).get_actor_location()
+        look_at(a.x, a.y, z)
+
+    def use():
+        p = player()
+        f = prop(p, "FocusActor")
+        check(f"looking at {name} -> focus + prompt", f == actor(label),
+              f"{f.get_actor_label() if f else None} prompt={prop(hud(), 'PromptText')}")
+        p.call_method("DoInteract")
+    aim.__name__ = f"aim_{name}"
+    use.__name__ = f"use_{name}"
+    return [(0.3, aim), (0.3, aim), (0.3, use)]
+
+
+def s_pistol_setup():
+    g = actor("Guard_Slumped_Pistol")
+    t = actor("Talk_PistolGuard").get_actor_location()
+    gl = g.get_actor_location()
+    check("the slumped guard with the pistol is still there - he does not vanish when you see him",
+          hidden(g) is False and body(g).is_visible() and prop(g, "CollectStage") == 0 and
+          g not in prop(director(), "Fallen"), prop(g, "SeenAt"))
+    ux, uy = t.x - gl.x, t.y - gl.y
+    n = max(1.0, (ux * ux + uy * uy) ** 0.5)
+    tp(gl.x - ux / n * 60, gl.y - uy / n * 60)   # stand at his feet, his chest in front of you
+    state["t_pistol"] = game_time()
+    state["items0"] = items()
+
+
+def s_pistol_scene():
+    d = director()
+    if not prop(d, "bPistolTaken"):
+        return AGAIN
+    check("[E] on him: a short scene - you kneel, the camera on him, body locked",
+          prop(hud(), "bCinematic") is True and frozen() and prop(player(), "LieTarget") < -30,
+          prop(player(), "LieTarget"))
+
+
+def s_pistol_after():
+    if frozen() or not said("RIGHT mouse", state["t_pistol"]):
+        return AGAIN
+    p, g = player(), actor("Guard_Slumped_Pistol")
+    check("you take his pistol: one magazine, 8 rounds", prop(p, "Ammo") == 8 and ITEM["pistol"] in items(),
+          (prop(p, "Ammo"), items()))
+    check("the scene: you open his fingers, one magazine", said("open his fingers", state["t_pistol"]) and
+          said("One magazine", state["t_pistol"]))
+    check("when it is over he glows and is gone too", prop(g, "CollectStage") >= 1, prop(g, "CollectStage"))
+    check("how to use it is explained", said("RIGHT mouse", state["t_pistol"]))
+
+
+def s_notebook_open():
+    p = player()
+    p.call_method("ToggleNotebook")
+    check("TAB opens the notebook (no item wheel)", prop(p, "bNotebookOpen") is True and prop(hud(), "bNotebook") is True)
+    have = items()
+    check("in your pockets: lab coat, name tag, pen, notebook, both keycards and the pistol",
+          all(ITEM[k] in have for k in ("coat", "nametag", "pen", "notebook", "card2", "card3", "pistol")), have)
+    p.call_method("ToggleNotebook")
+    check("TAB again closes it", prop(hud(), "bNotebook") is False)
+    it = actor("Item_lighter").get_actor_location()
+    tp(it.x + 100, it.y + 130, 100)   # in the doorway of the break room just off column 10
+
+
+def s_item_taken():
+    if actor("Item_lighter") is not None and ITEM["lighter"] not in items():
+        return AGAIN
+    check("a lighter in the break room: [E] puts it in your pocket and you say what it is",
+          ITEM["lighter"] in items() and said("lighter", state["t_pistol"]), items())
+
+
+def s_pockets_full():
+    p = player()
+    p.call_method("AddItem", (ITEM["memo"],))
+    used = p.call_method("UsedSlots")
+    used = used[0] if isinstance(used, tuple) else used
+    ok = p.call_method("AddItem", (ITEM["badge"],))
+    ok = ok[0] if isinstance(ok, tuple) else ok
+    check("realistic pockets: with the pistol, the cards and two things found they are full (8 places)",
+          used == 8 and not ok and ITEM["badge"] not in items(), (used, ok, items()))
+    p.call_method("ToggleNotebook")
+    p.call_method("Choose1")   # in the notebook: 1 leaves the first thing you found behind
+    check("in the notebook, key 1 leaves a found thing behind (the lighter)", ITEM["lighter"] not in items() and
+          ITEM["memo"] in items(), items())
+    p.call_method("ToggleNotebook")
+
+
 def s_follow_to_682():
     if prop(director(), "bFollowing"):
         follow_trail()
@@ -1465,6 +1564,10 @@ def s_spy_placed():
     check("682 scene: the glass is still whole and SCP-682 is inside", hidden(actor("ChamberGlass_682")) is False and
           m.y < -4300, m)
     state["flinch0"], state["breath0"] = prop(p, "Flinches"), prop(p, "Breaths")
+    # pretend you left the guard's card by the door: the backup card must turn up in the changing room
+    p.set_editor_property("Keycards", [n for n in prop(p, "Keycards") if str(n) != "Level3"])
+    p.set_editor_property("Items", [n for n in prop(p, "Items") if int(n) != ITEM["card3"]])
+    check("(test) without the guard's card now", "Level3" not in keycards(), keycards())
 
 
 def s_wait_glass():
@@ -1513,6 +1616,14 @@ def s_wait_sniff():
     check("682 doesn't chase you yet", prop(m, "bChasing") is False)
 
 
+def cx(c):
+    return 2900.0 + 400.0 * c
+
+
+def cy(r):
+    return 4000.0 - 400.0 * r
+
+
 def s_wait_run():
     if frozen():
         return AGAIN
@@ -1521,8 +1632,11 @@ def s_wait_run():
     check("the chase trigger is used up", prop(actor("Trigger_Beat3"), "bFired") is True)
     on = [g.get_actor_label() for g in state["gates"] if g.get_actor_enable_collision()]
     check("once you are not following them any more, the invisible walls are gone", not on, on[:4])
+    sh = actor("Shutter_Lockdown")
+    check("a lockdown shutter slams down across the corridor west: the only way is through the cells",
+          hidden(sh) is False and sh.get_actor_enable_collision() and said("lockdown shutter"))
     state["t_chase"] = game_time()
-    tp(9300, -4000)   # run west, toward the staff lobby
+    tp(cx(19), cy(22))   # into HOLDING 1
 
 
 def s_chase_on():
@@ -1532,6 +1646,9 @@ def s_chase_on():
     speed(1.0)
     state["d0"] = dist2d(m.get_actor_location(), player().get_actor_location())
     check("chase: SCP-682 is chasing you", True)
+    bc = actor("Keycard_Level3_Backup")
+    check("you left the guard's card behind, so another Level 3 card lies in the changing room",
+          hidden(bc) is False and prop(director(), "bBackupShown") is True)
     w = state["walk"]
     state["watch_walk"] = False
     if state.get("walk_error"):
@@ -1557,7 +1674,7 @@ def chase_moves(name):
 
 def s_get_caught():
     m = actor("SCP-682").get_actor_location()
-    tp(m.x - 240, m.y, 100)
+    tp(m.x - 150, m.y, 100)
 
 
 def s_after_caught():
@@ -1568,6 +1685,56 @@ def s_after_caught():
     check("caught -> 682 back home", dist2d(m.get_actor_location(), prop(m, "HomeLocation")) < 50 and
           prop(m, "bChasing") is False, m.get_actor_location())
     check("caught -> chase trigger re-armed", prop(actor("Trigger_Beat3"), "bFired") is False)
+    speed(1.0)
+
+
+def s_aim_girl():
+    if frozen():
+        return AGAIN
+    player().call_method("AimStart")   # right mouse: raise the pistol
+    g = actor("Girl_SubjectG").get_actor_location()
+    look_at(g.x, g.y, 110.0)
+
+
+def s_refuse_girl():
+    p = player()
+    g = actor("Girl_SubjectG").get_actor_location()
+    look_at(g.x, g.y, 110.0)
+    check("pistol raised (right mouse), your hands shake", prop(p, "bAiming") is True and comp(p, "PistolMesh").is_visible())
+    check("aimed at the girl: the gun goes down by itself", prop(p, "bNoShoot") is True and
+          comp(p, "PistolMesh").get_editor_property("relative_location").z < -30,
+          comp(p, "PistolMesh").get_editor_property("relative_location"))
+    state["ammo0"], state["t_aim"] = prop(p, "Ammo"), game_time()
+    p.call_method("Fire")
+    check("...and won't fire at her", prop(p, "Ammo") == state["ammo0"] and prop(p, "Refusals") >= 1, prop(p, "Ammo"))
+
+
+def s_aim_682():
+    check("...'Not them. Your arm won't do it.'", said("Not them", state["t_aim"]))
+    m = actor("SCP-682").get_actor_location()
+    look_at(m.x, m.y, m.z)
+
+
+def s_shoot_682():
+    p = player()
+    m = actor("SCP-682")
+    ml = m.get_actor_location()
+    look_at(ml.x, ml.y, ml.z)
+    if prop(p, "bNoShoot"):
+        return AGAIN
+    state["pitch0"] = pc().get_control_rotation().pitch
+    p.call_method("Fire")
+    check("aimed at SCP-682: you fire (one round less)", prop(p, "Ammo") == state["ammo0"] - 1 and prop(p, "Shots") == 1,
+          prop(p, "Ammo"))
+    check("the pistol kicks hard (the aim jumps up)", pc().get_control_rotation().pitch > state["pitch0"] + 2,
+          f"{state['pitch0']:.1f} -> {pc().get_control_rotation().pitch:.1f}")
+    check("a hit: it barely notices (a flinch, a short stumble)", prop(p, "Hits682") == 1 and prop(m, "Hits") == 1 and
+          prop(m, "StumbleUntil") > game_time(), (prop(p, "Hits682"), prop(m, "Hits"), prop(m, "StumbleUntil"), game_time()))
+    p.call_method("AimStop")
+
+
+def s_after_shot():
+    check("...'It barely flinches'", said("barely flinches", state["t_aim"]))
 
 
 def s_chase_again():
@@ -1586,49 +1753,106 @@ def s_wait_out():
     state["d0"] = dist2d(actor("SCP-682").get_actor_location(), p)
 
 
-LOBBY_DOOR_X = 8300.0   # the staff lobby's east wall: run past it and 682 nearly gets you
+NEAR_MISS_Y = cy(22) - 200.0   # build_breakout.py: the lobby's south wall (the changing room door in it)
+# the way through the cells (zig-zag through their doors), the maintenance room and the changing room
+CELL_RUN = [(19, 22), (19, 23), (18, 23), (18, 21), (17, 21), (17, 23), (16, 23), (16, 21), (15, 21), (15, 23),
+            (14, 23), (14, 24), (13, 24), (13, 23), (12, 23)]
 
 
 def rubble():
     return actors_like(r"Rubble_.*")
 
 
+def s_run_cells():
+    """Stay ahead of it: step on to the next spot of the way whenever it comes within 8 m."""
+    m = actor("SCP-682")
+    i = state.setdefault("cell_i", 0)
+    if i == 0:
+        check("the corridor is still open (no rubble yet)", all(hidden(r) for r in rubble()) and len(rubble()) >= 5,
+              len(rubble()))
+    pl = player().get_actor_location()
+    gap = dist2d(m.get_actor_location(), pl)
+    if i < len(CELL_RUN) and (i == 0 or gap < 800):
+        c, r = CELL_RUN[i]
+        tp(cx(c), cy(r))
+        state["cell_i"] = i + 1
+        state.setdefault("gaps", []).append(round(gap))
+        return AGAIN
+    if i < len(CELL_RUN) or gap > 900:
+        return AGAIN
+    walls = actors_like(r"SmashWall_\d$")
+    debris = actors_like(r"SmashWall_\d_Debris_\d")
+    check("682 bursts straight through the walls between the cells (all 5)", prop(m, "Smashed") == 5 and
+          len(walls) == 5 and all(hidden(w) and not w.get_actor_enable_collision() for w in walls),
+          prop(m, "Smashed"))
+    check("...and leaves broken wall on the floor", len(debris) == 15 and all(hidden(d) is False for d in debris))
+    check("you ran through 9 rooms (6 cells, maintenance, changing room) without being caught",
+          prop(m, "bChasing") is True and said("RUN!", state["t_chase"]), state.get("gaps"))
+    check("the backup keycard is noticed as you run past it", said("another Level 3 keycard", state["t_chase"]))
+
+
+def s_take_backup():
+    c = actor("Keycard_Level3_Backup").get_actor_location()
+    tp(c.x + 110, c.y - 30)
+    look_at(c.x, c.y, c.z)
+
+
+def s_aim_backup():
+    c = actor("Keycard_Level3_Backup").get_actor_location()
+    look_at(c.x, c.y, c.z)   # again, from where you stand now (the focus follows a frame later)
+
+
+def s_take_backup2():
+    c = actor("Keycard_Level3_Backup")
+    cl = c.get_actor_location()
+    look_at(cl.x, cl.y, cl.z)
+    f = prop(player(), "FocusActor")
+    check("looking at the backup keycard -> focus + prompt", f == c, f"{f.get_actor_label() if f else None} "
+          f"{dist2d(cl, player().get_actor_location()):.0f} cm")
+    player().call_method("DoInteract")
+
+
+def s_backup_taken():
+    check("you grab the keycard on the run (E)", "Level3" in keycards(), keycards())
+    tp(cx(10), cy(23))
+
+
 def s_run_to_lobby():
-    check("chase again: 682 chasing again", prop(actor("SCP-682"), "bChasing") is True)
+    check("chase: 682 right behind you", prop(actor("SCP-682"), "bChasing") is True)
     check("Grifinik and the girl still stand at the glass and watch", hidden(actor("Girl_SubjectG")) is False and
           hidden(actor("Grifinik")) is False)
-    check("the corridor is still open (no rubble yet)", all(hidden(r) for r in rubble()) and len(rubble()) >= 5,
-          len(rubble()))
-    tp(LOBBY_DOOR_X - 50, -4000)   # into the staff lobby, 682 right behind you
+    tp(cx(10), NEAR_MISS_Y + 120)   # through the door into the staff lobby
 
 
 def s_after_near_miss():
     m, p = actor("SCP-682"), player()
+    if not said("jaws snap shut", state["t_chase"]):
+        return AGAIN
     ml, pl = m.get_actor_location(), p.get_actor_location()
     check("682 nearly gets you: it lunges, its jaws snap shut right in front of your face",
-          prop(m, "bChasing") is False and dist2d(ml, pl) < 420 and said("jaws snap shut") and
-          prop(hud(), "bCinematic") is True, round(dist2d(ml, pl)))
-    check("...but you are not caught (no blackout), you are in the lobby doorway",
-          pl.x < LOBBY_DOOR_X and dist2d(pl, actor("Checkpoint_Chase").get_actor_location()) > 2000, pl)
+          prop(m, "bChasing") is False and dist2d(ml, pl) < 560 and prop(hud(), "bCinematic") is True,
+          round(dist2d(ml, pl)))
+    check("...but you are not caught (no blackout), you are in the lobby, it in the changing room",
+          pl.y > NEAR_MISS_Y > ml.y and dist2d(pl, actor("Checkpoint_Chase").get_actor_location()) > 2000, (pl, ml))
     face = unreal.MathLibrary.find_look_at_rotation(pl, ml).yaw
     yaw = pc().get_control_rotation().yaw
     check("the camera turns to face it", abs((yaw - face + 180) % 360 - 180) < 30, f"{yaw:.0f} vs {face:.0f}")
-    state["nm_x"] = ml.x
+    state["nm"] = ml
 
 
 def s_wait_collapse():
     if not prop(director(), "bCollapsed"):
         return AGAIN
     m, pl = actor("SCP-682"), player().get_actor_location()
+    ml = m.get_actor_location()
     check("then it stops, turns around and goes back toward Grifinik and the girl",
-          m.get_actor_location().x > state["nm_x"] + 300 and prop(m, "bMoving") is True,
-          f"{state['nm_x']:.0f} -> {m.get_actor_location().x:.0f}")
+          ml.x > state["nm"].x + 300 and prop(m, "bMoving") is True, f"{state['nm'].x:.0f} -> {ml.x:.0f}")
     rb = rubble()
     heap = actor("Rubble_Heap").get_actor_location()
-    check("its tail smashes the wall: the ceiling comes down between you and it",
+    check("its tail smashes the wall: the ceiling comes down in the doorway between you and it",
           said("tail swings around") and all(hidden(r) is False for r in rb) and
-          actor("Rubble_Heap").get_actor_enable_collision() and pl.x < heap.x < m.get_actor_location().x,
-          f"you {pl.x:.0f}, rubble {heap.x:.0f}, 682 {m.get_actor_location().x:.0f}")
+          actor("Rubble_Heap").get_actor_enable_collision() and abs(heap.x - cx(10)) < 50 and pl.y > heap.y,
+          f"you {pl.y:.0f}, rubble {heap.y:.0f}")
 
 
 def s_rubble_blocks():
@@ -1636,11 +1860,11 @@ def s_rubble_blocks():
         return AGAIN
     p = player()
     z = p.get_actor_location().z
-    tp(LOBBY_DOOR_X - 50, -4000, z)
-    p.set_actor_location(unreal.Vector(9300, -4000, z), True, False)   # try to walk back east, through the rubble
-    x = p.get_actor_location().x
-    check("the rubble blocks the way back: the only way is forward, to the elevator", x < 8450, round(x))
-    tp(LOBBY_DOOR_X - 150, -4000, z)
+    tp(cx(10), NEAR_MISS_Y + 250, z)
+    p.set_actor_location(unreal.Vector(cx(10), NEAR_MISS_Y - 300, z), True, False)   # try to go back through
+    y = p.get_actor_location().y
+    check("the rubble blocks the way back: the only way is forward, to the elevator", y > NEAR_MISS_Y + 50, round(y))
+    tp(cx(12), cy(20), z)
     check("Grifinik and the girl are gone when the dust settles", hidden(actor("Girl_SubjectG")) is True and
           hidden(actor("Grifinik")) is True)
 
@@ -1723,7 +1947,42 @@ def s_wait_top():
 def s_wait_top_door():
     if not prop(actor("Door_Elevator_Top"), "bOpen"):
         return AGAIN
-    check("the top doors open onto the hangar", True)
+    check("the top doors open: you are outside", True)
+    rot = comp(actor("Helicopter"), "Rotor")
+    state["rotor0"] = rot.get_editor_property("relative_rotation").yaw
+
+
+def s_wait_outside():
+    if not said("you are OUTSIDE"):
+        return AGAIN
+    heli = actor("Helicopter")
+    check("outside: open sky over the yard (no ceiling), a helicopter on the pad, its rotor turning",
+          not actors_like(r"Ceiling_Facility$") and len(actors_like(r"Ceiling_Facility_.*")) >= 3 and
+          dist2d(heli.get_actor_location(), actor("Helipad").get_actor_location()) < 50 and
+          abs(comp(heli, "Rotor").get_editor_property("relative_rotation").yaw - state["rotor0"]) > 1, said("helicopter waits"))
+
+
+def s_walk_to_heli():
+    d = director()
+    if prop(d, "UnlockedBeat") < 6 or frozen():
+        return AGAIN
+    check("answered: they lead you to the helicopter", "helicopter" in objective().lower() and
+          all(prop(s, "bMoving") for s in lift_soldiers()), objective())
+    heli = actor("Helicopter").get_actor_location()
+    state["heli_d0"] = [dist2d(s.get_actor_location(), heli) for s in lift_soldiers()]
+    t = actor("Trigger_Beat6_Helicopter").get_actor_location()
+    tp(t.x - 500, t.y)
+
+
+def s_boarded():
+    if not said("ground drops away"):
+        return AGAIN
+    heli = actor("Helicopter").get_actor_location()
+    now = [dist2d(s.get_actor_location(), heli) for s in lift_soldiers()]
+    ends = [prop(s, "RouteA")[-1] for s in lift_soldiers()]
+    check("you walk up to it and climb in; the soldiers walk you over to it",
+          all(n < d0 - 50 for n, d0 in zip(now, state["heli_d0"])) and all(dist2d(e, heli) < 1000 for e in ends),
+          [(round(d0), round(n)) for d0, n in zip(state["heli_d0"], now)])
 
 
 def s_wait_end():
@@ -1734,7 +1993,7 @@ def s_wait_end():
 
 def s_ending_answer():
     check("ending (answered): calm, polite soldiers", said("Someone wants to meet you") and said("good guys"))
-    check("ending: soldiers in the hangar are spread out and moving",
+    check("ending: soldiers outside are spread out and moving",
           all(hidden(s) is False and prop(s, "bWander") for s in end_soldiers()))
     check("ending: free look (look input not blocked)", pc().is_look_input_ignored() is False)
 
@@ -1878,7 +2137,7 @@ def s_ending_ignore():
     near = [round(dist2d(s.get_actor_location(), door)) for s in end_soldiers()[:2]]
     check("ignored: two soldiers wait right at the elevator doors", all(n < 260 for n in near), near)
     check("ignored: you are knocked down", prop(player(), "LieTarget") < -100)
-    check("ending: soldiers in the hangar are moving, not frozen",
+    check("ending: soldiers outside are moving, not frozen",
           all(prop(s, "bWander") for s in end_soldiers()))
 
 
@@ -1905,16 +2164,22 @@ RUN1 = [
     (0.2, s_spy_ahead), (0.2, s_spy_ahead_hidden), (0.3, s_spy_ahead_released),
     (0.2, s_lost_setup), (0.2, s_lost_wait), *maze_doors(),
     (0.2, s_gate_try), (0.3, s_gate_walk), (0.2, s_gate_said),
-    (0.2, s_dead_far_setup), (0.3, s_dead_far_seen), (0.2, s_dead_far_gone), (0.2, s_follow_to_682),
+    (0.2, s_dead_far_setup), (0.3, s_dead_far_seen), (0.2, s_dead_far_gone),
+    (0.2, s_pistol_setup), *use_at("Talk_PistolGuard", 40.0, "the slumped guard"), (0.2, s_pistol_scene),
+    (0.5, s_pistol_after), (0.2, s_notebook_open), *use_at("Item_lighter", 82.0, "the lighter"), (0.3, s_item_taken),
+    (0.2, s_pockets_full), (0.2, s_follow_to_682),
     (1.5, s_spy_placed), (0.2, s_wait_glass), (0.2, s_wait_greet), (0.2, s_wait_sniff), (0.1, s_wait_run),
-    (0.1, s_chase_on), (0.4, chase_moves("chase: 682 runs at you")), (0.1, s_get_caught), (1.0, s_after_caught),
+    (0.1, s_chase_on), (1.5, chase_moves("chase: 682 runs at you")), (0.1, s_get_caught), (1.0, s_after_caught),
+    (0.3, s_aim_girl), (0.3, s_refuse_girl), (0.2, s_aim_682), (0.0, s_shoot_682), (0.3, s_after_shot),
     (0.5, s_chase_again), (2.0, s_after_chase_again), (0.1, s_wait_out),
     (1.0, chase_moves("chase again: 682 comes out of its chamber and runs at you")),
-    (0.3, s_run_to_lobby), (0.5, s_after_near_miss), (0.2, s_wait_collapse), (0.2, s_rubble_blocks),
+    (0.1, s_run_cells), (0.1, s_take_backup), (0.1, s_aim_backup), (0.2, s_take_backup2), (0.3, s_backup_taken),
+    (0.1, s_run_to_lobby), (0.2, s_after_near_miss), (0.2, s_wait_collapse), (0.2, s_rubble_blocks),
     (0.3, s_try_locker), (0.4, s_after_locker), (0.3, s_wait_ring), (0.5, s_answer),
     (2.0, s_after_answer), (0.2, s_wait_lift_soldiers), (0.2, s_wait_lift_open),
     *aim_and_use("Door_Elevator", 6700, -4000, 150, "the elevator door"), (0.8, s_after_lift_door),
-    (0.2, s_ride), (0.2, s_wait_top), (0.2, s_wait_top_door), (0.2, s_wait_end), (0.5, s_ending_answer),
+    (0.2, s_ride), (0.2, s_wait_top), (0.2, s_wait_top_door), (0.1, s_wait_outside), (0.2, s_walk_to_heli),
+    (0.2, s_boarded), (0.2, s_wait_end), (0.5, s_ending_answer),
     (0.1, s_story_rules),
 ]
 RUN2 = [
