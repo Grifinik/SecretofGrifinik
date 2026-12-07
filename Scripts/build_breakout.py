@@ -42,11 +42,14 @@ safe-class storage, research lab B, three cells, surgery, imaging, storage B, ke
 room in the middle block (row 7, column 17, row 13); the east wing along the east spine (column 38): isolation,
 quarantine, morgue, security, reactor control, three cells, the incinerator and the motor pool; and the lower
 level along row 26 (maintenance, the 682 service access, storage, pump room 2, three cells, deep storage, the
-transformer room). Nothing out there is needed for the story.
+transformer room). Nothing out there is needed for the story. While you follow Grifinik and the girl,
+invisible walls close the way into the north ring (and everything north of it) and the east wing (and the lower
+level behind it): see build_gates.
 
-Route of Grifinik and the girl (they never stand and wait where you can see them, only out of your sight, and
-never step into the side rooms: Grifinik collects every dead guard within reach as he walks past, the ones in
-the side rooms too): Wing C door ->
+Route of Grifinik and the girl (they walk side by side, Grifinik 35 cm right of the corridor's middle and the
+girl beside him on his left; they never stand and wait where you can see them, only out of your sight, and
+never step into the side rooms. The dead guards glow and are gone a few seconds after you have seen them):
+Wing C door ->
 east on row 10 (past the offices and the armory) -> north on column 10 -> east on row 2 through the lab ->
 south on column 24 (past the server room) -> east on row 12 through the cafeteria -> south on column 32 ->
 west on row 17 (past the medical bay and the dormitory) -> south on column 15 -> east on row 20 to the
@@ -446,8 +449,8 @@ JUNCTION_SIGNS = [
     ((38, 26), (37, 26), "LOWER LEVEL", "EAST WING"),
 ]
 
-# More dead guards out in the rest of the facility, far from Grifinik's route: he never comes near them, so
-# they stay where they fell. (x, y, yaw, death animation: 0 falls backward, 1 forward)
+# More dead guards out in the rest of the facility, far from Grifinik's route (like all the others they glow and
+# are gone a few seconds after you have seen them). (x, y, yaw, death animation: 0 falls backward, 1 forward)
 DEAD_ELSEWHERE = [
     (cx(5), cy(-3) + 60, 0.0, 1),          # the north ring
     (cx(27), cy(-3) - 50, 180.0, 0),
@@ -849,8 +852,6 @@ def build_room_props():
 # Fallen Foundation guards (props: body + head + blood)
 # ---------------------------------------------------------------------------
 
-COLLECT_RANGE = 750.0   # must match build_gameplay.py: Grifinik collects every dead guard closer than this
-
 
 def girl_path():
     """Where the girl walks (Grifinik walks 40 cm beside her). They stay in the corridors and walk straight
@@ -861,11 +862,13 @@ def girl_path():
             cell(15, 17)[:2], cell(15, 20)[:2], (cx(25) - 120, cy(20) - 80)]   # past the medical bay and the dormitory, to 682's glass
 
 
-GRIF_END = (cx(25) + 150, cy(20) - 90)   # Grifinik's last step: beside the girl at the glass
+GRIF_END = (cx(25) + 150, cy(20) - 90)   # Grifinik's last step: at the glass (the girl beside him)
+GRIF_SIDE = 35.0   # Grifinik walks this far right of the corridor's middle; the girl walks beside him on his left
+                   # (GIRL_SIDE in build_gameplay.py), so together they walk down the middle
 
 # The corridor legs of the route get a dead guard every 1100 cm (a little to the side, roughly along the
-# corridor); every side room gets two, a few metres inside its doorway (Grifinik collects them from the
-# corridor). Positions are fixed (seeded), so every build is the same.
+# corridor); every side room gets two, a few metres inside its doorway. Positions are fixed (seeded), so every
+# build is the same.
 MAIN_LEGS = [(cell(0, 10)[:2], cell(10, 10)[:2]), (cell(10, 10)[:2], cell(10, 2)[:2]), (cell(10, 2)[:2], cell(24, 2)[:2]),
              (cell(24, 2)[:2], cell(24, 12)[:2]), (cell(24, 12)[:2], cell(32, 12)[:2]), (cell(32, 12)[:2], cell(32, 17)[:2]),
              (cell(32, 17)[:2], cell(15, 17)[:2]), (cell(15, 17)[:2], cell(15, 20)[:2]), (cell(15, 20)[:2], cell(17, 20)[:2])]
@@ -1427,9 +1430,9 @@ def build_room_doors():
     return out
 
 
-def build_dead_elsewhere(grif_path):
-    """The dead out in the rest of the facility (DEAD_ELSEWHERE): lying dead like the others, but not in the
-    director's Fallen list, and far enough from Grifinik's route that nothing ever happens to them."""
+def build_dead_elsewhere():
+    """The dead out in the rest of the facility (DEAD_ELSEWHERE): lying dead like the others (and, like them, in
+    the director's Fallen list: they glow and are gone a few seconds after you have seen them)."""
     f = "Story/DeadElsewhere"
     out, bad = [], []
     for i, (x, y, yaw, death) in enumerate(DEAD_ELSEWHERE):
@@ -1442,8 +1445,6 @@ def build_dead_elsewhere(grif_path):
                     collision="NoCollision")
         bleed(body, blood)
         out.append(body)
-        if dist_to_path(x, y, grif_path) < COLLECT_RANGE + 350 or dist_to_path(bx, by, grif_path) < COLLECT_RANGE + 350:
-            bad.append((label, "near Grifinik's route", round(dist_to_path(x, y, grif_path))))
         if not zone_at(x, y) or zone_at(x, y) != zone_at(bx, by):
             bad.append((label, "falls out of", zone_at(x, y), zone_at(bx, by)))
         hits = segment_blocked((x, y), (bx, by), margin=40.0)
@@ -1452,6 +1453,53 @@ def build_dead_elsewhere(grif_path):
     if bad:
         err(f"dead guards out in the facility: {bad}")
     return out
+
+
+def section_of(c, r):
+    """The parts of the facility that are closed while you follow Grifinik and the girl (None = open)."""
+    if ZONES.get((c, r)) in (None, "CHAMBER", "HANGAR", "LIFTTOP", "WEST"):
+        return None
+    if r <= -3:
+        return "NORTH"   # the north ring and everything north of it
+    if c >= 38:
+        return "EAST"    # the east spine and its rooms
+    if r >= 24:
+        return "LOWER"   # the lower level (only reached through the east wing)
+    return None
+
+
+def build_gates():
+    """Invisible walls (they block you, not the line of sight) on every way from the part you can walk in while
+    you follow them into another section. The director turns them on while you follow them and says "I don't
+    think they went this way" when you come close to one (GateTick)."""
+    def passable(a, b):
+        za, zb = ZONES.get(a), ZONES.get(b)
+        return bool(za and zb) and (za == zb or _edge(a, b) in OPEN or _edge(a, b) in DOORS)
+    seen, todo = {(0, 10)}, [(0, 10)]
+    while todo:
+        c, r = todo.pop()
+        for n in ((c + 1, r), (c - 1, r), (c, r + 1), (c, r - 1)):
+            if n not in seen and passable((c, r), n) and not section_of(*n):
+                seen.add(n)
+                todo.append(n)
+    gates, route = [], girl_path()
+    for c, r in sorted(seen):
+        for n in ((c + 1, r), (c - 1, r), (c, r + 1), (c, r - 1)):
+            if n in ZONES and passable((c, r), n) and section_of(*n):
+                x, y = (cx(c) + cx(n[0])) / 2, (cy(r) + cy(n[1])) / 2
+                size = (20, S, 300) if n[0] != c else (S, 20, 300)
+                g = box(f"Gate_{len(gates) + 1:02d}_{section_of(*n)}", (x, y, 150), size, WALL, "Story/Gates",
+                        collision="InvisibleWall")
+                g.set_actor_hidden_in_game(True)
+                gates.append(g)
+                if dist_to_path(x, y, route) < 1200:
+                    err(f"invisible wall {g.get_actor_label()} only {dist_to_path(x, y, route):.0f} cm from the route")
+    if len(gates) < 5:
+        err(f"only {len(gates)} invisible walls into the other sections")
+    open_rooms = sorted({ZONES[k] for k in seen} & {zn for zn, *_rest in MAZE_ROOMS})
+    log(f"while you follow them: {len(open_rooms)} of the {len(MAZE_ROOMS)} other rooms open, {len(gates)} invisible "
+        f"walls: {[g.get_actor_label() for g in gates]}")
+    return gates
 
 
 def talk_point(label, loc, scale, topic, prompt, attach_to=None):
@@ -1464,9 +1512,28 @@ def talk_point(label, loc, scale, topic, prompt, attach_to=None):
     return t
 
 
-def leader_route(dx=0.0, dy=0.0, z=75.0, end=None):
-    """Grifinik and the girl: from her room through the whole facility to the glass of SCP-682's chamber."""
-    pts = [V(x + dx, y + dy, z) for x, y in girl_path()]
+def side_path(pts, d):
+    """The path pts moved d cm to the right of the walking direction (minus = left), corners mitred."""
+    def right(a, b):
+        vx, vy = b[0] - a[0], b[1] - a[1]
+        n = math.hypot(vx, vy)
+        return -vy / n, vx / n      # x forward, y right (as GetRightVector in the game)
+    out = []
+    for i, p in enumerate(pts):
+        ns = ([right(pts[i - 1], p)] if i > 0 else []) + ([right(p, pts[i + 1])] if i < len(pts) - 1 else [])
+        ox, oy = ns[0]
+        if len(ns) == 2:
+            k = 1.0 + ns[0][0] * ns[1][0] + ns[0][1] * ns[1][1]
+            if k > 1e-6:
+                ox, oy = (ns[0][0] + ns[1][0]) / k, (ns[0][1] + ns[1][1]) / k
+        out.append((p[0] + ox * d, p[1] + oy * d))
+    return out
+
+
+def leader_route(side=0.0, z=75.0, end=None):
+    """Grifinik and the girl: from her room through the whole facility to the glass of SCP-682's chamber
+    (side: cm right of the corridor's middle)."""
+    pts = [V(x, y, z) for x, y in side_path(girl_path(), side)]
     if end:
         pts.append(V(end[0], end[1], z))
     return pts
@@ -1521,7 +1588,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     # Grifinik waits invisible just inside the door, behind where the soldiers will stand
     grif = story_actor("BP_Grifinik", "Grifinik", (2300, 250, 110), (0.6, 0.6, 2.2), mat("MI_Grifinik"), 90.0,
                        head=mat("MI_Grifinik"), DisplayName="Grifinik", MoveSpeed=230.0, bSweepRoute=False,
-                       RouteA=leader_route(40.0, 40.0, 110.0, end=GRIF_END), RouteB=[V(2300, 400, 110)])
+                       RouteA=leader_route(GRIF_SIDE, 110.0, end=GRIF_END), RouteB=[V(2300, 400, 110)])
     give_body(grif, "Grifinik", 1.22)
     # the Foundation guard who walks you from the hub to Observation B and then to the girl's door
     escort = story_actor("BP_StoryActor", "Guard_Escort", (430, 110, 90), (0.55, 0.55, 1.8), mat("MI_Guard"), 180.0,
@@ -1608,19 +1675,16 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
                                                   MoveSpeed=120.0, bSweepRoute=False, WanderSpeed=60.0),
                                       "Soldier", rifle=True))
 
-    # dead Foundation guards all along the route (Grifinik collects every one of them)
+    # dead Foundation guards all along the route (they glow and are gone a few seconds after you have seen them)
     spots = fallen_positions()
     fallen = [fallen_guard(i + 1, x, y, yaw) for i, (x, y, yaw) in enumerate(spots)]
-    grif_path = [(v.x, v.y) for v in leader_route(40.0, 40.0, 110.0, end=GRIF_END)]
-    far = [(i + 1, round(dist_to_path(x, y, grif_path))) for i, (x, y, _y) in enumerate(spots)
-           if dist_to_path(x, y, grif_path) > COLLECT_RANGE - 80]
-    if far:
-        err(f"fallen guards too far from Grifinik's path to be collected: {far}")
     if not 30 <= len(fallen) + 1 <= 40:
         err(f"{len(fallen) + 1} dead guards, expected 30-40")
-    dead_far = build_dead_elsewhere(grif_path)
+    dead_far = build_dead_elsewhere()
     room_doors = build_room_doors()
-    log(f"the rest of the facility: {len(room_doors)} room doors, {len(dead_far)} more dead guards far from the route")
+    gates = build_gates()
+    log(f"the rest of the facility: {len(room_doors)} room doors, {len(dead_far)} more dead guards far from the "
+        f"route, {len(gates)} invisible walls into the other sections")
     hide_spots, hide_paths = build_hiding_spots([(x, y, yaw, death_for(x, y, yaw)) for x, y, yaw in spots] +
                                                 [(2450, -110, 30.0, 1)])
     hide_spots += lobby_lockers
@@ -1637,7 +1701,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
          FallenEscort=fallen_escort, FallenEscortBlood=fe_blood, GirlTalkPoint=girl_tp, LiftDoor=lift_door,
          LiftTopDoor=lift_top_door, LiftBottom=lift_bottom, LiftTop=lift_top, DebugStart=0, SpySpot=spy_spot,
          Soldiers=soldiers, LiftSoldiers=lift_soldiers, EndSoldiers=end_soldiers, BloodPools=pools,
-         Fallen=[fallen_escort] + fallen, Rubble=rubble, LobbySpot=lobby_spot,
+         Fallen=[fallen_escort] + fallen + dead_far, Rubble=rubble, LobbySpot=lobby_spot, Gates=gates,
          MainLights=main_lights, AlarmLights=alarm_lights)
     for prop in ("Girl", "Grifinik", "Monster", "GirlDoor", "WingDoor", "GuardCard", "ChaseTrigger", "Checkpoint",
                  "ChamberGlass", "Escort", "SecurityDoor", "ObsDoor", "PlayerSpot", "GirlSpot", "ShoveSpot",
@@ -1648,7 +1712,8 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
                 err(f"director.{prop} is not set")
         except Exception as e:
             err(f"director.{prop}: {e}")
-    for prop, n in (("Soldiers", 4), ("LiftSoldiers", 3), ("EndSoldiers", 8), ("BloodPools", 4), ("Fallen", len(fallen) + 1),
+    for prop, n in (("Soldiers", 4), ("LiftSoldiers", 3), ("EndSoldiers", 8), ("BloodPools", 4),
+                    ("Fallen", len(fallen) + 1 + len(dead_far)), ("Gates", len(gates)),
                     ("HideSpots", len(hide_spots)), ("HideRunA", len(hide_spots)), ("HideRunB", len(hide_spots)),
                     ("HideRunC", len(hide_spots)),
                     ("Rubble", len(rubble)),

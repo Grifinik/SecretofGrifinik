@@ -6,7 +6,7 @@ so make hand edits to copies (or stop using this script) once you start polishin
 (/Game/Breakout/FX and /Audio are made by build_fx.py and are not touched here.)
 
 What it makes:
-  Input      IA_Interact (E), IA_Crouch (Left Ctrl / C), IA_Ignore (Q), IMC_Breakout
+  Input      IA_Interact (E), IA_Crouch (Left Ctrl / C), IA_Ignore (Q), IA_Choice1-3 (1 2 3), IMC_Breakout
   Materials  graybox colours, M_Glass, MI_Soldier (the grey-and-red uniform of the unknown soldiers)
   Blueprints BP_BreakoutHUD          subtitles, objective, prompt, crosshair, cutscene bars (HUD canvas)
              BP_BreakoutPlayer       first-person player (child of the template's Horror character:
@@ -26,10 +26,12 @@ What it makes:
              BP_Grifinik             Grifinik: a story actor with armour and a helmet whose visor slit glows
                                      green (calm) or red (hostile): SetVisor
              BP_StoryDirector        runs the whole mission script
+             BP_BreakoutSave         what the game remembers between playthroughs (you heard the girl's talk)
              BP_ExplosionShake       camera shake
              BP_BreakoutGameMode
 """
 
+import math
 import os
 import sys
 
@@ -55,13 +57,16 @@ GOOD = color(0.6, 1.0, 0.6)
 YOU = color(0.95, 0.9, 0.75)
 
 DIRECTOR_C = L.bp_class_path("BP_StoryDirector")
-DIRECTOR_EVENTS = ("Intro", "DebugSkip", "Beat1", "Shove", "Chase", "Ride",
+DIRECTOR_EVENTS = ("Intro", "DebugSkip", "DebugRoom", "Beat1", "Shove", "Chase", "Ride",
                    "EscortAtSecurityDoor", "EscortGoObservation", "EscortAtObservation",
-                   "TalkGirl", "LookDrawings", "LookBed", "LookWindow",
+                   "TalkGirl", "TalkOpen", "GirlAnswer", "AfterAnswer", "SkipTalk",
+                   "LookDrawings", "LookBed", "LookWindow",
                    "GuardsArrive", "Revival", "GetUp", "PhoneRing", "AnswerCall", "IgnoreCall", "AfterCall",
                    "RideTalkAnswer", "RideTalkIgnore", "RideArrive", "EndingAnswer", "EndingIgnore", "MissionEnd",
-                   "Free682", "Lost", "Overwhelm", "NearMiss")
+                   "Free682", "Lost", "Overwhelm", "NearMiss", "TakePistol", "Board")
 SHAKE_C = L.bp_class_path("BP_ExplosionShake")
+SAVE_C = L.bp_class_path("BP_BreakoutSave")
+SAVE_SLOT = "Breakout"       # the save file (Saved/SaveGames/Breakout.sav)
 FEAR_SHAKE_C = L.bp_class_path("BP_FearShake")      # slow, subtle camera sway while you are scared
 FLINCH_SHAKE_C = L.bp_class_path("BP_FlinchShake")  # a quick jolt at loud noises
 AURA = f"{L.FX_DIR}/NS_ArmyAura.NS_ArmyAura"
@@ -99,11 +104,10 @@ ESCORT_SPEED = 150.0         # the guard who walks you to Observation B (a bit s
 LEAD_SPEED = 115.0           # Grifinik and the girl walking through the facility (slowly). They never visibly
                              # wait for you, but they don't walk off for ever either (see HOLD_NEAR below).
 
-# The girl's room: the soldiers come after at least ROOM_MIN seconds once you have done ROOM_TALKS
-# things (talked to her / looked at something), and after ROOM_MAX seconds at the latest.
-ROOM_MIN = 60.0
+# The girl's room: the soldiers come a few seconds after your conversation with her is over (but not before
+# ROOM_MIN seconds), or after ROOM_MAX seconds if you never talk to her (never in the middle of it).
+ROOM_MIN = 45.0
 ROOM_MAX = 115.0
-ROOM_TALKS = 4
 ROOM_SOLDIER_STEP = 20.0     # the soldiers in her room only shift about one small step from where they stop
 
 # Following (spying on) Grifinik and the girl
@@ -129,8 +133,18 @@ HOLD_NEAR = 1400.0
 HOLD_AFTER = 2.5
 LOST_DISTANCE = 2800.0       # further away than this for LOST_SECONDS = you lost them: you hear the girl's
 LOST_SECONDS = 20.0          # voice echo from where they are (ahead of you / left / right / behind you)
-COLLECT_RANGE = 750.0        # Grifinik collects every dead guard he passes closer than this (side rooms too)
-DRIFT_SECONDS = 1.6          # a collected body's glow drifting over to Grifinik
+COLLECT_RANGE = 750.0        # the escort guard: Grifinik takes him when he passes closer than this
+DRIFT_SECONDS = 1.6          # a collected body's glow drifting over to Grifinik (longer from far away, up to 4 s)
+# Every other dead guard in the level: once you have SEEN him (near the middle of your view, nothing in between,
+# at any distance up to SIGHT_RANGE), a few seconds later (SEEN_DELAY) his body starts to glow, is gone, and its
+# glow drifts away to Grifinik.
+SIGHT_COS = 0.85
+SIGHT_RANGE = 6000.0
+SEEN_DELAY = (2.0, 4.0)
+GIRL_SIDE = -70.0            # the girl walks right beside Grifinik: 70 cm to his left (his route is 35 cm right
+                             # of the corridor's middle, so the two of them walk down the middle together)
+GATE_NEAR = 260.0            # while you follow them, come this close to the way into another section and you
+                             # think "I don't think they went this way" (an invisible wall stops you there)
 SPY_RANGE = 3200.0           # when they reach SCP-682's chamber and you are this close, the 682 scene starts
 # ...and you back away to SpySpot (the west end of the chamber) on your own legs, if you are in the corridor in
 # front of the chamber (row 20 of build_breakout.py's grid) or in the corridor that leads to it (column 15).
@@ -149,21 +163,47 @@ FEAR_BREATH_AT = 0.45        # above this you hear your own heavy breathing
 # Grifinik never speaks: lines about him are narration.
 # ---------------------------------------------------------------------------
 
-# [E] on the girl while you are locked in with her. One exchange per press; the last one repeats.
-GIRL_TALKS = [
-    [("You: Are you okay? What's happening out there?", YOU, 3.5),
-     ("The girl tilts her head, listening to the shots.", W, 3.5),
-     ("Girl: They came early. That wasn't supposed to happen tonight.", GIRL, 4.5)],
-    [("You: Those men in grey... who are they?", YOU, 3.0),
-     ("Girl: The grey ones want me. They always want me.", GIRL, 4.0),
-     ("Girl: Don't worry. They won't get me.", GIRL, 3.5)],
-    [("You: You spoke to me before. In my head. How?", YOU, 3.5),
-     ("Girl: You always say goodnight to me. Nobody else does.", GIRL, 4.5)],
-    [("You: Who are you waiting for?", YOU, 3.0),
-     ("She smiles, just a little, and looks at the shadows in the corner.", W, 4.0),
-     ("Girl: You'll see. Don't be scared when you do.", GIRL, 4.0)],
-    [("She takes your sleeve and doesn't let go. She doesn't say anything.", W, 4.0)],
+# [E] on the girl ONCE while you are locked in with her: the whole conversation goes on by itself.
+# GIRL_OPENING first; then CHOICE_ROUNDS times you pick what to ask (keys 1, 2, 3): you are offered the first
+# three questions of GIRL_QUESTIONS you have not asked yet. If you don't pick within CHOICE_SECONDS, you ask
+# the first one. After a round, GIRL_BETWEEN (if any) plays; GIRL_CLOSING ends it.
+# Heard it before (a later playthrough, the save flag)? Then [E] offers to skip it (GIRL_SKIP_CHOICES).
+CHOICE_SECONDS = 15.0
+CHOICE_ROUNDS = 3
+GIRL_OPENING = [("You: Are you okay? What's happening out there?", YOU, 3.5),
+                ("The girl tilts her head, listening to the shots.", W, 3.5),
+                ("Girl: They came early. That wasn't supposed to happen tonight.", GIRL, 4.5)]
+GIRL_QUESTIONS = [   # (the question you pick, what is said then)
+    ("Those men in grey... who are they?",
+     [("You: Those men in grey... who are they?", YOU, 3.0),
+      ("Girl: The grey ones want me. They always want me.", GIRL, 4.0),
+      ("Girl: Don't worry. They won't get me.", GIRL, 3.5)]),
+    ("You spoke to me before. In my head. How?",
+     [("You: You spoke to me before. In my head. How?", YOU, 3.5),
+      ("Girl: You always say goodnight to me. Nobody else does.", GIRL, 4.5)]),
+    ("Who are you waiting for?",
+     [("You: Who are you waiting for?", YOU, 3.0),
+      ("She smiles, just a little, and looks at the shadows in the corner.", W, 4.0),
+      ("Girl: You'll see. Don't be scared when you do.", GIRL, 4.0)]),
+    ("Aren't you scared?",
+     [("You: Aren't you scared?", YOU, 2.5),
+      ("Girl: No. I stopped being scared a long time ago.", GIRL, 3.5),
+      ("Girl: You are, though. That's okay.", GIRL, 3.0)]),
+    ("What did they do to you in here?",
+     [("You: What did they do to you in here?", YOU, 3.0),
+      ("She looks at the drawings on the wall for a long time.", W, 3.5),
+      ("Girl: They asked questions. I gave them drawings.", GIRL, 3.5)]),
+    ("What happens to me now?",
+     [("You: What happens to me now?", YOU, 3.0),
+      ("Girl: You stay close to me. When the grey ones come in, stand still.", GIRL, 4.0)]),
 ]
+GIRL_BETWEEN = {1: [("A burst of shots outside, closer now. The lights flicker.", W, 3.5)],
+                2: [("She turns to the door, as if she could see right through it.", W, 3.5)]}
+GIRL_CLOSING = [("She takes your sleeve and doesn't let go. She doesn't say anything.", W, 4.0)]
+GIRL_AGAIN = [("She holds on to your sleeve and says nothing.", W, 3.0)]
+GIRL_SKIP_CHOICES = ("Talk to her", "Skip the conversation (you have heard it before)")
+GIRL_SKIPPED = [("You talk for a while. She holds on to your sleeve the whole time.", W, 4.0)]
+CHOICE_TITLE = "Ask her (press 1, 2 or 3):"
 LOOK_DRAWINGS = [("Crayon drawings cover the wall. The same tall black figure in every one.", W, 4.5),
                  ("Tiny orange dots float around him. Dozens of them.", W, 3.5),
                  ("Girl: He doesn't like it when I draw his face.", GIRL, 3.5)]
@@ -199,7 +239,7 @@ WALK_TALK = [
     ("say", "girl", "Girl: You took the nice guard too. Good. He shouldn't stay here alone.", 4.5),
     ("say", "grif", "Grifinik walks on. A few orange sparks drift along behind him.", 4.5),
     ("pause", "", "", 8.0),
-    ("say", "narr", "Wherever Grifinik passes, the dead begin to glow - then they are gone, and their light drifts over to him.", 5.0),
+    ("say", "narr", "Wherever you look, the dead begin to glow - then they are gone, and their light drifts away after Grifinik.", 5.0),
     ("say", "girl", "Girl: They were brave. Now they can be brave for you.", 4.0),
     ("pause", "", "", 8.0),
     ("say", "girl", "Girl: Do you remember the snow? You promised me snow.", 4.5),
@@ -250,6 +290,112 @@ LOST_LINES = {
     "right": "Somewhere off to your right, the girl's voice echoes through the corridors. They must be that way.",
     "behind": "Somewhere behind you, the girl's voice echoes through the corridors. They must be that way.",
 }
+# while you follow them: the way into another part of the facility (an invisible wall stops you there)
+WRONG_WAY_LINE = "You (to yourself): I don't think they went this way."
+# ---------------------------------------------------------------------------
+# The notebook (Tab): what you carry. A scientist on the night shift has a lab coat with a few pockets and
+# not much else. Worn things take no pocket; everything else shares POCKET_SLOTS. Story things (the keycards,
+# the pistol) always fit somehow; small things you find in the rooms only while there is room left, and you
+# can leave them behind again from the notebook (keys 1 2 3 while it is open).
+#   (key, name, pockets, kind, note line 1, note line 2, sketch)   kind: worn / story / room
+# The sketch is drawn into the notebook with pencil lines: a list of polylines in a 100 x 100 box.
+# ---------------------------------------------------------------------------
+POCKET_SLOTS = 8
+ITEMS = [
+    ("coat", "Lab coat", 0, "worn", "Standard issue. Lots of pockets,", "all of them too small.",
+     [[(30, 10), (45, 10), (50, 25), (55, 10), (70, 10), (85, 30), (78, 40), (72, 32), (72, 90), (28, 90), (28, 32),
+       (22, 40), (15, 30), (30, 10)], [(50, 25), (50, 90)], [(32, 60), (45, 60), (45, 72), (32, 72), (32, 60)]]),
+    ("nametag", "Name tag", 0, "worn", "Containment Wing B, night shift.", "The photo is from my first week.",
+     [[(15, 30), (85, 30), (85, 75), (15, 75), (15, 30)], [(22, 38), (42, 38), (42, 62), (22, 62), (22, 38)],
+      [(50, 42), (78, 42)], [(50, 52), (74, 52)], [(50, 62), (70, 62)], [(45, 30), (45, 20), (55, 20), (55, 30)]]),
+    ("pen", "Pen", 1, "story", "It leaks. Still the best tool", "I have tonight.",
+     [[(20, 80), (75, 25), (82, 32), (27, 87), (20, 80)], [(20, 80), (14, 92), (27, 87)], [(70, 30), (55, 45)]]),
+    ("notebook", "This notebook", 1, "story", "If someone finds it: sorry about", "the handwriting.",
+     [[(25, 12), (80, 12), (80, 90), (25, 90), (25, 12)], [(32, 12), (32, 90)], [(22, 25), (35, 25)],
+      [(22, 45), (35, 45)], [(22, 65), (35, 65)], [(40, 30), (72, 30)], [(40, 40), (70, 40)], [(40, 50), (66, 50)]]),
+    ("card2", "Level 2 keycard", 1, "story", "Mine. I keep leaving it", "on the desk.",
+     [[(12, 28), (88, 28), (88, 74), (12, 74), (12, 28)], [(12, 40), (88, 40)],
+      [(20, 50), (34, 50), (34, 62), (20, 62), (20, 50)], [(60, 50), (72, 50), (72, 56), (60, 66), (72, 66)]]),
+    ("card3", "Level 3 keycard", 1, "story", "A guard's. He shoved me in there", "and saved my life.",
+     [[(12, 28), (88, 28), (88, 74), (12, 74), (12, 28)], [(12, 40), (88, 40)],
+      [(20, 50), (34, 50), (34, 62), (20, 62), (20, 50)], [(60, 50), (72, 50), (64, 58), (72, 66), (60, 66)]]),
+    ("pistol", "Pistol", 2, "story", "One magazine. I have never fired", "one outside the range. Rounds left:",
+     [[(10, 35), (85, 35), (85, 48), (45, 48), (42, 52), (40, 85), (25, 85), (28, 48), (10, 48), (10, 35)],
+      [(42, 52), (52, 52), (52, 60), (42, 60)], [(10, 41), (85, 41)]]),
+    ("memo", "Torn memo", 1, "room", "...do NOT let Subject G draw the", "tall figure... the rest is torn off.",
+     [[(20, 15), (80, 15), (80, 60), (70, 70), (62, 60), (52, 75), (40, 62), (30, 78), (20, 68), (20, 15)],
+      [(28, 28), (72, 28)], [(28, 38), (70, 38)], [(28, 48), (60, 48)]]),
+    ("badge", "ID badge", 1, "room", "Agent R. Kowal. A whole life", "on a plastic card.",
+     [[(20, 20), (80, 20), (80, 85), (20, 85), (20, 20)], [(44, 26), (56, 26)],
+      [(44, 38), (56, 38), (62, 48), (56, 58), (44, 58), (38, 48), (44, 38)], [(30, 70), (70, 70)], [(34, 77), (66, 77)]]),
+    ("photo", "Photograph", 1, "room", "A family at the sea.", "She wanted to see the sea.",
+     [[(15, 20), (85, 20), (85, 80), (15, 80), (15, 20)], [(15, 55), (30, 50), (45, 56), (60, 50), (75, 56), (85, 52)],
+      [(35, 55), (35, 38)], [(50, 55), (50, 42)], [(66, 30), (74, 30), (74, 36), (66, 36), (66, 30)]]),
+    ("lighter", "Lighter", 1, "room", "Almost empty. It still makes", "a small flame. Small comfort.",
+     [[(35, 30), (65, 30), (65, 88), (35, 88), (35, 30)], [(35, 30), (35, 20), (55, 20), (55, 30)],
+      [(58, 18), (62, 8), (66, 18)]]),
+    ("tape", "Cassette tape", 1, "room", "Labelled 'G - session 14'.", "No player anywhere.",
+     [[(12, 25), (88, 25), (88, 75), (12, 75), (12, 25)], [(30, 38), (70, 38), (70, 55), (30, 55), (30, 38)],
+      [(36, 46), (42, 46)], [(58, 46), (64, 46)], [(25, 75), (30, 65), (70, 65), (75, 75)]]),
+    ("key", "Small key", 1, "room", "Tagged 'LOCKER 9'.", "Which locker? Which room?",
+     [[(20, 40), (35, 30), (45, 40), (35, 55), (20, 40)], [(45, 42), (88, 42)], [(75, 42), (75, 52)],
+      [(82, 42), (82, 50)], [(20, 45), (12, 70)]]),
+]
+ITEM_ID = {k: i for i, (k, *_r) in enumerate(ITEMS)}
+START_ITEMS = ["coat", "nametag", "pen", "notebook"]
+NOTEBOOK_FULL_LINE = "You (to yourself): My pockets are full. I'd have to leave something behind first."
+NOTEBOOK_TITLE = "NOTEBOOK  -  what I have on me"
+NOTEBOOK_HELP = "TAB closes.  1 2 3: leave a found thing behind."
+# Big things in the rooms that you can only look at (BP_Pickup with ItemId -1): the level gives each its line.
+
+# The pistol: one magazine, nothing more anywhere. Hold the right mouse button to raise it, left mouse to fire.
+# Your hands shake (the aim wanders), it kicks hard. SCP-682 barely notices (a flinch, a short stumble). You
+# can't make yourself aim at Grifinik or the girl: the gun goes down by itself and won't fire.
+PISTOL_AMMO = 8
+PISTOL_RANGE = 5000.0
+PISTOL_SHAKE = 0.35         # how hard the aim wanders while raised (degrees per frame, about)
+PISTOL_KICK = 3.5           # degrees the barrel jumps up with each shot
+NO_SHOOT_COS = 0.97         # aiming this close at Grifinik or the girl: you lower the gun
+HIT_682_SLOW = 1.0          # seconds it stumbles when hit
+NO_SHOOT_LINE = "You (to yourself): No. Not them. Your arm won't do it."
+CLICK_LINE = "*click*  Empty. That was the only magazine."
+HIT_682_LINE = "It barely flinches. The bullet might as well be a pebble."
+PISTOL_GUARD = [   # the slumped guard about halfway along their route: you take his pistol (a short scene)
+    ("You kneel beside him. He sits slumped against the wall, as if he had only sat down to rest.", W, 4.5),
+    ("His hand is still around the grip of his pistol. You open his fingers, one by one.", W, 4.5),
+    ("You: I'm sorry. I... I need this more than you now.", YOU, 3.5),
+    ("One magazine. Eight rounds. Your hands won't stop shaking.", W, 4.0),
+]
+PISTOL_GUARD_AFTER = [("As you stand up, his body begins to glow - and then he is gone, too.", W, 4.0),
+                      ("Hold the RIGHT mouse button to raise the pistol, LEFT to fire. TAB: your notebook.", GOOD, 5.0)]
+
+# The chase through the rooms south of the 682 corridor: a lockdown shutter cuts off the corridor west, so you
+# run through six narrow cells and the maintenance room (zig-zag through their doors) while SCP-682 smashes
+# straight through the walls between them (build_breakout.py: CHASE_CELLS, SmashWalls).
+CHASE_FAST = 820.0          # 682 far behind you: it catches up quickly
+CHASE_MID = 430.0
+CHASE_CREEP = 300.0         # right behind you (you sprint at 600, so keep running)
+CHASE_FAR, CHASE_NEAR = 1100.0, 650.0
+CATCH_RANGE = 230.0
+SMASH_RANGE = 320.0         # 682 this close to a scripted wall: it bursts
+HOME_IN_RANGE = 430.0       # this close (in the same room) it comes straight at you
+SHUTTER_LINE = "Behind you, a lockdown shutter slams down across the corridor. The only way is through the cells!"
+CHASE_LINE = "RUN! Through the cells - sprint with SHIFT!"
+BACKUP_CARD_LINE = "By a dead guard's hand on the floor ahead: another Level 3 keycard!"
+
+# The ending, outside: the service elevator comes up into a yard behind the facility. Open ground, cold night
+# air, floodlights - and a helicopter with its rotors turning.
+OUTSIDE_LINES = [("The doors open. Cold night air. Open ground, floodlights - you are OUTSIDE.", W, 4.5),
+                 ("A helicopter waits on the pad, its rotors turning slowly.", W, 4.0)]
+ENDING_ANSWER = [("Soldiers in grey, with red stripes. None of them raise their weapons. Some of them nod to you.", W, 5.0),
+                 ("Soldier: This way, doctor. Someone wants to meet you.", SOLDIER, 4.5),
+                 ("Soldier: Don't worry. We're the good guys. ...Tonight, anyway.", SOLDIER, 4.5)]
+ENDING_BOARD = [("You climb in. The doors slide shut, and the ground drops away beneath you.", W, 4.5)]
+ENDING_IGNORE = [("Rifles. A dozen red dots crawl over your chest.", W, 4.0),
+                 ("Soldier: DOWN! ON THE FLOOR! NOW!", SOLDIER, 3.0),
+                 ("Soldier: He didn't answer the call. Take him to the chopper.", SOLDIER, 3.5)]
+ENDING_IGNORE_AFTER = [("Hands drag you across the cold ground. The roar of rotors. Then nothing.", W, 4.5)]
+
 WALK_KIND = {"say": 0, "pause": 1, "halt": 2, "stop": 3}
 WALK_SPEAKER = {"": 0, "narr": 0, "girl": 1, "grif": 2, "whisper": 3, "you": 4}
 
@@ -295,12 +441,17 @@ def build_input():
             log(f"{name}: reusing the existing asset")
         return a
     actions = {}
-    for name in ("IA_Interact", "IA_Crouch", "IA_Ignore"):
+    for name in ("IA_Interact", "IA_Crouch", "IA_Ignore", "IA_Choice1", "IA_Choice2", "IA_Choice3",
+                 "IA_Notebook", "IA_Fire", "IA_Aim"):
         actions[name] = make(name, unreal.InputAction, None)
     imc = make("IMC_Breakout", unreal.InputMappingContext, unreal.InputMappingContext_Factory())
     imc.unmap_all()
     mapped = []
-    for ia, key in (("IA_Interact", "E"), ("IA_Crouch", "LeftControl"), ("IA_Crouch", "C"), ("IA_Ignore", "Q")):
+    for ia, key in (("IA_Interact", "E"), ("IA_Crouch", "LeftControl"), ("IA_Crouch", "C"), ("IA_Ignore", "Q"),
+                    ("IA_Choice1", "One"), ("IA_Choice1", "NumPadOne"), ("IA_Choice2", "Two"),
+                    ("IA_Choice2", "NumPadTwo"), ("IA_Choice3", "Three"), ("IA_Choice3", "NumPadThree"),
+                    ("IA_Notebook", "Tab"), ("IA_Notebook", "I"), ("IA_Fire", "LeftMouseButton"),
+                    ("IA_Aim", "RightMouseButton")):
         k = unreal.Key()
         k.import_text(key)
         imc.map_key(actions[ia], k)
@@ -419,21 +570,73 @@ def armor_parts():
         want = unreal.Transform(vec(*loc), unreal.Rotator(roll=rot[0], pitch=rot[1], yaw=rot[2]), vec(*scale))
         parts.append((name, shape, material, b, unreal.MathLibrary.make_relative_transform(want, bone(b))))
 
-    armour, trim = mat("MI_GrifArmor"), mat("MI_GrifTrim")
-    # helmet with a glowing slit across the front (the visor, instead of eyes) and a glowing ridge on top
+    def strip(prefix, pts, material, b, width, depth=1.0, normal=None, center=None):
+        """A thin glowing line along pts (mesh space): one flat box per stretch, lying on the surface (its
+        normal is `normal`, or points away from `center`)."""
+        for i, (p, q) in enumerate(zip(pts, pts[1:])):
+            d = unreal.Vector(q[0] - p[0], q[1] - p[1], q[2] - p[2])
+            ln = math.dist(p, q)
+            m = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2)
+            n = normal or (m[0] - center[0], m[1] - center[1], m[2] - center[2])
+            r = unreal.MathLibrary.make_rot_from_xy(d, unreal.Vector(*n))
+            add(f"{prefix}{i + 1}", L.CUBE, material, b, m, (r.roll, r.pitch, r.yaw),
+                ((ln + 0.6) / 100.0, depth / 100.0, width / 100.0))
+
+    def unit(v):
+        ln = math.sqrt(sum(c * c for c in v))
+        return tuple(c / ln for c in v)
+
+    def cross(a, b):
+        return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+    armour, trim, green = mat("MI_GrifArmor"), mat("MI_GrifTrim"), mat("M_Glow")
+    # Alex's sketch (front view): a GREEN curved visor across the helmet (a U, like a smile) and the same green
+    # curve across the upper chest; ORANGE: curved brackets down both sides of the torso, jagged lightning lines
+    # down both arms from shoulder to wrist, a round glowing orb on each shoulder (a green speck in it) and on
+    # each knee. The green parts turn red when he is hostile (SetVisor); the orange ones never change.
     add("Helmet", L.SPHERE, armour, "head", (0, 1.5, 171), scale=(0.25, 0.28, 0.27))
-    add("Visor", L.CUBE, mat("M_Glow"), "head", (0, 14.6, 172), scale=(0.15, 0.03, 0.032))
-    add("Crest", L.CUBE, trim, "head", (0, 2.5, 183.5), scale=(0.02, 0.16, 0.04))
-    # chest plate with an orange chevron
+    hc, hr = (0.0, 1.5, 171.0), (12.5, 14.0, 13.5)
+    visor = []
+    for x in (-7.5, -5.0, -2.5, 0.0, 2.5, 5.0, 7.5):
+        z = 170.4 + 0.045 * x * x
+        k = max(0.0, 1.0 - (x / hr[0]) ** 2 - ((z - hc[2]) / hr[2]) ** 2)
+        visor.append((x, hc[1] + hr[1] * math.sqrt(k) + 0.3, z))
+    strip("VisorArc", visor, green, "head", 2.2, 1.4, center=hc)
     add("ChestPlate", L.CUBE, armour, "spine_05", (0, 12.5, 138), scale=(0.30, 0.05, 0.24))
-    add("ChevronL", L.CUBE, trim, "spine_05", (6.5, 15.3, 140), (0, 30, 0), (0.15, 0.008, 0.018))
-    add("ChevronR", L.CUBE, trim, "spine_05", (-6.5, 15.3, 140), (0, -30, 0), (0.15, 0.008, 0.018))
+    chest = [(x, 15.4, 143.0 + 0.03 * x * x) for x in (-11.0, -7.33, -3.67, 0.0, 3.67, 7.33, 11.0)]
+    strip("ChestArc", chest, green, "spine_05", 1.8, 0.8, normal=(0.0, 1.0, 0.0))
+    for side, sx in (("L", 1.0), ("R", -1.0)):
+        # the brackets ( ) down the sides of the torso, bowing outward in the middle
+        fl = [(sx * (15.5 + 2.5 * math.sin(math.pi * i / 6.0) - 1.5 * i / 6.0), 8.0, 147.0 - i * 34.0 / 6.0)
+              for i in range(7)]
+        strip(f"Flank{side}", fl[:4], trim, "spine_05", 1.6, 1.0, normal=(sx, 0.5, 0.0))
+        strip(f"FlankLow{side}", fl[3:], trim, "spine_03", 1.6, 1.0, normal=(sx, 0.5, 0.0))
+        # lightning down the arm: zigzag on its front-outer side, shoulder to elbow, elbow to wrist
+        s = side.lower()
+        joints = [bone(f"upperarm_{s}").translation, bone(f"lowerarm_{s}").translation, bone(f"hand_{s}").translation]
+        for part, (a, b, rad, bn) in (("U", (joints[0], joints[1], 5.4, f"upperarm_{s}")),
+                                      ("F", (joints[1], joints[2], 6.0, f"lowerarm_{s}"))):
+            d = unit((b.x - a.x, b.y - a.y, b.z - a.z))
+            want = (0.6 * sx, 1.0, 0.0)   # front and outward
+            dd = sum(w * c for w, c in zip(want, d))
+            n = unit(tuple(w - dd * c for w, c in zip(want, d)))
+            lat = unit(cross(d, n))
+            zig = []
+            for i in range(7):
+                t = 0.08 + 0.85 * i / 6.0
+                o = 1.6 if i % 2 else -1.6
+                zig.append(tuple(pa + (pb - pa) * t + n_ * rad + l_ * o
+                                 for pa, pb, n_, l_ in zip((a.x, a.y, a.z), (b.x, b.y, b.z), n, lat)))
+            strip(f"Arm{part}{side}", zig, trim, bn, 1.3, 1.0, normal=n)
+        # glowing orbs: on the shoulder (with a small green speck) and on the knee
+        add(f"OrbShoulder{side}", L.SPHERE, trim, f"clavicle_{s}", (sx * 18.0, 4.5, 154.0), scale=(0.065, 0.065, 0.065))
+        add(f"Speck{side}", L.SPHERE, green, f"clavicle_{s}", (sx * 18.0, 7.6, 154.3), scale=(0.02, 0.02, 0.02))
+        kn = bone(f"calf_{s}").translation
+        add(f"OrbKnee{side}", L.SPHERE, trim, f"calf_{s}", (kn.x, kn.y + 7.0, kn.z + 1.0), scale=(0.06, 0.06, 0.06))
     # shoulder guards
     add("ShoulderL", L.SPHERE, armour, "clavicle_l", (18, -1.5, 151), (0, -25, 0), (0.17, 0.2, 0.09))
     add("ShoulderR", L.SPHERE, armour, "clavicle_r", (-18, -1.5, 151), (0, 25, 0), (0.17, 0.2, 0.09))
-    # belt with an orange buckle
     add("Belt", L.CYLINDER, armour, "pelvis", (0, 2.5, 101), scale=(0.35, 0.27, 0.05))
-    add("Buckle", L.CUBE, trim, "pelvis", (0, 15.5, 101), scale=(0.07, 0.02, 0.05))
     # bracers on the forearms (along the forearm, 60% of the way to the wrist)
     for side, sx in (("l", 1.0), ("r", -1.0)):
         e = bone(f"lowerarm_{side}").translation
@@ -465,14 +668,35 @@ def assets_phase():
     hud = L.create_bp("BP_BreakoutHUD", unreal.HUD.static_class())
     for n, t in (("SubtitleText", "string"), ("SubtitleColor", "LinearColor"), ("SubtitleEnd", "float"),
                  ("PromptText", "string"), ("ObjectiveText", "string"), ("BigText", "string"), ("BigTextEnd", "float"),
-                 ("bCinematic", "bool")):
+                 ("bCinematic", "bool"), ("ChoiceTitle", "string"), ("ChoiceA", "string"), ("ChoiceB", "string"),
+                 ("ChoiceC", "string"), ("bNotebook", "bool"), ("DropCount", "int")):
         L.add_var(hud, n, t)
+    # the notebook's pages: each item's name, two lines of notes, its kind (0 worn, 1 story, 2 room) and its
+    # pencil sketch (segments SegFirst..SegLast-1 of the Seg* arrays, in a 100 x 100 box)
+    for n, t in (("ItemNames", "string"), ("ItemNote1", "string"), ("ItemNote2", "string"), ("ItemKinds", "int"),
+                 ("SegFirst", "int"), ("SegLast", "int"), ("SegX1", "float"), ("SegY1", "float"), ("SegX2", "float"),
+                 ("SegY2", "float")):
+        L.add_var(hud, n, t, array=True)
     L.add_fn(hud, "ShowSubtitle", [("Text", "string"), ("Color", "LinearColor"), ("Duration", "float")])
     L.add_fn(hud, "SetPrompt", [("Text", "string")])
     L.add_fn(hud, "SetObjective", [("Text", "string")])
     L.add_fn(hud, "ShowBigText", [("Text", "string"), ("Duration", "float")])
     L.add_fn(hud, "SetLetterbox", [("On", "bool")])
+    L.add_fn(hud, "SetChoices", [("Title", "string"), ("A", "string"), ("B", "string"), ("C", "string")])
+    L.add_fn(hud, "SetNotebook", [("On", "bool")])
+    L.add_fn(hud, "DrawNotebook", [("SizeX", "int"), ("SizeY", "int")])
     L.compile_bp(hud)
+    sx1, sy1, sx2, sy2, first, last = [], [], [], [], [], []
+    for _k, _n, _sl, _kind, _a, _b, sketch in ITEMS:
+        first.append(len(sx1))
+        for poly in sketch:
+            for (x1, y1), (x2, y2) in zip(poly, poly[1:]):
+                sx1.append(float(x1)); sy1.append(float(y1)); sx2.append(float(x2)); sy2.append(float(y2))
+        last.append(len(sx1))
+    L.set_defaults(hud, {"ItemNames": [it[1] for it in ITEMS], "ItemNote1": [it[4] for it in ITEMS],
+                         "ItemNote2": [it[5] for it in ITEMS],
+                         "ItemKinds": [{"worn": 0, "story": 1, "room": 2}[it[3]] for it in ITEMS],
+                         "SegFirst": first, "SegLast": last, "SegX1": sx1, "SegY1": sy1, "SegX2": sx2, "SegY2": sy2})
 
     # ---- Interactable base (no components; children add their meshes)
     inter = L.create_bp("BP_Interactable", Actor)
@@ -526,7 +750,40 @@ def assets_phase():
     L.add_fn(pl, "FearTick", [("DeltaSeconds", "float")])
     L.add_fn(pl, "StartRun", [("Path", ("array", "Vector")), ("Look", "Vector")])
     L.add_fn(pl, "RunTick", [("DeltaSeconds", "float")])
+    L.add_fn(pl, "LevelCamera")        # the camera never stays tilted sideways (roll)
+    for n in ("Choose1", "Choose2", "Choose3"):   # keys 1 2 3: pick a question in the girl's conversation
+        L.add_fn(pl, n)
+    # what you carry (item ids, see ITEMS), the notebook (Tab) and the pistol (right mouse raises it, left fires)
+    L.add_var(pl, "Items", "int", array=True)
+    L.add_var(pl, "ItemSlots", "int", array=True)    # pockets each item takes (by id)
+    L.add_var(pl, "ItemKinds", "int", array=True)    # 0 worn, 1 story, 2 found in a room (by id)
+    L.add_var(pl, "SlotCount", "int")
+    L.add_var(pl, "DropTmp", "int")
+    for n, t in (("Ammo", "int"), ("bAiming", "bool"), ("bNoShoot", "bool"), ("bNotebookOpen", "bool"),
+                 ("Shots", "int"), ("Hits682", "int"), ("Refusals", "int"), ("CamComp", unreal.SceneComponent.static_class())):
+        L.add_var(pl, n, t)
+    L.add_fn(pl, "HasItem", [("Id", "int")], [("Has", "bool")])
+    L.add_fn(pl, "UsedSlots", [], [("Used", "int")])
+    L.add_fn(pl, "AddItem", [("Id", "int")], [("Ok", "bool")])
+    L.add_fn(pl, "DropRoomItem", [("N", "int")])
+    L.add_fn(pl, "ToggleNotebook")
+    L.add_fn(pl, "AimStart")
+    L.add_fn(pl, "AimStop")
+    L.add_fn(pl, "Fire")
+    L.add_fn(pl, "AimTick", [("DeltaSeconds", "float")])
+    L.add_fn(pl, "GivePistol")
+    L.add_fn(pl, "AimedAt", [("Eye", "Vector"), ("Fwd", "Vector"), ("At", "Vector")], [("Yes", "bool")])
+    pistol = L.mesh_comp(pl, "PistolMesh", L.CUBE, loc=(0, 0, 0), scale=(0.28, 0.05, 0.07), material=mat("MI_Helmet"),
+                         collision="NoCollision")
+    L.set_props(pistol, visible=False, cast_shadow=False)
+    grip = L.add_comp(pistol, unreal.StaticMeshComponent, "PistolGrip")
+    L.set_props(grip, static_mesh=unreal.load_asset(L.CUBE), relative_location=vec(-30, 0, -90),
+                relative_scale3d=vec(0.3, 1.0, 1.6), visible=False, cast_shadow=False)
+    grip.set_material(0, unreal.load_asset(mat("MI_Helmet")))
+    grip.set_collision_profile_name("NoCollision")
     L.compile_bp(pl)
+    L.set_defaults(pl, {"Items": [ITEM_ID[k] for k in START_ITEMS], "ItemSlots": [it[2] for it in ITEMS],
+                        "ItemKinds": [{"worn": 0, "story": 1, "room": 2}[it[3]] for it in ITEMS]})
     # allow crouching + a calmer walking speed (sprint speed and stamina stay as in the template)
     try:
         cdo = BT.get_default_object(pl)
@@ -569,6 +826,18 @@ def assets_phase():
     L.set_props(tb, box_extent=vec(50, 50, 50))
     tb.set_collision_profile_name("UI")
     L.set_defaults(tp, {"Prompt": "[E] Look"})
+
+    # ---- Pickup: a small thing in a room. ItemId >= 0: [E] puts it in your pocket (if there is room) and
+    # says ExamineText; ItemId -1: something too big to take, [E] only looks at it.
+    pu = L.create_bp("BP_Pickup", inter_c)
+    L.add_var(pu, "ItemId", "int", editable=True)
+    L.add_var(pu, "ExamineText", "string", editable=True)
+    L.add_fn(pu, "Interact")  # override
+    L.mesh_comp(pu, "ItemMesh", L.CUBE, loc=(0, 0, 2), scale=(0.22, 0.16, 0.04), material=mat("MI_Paper"))
+    pb = L.add_comp(pu, unreal.BoxComponent, "Box")
+    L.set_props(pb, box_extent=vec(30, 30, 20))
+    pb.set_collision_profile_name("UI")
+    L.set_defaults(pu, {"Prompt": "[E] Take it", "ItemId": -1})
 
     # ---- Door (the door panel slides up into the wall)
     door = L.create_bp("BP_Door", inter_c)
@@ -649,13 +918,23 @@ def assets_phase():
                      # his blood: moved under his chest once the body has settled (bBloodAppears: and shown then)
                      ("Blood", Actor, True), ("bHasBlood", "bool", True), ("bBloodAppears", "bool", True),
                      ("bBloodPlaced", "bool", False),
-                     ("CurAnim", "int", False)):
+                     ("CurAnim", "int", False),
+                     # walking right beside someone (the girl beside Grifinik): FollowSide cm to his right (minus =
+                     # left); bStepping: actually moving this frame (for the walk animation)
+                     ("LeaderActor", Actor, False), ("FollowSide", "float", False), ("bFollowLeader", "bool", False),
+                     ("bStepping", "bool", False), ("LastLeaderLoc", "Vector", False),
+                     # how long a collected body's glow takes to drift over to Grifinik; when you first saw the
+                     # body (SeenAt) and when it starts to glow because of that (CollectAt)
+                     ("DriftDur", "float", False), ("SeenAt", "float", False), ("CollectAt", "float", False)):
         L.add_var(sa, n, t, editable=ed)
     # which mannequin and colours (applied at BeginPlay: edits to the Body component of a placed actor are not kept)
     for n, c in (("BodyMesh", unreal.SkeletalMesh.static_class()), ("BodyMatA", unreal.MaterialInterface.static_class()),
                  ("BodyMatB", unreal.MaterialInterface.static_class())):
         L.add_var(sa, n, c, editable=True)
     L.add_fn(sa, "StartRoute", [("Route", "int"), ("Speed", "float"), ("HideAtEnd", "bool")])
+    L.add_fn(sa, "StartFollow", [("Leader", Actor), ("Side", "float"), ("Speed", "float")])
+    L.add_fn(sa, "StopFollow")
+    L.add_fn(sa, "SideTick", [("DeltaSeconds", "float")])
     L.add_fn(sa, "Appear")
     L.add_fn(sa, "Vanish")
     L.add_fn(sa, "Fall")
@@ -727,14 +1006,52 @@ def assets_phase():
     mon = L.create_bp("BP_SCP682", sa_c)
     for n, t, ed in (("bChasing", "bool", False), ("ChaseSpeed", "float", True), ("ChaseEnd", "float", False),
                      ("bExiting", "bool", False),   # first leaves its chamber through RouteB[0], then chases
-                     ("NearMissX", "float", True)):   # once you run west of this line it nearly gets you, then stops
+                     ("NearMissX", "float", True),    # once you run west of this line (and north of NearMissY)
+                     ("NearMissY", "float", True),    # it nearly gets you, then stops
+                     ("ChaseIndex", "int", False), ("StumbleUntil", "float", False), ("Smashed", "int", False),
+                     ("Hits", "int", False)):
         L.add_var(mon, n, t, editable=ed)
+    # the chase through the cells: it follows ChasePath and bursts through the SmashWalls on the way (showing
+    # the matching SmashDebris)
+    L.add_var(mon, "ChasePath", "Vector", array=True, editable=True)
+    L.add_var(mon, "SmashWalls", Actor, array=True, editable=True)
+    L.add_var(mon, "SmashDebris", Actor, array=True, editable=True)
+    L.add_fn(mon, "SmashTick")
+    L.add_fn(mon, "Hurt")
     L.add_fn(mon, "CustomTick")  # override
     L.add_fn(mon, "StartChase", [("Duration", "float"), ("Exit", "bool")])   # Exit: first leave the chamber
     L.add_fn(mon, "NearMiss")
     L.add_fn(mon, "CatchPlayer")
     L.add_fn(mon, "ReturnHome")
-    L.set_defaults(mon, {"ChaseSpeed": 430.0, "DisplayName": "SCP-682"})
+    L.set_defaults(mon, {"ChaseSpeed": 430.0, "DisplayName": "SCP-682", "NearMissY": -1000000.0})
+
+    # ---- Helicopter (graybox): a body, a tail and a rotor that keeps turning
+    heli = L.create_bp("BP_Helicopter", Actor)
+    L.add_comp(heli, unreal.SceneComponent, "Root")
+    hm = mat("MI_Helmet")
+    for n, loc, sc in (("Cabin", (0, 0, 170), (5.2, 2.4, 2.2)), ("Nose", (300, 0, 150), (1.4, 1.9, 1.5)),
+                       ("Tail", (-520, 0, 230), (6.0, 0.45, 0.5)), ("Fin", (-800, 0, 320), (0.8, 0.12, 1.6)),
+                       ("SkidL", (0, 120, 15), (4.6, 0.12, 0.12)), ("SkidR", (0, -120, 15), (4.6, 0.12, 0.12)),
+                       ("StrutL", (0, 110, 50), (0.15, 0.15, 0.8)), ("StrutR", (0, -110, 50), (0.15, 0.15, 0.8)),
+                       ("Mast", (0, 0, 300), (0.3, 0.3, 0.4))):
+        L.mesh_comp(heli, n, L.CUBE, loc=loc, scale=sc, material=hm)
+    win = L.mesh_comp(heli, "Window", L.CUBE, loc=(330, 0, 190), scale=(1.0, 1.7, 0.7), material=mat("M_Glass"),
+                      collision="NoCollision")
+    rotor = L.add_comp(heli, unreal.SceneComponent, "Rotor")
+    L.set_props(rotor, relative_location=vec(0, 0, 325))
+    for n, yaw in (("BladeA", 0.0), ("BladeB", 90.0)):
+        b = L.add_comp(rotor, unreal.StaticMeshComponent, n)
+        L.set_props(b, static_mesh=unreal.load_asset(L.CUBE), relative_scale3d=vec(11.0, 0.3, 0.04),
+                    relative_rotation=unreal.Rotator(roll=0.0, pitch=0.0, yaw=yaw))
+        b.set_material(0, unreal.load_asset(hm))
+        b.set_collision_profile_name("NoCollision")
+    lamp = L.add_comp(heli, unreal.SpotLightComponent, "Searchlight")
+    L.set_props(lamp, relative_location=vec(380, 0, 80), relative_rotation=unreal.Rotator(roll=0.0, pitch=-35.0, yaw=0.0),
+                intensity=60000.0, attenuation_radius=3500.0, outer_cone_angle=28.0,
+                light_color=unreal.Color(255, 245, 225, 255))
+    L.add_var(heli, "RotorSpeed", "float", editable=True)
+    L.compile_bp(heli)
+    L.set_defaults(heli, {"RotorSpeed": 260.0})
 
     # ---- Grifinik: armour and a helmet with a glowing visor slit instead of eyes
     grf = L.create_bp("BP_Grifinik", sa_c)
@@ -779,6 +1096,11 @@ def assets_phase():
     make_shake("BP_FearShake", 3.0, 0.8, 1.0, ((0.35, 1.1), (0.25, 0.8), (0.4, 0.9)), (0.6, 1.3))   # subtle sway
     make_shake("BP_FlinchShake", 0.35, 0.02, 0.25, ((2.0, 14.0), (0.8, 9.0), (0.6, 11.0)), (2.5, 18.0))
 
+    # ---- Save game: what the game remembers between playthroughs
+    sv = L.create_bp("BP_BreakoutSave", unreal.SaveGame.static_class())
+    L.add_var(sv, "bTalkHeard", "bool")   # you have heard the girl's whole conversation once
+    L.compile_bp(sv)
+
     # ---- Director
     d = L.create_bp("BP_StoryDirector", Actor)
     door_c = door.generated_class()
@@ -789,7 +1111,11 @@ def assets_phase():
                  ("ShoveSpot", Actor), ("FallenEscort", Actor), ("FallenEscortBlood", Actor),
                  ("GirlTalkPoint", Actor), ("SpySpot", Actor), ("LobbySpot", Actor),
                  ("LiftDoor", door_c), ("LiftTopDoor", door_c), ("LiftBottom", Actor), ("LiftTop", Actor),
-                 ("DebugStart", "int")):
+                 ("DebugStart", "int"),
+                 # v8: the slumped guard with the pistol, the lockdown shutter before the chase, the backup keycard
+                 # (only if you left the guard's card by the door), the helicopter outside
+                 ("PistolGuard", sa_c), ("PistolPoint", Actor), ("Shutter", Actor), ("BackupCard", key.generated_class()),
+                 ("Helicopter", Actor), ("HeliTrigger", trig.generated_class())):
         L.add_var(d, n, t, editable=True)
     for n in ("Soldiers", "LiftSoldiers", "EndSoldiers", "Fallen"):   # Fallen: the dead guards Grifinik collects
         L.add_var(d, n, sa_c, array=True, editable=True)
@@ -807,7 +1133,13 @@ def assets_phase():
                  ("bLeadersGone", "bool"), ("UnlockedBeat", "int"), ("EscortStage", "int"),
                  ("bShoving", "bool"), ("ShoveFrom", "Vector"), ("ShoveTo", "Vector"), ("ShoveT", "float"),
                  ("bInRoom", "bool"), ("bRoomBusy", "bool"), ("bHinted", "bool"), ("RoomStart", "float"),
-                 ("RoomTalks", "int"), ("GirlTalkIndex", "int"), ("NextShot", "float"), ("bCardDone", "bool"),
+                 ("RoomTalks", "int"), ("NextShot", "float"), ("bCardDone", "bool"),
+                 # the girl's conversation: picking questions (keys 1 2 3), skipping it on a later playthrough
+                 ("bTalkStarted", "bool"), ("bTalkDone", "bool"), ("TalkDoneAt", "float"), ("bTalkHeardBefore", "bool"),
+                 ("bChoosing", "bool"), ("bSkipOffer", "bool"), ("ChoiceDeadline", "float"), ("ChoiceRound", "int"),
+                 ("LastQuestion", "int"), ("ChoiceA", "string"), ("ChoiceB", "string"), ("ChoiceC", "string"),
+                 # the dead guards you see; the ways into other sections while you follow them
+                 ("bSeeFlag", "bool"), ("NextWrongWay", "float"), ("WrongWays", "int"),
                  ("bWalkTalk", "bool"), ("WalkIndex", "int"), ("NextWalkLine", "float"), ("WalkTalkRange", "float"),
                  # spying on Grifinik and the girl
                  ("bFollowing", "bool"), ("bCollecting", "bool"), ("bWingClosed", "bool"), ("bFreed", "bool"),
@@ -820,11 +1152,13 @@ def assets_phase():
                  ("Overwhelms", "int"), ("Releases", "int"), ("BestSpot", Actor), ("BestScore", "float"),
                  ("BestIndex", "int"),
                  ("bHasBest", "bool"), ("bSpyFlag", "bool"), ("bAheadFlag", "bool"), ("HideFrom", "Vector"),
-                 ("SpyFadeAlpha", "float"),
+                 ("SpyFadeAlpha", "float"), ("bPistolTaken", "bool"), ("bBackupShown", "bool"),
                  ("AlarmAudio", unreal.AudioComponent.static_class()), ("RingAudio", unreal.AudioComponent.static_class())):
         L.add_var(d, n, t)
-    for n, t in (("WalkKinds", "int"), ("WalkSpeakers", "int"), ("WalkTexts", "string"), ("WalkDurs", "float")):
+    for n, t in (("WalkKinds", "int"), ("WalkSpeakers", "int"), ("WalkTexts", "string"), ("WalkDurs", "float"),
+                 ("QuestionTexts", "string"), ("ChoiceSlots", "int"), ("Asked", "int"), ("ChoiceLog", "int")):
         L.add_var(d, n, t, array=True)
+    L.add_var(d, "Gates", Actor, array=True, editable=True)   # invisible walls into the other sections
     L.add_fn(d, "SayLine", [("Text", "string"), ("Color", "LinearColor"), ("Duration", "float")])
     L.add_fn(d, "Objective", [("Text", "string")])
     L.add_fn(d, "BigText", [("Text", "string"), ("Duration", "float")])
@@ -847,6 +1181,16 @@ def assets_phase():
     L.add_fn(d, "PlaceSpy")
     L.add_fn(d, "SpyRun", [], [("Secs", "float")])
     L.add_fn(d, "CollectTick")
+    L.add_fn(d, "SeesBody", [("Eye", "Vector"), ("Fwd", "Vector"), ("At", "Vector")], [("Seen", "bool")])
+    L.add_fn(d, "GateTick")
+    L.add_fn(d, "SetGates", [("On", "bool")])
+    L.add_fn(d, "PickChoice", [("N", "int")])
+    L.add_fn(d, "ShowChoices")
+    L.add_fn(d, "OfferSkip")
+    L.add_fn(d, "ShowChoiceHUD")
+    L.add_fn(d, "ClearChoices")
+    L.add_fn(d, "SaveTalkHeard")
+    L.add_fn(d, "LoadTalkHeard")
     L.add_fn(d, "FollowTick")
     L.add_fn(d, "PulseTick")
     L.add_fn(d, "CheckTooClose", [("Loc", "Vector")])
@@ -877,6 +1221,7 @@ def assets_phase():
     L.add_fn(d, "PhoneChoice", [("Answer", "bool")])
     L.add_fn(d, "OnNearMiss")
     L.add_fn(d, "OnPlayerCaught")
+    L.add_fn(d, "PlayerHasItem", [("Id", "int")], [("Has", "bool")])
     for ev in DIRECTOR_EVENTS:
         L.add_event(d, ev)
     L.add_comp(d, unreal.BillboardComponent, "Icon")
@@ -887,6 +1232,7 @@ def assets_phase():
         "WalkSpeakers": [WALK_SPEAKER[s] for _k, s, _t, _d in WALK_TALK],
         "WalkTexts": [t for _k, _s, t, _d in WALK_TALK],
         "WalkDurs": [float(x) for _k, _s, _t, x in WALK_TALK],
+        "QuestionTexts": [q for q, _lines in GIRL_QUESTIONS],
     })
     try:
         got = len(BT.get_default_object(d).get_editor_property("WalkTexts"))
@@ -940,7 +1286,8 @@ def graphs_phase():
     bp = {n: L.load_bp(n) for n in ("BP_BreakoutHUD", "BP_Interactable", "BP_BreakoutPlayer", "BP_Keycard",
                                      "BP_TalkPoint", "BP_Door", "BP_StoryTrigger", "BP_HidingSpot", "BP_CoverSpot",
                                      "BP_StoryActor",
-                                     "BP_SCP682", "BP_Grifinik", "BP_StoryDirector")}
+                                     "BP_SCP682", "BP_Grifinik", "BP_StoryDirector", "BP_BreakoutSave",
+                                     "BP_Pickup", "BP_Helicopter")}
     for b in bp.values():
         L.clear_event_graph(b)
 
@@ -956,6 +1303,56 @@ def graphs_phase():
   (@SetBigText Text)
   (@SetBigTextEnd (+ (Utilities|Time|GetGameTimeinSeconds) Duration)))""")
     L.write_graph(h, "SetLetterbox", "(fn SetLetterbox (On) (@SetbCinematic On))")
+    L.write_graph(h, "SetChoices", """(fn SetChoices (Title A B C)
+  (@SetChoiceTitle Title)
+  (@SetChoiceA A)
+  (@SetChoiceB B)
+  (@SetChoiceC C))""")
+    L.write_graph(h, "SetNotebook", "(fn SetNotebook (On) (@SetbNotebook On))")
+    # The notebook: a page of ruled paper; for every thing you carry its pencil sketch, its name and two lines
+    # of notes. Top right: your pockets (a filled box per pocket in use). The pistol's rounds are tally marks.
+    paper, rule, margin = color(0.86, 0.83, 0.72, 0.97), color(0.35, 0.5, 0.8, 0.35), color(0.75, 0.15, 0.15, 0.7)
+    ink, pencil, empty = color(0.06, 0.08, 0.22), color(0.22, 0.22, 0.25), color(0.7, 0.67, 0.58)
+    def seg(arr):
+        return f"(Utilities|Array|Get(acopy) (@Get{arr}) si)"
+    L.write_graph(h, "DrawNotebook", f"""(fn DrawNotebook (SizeX SizeY)
+  (bind nx (- (/ SizeX 2) 470))
+  (bind ny (- (/ SizeY 2) 330))
+  (HUD|DrawRect :RectColor "{paper}" :ScreenX nx :ScreenY ny :ScreenW 940.0 :ScreenH 660.0)
+  (for rl (range 1 20)
+    (HUD|DrawLine :StartScreenX nx :StartScreenY (+ ny (* rl 33)) :EndScreenX (+ nx 940) :EndScreenY (+ ny (* rl 33)) :LineColor "{rule}" :LineThickness 1.0))
+  (HUD|DrawLine :StartScreenX (+ nx 64) :StartScreenY ny :EndScreenX (+ nx 64) :EndScreenY (+ ny 660) :LineColor "{margin}" :LineThickness 1.5)
+  (HUD|DrawText :Text "{NOTEBOOK_TITLE}" :TextColor "{ink}" :ScreenX (+ nx 80) :ScreenY (+ ny 10) :Scale 1.5)
+  (HUD|DrawText :Text "{NOTEBOOK_HELP}" :TextColor "{pencil}" :ScreenX (+ nx 80) :ScreenY (+ ny 630) :Scale 1.0)
+  (bind npl (Utilities|Casting|CastToBP_BreakoutPlayer (Game|GetPlayerCharacter 0))
+    (:then
+      (bind its (@BP_BreakoutPlayer.GetItems :self npl))
+      (bind used (@BP_BreakoutPlayer.UsedSlots :self npl))
+      (HUD|DrawText :Text "Pockets:" :TextColor "{pencil}" :ScreenX (+ nx 620) :ScreenY (+ ny 16) :Scale 1.1)
+      (for ps (range {POCKET_SLOTS})
+        (if (< ps used)
+          (HUD|DrawRect :RectColor "{ink}" :ScreenX (+ (+ nx 710) (* ps 26)) :ScreenY (+ ny 18) :ScreenW 18.0 :ScreenH 18.0)
+          (else
+            (HUD|DrawRect :RectColor "{empty}" :ScreenX (+ (+ nx 710) (* ps 26)) :ScreenY (+ ny 18) :ScreenW 18.0 :ScreenH 18.0))))
+      (@SetDropCount 0)
+      (for ni (range (Utilities|Array|Length its))
+        (bind iid (Utilities|Array|Get(acopy) its ni))
+        (bind ncol (select (>= ni 6) 1 0))
+        (bind ex (+ (+ nx 80) (* ncol 440)))
+        (bind ey (+ (+ ny 64) (* (- ni (* ncol 6)) 92)))
+        (for si (range (Utilities|Array|Get(acopy) (@GetSegFirst) iid) (Utilities|Array|Get(acopy) (@GetSegLast) iid))
+          (HUD|DrawLine :StartScreenX (+ ex (* {seg('SegX1')} 0.8)) :StartScreenY (+ ey (* {seg('SegY1')} 0.8)) :EndScreenX (+ ex (* {seg('SegX2')} 0.8)) :EndScreenY (+ ey (* {seg('SegY2')} 0.8)) :LineColor "{pencil}" :LineThickness 2.0))
+        (HUD|DrawText :Text (Utilities|Array|Get(acopy) (@GetItemNames) iid) :TextColor "{ink}" :ScreenX (+ ex 92) :ScreenY (+ ey 2) :Scale 1.2)
+        (HUD|DrawText :Text (Utilities|Array|Get(acopy) (@GetItemNote1) iid) :TextColor "{pencil}" :ScreenX (+ ex 92) :ScreenY (+ ey 28) :Scale 0.95)
+        (HUD|DrawText :Text (Utilities|Array|Get(acopy) (@GetItemNote2) iid) :TextColor "{pencil}" :ScreenX (+ ex 92) :ScreenY (+ ey 48) :Scale 0.95)
+        (if (== iid {ITEM_ID['pistol']})
+          (for ai (range (@BP_BreakoutPlayer.GetAmmo :self npl))
+            (HUD|DrawLine :StartScreenX (+ (+ ex 96) (* ai 10)) :StartScreenY (+ ey 70) :EndScreenX (+ (+ ex 96) (* ai 10)) :EndScreenY (+ ey 86) :LineColor "{ink}" :LineThickness 2.0)))
+        (if (== (Utilities|Array|Get(acopy) (@GetItemKinds) iid) 2)
+          (@SetDropCount (+ (@GetDropCount) 1))
+          (if (<= (@GetDropCount) 3)
+            (HUD|DrawText :Text (select (== (@GetDropCount) 1) "[1] leave it" (select (== (@GetDropCount) 2) "[2] leave it" "[3] leave it")) :TextColor "{margin}" :ScreenX (+ ex 330) :ScreenY (+ ey 4) :Scale 1.0)))))
+    (:CastFailed)))""")
     L.write_graph(h, "EventGraph", f"""(event EventReceiveDrawHUD (SizeX SizeY)
   (if (@GetbCinematic)
     (HUD|DrawRect :RectColor "{color(0, 0, 0, 1)}" :ScreenX 0.0 :ScreenY 0.0 :ScreenW SizeX :ScreenH (/ SizeY 9))
@@ -967,12 +1364,22 @@ def graphs_phase():
       (if (> (Utilities|String|Len (@GetPromptText)) 0)
         (bind (pw ph) (HUD|GetTextSize :Text (@GetPromptText) :Scale 1.4))
         (HUD|DrawText :Text (@GetPromptText) :TextColor "{color(1, 0.9, 0.5)}" :ScreenX (/ (- SizeX pw) 2) :ScreenY (+ (/ SizeY 2) 40) :Scale 1.4))))
+  (if (> (Utilities|String|Len (@GetChoiceA)) 0)
+    (bind qx (- (/ SizeX 2) 360))
+    (bind qy (/ (* SizeY 11) 20))
+    (HUD|DrawRect :RectColor "{color(0, 0, 0, 0.6)}" :ScreenX (- qx 24) :ScreenY (- qy 16) :ScreenW 760.0 :ScreenH 178.0)
+    (HUD|DrawText :Text (@GetChoiceTitle) :TextColor "{color(0.7, 0.7, 0.7)}" :ScreenX qx :ScreenY qy :Scale 1.3)
+    (HUD|DrawText :Text (@GetChoiceA) :TextColor "{YOU}" :ScreenX qx :ScreenY (+ qy 40) :Scale 1.45)
+    (HUD|DrawText :Text (@GetChoiceB) :TextColor "{YOU}" :ScreenX qx :ScreenY (+ qy 80) :Scale 1.45)
+    (HUD|DrawText :Text (@GetChoiceC) :TextColor "{YOU}" :ScreenX qx :ScreenY (+ qy 120) :Scale 1.45))
   (if (< (Utilities|Time|GetGameTimeinSeconds) (@GetSubtitleEnd))
     (bind (sw sh) (HUD|GetTextSize :Text (@GetSubtitleText) :Scale 1.6))
     (HUD|DrawText :Text (@GetSubtitleText) :TextColor (@GetSubtitleColor) :ScreenX (/ (- SizeX sw) 2) :ScreenY (/ (* SizeY 4) 5) :Scale 1.6))
   (if (< (Utilities|Time|GetGameTimeinSeconds) (@GetBigTextEnd))
     (bind (bw bh) (HUD|GetTextSize :Text (@GetBigText) :Scale 3.0))
-    (HUD|DrawText :Text (@GetBigText) :TextColor "{color(1, 1, 1)}" :ScreenX (/ (- SizeX bw) 2) :ScreenY (/ (* SizeY 2) 5) :Scale 3.0)))""")
+    (HUD|DrawText :Text (@GetBigText) :TextColor "{color(1, 1, 1)}" :ScreenX (/ (- SizeX bw) 2) :ScreenY (/ (* SizeY 2) 5) :Scale 3.0))
+  (if (@GetbNotebook)
+    (@DrawNotebook SizeX SizeY)))""")
     L.compile_bp(h)
 
     # ---------------- Interactable base
@@ -983,7 +1390,12 @@ def graphs_phase():
 
     # ---------------- Player
     p = bp["BP_BreakoutPlayer"]
-    L.write_graph(p, "AddKeycard", "(fn AddKeycard (Card) (Utilities|Array|AddUnique (@GetKeycards) Card))")
+    L.write_graph(p, "AddKeycard", f"""(fn AddKeycard (Card)
+  (Utilities|Array|AddUnique (@GetKeycards) Card)
+  (if (== Card "Level2")
+    (@AddItem {ITEM_ID['card2']}))
+  (if (== Card "Level3")
+    (@AddItem {ITEM_ID['card3']})))""")
     L.write_graph(p, "HasKeycard", "(fn HasKeycard (Card) (return (Utilities|Array|ContainsItem (@GetKeycards) Card)))")
     L.write_graph(p, "SayLine", SAY_FN)
     L.write_graph(p, "SetHUDPrompt", "(fn SetHUDPrompt (Text)" + hud_call("SetPrompt", ":Text Text") + ")")
@@ -1028,7 +1440,12 @@ def graphs_phase():
     # so we lower that mesh (and with it the camera) ourselves, smoothly. The same offset lays you on the floor.
     L.write_graph(p, "FindCamRig", """(fn FindCamRig ()
   (bind camc (Utilities|Casting|CastToCameraComponent (Actor|GetComponentbyClass self "/Script/Engine.CameraComponent"))
-    (:then (@SetCamRig (Transformation|GetAttachParent camc)))
+    (:then
+      (@SetCamRig (Transformation|GetAttachParent camc))
+      (@SetCamComp camc)
+      (Transformation|AttachComponentToComponent :self (@GetPistolMesh) :Parent camc)
+      (Transformation|SetRelativeLocation (@GetPistolMesh) (Math|Vector|MakeVector 38.0 14.0 -14.0))
+      (Transformation|SetRelativeRotation (@GetPistolMesh) (Math|Rotator|MakeRotator 0.0 0.0 0.0)))
     (:CastFailed)))""")
     L.write_graph(p, "CrouchCameraTick", """(fn CrouchCameraTick (DeltaSeconds)
   (@SetCrouchOffset (Math|Interpolation|FInterpTo (@GetCrouchOffset) (select (Variables|Character|GetIsCrouched) (- 0.0 (@GetCrouchDrop)) 0.0) DeltaSeconds 10.0))
@@ -1092,17 +1509,128 @@ def graphs_phase():
       (bind rlast (>= (@GetRunIndex) (- rn 1)))
       (bind ry (select rlast (.yaw (Math|Rotator|FindLookatRotation rt (@GetRunLook))) (.yaw (Math|Rotator|FindLookatRotation here rt))))
       (if (or rlast (> (Math|Vector|Distance(Vector) here rt) 20.0))
-        (bind crot (Camera|GetCameraRotation (Game|GetPlayerCameraManager 0)))
-        (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Interpolation|RInterpTo crot (Math|Rotator|MakeRotator 0.0 0.0 ry) DeltaSeconds 9.0)))
+        (bind crot (Pawn|GetControlRotation (Game|GetPlayerController 0)))
+        (bind nrot (Math|Interpolation|RInterpTo crot (Math|Rotator|MakeRotator 0.0 0.0 ry) DeltaSeconds 9.0))
+        (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|MakeRotator 0.0 (.pitch nrot) (.yaw nrot))))
       (if (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation) rt) 5.0)
         (@SetRunIndex (+ (@GetRunIndex) 1)))
       (else
         (@SetbRunning false)
         (@Cower true)))))""")
+    # The camera is never left tilted sideways (it used to be, sometimes, after fear carried you into cover:
+    # the run turned the view from the camera's rotation, which includes the scared sway, and kept its roll).
+    L.write_graph(p, "LevelCamera", """(fn LevelCamera ()
+  (bind lc (Pawn|GetControlRotation (Game|GetPlayerController 0)))
+  (if (or (> (.roll lc) 0.01) (< (.roll lc) -0.01))
+    (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|MakeRotator 0.0 (.pitch lc) (.yaw lc)))))""")
+    for k in (1, 2, 3):   # keys 1 2 3: a question for the girl, or (notebook open) leave a found thing behind
+        L.write_graph(p, f"Choose{k}", f"""(fn Choose{k} ()
+  (if (@GetbNotebookOpen)
+    (@DropRoomItem {k})
+    (else
+      (bind dch{k} {DIRECTOR}
+        (:then (@BP_StoryDirector.PickChoice :self dch{k} :N {k}))
+        (:CastFailed)))))""")
+    # ---- what you carry
+    L.write_graph(p, "HasItem", "(fn HasItem (Id) (return (Utilities|Array|ContainsItem (@GetItems) Id)))")
+    L.write_graph(p, "UsedSlots", """(fn UsedSlots ()
+  (@SetSlotCount 0)
+  (for ui (@GetItems)
+    (@SetSlotCount (+ (@GetSlotCount) (Utilities|Array|Get(acopy) (@GetItemSlots) ui))))
+  (return (@GetSlotCount)))""")
+    L.write_graph(p, "AddItem", f"""(fn AddItem (Id)
+  (if (@HasItem Id)
+    (return true)
+    (elif (and (== (Utilities|Array|Get(acopy) (@GetItemKinds) Id) 2) (> (+ (@UsedSlots) (Utilities|Array|Get(acopy) (@GetItemSlots) Id)) {POCKET_SLOTS}))
+      (return false))
+    (else
+      (Utilities|Array|AddUnique (@GetItems) Id)
+      (return true))))""")
+    L.write_graph(p, "DropRoomItem", f"""(fn DropRoomItem (N)
+  (@SetDropTmp 0)
+  (@SetSlotCount -1)
+  (for di (@GetItems)
+    (if (== (Utilities|Array|Get(acopy) (@GetItemKinds) di) 2)
+      (@SetDropTmp (+ (@GetDropTmp) 1))
+      (if (== (@GetDropTmp) N)
+        (@SetSlotCount di))))
+  (if (>= (@GetSlotCount) 0)
+    (Utilities|Array|RemoveItem (@GetItems) (@GetSlotCount))
+    (@SayLine "You leave it behind. There is room in your pockets again." "{YOU}" 3.0)))""")
+    L.write_graph(p, "ToggleNotebook", f"""(fn ToggleNotebook ()
+  (@SetbNotebookOpen (not (@GetbNotebookOpen)))
+  (bind nhud (Utilities|Casting|CastToBP_BreakoutHUD (HUD|GetHUD (Game|GetPlayerController 0)))
+    (:then (@BP_BreakoutHUD.SetNotebook :self nhud :On (@GetbNotebookOpen)))
+    (:CastFailed)))""")
+    # ---- the pistol: right mouse raises it (your hands shake), left mouse fires (it kicks). Never at the
+    # girl or Grifinik: aiming at them, the gun goes down by itself (bNoShoot) and won't fire.
+    L.write_graph(p, "GivePistol", f"""(fn GivePistol ()
+  (@AddItem {ITEM_ID['pistol']})
+  (@SetAmmo {PISTOL_AMMO}))""")
+    L.write_graph(p, "AimStart", f"""(fn AimStart ()
+  (if (and (@HasItem {ITEM_ID['pistol']}) (not (@GetbFrozen)))
+    (@SetbAiming true)
+    (Rendering|SetVisibility (@GetPistolMesh) true true)))""")
+    L.write_graph(p, "AimStop", """(fn AimStop ()
+  (@SetbAiming false)
+  (@SetbNoShoot false)
+  (Rendering|SetVisibility (@GetPistolMesh) false true))""")
+    L.write_graph(p, "AimedAt", f"""(fn AimedAt (Eye Fwd At)
+  (bind ax (- (.x At) (.x Eye)))
+  (bind ay (- (.y At) (.y Eye)))
+  (bind az (- (.z At) (.z Eye)))
+  (bind al (Math|Vector|Distance(Vector) Eye At))
+  (return (and (< al 4000.0) (> (+ (+ (* (.x Fwd) ax) (* (.y Fwd) ay)) (* (.z Fwd) az)) (* al {NO_SHOOT_COS})))))""")
+    L.write_graph(p, "AimTick", f"""(fn AimTick (DeltaSeconds)
+  (if (@GetbAiming)
+    (if (@GetbFrozen)
+      (@AimStop)
+      (else
+        (bind acr (Pawn|GetControlRotation (Game|GetPlayerController 0)))
+        (bind ash (* {PISTOL_SHAKE} (+ 0.4 (@GetFear))))
+        (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|MakeRotator 0.0 (+ (.pitch acr) (Math|Random|RandomFloatinRange (- 0.0 ash) ash)) (+ (.yaw acr) (Math|Random|RandomFloatinRange (- 0.0 ash) ash))))
+        (bind acam (Game|GetPlayerCameraManager 0))
+        (bind ace (Camera|GetCameraLocation acam))
+        (bind acf (Math|Vector|GetForwardVector (Camera|GetCameraRotation acam)))
+        (bind ad {DIRECTOR}
+          (:then
+            (@SetbNoShoot (or (@AimedAt ace acf (Transformation|GetActorLocation (@BP_StoryDirector.GetGirl :self ad))) (@AimedAt ace acf (Transformation|GetActorLocation (@BP_StoryDirector.GetGrifinik :self ad))))))
+          (:CastFailed))
+        (Transformation|SetRelativeLocation (@GetPistolMesh) (Math|Vector|MakeVector 38.0 14.0 (select (@GetbNoShoot) -45.0 -14.0)))))))""")
+    L.write_graph(p, "Fire", f"""(fn Fire ()
+  (if (and (@GetbAiming) (not (@GetbFrozen)))
+    (if (@GetbNoShoot)
+      (@SetRefusals (+ (@GetRefusals) 1))
+      (@SayLine "{NO_SHOOT_LINE}" "{YOU}" 3.0)
+      (elif (<= (@GetAmmo) 0)
+        (@SayLine "{CLICK_LINE}" "{ALARM}" 3.0)
+        (else
+          (@SetAmmo (- (@GetAmmo) 1))
+          (@SetShots (+ (@GetShots) 1))
+          (Audio|PlaySound2D :Sound "{snd('S_Gunshot')}" :VolumeMultiplier 1.0)
+          (@Flinch)
+          (bind fcam (Game|GetPlayerCameraManager 0))
+          (bind fs (Camera|GetCameraLocation fcam))
+          (bind ff (Math|Vector|GetForwardVector (Camera|GetCameraRotation fcam)))
+          (bind fe (Math|Vector|MakeVector (+ (.x fs) (* (.x ff) {PISTOL_RANGE})) (+ (.y fs) (* (.y ff) {PISTOL_RANGE})) (+ (.z fs) (* (.z ff) {PISTOL_RANGE}))))
+          (bind (fhit fok) (Collision|LineTraceByChannel :Start fs :End fe :TraceChannel "TraceTypeQuery1" :bIgnoreSelf true))
+          (if fok
+            (bind (c1 c2 c3 c4 c5 c6 c7 c8 c9 fact) (Collision|BreakHitResult fhit))
+            (bind m682 (Utilities|Casting|CastToBP_SCP682 fact)
+              (:then
+                (@SetHits682 (+ (@GetHits682) 1))
+                (@BP_SCP682.Hurt :self m682)
+                (if (== (@GetHits682) 1)
+                  (@SayLine "{HIT_682_LINE}" "{W}" 3.0)))
+              (:CastFailed)))
+          (bind kr (Pawn|GetControlRotation (Game|GetPlayerController 0)))
+          (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|MakeRotator 0.0 (+ (.pitch kr) {PISTOL_KICK}) (+ (.yaw kr) (Math|Random|RandomFloatinRange -1.0 1.0)))))))))""")
     L.write_graph(p, "EventGraph", """(event EventTick (DeltaSeconds)
   (@UpdateFocus)
   (@CrouchCameraTick DeltaSeconds)
   (@RunTick DeltaSeconds)
+  (@LevelCamera)
+  (@AimTick DeltaSeconds)
   (@FearTick DeltaSeconds))
 (event EventPossessed (NewController)
   (@FindCamRig)
@@ -1114,6 +1642,12 @@ def graphs_phase():
     L.wire_input(p, "IA_Crouch", "Started", "StartCrouch", (0, 900))
     L.wire_input(p, "IA_Crouch", "Completed", "StopCrouch", (0, 900))
     L.wire_input(p, "IA_Ignore", "Started", "DoIgnore", (0, 1200))
+    for k in (1, 2, 3):
+        L.wire_input(p, f"IA_Choice{k}", "Started", f"Choose{k}", (0, 1200 + 300 * k))
+    L.wire_input(p, "IA_Notebook", "Started", "ToggleNotebook", (0, 2400))
+    L.wire_input(p, "IA_Aim", "Started", "AimStart", (0, 2700))
+    L.wire_input(p, "IA_Aim", "Completed", "AimStop", (0, 2700))
+    L.wire_input(p, "IA_Fire", "Started", "Fire", (0, 3000))
     L.compile_bp(p)
 
     # ---------------- Keycard
@@ -1134,6 +1668,27 @@ def graphs_phase():
     (:then (@BP_StoryDirector.RoomInteract :self dt :Topic (@GetTopic)))
     (:CastFailed)))""")
     L.compile_bp(tpb)
+
+    # ---------------- Pickup
+    pk = bp["BP_Pickup"]
+    L.write_graph(pk, "Interact", f"""(fn Interact (Player)
+  (if (< (@GetItemId) 0)
+    (@SayLine (@GetExamineText) "{W}" 4.0)
+    (else
+      (bind pp (Utilities|Casting|CastToBP_BreakoutPlayer Player)
+        (:then
+          (if (@BP_BreakoutPlayer.AddItem :self pp :Id (@GetItemId))
+            (@SayLine (@GetExamineText) "{YOU}" 4.5)
+            (Actor|DestroyActor)
+            (else (@SayLine "{NOTEBOOK_FULL_LINE}" "{YOU}" 3.5))))
+        (:CastFailed)))))""")
+    L.compile_bp(pk)
+
+    # ---------------- Helicopter: the rotor keeps turning
+    hc = bp["BP_Helicopter"]
+    L.write_graph(hc, "EventGraph", """(event EventTick (DeltaSeconds)
+  (Transformation|AddLocalRotation (@GetRotor) (Math|Rotator|MakeRotator 0.0 0.0 (* (@GetRotorSpeed) DeltaSeconds))))""")
+    L.compile_bp(hc)
 
     # ---------------- Door
     dr = bp["BP_Door"]
@@ -1229,6 +1784,35 @@ def graphs_phase():
   (@SetbWander false)
   (@SetbMoving true)
   (@Appear))""")
+    # Walking right beside the leader (the girl beside Grifinik): she keeps to a spot Side cm to his right
+    # (minus = left), a little faster than him while she catches up, and faces where he faces.
+    L.write_graph(s, "StartFollow", """(fn StartFollow (Leader Side Speed)
+  (@SetLeaderActor Leader)
+  (@SetFollowSide Side)
+  (@SetMoveSpeed Speed)
+  (@SetLastLeaderLoc (Transformation|GetActorLocation Leader))
+  (@SetbWander false)
+  (@SetbPaused false)
+  (@SetbFollowLeader true)
+  (@SetbMoving true)
+  (@Appear))""")
+    L.write_graph(s, "StopFollow", "(fn StopFollow () (@SetbFollowLeader false) (@SetbMoving false) (@SetbStepping false))")
+    L.write_graph(s, "SideTick", """(fn SideTick (DeltaSeconds)
+  (if (@GetbFollowLeader)
+    (bind fl (@GetLeaderActor))
+    (bind ll (Transformation|GetActorLocation fl))
+    (bind lrot (Transformation|GetActorRotation fl))
+    (bind rv (Math|Vector|GetRightVector lrot))
+    (bind here (Transformation|GetActorLocation))
+    (bind tgt (Math|Vector|MakeVector (+ (.x ll) (* (.x rv) (@GetFollowSide))) (+ (.y ll) (* (.y rv) (@GetFollowSide))) (.z here)))
+    (bind gap (Math|Vector|Distance(Vector) here tgt))
+    (bind spd (select (> gap 90.0) (* (@GetMoveSpeed) 1.8) (* (@GetMoveSpeed) 1.15)))
+    (bind nxt (Math|Interpolation|VInterptoConstant here tgt DeltaSeconds spd))
+    (bind fy (select (> gap 45.0) (.yaw (Math|Rotator|FindLookatRotation here tgt)) (.yaw lrot)))
+    (bind cur (Transformation|GetActorRotation))
+    (Transformation|SetActorLocationAndRotation :NewLocation nxt :NewRotation (Math|Interpolation|RInterpTo cur (Math|Rotator|MakeRotator 0.0 0.0 fy) DeltaSeconds 8.0))
+    (@SetbStepping (or (> gap 15.0) (> (Math|Vector|Distance(Vector) ll (@GetLastLeaderLoc)) 0.3)))
+    (@SetLastLeaderLoc ll)))""")
     # Fall: a mannequin plays a death animation (and drops its rifle); a plain cylinder tips over.
     L.write_graph(s, "Fall", """(fn Fall ()
   (bind r0 (Transformation|GetActorRotation))
@@ -1284,7 +1868,7 @@ def graphs_phase():
                 f'(else (Components|Animation|PlayAnimation :self (@GetBody) :NewAnimToPlay "{a_unarmed}" :bLooping true)))')
     L.write_graph(s, "AnimTick", f"""(fn AnimTick ()
   (if (and (@GetbUseBody) (not (@GetbDead)))
-    (bind mv (and (@GetbMoving) (not (@GetbPaused))))
+    (bind mv (select (@GetbFollowLeader) (and (@GetbStepping) (not (@GetbPaused))) (and (@GetbMoving) (not (@GetbPaused)))))
     (bind want (select mv (select (> (@GetMoveSpeed) (* 250.0 (@GetBodyScale))) 3 2) 1))
     (if (not (== want (@GetCurAnim)))
       (@SetCurAnim want)
@@ -1326,7 +1910,7 @@ def graphs_phase():
   (bind now {NOW})
   (if (@GetbLeading)
     (@SetbPaused (or (< now (@GetHoldUntil)) (@GetbHeldBack))))
-  (if (and (@GetbMoving) (not (@GetbPaused)))
+  (if (and (and (@GetbMoving) (not (@GetbPaused))) (not (@GetbFollowLeader)))
     (if (< (@GetWpIndex) (Utilities|Array|Length (@GetWaypoints)))
       (bind wp (Utilities|Array|Get(acopy) (@GetWaypoints) (@GetWpIndex)))
       (bind reached (@StepTo wp DeltaSeconds (@GetMoveSpeed) (@GetbSweepRoute)))
@@ -1399,6 +1983,8 @@ def graphs_phase():
   (@SetAura true)
   (@SetGlow 1.0)
   (@SetDriftFrom (Transformation|GetSocketLocation :self (@GetBody) :InSocketName "spine_03"))
+  (bind dd1 (* (Math|Vector|Distance(Vector) (@GetDriftFrom) (Transformation|GetActorLocation By)) 0.00111111))
+  (@SetDriftDur (select (> dd1 4.0) 4.0 (select (< dd1 1.6) 1.6 dd1)))
   (if (@GetbRagdoll)
     (Physics|SetSimulatePhysics :self (@GetBody) :bSimulate false))
   (Rendering|SetVisibility (@GetBody) false)
@@ -1420,14 +2006,14 @@ def graphs_phase():
       (if (> ct 1.2)
         (@Absorb (@GetCollectBy)))
       (elif (== (@GetCollectStage) 2)
-        (bind k (select (> ct {DRIFT_SECONDS}) 1.0 (/ ct {DRIFT_SECONDS})))
+        (bind k (select (> ct (@GetDriftDur)) 1.0 (/ ct (@GetDriftDur))))
         (bind df (@GetDriftFrom))
         (bind gt (Transformation|GetActorLocation (@GetCollectBy)))
         (bind dp (Math|Vector|MakeVector (Math|Float|Lerp (.x df) (.x gt) k) (Math|Float|Lerp (.y df) (.y gt) k) (Math|Float|Lerp (.z df) (+ (.z gt) 30.0) k)))
         (Transformation|SetWorldLocation :self (@GetAura) :NewLocation dp)
         (Transformation|SetWorldLocation :self (@GetAuraLight) :NewLocation dp)
         (@SetGlow (- 1.0 (* 0.6 k)))
-        (if (> ct (+ {DRIFT_SECONDS} 0.1))
+        (if (> ct (+ (@GetDriftDur) 0.1))
           (@SetCollectStage 3)
           (@Vanish)))))
   (if (> (@GetPulseT) 0.0)
@@ -1478,6 +2064,7 @@ def graphs_phase():
   (@ExtraSetup))
 (event EventTick (DeltaSeconds)
   (@CustomTick DeltaSeconds)
+  (@SideTick DeltaSeconds)
   (@MoveTick DeltaSeconds)
   (@EffectsTick DeltaSeconds)
   (@AnimTick))""")
@@ -1489,6 +2076,7 @@ def graphs_phase():
   (@SetbMoving false)
   (@SetbExiting (and Exit (> (Utilities|Array|Length (@GetRouteB)) 0)))
   (@SetbChasing true)
+  (@SetChaseIndex 0)
   (@SetChaseEnd (+ (Utilities|Time|GetGameTimeinSeconds) Duration))
   (@Appear))""")
     L.write_graph(m, "NearMiss", f"""(fn NearMiss ()
@@ -1507,6 +2095,10 @@ def graphs_phase():
   (Transformation|SetActorLocation :NewLocation (@GetHomeLocation) :bTeleport true))""")
     # The chase: it never falls far behind you (it speeds up when you get away). Caught before you reach the
     # staff lobby: you come to at the checkpoint. Reach it: it nearly gets you, then stops (the director's NearMiss).
+    # The chase through the cells: it follows ChasePath (straight through the SmashWalls, which burst as it
+    # comes), but in the same room as you it comes straight at you. It is fast when far behind and slower
+    # than your sprint when right behind you. Caught: you come to at the checkpoint. Reach the staff lobby
+    # (west of NearMissX, north of NearMissY): it nearly gets you, then stops (the director's NearMiss).
     L.write_graph(m, "CustomTick", f"""(fn CustomTick (DeltaSeconds)
   (if (@GetbChasing)
     (if (@GetbExiting)
@@ -1518,11 +2110,41 @@ def graphs_phase():
         (bind myloc (Transformation|GetActorLocation))
         (bind goal (Math|Vector|MakeVector (.x ploc) (.y ploc) (.z myloc)))
         (bind gap (Math|Vector|Distance(Vector) myloc goal))
-        (@StepTo goal DeltaSeconds (select (> gap 450.0) (* (@GetChaseSpeed) 2.0) (@GetChaseSpeed)) true)
-        (if (< (.x ploc) (@GetNearMissX))
+        (bind spd0 (select (> gap {CHASE_FAR}) {CHASE_FAST} (select (> gap {CHASE_NEAR}) {CHASE_MID} {CHASE_CREEP})))
+        (bind spd (select (> (@GetStumbleUntil) {NOW}) (* spd0 0.25) spd0))
+        (bind ci (@GetChaseIndex))
+        (if (or (< gap {HOME_IN_RANGE}) (>= ci (Utilities|Array|Length (@GetChasePath))))
+          (@StepTo goal DeltaSeconds spd false)
+          (else
+            (bind wp (Utilities|Array|Get(acopy) (@GetChasePath) ci))
+            (if (@StepTo (Math|Vector|MakeVector (.x wp) (.y wp) (.z myloc)) DeltaSeconds spd false)
+              (@SetChaseIndex (+ ci 1)))))
+        (@SmashTick)
+        (if (and (< (.x ploc) (@GetNearMissX)) (> (.y ploc) (@GetNearMissY)))
           (@NearMiss)
-          (elif (< gap 260.0)
+          (elif (< gap {CATCH_RANGE})
             (@CatchPlayer)))))))""")
+    L.write_graph(m, "SmashTick", f"""(fn SmashTick ()
+  (bind sml (Transformation|GetActorLocation))
+  (for wi (range (Utilities|Array|Length (@GetSmashWalls)))
+    (bind sw (Utilities|Array|Get(acopy) (@GetSmashWalls) wi))
+    (bind swl (Transformation|GetActorLocation sw))
+    (if (and (> (.z swl) -1000.0) (< (Math|Vector|Distance(Vector) (Math|Vector|MakeVector (.x sml) (.y sml) (.z swl)) swl) {SMASH_RANGE}))
+      (Rendering|SetActorHiddenInGame sw true)
+      (Collision|SetActorEnableCollision sw false)
+      (Transformation|SetActorLocation :self sw :NewLocation (Math|Vector|MakeVector (.x swl) (.y swl) -5000.0) :bTeleport true)
+      (for dj (range 3)
+        (bind dk (+ (* wi 3) dj))
+        (if (< dk (Utilities|Array|Length (@GetSmashDebris)))
+          (Rendering|SetActorHiddenInGame (Utilities|Array|Get(acopy) (@GetSmashDebris) dk) false)))
+      (@SetSmashed (+ (@GetSmashed) 1))
+      (Audio|PlaySoundatLocation :Sound "{snd('S_Thud')}" :Location swl :VolumeMultiplier 1.0)
+      (Audio|PlaySoundatLocation :Sound "{snd('S_Glass')}" :Location swl :VolumeMultiplier 0.4)
+      (Camera|PlayWorldCameraShake :Shake "{SHAKE_C}" :Epicenter swl :InnerRadius 400.0 :OuterRadius 3000.0))))""")
+    L.write_graph(m, "Hurt", f"""(fn Hurt ()
+  (@SetHits (+ (@GetHits) 1))
+  (@SetStumbleUntil (+ {NOW} {HIT_682_SLOW}))
+  (Audio|PlaySoundatLocation :Sound "{snd('S_Roar')}" :Location (Transformation|GetActorLocation) :VolumeMultiplier 0.45))""")
     L.compile_bp(m)
 
     gb = bp["BP_Grifinik"]
@@ -1535,12 +2157,17 @@ def graphs_phase():
   {show}
   (@SetVisor false)
   (return true))""")
-    L.write_graph(gb, "SetVisor", """(fn SetVisor (Hostile)
+    greens = [n for n, _s, m_, _b, _r in parts if m_ == mat("M_Glow")]
+
+    def paint(rgb):
+        return "\n      ".join(f'(Rendering|Material|SetVectorParameterValueonMaterials :self (@Get{n}) :ParameterName "Color" '
+                                 f':ParameterValue (Math|Vector|MakeVector {rgb}))' for n in greens)
+    L.write_graph(gb, "SetVisor", f"""(fn SetVisor (Hostile)
   (@SetbHostile Hostile)
   (if Hostile
-    (Rendering|Material|SetVectorParameterValueonMaterials :self (@GetVisor) :ParameterName "Color" :ParameterValue (Math|Vector|MakeVector 1.0 0.03 0.02))
+      {paint("1.0 0.03 0.02")}
     (else
-      (Rendering|Material|SetVectorParameterValueonMaterials :self (@GetVisor) :ParameterName "Color" :ParameterValue (Math|Vector|MakeVector 0.05 1.0 0.25))))
+      {paint("0.05 1.0 0.25")}))
   (return true))""")
     L.compile_bp(gb)
 
@@ -1552,14 +2179,49 @@ def graphs_phase():
     log("graphs phase done")
 
 
-def girl_talk_branches():
-    """if/elif chain over GirlTalkIndex; every branch ends the interaction itself (no code after latent branches)."""
-    done = "(@SetGirlTalkIndex (+ (@GetGirlTalkIndex) 1))\n  (@RoomTalkDone)"
-    last = len(GIRL_TALKS) - 1
-    code = f"(else\n  {lines_then(GIRL_TALKS[last], done)})"
-    for idx in range(last - 1, -1, -1):
-        code = f"(elif (== (@GetGirlTalkIndex) {idx})\n  {lines_then(GIRL_TALKS[idx], done)}\n  {code})"
-    return code
+TALK_DONE = f"(@SetbTalkDone true)\n  (@SetTalkDoneAt {NOW})\n  (@SaveTalkHeard)\n  (@RoomTalkDone)"
+
+
+def girl_answer_branches():
+    """if/elif chain over LastQuestion: what is said, then AfterAnswer (every branch ends with it; no code
+    after latent branches)."""
+    last = len(GIRL_QUESTIONS) - 1
+    code = f"(else\n  {lines_then(GIRL_QUESTIONS[last][1], '(@AfterAnswer)')})"
+    for idx in range(last - 1, 0, -1):
+        code = f"(elif (== (@GetLastQuestion) {idx})\n  {lines_then(GIRL_QUESTIONS[idx][1], '(@AfterAnswer)')}\n  {code})"
+    return f"(if (== (@GetLastQuestion) 0)\n  {lines_then(GIRL_QUESTIONS[0][1], '(@AfterAnswer)')}\n  {code})"
+
+
+def after_answer():
+    """After her answer: what happens between the rounds, then the next questions - or, after the last round,
+    the end of the conversation."""
+    return f"""(if (< (@GetChoiceRound) {CHOICE_ROUNDS})
+    (if (== (@GetChoiceRound) 1)
+      (@Scare 0.3)
+      {sfx("S_Gunfire_Muffled", 0.8)}
+      {lines_then(GIRL_BETWEEN[1], "(@ShowChoices)")}
+      (elif (== (@GetChoiceRound) 2)
+        {lines_then(GIRL_BETWEEN[2], "(@ShowChoices)")}
+        (else (@ShowChoices))))
+    (else
+      {lines_then(GIRL_CLOSING, TALK_DONE)}))"""
+
+
+def write_save_graphs(d):
+    """Heard her whole conversation once: remembered in the save file, so a later playthrough can skip it."""
+    L.write_graph(d, "SaveTalkHeard", f"""(fn SaveTalkHeard ()
+  (bind so (SaveGame|CreateSaveGameObject "{SAVE_C}"))
+  (bind psv (Utilities|Casting|CastToBP_BreakoutSave so)
+    (:then
+      (@BP_BreakoutSave.SetbTalkHeard :self psv :bTalkHeard true)
+      (SaveGame|SaveGameToSlot psv "{SAVE_SLOT}" 0))
+    (:CastFailed)))""")
+    L.write_graph(d, "LoadTalkHeard", f"""(fn LoadTalkHeard ()
+  (@SetbTalkHeardBefore false)
+  (if (SaveGame|DoesSaveGameExist "{SAVE_SLOT}" 0)
+    (bind lsv (Utilities|Casting|CastToBP_BreakoutSave (SaveGame|LoadGameFromSlot "{SAVE_SLOT}" 0))
+      (:then (@SetbTalkHeardBefore (@BP_BreakoutSave.GetbTalkHeard :self lsv)))
+      (:CastFailed))))""")
 
 
 def build_director(d):
@@ -1640,16 +2302,52 @@ def build_director(d):
       (@BP_BreakoutPlayer.RespawnAt :self psp :Location (Transformation|GetActorLocation (@GetSpySpot)))
       (@BP_BreakoutPlayer.Cower :self psp :On true))
     (:CastFailed)))""")
-    # Grifinik collects every dead guard he passes (the ones in the side rooms too, through the walls): the
-    # body glows, is gone, and its glow drifts over to him and joins the sparks around him (BP_StoryActor.Collect).
+    # The dead guards: a few seconds after you have SEEN one (SeesBody: any distance, near the middle of your view,
+    # nothing in between) his body glows, is gone, and its glow drifts away to Grifinik and joins the sparks
+    # around him (BP_StoryActor.Collect). The escort guard (Fallen[0]) Grifinik takes himself, walking past him.
     L.write_graph(d, "CollectTick", f"""(fn CollectTick ()
   (if (@GetbCollecting)
-    (bind gp (Transformation|GetActorLocation {grif}))
+    (bind esc (Utilities|Array|Get(acopy) (@GetFallen) 0))
+    (if (== (@BP_StoryActor.GetCollectStage :self esc) 0)
+      (if (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation esc) (Transformation|GetActorLocation {grif})) {COLLECT_RANGE})
+        (@BP_StoryActor.Collect :self esc :By {grif})
+        (@SetCollected (+ (@GetCollected) 1))))
+    (bind cam (Game|GetPlayerCameraManager 0))
+    (bind eye (Camera|GetCameraLocation cam))
+    (bind fwd (Math|Vector|GetForwardVector (Camera|GetCameraRotation cam)))
     (for fg (@GetFallen)
       (if (== (@BP_StoryActor.GetCollectStage :self fg) 0)
-        (if (< (Math|Vector|Distance(Vector) (Transformation|GetActorLocation fg) gp) {COLLECT_RANGE})
-          (@BP_StoryActor.Collect :self fg :By {grif})
-          (@SetCollected (+ (@GetCollected) 1)))))))""")
+        (if (> (@BP_StoryActor.GetCollectAt :self fg) 0.0)
+          (if (> {NOW} (@BP_StoryActor.GetCollectAt :self fg))
+            (@BP_StoryActor.Collect :self fg :By {grif})
+            (@SetCollected (+ (@GetCollected) 1)))
+          (elif (@SeesBody eye fwd (Transformation|GetActorLocation fg))
+            (@BP_StoryActor.SetSeenAt :self fg :SeenAt {NOW})
+            (@BP_StoryActor.SetCollectAt :self fg :CollectAt (+ {NOW} (Math|Random|RandomFloatinRange {SEEN_DELAY[0]} {SEEN_DELAY[1]})))))))))""")
+    L.write_graph(d, "SeesBody", f"""(fn SeesBody (Eye Fwd At)
+  (@SetbSeeFlag false)
+  (bind tx (- (.x At) (.x Eye)))
+  (bind ty (- (.y At) (.y Eye)))
+  (bind tz (- 30.0 (.z Eye)))
+  (bind td2 (+ (+ (* tx tx) (* ty ty)) (* tz tz)))
+  (bind tdot (+ (+ (* (.x Fwd) tx) (* (.y Fwd) ty)) (* (.z Fwd) tz)))
+  (if (and (and (> tdot 0.0) (< td2 {SIGHT_RANGE * SIGHT_RANGE})) (> (* tdot tdot) (* td2 {SIGHT_COS * SIGHT_COS})))
+    (@SetbSeeFlag (@ClearLine Eye (Math|Vector|MakeVector (.x At) (.y At) 30.0))))
+  (return (@GetbSeeFlag)))""")
+    # While you follow them, the ways into the other sections of the facility (the north ring, the east wing)
+    # are invisible walls (Gates); come close to one and you think you are going the wrong way.
+    L.write_graph(d, "SetGates", """(fn SetGates (On)
+  (for gt (@GetGates)
+    (Collision|SetActorEnableCollision gt On)))""")
+    L.write_graph(d, "GateTick", f"""(fn GateTick ()
+  (if (and (@GetbFollowing) (> {NOW} (@GetNextWrongWay)))
+    (bind gpl (Transformation|GetActorLocation {PLAYER}))
+    (for gt (@GetGates)
+      (bind gtl (Transformation|GetActorLocation gt))
+      (if (< (Math|Vector|Distance(Vector) gtl (Math|Vector|MakeVector (.x gpl) (.y gpl) (.z gtl))) {GATE_NEAR})
+        (@SetNextWrongWay (+ {NOW} 8.0))
+        (@SetWrongWays (+ (@GetWrongWays) 1))
+        {say(WRONG_WAY_LINE, YOU, 3.5)}))))""")
     # Spying on them: they never visibly wait, but out of your sight they wait for you to catch up (HoldTick).
     # Notices when you are lost (LOST_SECONDS further than LOST_DISTANCE: you hear where they are, see Lost),
     # makes fear take over when you come too close or get ahead of them (you hide until they have passed, see
@@ -1679,7 +2377,7 @@ def build_director(d):
         (if (@GetbSpyFlag)
           (@SetNextOverwhelm (+ now 1.0))
           (@Overwhelm))))
-    (if (and (not (@BP_StoryActor.GetbMoving :self {girl})) (< dg {SPY_RANGE}))
+    (if (and (not (@BP_StoryActor.GetbMoving :self {grif})) (< dg {SPY_RANGE}))
       (@SetbFollowing false)
       (@SetbHeldBack false)
       (@BP_StoryActor.SetbHeldBack :self {girl} :bHeldBack false)
@@ -1898,13 +2596,67 @@ def build_director(d):
       (@SetNextShot (+ now (Math|Random|RandomFloatinRange 9.0 18.0)))
       (@Scare 0.3)
       {sfx("S_Gunfire_Muffled", 0.7)})
-    (if (and (> el 25.0) (and (== (@GetRoomTalks) 0) (not (@GetbHinted))))
+    (if (and (> el 25.0) (and (and (== (@GetRoomTalks) 0) (not (@GetbTalkStarted))) (not (@GetbHinted))))
       (@SetbHinted true)
       {say("The girl is watching you, waiting. [E] Talk to her - or look around the room.", W, 5.0)})
+    (if (and (@GetbChoosing) (> now (@GetChoiceDeadline)))
+      (@PickChoice 1))
     (if (not (@GetbRoomBusy))
-      (if (or (> el {ROOM_MAX}) (and (> el {ROOM_MIN}) (>= (@GetRoomTalks) {ROOM_TALKS})))
+      (if (or (> el {ROOM_MAX}) (and (> el {ROOM_MIN}) (and (@GetbTalkDone) (> now (+ (@GetTalkDoneAt) 4.0)))))
         (@SetbInRoom false)
         (@GuardsArrive)))))""")
+    # Her conversation: three times you pick a question (keys 1 2 3; ChoiceSlots: which question each key asks).
+    # After CHOICE_SECONDS without a pick you ask the first one.
+    L.write_graph(d, "ClearChoices", "(fn ClearChoices ()" + hud_call("SetChoices", ':Title "" :A "" :B "" :C ""') + ")")
+    L.write_graph(d, "ShowChoiceHUD", "(fn ShowChoiceHUD ()" + hud_call(
+        "SetChoices", f':Title "{CHOICE_TITLE}" :A (@GetChoiceA) :B (@GetChoiceB) :C (@GetChoiceC)') + ")")
+    L.write_graph(d, "ShowChoices", f"""(fn ShowChoices ()
+  (@SetChoiceRound (+ (@GetChoiceRound) 1))
+  (Utilities|Array|Clear (@GetChoiceSlots))
+  (for qi (range {len(GIRL_QUESTIONS)})
+    (if (and (< (Utilities|Array|Length (@GetChoiceSlots)) 3) (not (Utilities|Array|ContainsItem (@GetAsked) qi)))
+      (Utilities|Array|Add (@GetChoiceSlots) qi)))
+  (@SetChoiceA "")
+  (@SetChoiceB "")
+  (@SetChoiceC "")
+  (for ck (range (Utilities|Array|Length (@GetChoiceSlots)))
+    (bind qt (Utilities|Array|Get(acopy) (@GetQuestionTexts) (Utilities|Array|Get(acopy) (@GetChoiceSlots) ck)))
+    (if (== ck 0)
+      (@SetChoiceA (Utilities|String|Append "[1]  " qt))
+      (elif (== ck 1)
+        (@SetChoiceB (Utilities|String|Append "[2]  " qt))
+        (else (@SetChoiceC (Utilities|String|Append "[3]  " qt))))))
+  (@SetbSkipOffer false)
+  (@SetChoiceDeadline (+ {NOW} {CHOICE_SECONDS}))
+  (@SetbChoosing true)
+  (@ShowChoiceHUD))""")
+    L.write_graph(d, "OfferSkip", f"""(fn OfferSkip ()
+  (@SetChoiceA "[1]  {GIRL_SKIP_CHOICES[0]}")
+  (@SetChoiceB "[2]  {GIRL_SKIP_CHOICES[1]}")
+  (@SetChoiceC "")
+  (@SetbSkipOffer true)
+  (@SetChoiceDeadline (+ {NOW} {CHOICE_SECONDS}))
+  (@SetbChoosing true)""" + hud_call("SetChoices", ':Title "You have been here before (press 1 or 2):" '
+                                     ':A (@GetChoiceA) :B (@GetChoiceB) :C ""') + ")")
+    L.write_graph(d, "PickChoice", """(fn PickChoice (N)
+  (if (@GetbChoosing)
+    (if (@GetbSkipOffer)
+      (if (<= N 2)
+        (@SetbChoosing false)
+        (@SetbSkipOffer false)
+        (@ClearChoices)
+        (Utilities|Array|Add (@GetChoiceLog) N)
+        (if (== N 2)
+          (@SkipTalk)
+          (else (@TalkOpen))))
+      (elif (<= N (Utilities|Array|Length (@GetChoiceSlots)))
+        (@SetbChoosing false)
+        (@ClearChoices)
+        (@SetLastQuestion (Utilities|Array|Get(acopy) (@GetChoiceSlots) (- N 1)))
+        (Utilities|Array|Add (@GetAsked) (@GetLastQuestion))
+        (Utilities|Array|Add (@GetChoiceLog) N)
+        (@GirlAnswer)))))""")
+    write_save_graphs(d)
     L.write_graph(d, "RoomInteract", """(fn RoomInteract (Topic)
   (if (not (@GetbRoomBusy))
     (@SetbRoomBusy true)
@@ -1938,7 +2690,8 @@ def build_director(d):
   (Rendering|SetActorHiddenInGame (@GetFallenEscort) false)
   (Rendering|SetActorHiddenInGame (@GetFallenEscortBlood) false)
   (@BP_StoryActor.StartRoute :self {grif} :Route 0 :Speed {LEAD_SPEED} :HideAtEnd false)
-  (@BP_StoryActor.StartRoute :self {girl} :Route 0 :Speed {LEAD_SPEED} :HideAtEnd false)
+  (@BP_StoryActor.StartFollow :self {girl} :Leader {grif} :Side {GIRL_SIDE} :Speed {LEAD_SPEED})
+  (@SetGates true)
   (@BP_StoryActor.SetbLeading :self {grif} :bLeading true)
   (@BP_StoryActor.SetbLeading :self {girl} :bLeading true)
   (@SetbCollecting true)
@@ -2029,6 +2782,8 @@ def build_director(d):
     absorbs = "\n  ".join(f"(@AbsorbSoldier {n})\n  {sfx('S_Glow', 0.6)}\n  {wait(1.3)}" for n in range(4))
 
     L.write_graph(d, "EventGraph", f"""(event EventBeginPlay
+  (@LoadTalkHeard)
+  (@SetGates false)
   (@SetLights false)
   (@SetUnlockedBeat 0)
   (@SetEscortStage 0)
@@ -2052,7 +2807,9 @@ def build_director(d):
   (@BP_Door.SetLockState :self (@GetLiftTopDoor) :Locked true :Message "")
   (if (== (@GetDebugStart) 1)
     (@DebugSkip)
-    (else (@Intro))))
+    (elif (== (@GetDebugStart) 2)
+      (@DebugRoom)
+      (else (@Intro)))))
 (event EventTick (DeltaSeconds)
   (@EscortTick)
   (@ShoveTick DeltaSeconds)
@@ -2061,7 +2818,8 @@ def build_director(d):
   (@CardTick)
   (@CollectTick)
   (@PulseTick)
-  (@FollowTick))
+  (@FollowTick)
+  (@GateTick))
 (event Custom|Intro
   {wait(0.5)}
   (@BigText "THE SECRET OF GRIFINIK" 4.0)
@@ -2102,6 +2860,16 @@ def build_director(d):
     (:then
       (@BP_BreakoutPlayer.RespawnAt :self dbg :Location (Transformation|GetActorLocation (@GetLobbySpot)))
       (@PhoneRing))
+    (:CastFailed)))
+(event Custom|DebugRoom
+  (@BP_StoryActor.Vanish :self (@GetEscort))
+  (@GiveCard "Level2")
+  (bind dbr (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
+    (:then
+      (@BP_BreakoutPlayer.RespawnAt :self dbr :Location (Math|Vector|MakeVector 2300.0 430.0 100.0))
+      (@BP_StoryActor.FaceActor :self {girl} :Target {PLAYER})
+      (@Objective "You are locked in with Subject G. Talk to her, look around [E]")
+      (@StartRoom))
     (:CastFailed)))
 (event Custom|EscortAtSecurityDoor
   (@BP_StoryActor.FaceActor :self (@GetEscort) :Target {PLAYER})
@@ -2184,7 +2952,21 @@ def build_director(d):
   (@BP_StoryActor.FaceActor :self {girl} :Target {PLAYER})
   (if (not (@GetbInRoom))
     {lines_then([("Girl: Not now. Stay close to us.", GIRL, 3.0)], "(@RoomTalkDone)")}
-    {girl_talk_branches()}))
+    (elif (@GetbTalkStarted)
+      {lines_then(GIRL_AGAIN, "(@RoomTalkDone)")}
+      (else
+        (@SetbTalkStarted true)
+        (if (@GetbTalkHeardBefore)
+          (@OfferSkip)
+          (else (@TalkOpen)))))))
+(event Custom|TalkOpen
+  {lines_then(GIRL_OPENING, "(@ShowChoices)")})
+(event Custom|GirlAnswer
+  {girl_answer_branches()})
+(event Custom|AfterAnswer
+  {after_answer()})
+(event Custom|SkipTalk
+  {lines_then(GIRL_SKIPPED, TALK_DONE)})
 (event Custom|LookDrawings
   {lines_then(LOOK_DRAWINGS, "(@RoomTalkDone)")})
 (event Custom|LookBed
@@ -2346,6 +3128,8 @@ def build_director(d):
     {say(HIDDEN_LINE, WHISPER, 4.0)}))
 (event Custom|Free682
   (@SetbWalkTalk false)
+  (@BP_StoryActor.StopFollow :self {girl})
+  (@SetGates false)
   (@SetbHiding false)
   (@Objective "")
   (@Cinematic true)
@@ -2581,6 +3365,13 @@ def main():
                 assets_phase()
             if PHASE in ("all", "graphs"):
                 graphs_phase()
+            if PHASE == "savefix":   # only the director's two save-file functions
+                L.refresh_node_cache()
+                L.load_bp("BP_BreakoutSave")
+                d = L.load_bp("BP_StoryDirector")
+                write_save_graphs(d)
+                L.compile_bp(d)
+                L.save_dir(L.BP_DIR)
     except Exception:
         import traceback
         err("FATAL: " + traceback.format_exc())
