@@ -1560,6 +1560,11 @@ def s_follow_to_682():
                 state["spy_hint"] = objective()
                 sp = actor("SpySpot").get_actor_location()
                 state["spy_wait_from"] = round(dist2d(player().get_actor_location(), sp))
+                # (test) as if fear were still carrying you into cover somewhere west, in the lobby, when you
+                # reach the corner: the scene must stop that run, not let it carry you on through the walls
+                p0 = player()
+                p0.call_method("StartRun", ([unreal.Vector(cx(12), cy(20), 100.0)], unreal.Vector(cx(10), cy(20), 100.0)))
+                state["runs_spy"] = prop(p0, "Runs")
                 tp(sp.x, sp.y)   # sneak up to the corner yourself
             return AGAIN
         follow_trail()
@@ -1615,6 +1620,8 @@ def s_spy_placed():
     sp = actor("SpySpot").get_actor_location()
     if prop(p, "bRunning") or dist2d(p.get_actor_location(), sp) > 80:
         return AGAIN
+    check("682 scene: a run into cover that was still going on stops when the scene starts (no running on through "
+          "the walls)", prop(p, "bRunning") is False and dist2d(p.get_actor_location(), sp) < 80)
     check("682 scene: you hide and watch from the end of the corridor",
           dist2d(p.get_actor_location(), sp) < 80, p.get_actor_location())
     check("682: when they stop you are told to sneak up, and the scene waits until you come around the corner",
@@ -1727,6 +1734,20 @@ def s_chase_on():
           set(done) <= set(w["drift"]) and not far and not blood,
           f"{len(done)} done: gone {len(set(done) & w['gone'])}, drifted {len(set(done) & set(w['drift']))}, "
           f"not reaching him {far}, blood missing {blood[:3]}")
+
+
+def s_lobby_shortcut():
+    """(test) Straight into the staff lobby without going through the cells: that must not end the chase."""
+    state["shortcut_t"] = game_time()
+    tp(cx(12), cy(21))
+
+
+def s_no_shortcut():
+    m = actor("SCP-682")
+    check("the jaw-snap at the end of the chase only comes after you have run through the cells (not when you "
+          "turn up in the lobby some other way)", prop(m, "bChasing") is True and prop(director(), "bCollapsed") is False
+          and prop(hud(), "bCinematic") is False and not said("jaws snap", state["shortcut_t"]))
+    tp(cx(19), cy(22))   # back into HOLDING 1
 
 
 def chase_moves(name):
@@ -2248,10 +2269,11 @@ RUN1 = [
     (0.5, s_pistol_after), (0.2, s_notebook_open), *use_at("Item_lighter", 82.0, "the lighter"), (0.3, s_item_taken),
     (0.2, s_pockets_full), (0.2, s_follow_to_682),
     (1.5, s_spy_placed), (0.2, s_wait_glass), (0.2, s_wait_greet), (0.2, s_wait_sniff), (0.1, s_wait_run),
-    (0.1, s_chase_on), (1.5, chase_moves("chase: 682 runs at you")), (0.1, s_get_caught), (1.0, s_after_caught),
+    (0.1, s_chase_on), (1.5, chase_moves("chase: 682 runs at you")),
+    (0.1, s_get_caught), (1.0, s_after_caught),
     (0.3, s_aim_girl), (0.3, s_refuse_girl), (0.2, s_aim_682), (0.0, s_shoot_682), (0.3, s_after_shot),
     (0.5, s_chase_again), (2.0, s_after_chase_again), (0.1, s_wait_out),
-    (1.0, chase_moves("chase again: 682 comes out of its chamber and runs at you")),
+    (1.0, chase_moves("chase again: 682 comes out of its chamber and runs at you")), (0.1, s_lobby_shortcut), (0.5, s_no_shortcut),
     (0.1, s_run_cells), (0.1, s_take_backup), (0.1, s_aim_backup), (0.2, s_take_backup2), (0.3, s_backup_taken),
     (0.1, s_run_to_lobby), (0.2, s_after_near_miss), (0.2, s_wait_collapse), (0.2, s_rubble_blocks),
     (0.3, s_try_locker), (0.4, s_after_locker), (0.3, s_wait_ring), (0.5, s_answer),

@@ -1109,7 +1109,8 @@ def assets_phase():
                      ("NearMissX", "float", True),    # once you run west of this line (and north of NearMissY)
                      ("NearMissY", "float", True),    # it nearly gets you, then stops
                      ("ChaseIndex", "int", False), ("StumbleUntil", "float", False), ("Smashed", "int", False),
-                     ("Hits", "int", False)):
+                     ("Hits", "int", False),
+                     ("bCameThrough", "bool", False)):   # you have been south of NearMissY (in the cells) this chase
         L.add_var(mon, n, t, editable=ed)
     # the chase through the cells: it follows ChasePath and bursts through the SmashWalls on the way (showing
     # the matching SmashDebris)
@@ -2187,6 +2188,7 @@ def graphs_phase():
   (@SetbMoving false)
   (@SetbExiting (and Exit (> (Utilities|Array|Length (@GetRouteB)) 0)))
   (@SetbChasing true)
+  (@SetbCameThrough false)
   (@SetChaseIndex 0)
   (@SetChaseEnd (+ (Utilities|Time|GetGameTimeinSeconds) Duration))
   (@Appear))""")
@@ -2231,7 +2233,9 @@ def graphs_phase():
             (if (@StepTo (Math|Vector|MakeVector (.x wp) (.y wp) (.z myloc)) DeltaSeconds spd false)
               (@SetChaseIndex (+ ci 1)))))
         (@SmashTick)
-        (if (and (< (.x ploc) (@GetNearMissX)) (> (.y ploc) (@GetNearMissY)))
+        (if (< (.y ploc) (- (@GetNearMissY) 100.0))
+          (@SetbCameThrough true))
+        (if (and (@GetbCameThrough) (and (< (.x ploc) (@GetNearMissX)) (> (.y ploc) (@GetNearMissY))))
           (@NearMiss)
           (elif (< gap {CATCH_RANGE})
             (@CatchPlayer)))))))""")
@@ -2421,6 +2425,7 @@ def build_director(d):
   (Pawn|SetControlRotation (Game|GetPlayerController 0) (Transformation|GetActorRotation (@GetSpySpot)))
   (bind psp (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
     (:then
+      (@BP_BreakoutPlayer.SetbRunning :self psp :bRunning false)
       (@BP_BreakoutPlayer.RespawnAt :self psp :Location (Transformation|GetActorLocation (@GetSpySpot)))
       (@BP_BreakoutPlayer.Cower :self psp :On true))
     (:CastFailed)))""")
@@ -2489,7 +2494,7 @@ def build_director(d):
       (@CheckRelease pl)
       (if (@GetbSpyFlag)
         (@ReleaseHide))
-      (elif (> now (@GetNextOverwhelm))
+      (elif (and (> now (@GetNextOverwhelm)) (not (@GetbSpyHinted)))
         (@CheckTooClose pl)
         (if (@GetbSpyFlag)
           (@SetNextOverwhelm (+ now 1.0))
@@ -2498,7 +2503,8 @@ def build_director(d):
     (if (and (and (not (@BP_StoryActor.GetbMoving :self {grif})) (< dg {SPY_RANGE})) (not (@GetbSpyHinted)))
       (@SetbSpyHinted true)
       (@Objective "{SPY_HINT}"))
-    (if (and (not (@BP_StoryActor.GetbMoving :self {grif})) (< spyd {SPY_SPOT_RANGE}))
+    (if (and (and (not (@BP_StoryActor.GetbMoving :self {grif})) (< spyd {SPY_SPOT_RANGE}))
+             (not (@GetbHiding)))
       (@SetbFollowing false)
       (@SetbHeldBack false)
       (@BP_StoryActor.SetbHeldBack :self {girl} :bHeldBack false)
