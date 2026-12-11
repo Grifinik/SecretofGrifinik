@@ -12,8 +12,10 @@ Grifinik and the girl stay mysterious: the game never explains who they are. The
 
 ### How to open and play
 
-1. Double-click **`SecretOfGrifinik.uproject`**. The editor opens the level **`Content/Breakout/Maps/L_Breakout`** by itself.
-2. Press **Play** (the green ▶ button, or Alt+P).
+1. Double-click **`SecretOfGrifinik.uproject`**. The editor opens the main menu level **`Content/Menu/Maps/L_MainMenu`** (the map) by itself.
+2. Press **Play** (the green ▶ button, or Alt+P). The map fades in. Click **New Game** (or **Continue** once you have played).
+
+**To play Mission 1 directly, without the menu:** in the Content Browser open **`Content/Breakout/Maps/L_Breakout`** (double-click it) and press **Play**. The mission starts from the beginning, as before (and **Debug Start** on the StoryDirector still works, see `Scripts/README.md`). Opened this way, the mission still remembers your checkpoints for the map.
 
 ### Controls
 
@@ -30,6 +32,7 @@ Grifinik and the girl stay mysterious: the game never explains who they are. The
 | Tab (or I) | Open / close your notebook: what you carry, with a pencil sketch and your notes for each thing |
 | Right mouse (hold) | Raise the pistol (once you have it). Your hands shake |
 | Left mouse | Fire. One magazine (8 rounds) and no more anywhere |
+| P | Pause menu: Resume, Settings, Back to the map, Quit (in the finished game Esc works too; in the editor Esc stops Play) |
 
 In cutscenes your body is locked but you can always look around with the mouse.
 
@@ -88,14 +91,31 @@ The colours are the material instances `MI_Body_<Group>_A` / `_B` in `Content/Br
 
 The green parts (the visor, the curve across his chest and the specks in his shoulder orbs) use the material `M_Glow` (in `Content/Breakout/Materials`), an unlit glow with a colour parameter **`Color`** and a brightness parameter **`Glow`**. They are **red** when he is hostile (only right before he kills the four soldiers) and **green** the rest of the time. The orange parts (`MI_GrifTrim`) always stay orange. To switch them in a later mission, call **Set Visor** on `BP_Grifinik` (Hostile = true for red, false for green), or **Set Vector Parameter Value on Materials** with the name `Color` on any component that uses `M_Glow`. The armour pieces are simple shapes fixed to his bones (see `armor_parts` in `Scripts/build_gameplay.py`).
 
+## The main menu: the map
+
+The game starts on a **map**: a dark relief map of an invented land seen from high above (mountains, river valleys, a ragged coast with bays and islands, the sea in the east), with contour lines and a faint grid, under a slow drifting **fog**. The menu is on the left: **Continue**, **New Game**, **Settings**, **Quit**. Keys: W / S or the arrow keys to choose, Enter (or Space) to select, Esc to go back; the mouse and a gamepad work too.
+
+The map only shows **where you have been**. Every place you have not reached yet stays hidden under the fog: no marker, no name, no counter, nothing that tells you how much is left. A place you have been to gets an orange ring with a thin beam of light and its name; the last place you were pulses slowly.
+
+- **Continue** (only there once you have played) shows where you are, for example *The Facility · Subject G's room*. Click it: the menu slides away, the camera flies down to that place in one smooth move, the fog parts around it and a card shows the place, the checkpoint and the mission. After a moment the screen fades to black and the mission opens right there. Enter, Space or a click goes on at once; Esc flies back to the menu.
+- **New Game** dives down to the facility for the first time: the fog clears around it, the card says *Night shift*, and Mission 1 starts from the beginning. If you already have a save, it asks first (*Start over? Your progress will be lost.*); the old save is only deleted when the mission actually opens.
+- After the end of Mission 1, Continue flies to the facility with the card *You left in the helicopter... / To be continued* and a dotted line from the facility out over the sea that fades into the fog, then flies back to the menu.
+- **Settings**: graphics quality (Low / Medium / High / Epic), window mode, resolution, VSync, mouse sensitivity, invert mouse Y and master volume. A / D (or the arrow keys, or a click) change a value. They are saved and used in every mission.
+- **Back to the map** in the pause menu opens the map right above the place where you are and pulls back to the overview.
+
+**Checkpoints.** Mission 1 remembers three places: the start of the night shift, when you are locked in Subject G's room, and the staff lobby after the chase (when your phone rings). Continue starts there. Getting into the helicopter marks the mission as done. The progress is the save file `Saved/SaveGames/Progress.sav` (delete it to see the map as on a first start); the settings are `Saved/SaveGames/Settings.sav` (graphics settings are also in Unreal's own `GameUserSettings.ini`).
+
+**Adding a place or a mission later.** The places on the map, the missions and their checkpoints are one list in C++: `Source/SecretOfGrifinik/GrifinikWorldData.cpp`. A place has a position on the map (north and east, from -1 to 1) and a name; a checkpoint has a title, a place and a start code that the mission's StoryDirector understands. A new place stays hidden until a mission reaches a checkpoint there. In a mission's Blueprints, call **Reach Checkpoint** (category Grifinik) when the player gets to a checkpoint and **Mark Mission Complete** at the end; **Get Requested Start** tells the mission where Continue wants it to start (0 when it was opened directly).
+
 ## Project layout
 
 | Folder | What's inside |
 |---|---|
 | `Content/Breakout` | Everything for Mission 1: Blueprints, input, materials, the level |
+| `Content/Menu` | The main menu: the map level `L_MainMenu` and its materials (made by `Scripts/build_menu.py`) |
 | `Content/FirstPerson`, `Content/Variant_Horror`, … | Epic's First Person template. The player builds on its Horror character (sprint and stamina) |
-| `Scripts` | Python scripts that build Mission 1 and test it automatically (see `Scripts/README.md`) |
-| `Source/SecretOfGrifinik` | The game's C++ module (empty for now; Mission 1 gameplay is in Blueprints) |
+| `Scripts` | Python scripts that build Mission 1 and the menu and test them automatically (see `Scripts/README.md`) |
+| `Source/SecretOfGrifinik` | The game's C++ module: the map menu, the pause menu, Settings and the progress save (Mission 1 gameplay is in Blueprints) |
 
 ## C++
 
@@ -108,6 +128,19 @@ This is a C++ project, so Unreal needs Visual Studio 2022 to build it.
   ```powershell
   & "C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" SecretOfGrifinikEditor Win64 Development "-Project=$PWD\SecretOfGrifinik.uproject" -WaitMutex
   ```
+
+What the C++ does (all in `Source/SecretOfGrifinik`):
+
+| Files | What it is |
+|---|---|
+| `GrifinikWorldData` | The list of places on the map, missions and checkpoints |
+| `GrifinikProgress` | The progress save (`Progress.sav`) and the Blueprint nodes Reach Checkpoint, Mark Mission Complete, Get Requested Start |
+| `GrifinikWorldMap` | The map actor: makes the land, the sea, the fog of war and the markers when the menu starts (no models or textures) |
+| `GrifinikMenuGameMode` | The menu level's game mode: the camera above the map, the flights for Continue and New Game, the location card |
+| `GrifinikMenuWidget` | The menu on the left, the Settings page and the "Are you sure?" questions (also used for the pause menu) |
+| `GrifinikSettings` | Settings (`Settings.sav`), and the look modifier that applies mouse sensitivity and invert Y |
+| `GrifinikPause` | The pause menu in every mission (P), and the fade in when a mission opens from the map |
+| `GrifinikTestLibrary` | Helpers for the automatic play tests |
 
 Big files (.uasset, .umap, images, sounds, models) are stored with **Git LFS**.
 
