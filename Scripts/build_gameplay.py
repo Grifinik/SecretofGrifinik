@@ -2953,11 +2953,16 @@ def build_director(d):
     (Rendering|SetActorHiddenInGame sd0 true))
   (@BP_Door.SetLockState :self (@GetLiftDoor) :Locked true :Message "The elevator doesn't respond. Lockdown.")
   (@BP_Door.SetLockState :self (@GetLiftTopDoor) :Locked true :Message "")
+  (bind rs (Grifinik|GetRequestedStart))
   (if (== (@GetDebugStart) 1)
     (@DebugSkip)
     (elif (== (@GetDebugStart) 2)
       (@DebugRoom)
-      (else (@Intro)))))
+      (elif (== rs 1)
+        (@DebugSkip)
+        (elif (== rs 2)
+          (@DebugRoom)
+          (else (@Intro)))))))
 (event EventTick (DeltaSeconds)
   (@EscortTick)
   (@ShoveTick DeltaSeconds)
@@ -2971,6 +2976,7 @@ def build_director(d):
   (@PistolTick)
   (@GateTick))
 (event Custom|Intro
+  (Grifinik|ReachCheckpoint :Mission "breakout" :Checkpoint "night_shift")
   {wait(0.5)}
   (@BigText "THE SECRET OF GRIFINIK" 4.0)
   {wait(4.5)}
@@ -3078,6 +3084,7 @@ def build_director(d):
   {wait(0.9)}
   (@BP_Door.CloseDoor :self (@GetGirlDoor))
   (@BP_Door.SetLockState :self (@GetGirlDoor) :Locked true :Message "Locked from the outside. It doesn't move.")
+  (Grifinik|ReachCheckpoint :Mission "breakout" :Checkpoint "girls_room")
   (@BP_StoryActor.Vanish :self (@GetEscort))
   {wait(1.2)}
   (@SetLights true)
@@ -3425,6 +3432,7 @@ def build_director(d):
   {wait(4.7)}
   (@PhoneRing))
 (event Custom|PhoneRing
+  (Grifinik|ReachCheckpoint :Mission "breakout" :Checkpoint "after_chase")
   (@SetRingAudio (Audio|SpawnSound2D :Sound "{snd('S_Phone_Ring')}" :VolumeMultiplier 0.6))
   (@Flinch)
   (@SetbPhoneAwaiting true)
@@ -3566,6 +3574,7 @@ def build_director(d):
     (@SetCollected (+ (@GetCollected) 1))
     {talk(PISTOL_GUARD_AFTER)})
 (event Custom|MissionEnd
+  (Grifinik|MarkMissionComplete :Mission "breakout")
   {wait(1.5)}
   (@Fade 0.0 1.0 2.5)
   {wait(2.5)}

@@ -35,6 +35,11 @@ FAST = 4.0             # game speed while waiting for scripted scenes
 FASTER = 8.0           # game speed while following Grifinik and the girl
 RUN_SPEED = 650.0      # build_gameplay.py: how fast fear carries you into a hiding spot (cm/s)
 SAVE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "SaveGames", "Breakout.sav")
+# The menu's progress save (where Continue starts). Playing the mission writes it, so the test puts your own
+# Progress.sav aside first and brings it back at the end.
+PROGRESS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "SaveGames", "Progress.sav")
+PROGRESS_ASIDE = PROGRESS + ".before_test"
+PROGRESS_NONE = PROGRESS + ".none_before_test"
 WRONG_WAY = "I don't think they went this way"   # build_gameplay.py WRONG_WAY_LINE
 
 KEEP_EDITOR_OPEN = True   # tells run_build.ps1 not to quit; we quit when the test is done
@@ -146,6 +151,18 @@ def keycards():
 
 def dist2d(a, b):
     return ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5
+
+
+def step_dist2d(p, a, b, longest=800.0):
+    """How close something moving from a to b (one frame) came to p: at 8x speed a fast glow can pass its closest
+    point between two frames. A jump longer than `longest` is not a movement: then only b counts."""
+    dx, dy = b.x - a.x, b.y - a.y
+    l2 = dx * dx + dy * dy
+    if l2 < 1e-6 or l2 > longest * longest:
+        return dist2d(p, b)
+    t = max(0.0, min(1.0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2))
+    qx, qy = a.x + t * dx, a.y + t * dy
+    return ((p.x - qx) ** 2 + (p.y - qy) ** 2) ** 0.5
 
 
 def clear_line(a, b):
@@ -485,8 +502,25 @@ def s_start_checks():
     state["watch_anims"] = True
 
 
+def map_progress():
+    """What the menu's progress save says now: (has a game, mission, checkpoint, location, mission complete)."""
+    # Python leaves out the true/false result: it gives the 6 values, or None when there is no saved game
+    r = unreal.GrifinikProgressLibrary.get_progress_summary(world())
+    if r is None:
+        return False, "", "", "", False
+    mission, cp, _title, loc, _visited, done = r[-6:]
+    has = str(mission) not in ("", "None")
+    return has, str(mission), str(cp), str(loc), bool(done)
+
+
+def check_checkpoint(name, checkpoint):
+    p = map_progress()
+    check(f"the map remembers this checkpoint: {name}", p[:4] == (True, "breakout", checkpoint, "facility") and not p[4], p)
+
+
 def s_title():
     check("title text shown", "SECRET OF GRIFINIK" in str(prop(hud(), "BigText")), prop(hud(), "BigText"))
+    check_checkpoint("the night shift (the mission's start)", "night_shift")
 
 
 def s_crouch():
@@ -620,6 +654,7 @@ def s_wait_room():
     p = player().get_actor_location()
     state["t_room"] = prop(director(), "RoomStart")
     check("shove: you are pushed into the girl's room", p.y > 320, p)
+    check_checkpoint("locked in Subject G's room", "girls_room")
     check("shove: the door is closed and locked behind you", prop(actor("Door_SubjectG"), "bLocked") is True and
           prop(actor("Door_SubjectG"), "bOpen") is False)
     check("shove: the guard dropped his keycard by the door", hidden(actor("Keycard_Level3_Guard")) is False and
@@ -981,7 +1016,10 @@ def watch_walk():
             w["glow_at"][n] = (now, prop(f, "SeenAt"), prop(f, "CollectAt"))
         if st == 2:   # gone; its glow drifting over to Grifinik
             au = f.get_component_by_class(unreal.NiagaraComponent).get_world_location()
-            w["drift"][n] = min(w["drift"].get(n, 1e9), dist2d(au, gp))
+            prev = w.setdefault("prev_glow", {}).get(n)
+            d = dist2d(au, gp) if prev is None else step_dist2d(gp, prev, au)
+            w["drift"][n] = min(w["drift"].get(n, 1e9), d)
+            w["prev_glow"][n] = au
             if not body(f).is_visible() and not hidden(f):
                 w["gone"].add(n)
 
@@ -1977,6 +2015,7 @@ def s_wait_ring():
     if not prop(director(), "bPhoneAwaiting"):
         return AGAIN
     check("right after the chase your phone rings", said("phone is ringing", state["t_chase"]))
+    check_checkpoint("the staff lobby (the phone rings after the chase)", "after_chase")
     check("objective: answer [E] or ignore [Q]", "answer" in objective().lower() and "ignore" in objective().lower(),
           objective())
     tp(cx_lobby(), -4000)
@@ -2089,6 +2128,9 @@ def s_wait_end():
     if "END OF MISSION 1" not in str(prop(hud(), "BigText")):
         return AGAIN
     check("mission end text", True, prop(hud(), "BigText"))
+    p = map_progress()
+    check("the map remembers that the mission is complete (you left in the helicopter)",
+          p[0] and p[1] == "breakout" and p[3] == "facility" and p[4], p)
 
 
 def s_ending_answer():
@@ -2165,6 +2207,7 @@ def s_run2_start():
 def s_run2_ring():
     if not prop(director(), "bPhoneAwaiting"):
         return AGAIN
+    check_checkpoint("the staff lobby, also when you start there (Debug Start 1)", "after_chase")
     speed(1.0)
     player().call_method("DoIgnore")   # Q
     state["t_ignore"] = game_time()
@@ -2326,6 +2369,7 @@ def finish():
         for run, t, s in subtitles:
             f.write(f"{run} {t:7.1f}  {s}\n")
     unreal.log(f"[BreakoutTest] finished: {passed}/{len(results)} passed")
+    restore_progress()
     if ctx["handle"] is not None:
         unreal.unregister_slate_post_tick_callback(ctx["handle"])
     unreal.SystemLibrary.quit_editor()
@@ -2352,6 +2396,10 @@ def tick(dt):
             finish()
             return
         if ctx["phase"] == "load":
+            # opening a level keeps the editor ticking, and so calls this function again while the level loads:
+            # change the phase first, or it would open the level over and over (the editor now starts on the
+            # menu map, so L_Breakout really has to be loaded here)
+            ctx["phase"] = "loading"
             LES.load_level(MAP)
             unreal.SystemLibrary.execute_console_command(UES.get_editor_world(), "MAP CHECK")
             LES.editor_request_begin_play()
@@ -2403,6 +2451,33 @@ def tick(dt):
         finish()
 
 
+def put_progress_aside():
+    """Moves your own Progress.sav out of the way (a leftover from a test that crashed is kept as it is)."""
+    if os.path.exists(PROGRESS_ASIDE) or os.path.exists(PROGRESS_NONE):
+        if os.path.exists(PROGRESS):
+            os.remove(PROGRESS)
+        return
+    if os.path.exists(PROGRESS):
+        os.replace(PROGRESS, PROGRESS_ASIDE)
+    else:
+        os.makedirs(os.path.dirname(PROGRESS), exist_ok=True)
+        open(PROGRESS_NONE, "w").close()
+
+
+def restore_progress():
+    """Brings your own Progress.sav back (or removes the test's one if you had none)."""
+    try:
+        if os.path.exists(PROGRESS_ASIDE):
+            os.replace(PROGRESS_ASIDE, PROGRESS)
+        elif os.path.exists(PROGRESS_NONE):
+            if os.path.exists(PROGRESS):
+                os.remove(PROGRESS)
+            os.remove(PROGRESS_NONE)
+    except Exception:
+        unreal.log_warning("[BreakoutTest] could not restore Progress.sav: " + traceback.format_exc().splitlines()[-1])
+
+
 if os.path.exists(SAVE):
     os.remove(SAVE)   # run 1 is a first playthrough (the save file only remembers that you heard the girl)
+put_progress_aside()  # and the map has never seen you before
 ctx["handle"] = unreal.register_slate_post_tick_callback(tick)
