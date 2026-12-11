@@ -2431,7 +2431,7 @@ def build_director(d):
     (:CastFailed)))""")
     # The dead guards: a few seconds after you have SEEN one (SeesBody: any distance, near the middle of your view,
     # nothing in between) his body glows, is gone, and its glow drifts away to Grifinik and joins the sparks
-    # around him (BP_StoryActor.Collect). The escort guard who shoved you is not one of them: he stays lying there.
+    # around him (BP_StoryActor.Collect). The escort guard who shoved you too: he lies there until you see him.
     L.write_graph(d, "CollectTick", f"""(fn CollectTick ()
   (if (@GetbCollecting)
     (bind cam (Game|GetPlayerCameraManager 0))

@@ -1908,7 +1908,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
          FallenEscort=fallen_escort, FallenEscortBlood=fe_blood, GirlTalkPoint=girl_tp, LiftDoor=lift_door,
          LiftTopDoor=lift_top_door, LiftBottom=lift_bottom, LiftTop=lift_top, DebugStart=0, SpySpot=spy_spot,
          Soldiers=soldiers, LiftSoldiers=lift_soldiers, EndSoldiers=end_soldiers, BloodPools=pools,
-         Fallen=fallen + dead_far, Rubble=rubble, LobbySpot=lobby_spot, Gates=gates,
+         Fallen=[fallen_escort] + fallen + dead_far, Rubble=rubble, LobbySpot=lobby_spot, Gates=gates,
          MainLights=main_lights, AlarmLights=alarm_lights, PistolGuard=pistol_guard, PistolPoint=pistol_point,
          Shutter=shutter, BackupCard=backup, Helicopter=heli, HeliTrigger=heli_trigger)
     for prop in ("Girl", "Grifinik", "Monster", "GirlDoor", "WingDoor", "GuardCard", "ChaseTrigger", "Checkpoint",
@@ -1922,7 +1922,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
         except Exception as e:
             err(f"director.{prop}: {e}")
     for prop, n in (("Soldiers", 4), ("LiftSoldiers", 3), ("EndSoldiers", 8), ("BloodPools", 4),
-                    ("Fallen", len(fallen) + len(dead_far)), ("Gates", len(gates)),
+                    ("Fallen", len(fallen) + 1 + len(dead_far)), ("Gates", len(gates)),
                     ("HideSpots", len(hide_spots)), ("HideRunA", len(hide_spots)), ("HideRunB", len(hide_spots)),
                     ("HideRunC", len(hide_spots)),
                     ("Rubble", len(rubble)),

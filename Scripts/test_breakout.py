@@ -916,7 +916,7 @@ def s_wait_leaders_leave():
     check("Grifinik and the girl leave while you are still on the floor (they don't wait for you)",
           frozen() and prop(player(), "LieTarget") < -100 and prop(gr, "bLeading") is True and
           prop(gr, "bMoving") is True)
-    state["walk"] = {"girl": g, "grif": gr, "dir": director(), "trail": [], "fallen": actors_like(r"Fallen_\d\d"),
+    state["walk"] = {"girl": g, "grif": gr, "dir": director(), "trail": [], "fallen": actors_like(r"Fallen_\d\d") + [actor("Fallen_Escort")],
                      "dead": state["dead_far"], "glow_at": {}, "seen_d": {}, "pair": [],
                      "drift": {}, "gone": set(), "widx": prop(director(), "WalkIndex"), "far_lines": [], "prev_p": None,
                      "t_prev": game_time(), "walk_t": 0.0, "held_seen": 0, "held_seen_max": 0,
@@ -1123,12 +1123,13 @@ def s_after_card3():
     check("objective: follow them, keep your distance", "follow" in objective().lower() and
           "see you" in objective().lower(), objective())
     esc = actor("Fallen_Escort")
-    check("the escort guard who shoved you stays lying there dead (he does not vanish)",
-          hidden(esc) is False and body(esc).is_visible() and prop(esc, "CollectStage") == 0 and
-          esc not in prop(director(), "Fallen") and hidden(actor("Fallen_Escort_Blood")) is False)
+    check("the dead escort guard is one of the dead: he lies there until you see him, then glows and is gone like "
+          "the others (Grifinik does not just take him walking past)",
+          esc in prop(director(), "Fallen") and hidden(actor("Fallen_Escort_Blood")) is False and
+          (prop(esc, "CollectStage") == 0 or prop(esc, "SeenAt") > 0), (prop(esc, "CollectStage"), prop(esc, "SeenAt")))
     gr = state["walk"]["grif"]
     check("Grifinik walks with his army's orange sparks around him (one more for every body he takes)",
-          prop(gr, "bAuraOn") is True and prop(gr, "Pulses") >= 4, prop(gr, "Pulses"))   # the 4 soldiers (the escort stays)
+          prop(gr, "bAuraOn") is True and prop(gr, "Pulses") >= 4, prop(gr, "Pulses"))
     d = director()
     spots = prop(d, "HideSpots")
     kinds = {k: len(actors_like(rx)) for k, rx in (
@@ -1221,7 +1222,7 @@ def released_check(what):
     mine = progress(pts, pl)
     check(f"{what}: you come out once they have moved on, behind them again",
           not frozen() and abs(prop(p, "LieTarget")) < 1 and dg > 1050 and mine < at and
-          said("They have moved on", state["t_hide"]), f"{round(dg)} cm away, you at {mine:.0f}, him at {at:.0f}")
+          said("They have moved on", state["t_ow"]), f"{round(dg)} cm away, you at {mine:.0f}, him at {at:.0f}")
     r = pc().get_control_rotation()
     check(f"{what}: the camera is level again afterwards (not stuck tilted)", abs(r.roll) < 0.5,
           f"roll {r.roll:.1f}, pitch {r.pitch:.1f}")
