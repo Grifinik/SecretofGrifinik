@@ -1,0 +1,8422 @@
+{
+ "mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+ "skeleton": "/Game/Characters/Mannequins/Meshes/SK_Mannequin.SK_Mannequin",
+ "units": "cm",
+ "space": "Unreal mesh (component) space: +Z up, +X = the mannequin's left, left-handed",
+ "facing": "+Y",
+ "facing_note": "worked out from foot_* -> ball_* (toes point forward); sums of that vector x=0.00 y=29.85",
+ "parents_from": "AnimationLibrary.find_bone_path_to_root (/Game/Characters/Mannequins/Anims/Death/MM_Death_Back_01.MM_Death_Back_01)",
+ "in_mesh_note": "in_mesh = the bone is in SKM_Manny_Simple itself, so also in the FBX armature; the others (correctives, IK bones) exist only in the skeleton asset",
+ "mesh_bone_count": 89,
+ "bounds": {
+  "origin_cm": [
+   0.0,
+   6.8536,
+   90.2517
+  ],
+  "box_extent_cm": [
+   55.437,
+   21.2459,
+   90.272
+  ],
+  "min_cm": [
+   -55.437,
+   -14.3923,
+   -0.0203
+  ],
+  "max_cm": [
+   55.437,
+   28.0995,
+   180.5236
+  ],
+  "sphere_radius_cm": 108.0448
+ },
+ "bone_count": 161,
+ "bones": [
+  {
+   "index": 0,
+   "name": "root",
+   "parent": null,
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 1,
+   "name": "pelvis",
+   "parent": "root",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -0.0,
+     2.2809,
+     95.8968
+    ],
+    "rotation_quat_xyzw": [
+     -0.022415,
+     0.706751,
+     0.022415,
+     -0.706751
+    ],
+    "rotation_deg": {
+     "roll": -90.0,
+     "pitch": 86.3669,
+     "yaw": -90.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.0,
+     2.2809,
+     95.8968
+    ],
+    "rotation_quat_xyzw": [
+     -0.022415,
+     0.706751,
+     0.022415,
+     -0.706751
+    ],
+    "rotation_deg": {
+     "roll": -90.0,
+     "pitch": 86.3669,
+     "yaw": -90.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 2,
+   "name": "spine_01",
+   "parent": "pelvis",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     0.0,
+     2.0479,
+     99.5664
+    ],
+    "rotation_quat_xyzw": [
+     -0.066693,
+     -0.703955,
+     0.066693,
+     0.703955
+    ],
+    "rotation_deg": {
+     "roll": 90.0,
+     "pitch": 79.1758,
+     "yaw": 90.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     3.6771,
+     -0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     -0.0,
+     -0.12583,
+     -0.992052
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": 14.4573
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 3,
+   "name": "spine_02",
+   "parent": "spine_01",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -0.0,
+     3.3239,
+     106.2406
+    ],
+    "rotation_quat_xyzw": [
+     0.045383,
+     0.705649,
+     -0.045383,
+     -0.705649
+    ],
+    "rotation_deg": {
+     "roll": 90.0,
+     "pitch": 82.6403,
+     "yaw": 90.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     6.7951,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     0.0,
+     0.030229,
+     -0.999543
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": -3.4645
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 4,
+   "name": "spine_03",
+   "parent": "spine_02",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -0.0,
+     4.2512,
+     113.4192
+    ],
+    "rotation_quat_xyzw": [
+     0.022126,
+     -0.706761,
+     -0.022126,
+     0.706761
+    ],
+    "rotation_deg": {
+     "roll": -90.0,
+     "pitch": 86.4137,
+     "yaw": -90.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     7.2382,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     -0.0,
+     0.095377,
+     -0.995441
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.0,
+     "yaw": -10.9461
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 5,
+   "name": "spine_04",
+   "parent": "spine_03",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -0.0,
+     3.718,
+     121.9264
+    ],
+    "rotation_quat_xyzw": [
+     -0.058264,
+     0.704702,
+     0.05827,
+     -0.704702
+    ],
+    "rotation_deg": {
+     "roll": -89.9996,
+     "pitch": 80.5467,
+     "yaw": -90.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     8.5239,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     4e-06,
+     -0.0,
+     0.051177,
+     -0.99869
+    ],
+    "rotation_deg": {
+     "roll": 0.0004,
+     "pitch": 0.0,
+     "yaw": -5.867
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 6,
+   "name": "spine_05",
+   "parent": "spine_04",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     0.0,
+     0.5251,
+     141.1022
+    ],
+    "rotation_quat_xyzw": [
+     0.062456,
+     -0.704343,
+     -0.062456,
+     0.704343
+    ],
+    "rotation_deg": {
+     "roll": -90.0,
+     "pitch": 79.8653,
+     "yaw": -90.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     19.4398,
+     0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     -4e-06,
+     -0.0,
+     0.005946,
+     -0.999982
+    ],
+    "rotation_deg": {
+     "roll": -0.0004,
+     "pitch": -0.0,
+     "yaw": -0.6814
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 7,
+   "name": "neck_01",
+   "parent": "spine_05",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -0.0,
+     -1.5667,
+     152.8045
+    ],
+    "rotation_quat_xyzw": [
+     0.084911,
+     0.70199,
+     -0.084911,
+     -0.70199
+    ],
+    "rotation_deg": {
+     "roll": 90.0,
+     "pitch": 76.2063,
+     "yaw": 90.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     11.8878,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     0.0,
+     -0.207301,
+     -0.978277
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": 23.9284
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 8,
+   "name": "neck_02",
+   "parent": "neck_01",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -0.0,
+     -0.3483,
+     157.7674
+    ],
+    "rotation_quat_xyzw": [
+     -0.073177,
+     -0.70331,
+     0.073178,
+     0.70331
+    ],
+    "rotation_deg": {
+     "roll": 89.9999,
+     "pitch": 78.1198,
+     "yaw": 90.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     5.1103,
+     0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     -1e-06,
+     0.0,
+     0.016698,
+     -0.999861
+    ],
+    "rotation_deg": {
+     "roll": -0.0001,
+     "pitch": -0.0,
+     "yaw": -1.9135
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 9,
+   "name": "head",
+   "parent": "neck_02",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -0.0,
+     0.6631,
+     162.5751
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     0.707107,
+     0.0,
+     -0.707107
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 90.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     4.913,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     1e-06,
+     0.0,
+     0.103488,
+     -0.994631
+    ],
+    "rotation_deg": {
+     "roll": 0.0001,
+     "pitch": 0.0,
+     "yaw": -11.8802
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 10,
+   "name": "clavicle_l",
+   "parent": "spine_05",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     1.4279,
+     -1.7398,
+     146.3011
+    ],
+    "rotation_quat_xyzw": [
+     3.9e-05,
+     -0.076541,
+     0.02302,
+     -0.996801
+    ],
+    "rotation_deg": {
+     "roll": 0.2088,
+     "pitch": -8.777,
+     "yaw": -2.6619
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     5.5163,
+     -1.3148,
+     -1.4279
+    ],
+    "rotation_quat_xyzw": [
+     0.083278,
+     -0.75456,
+     -0.04129,
+     -0.649614
+    ],
+    "rotation_deg": {
+     "roll": 163.2636,
+     "pitch": -80.8312,
+     "yaw": -153.1244
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 11,
+   "name": "upperarm_l",
+   "parent": "clavicle_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     19.0099,
+     -2.5572,
+     143.5835
+    ],
+    "rotation_quat_xyzw": [
+     0.030411,
+     0.460409,
+     -0.002586,
+     0.887182
+    ],
+    "rotation_deg": {
+     "roll": -5.1329,
+     "pitch": -54.7946,
+     "yaw": 2.3276
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     17.8095,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.019948,
+     -0.391731,
+     -0.02019,
+     -0.919642
+    ],
+    "rotation_deg": {
+     "roll": -4.3373,
+     "pitch": -46.0296,
+     "yaw": 4.3585
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 12,
+   "name": "lowerarm_l",
+   "parent": "upperarm_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     35.007,
+     -1.907,
+     120.892
+    ],
+    "rotation_quat_xyzw": [
+     -0.182276,
+     -0.423883,
+     -0.293555,
+     -0.837212
+    ],
+    "rotation_deg": {
+     "roll": -43.9782,
+     "pitch": -37.0667,
+     "yaw": 54.0636
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     27.7711,
+     -0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     -0.0,
+     -0.333633,
+     -0.942703
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.0,
+     "yaw": 38.9788
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 13,
+   "name": "lowerarm_twist_02_l",
+   "parent": "lowerarm_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     39.2609,
+     3.9616,
+     115.4168
+    ],
+    "rotation_quat_xyzw": [
+     0.169558,
+     0.411107,
+     0.280964,
+     0.85047
+    ],
+    "rotation_deg": {
+     "roll": -40.672,
+     "pitch": -37.1562,
+     "yaw": 50.765
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     9.0837,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.011478,
+     0.014877,
+     0.017495,
+     -0.99967
+    ],
+    "rotation_deg": {
+     "roll": 1.2857,
+     "pitch": 1.7275,
+     "yaw": -1.9858
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 14,
+   "name": "lowerarm_twist_01_l",
+   "parent": "lowerarm_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     43.5147,
+     9.8303,
+     109.9417
+    ],
+    "rotation_quat_xyzw": [
+     0.169558,
+     0.411107,
+     0.280964,
+     0.85047
+    ],
+    "rotation_deg": {
+     "roll": -40.672,
+     "pitch": -37.1562,
+     "yaw": 50.765
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     18.1674,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.011478,
+     0.014877,
+     0.017495,
+     -0.99967
+    ],
+    "rotation_deg": {
+     "roll": 1.2857,
+     "pitch": 1.7275,
+     "yaw": -1.9858
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 15,
+   "name": "lowerarm_correctiveRoot_l",
+   "parent": "lowerarm_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     35.007,
+     -1.907,
+     120.892
+    ],
+    "rotation_quat_xyzw": [
+     0.176792,
+     0.407654,
+     0.29556,
+     0.845699
+    ],
+    "rotation_deg": {
+     "roll": -41.7449,
+     "pitch": -35.8029,
+     "yaw": 52.5712
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.0,
+     -0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.011752,
+     0.01521,
+     0.000179,
+     -0.999815
+    ],
+    "rotation_deg": {
+     "roll": 1.3469,
+     "pitch": 1.7431,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 16,
+   "name": "lowerarm_in_l",
+   "parent": "lowerarm_correctiveRoot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     32.449,
+     -1.7618,
+     117.6704
+    ],
+    "rotation_quat_xyzw": [
+     0.845699,
+     0.29556,
+     -0.407654,
+     -0.176792
+    ],
+    "rotation_deg": {
+     "roll": 138.2551,
+     "pitch": -35.8029,
+     "yaw": 52.5712
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.7172,
+     -0.7188,
+     -3.9889
+    ],
+    "rotation_quat_xyzw": [
+     1.0,
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "rotation_deg": {
+     "roll": -180.0,
+     "pitch": 0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 17,
+   "name": "lowerarm_out_l",
+   "parent": "lowerarm_correctiveRoot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     37.6602,
+     -2.1276,
+     121.8864
+    ],
+    "rotation_quat_xyzw": [
+     -0.176792,
+     -0.407654,
+     -0.29556,
+     -0.845699
+    ],
+    "rotation_deg": {
+     "roll": -41.7449,
+     "pitch": -35.8029,
+     "yaw": 52.5712
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.584,
+     -0.5752,
+     2.7212
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 18,
+   "name": "lowerarm_fwd_l",
+   "parent": "lowerarm_correctiveRoot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     34.1915,
+     2.0002,
+     121.6116
+    ],
+    "rotation_quat_xyzw": [
+     0.472989,
+     -0.079262,
+     -0.497247,
+     -0.723011
+    ],
+    "rotation_deg": {
+     "roll": 48.2551,
+     "pitch": -35.8029,
+     "yaw": 52.5712
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     1.6935,
+     3.6591,
+     -0.4389
+    ],
+    "rotation_quat_xyzw": [
+     0.707107,
+     -0.0,
+     0.0,
+     -0.707107
+    ],
+    "rotation_deg": {
+     "roll": 90.0,
+     "pitch": 0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 19,
+   "name": "lowerarm_bck_l",
+   "parent": "lowerarm_correctiveRoot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     36.1588,
+     -5.1644,
+     117.1441
+    ],
+    "rotation_quat_xyzw": [
+     -0.723011,
+     -0.497247,
+     0.079262,
+     -0.472989
+    ],
+    "rotation_deg": {
+     "roll": -131.7449,
+     "pitch": -35.8029,
+     "yaw": 52.5712
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.6623,
+     -4.9183,
+     -1.1643
+    ],
+    "rotation_quat_xyzw": [
+     -0.707107,
+     0.0,
+     0.0,
+     -0.707107
+    ],
+    "rotation_deg": {
+     "roll": -90.0,
+     "pitch": 0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 20,
+   "name": "hand_l",
+   "parent": "lowerarm_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     47.7686,
+     15.6989,
+     104.4665
+    ],
+    "rotation_quat_xyzw": [
+     0.608875,
+     0.5206,
+     -0.009649,
+     0.59846
+    ],
+    "rotation_deg": {
+     "roll": -111.5269,
+     "pitch": -39.4101,
+     "yaw": 53.6665
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     27.2511,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.557587,
+     -0.001678,
+     0.020561,
+     -0.829862
+    ],
+    "rotation_deg": {
+     "roll": -67.7708,
+     "pitch": -1.4735,
+     "yaw": -1.8489
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 21,
+   "name": "middle_metacarpal_l",
+   "parent": "hand_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     49.6886,
+     18.1298,
+     102.9168
+    ],
+    "rotation_quat_xyzw": [
+     -0.641186,
+     -0.507205,
+     0.017165,
+     -0.575612
+    ],
+    "rotation_deg": {
+     "roll": -115.0436,
+     "pitch": -37.2949,
+     "yaw": 52.4445
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     3.3758,
+     0.7536,
+     -0.1829
+    ],
+    "rotation_quat_xyzw": [
+     -0.037291,
+     0.000386,
+     -0.020259,
+     -0.999099
+    ],
+    "rotation_deg": {
+     "roll": -4.2725,
+     "pitch": 0.1308,
+     "yaw": 2.3184
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 22,
+   "name": "middle_01_l",
+   "parent": "middle_metacarpal_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     52.6456,
+     21.9758,
+     99.2218
+    ],
+    "rotation_quat_xyzw": [
+     0.479017,
+     0.66251,
+     -0.173114,
+     0.549232
+    ],
+    "rotation_deg": {
+     "roll": -138.608,
+     "pitch": -63.328,
+     "yaw": 82.0318
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     6.0982,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     0.272051,
+     -0.962283
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": -31.5727
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 23,
+   "name": "middle_02_l",
+   "parent": "middle_01_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     52.9672,
+     24.2736,
+     94.6028
+    ],
+    "rotation_quat_xyzw": [
+     -0.35175,
+     -0.738003,
+     0.26928,
+     -0.509031
+    ],
+    "rotation_deg": {
+     "roll": 173.3343,
+     "pitch": -70.1813,
+     "yaw": 133.7185
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     5.169,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     -0.0,
+     0.180255,
+     -0.98362
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.0,
+     "yaw": -20.7692
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 24,
+   "name": "middle_03_l",
+   "parent": "middle_02_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     52.3875,
+     24.8799,
+     92.2753
+    ],
+    "rotation_quat_xyzw": [
+     0.286091,
+     0.765852,
+     -0.31262,
+     0.483624
+    ],
+    "rotation_deg": {
+     "roll": 149.0277,
+     "pitch": -66.8741,
+     "yaw": 159.7677
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     2.474,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     0.087156,
+     -0.996195
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": -10.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 25,
+   "name": "pinky_metacarpal_l",
+   "parent": "hand_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     50.9451,
+     16.0742,
+     101.9043
+    ],
+    "rotation_quat_xyzw": [
+     -0.680411,
+     -0.418367,
+     0.272286,
+     -0.536536
+    ],
+    "rotation_deg": {
+     "roll": -118.7859,
+     "pitch": -55.0318,
+     "yaw": 28.9184
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     3.3144,
+     0.3059,
+     2.3911
+    ],
+    "rotation_quat_xyzw": [
+     -0.218231,
+     0.188166,
+     0.058286,
+     -0.955809
+    ],
+    "rotation_deg": {
+     "roll": -27.769,
+     "pitch": 19.5277,
+     "yaw": -11.8506
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 26,
+   "name": "pinky_01_l",
+   "parent": "pinky_metacarpal_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     53.5398,
+     17.628,
+     97.9685
+    ],
+    "rotation_quat_xyzw": [
+     0.5747,
+     0.533918,
+     -0.288378,
+     0.549081
+    ],
+    "rotation_deg": {
+     "roll": -125.5211,
+     "pitch": -66.605,
+     "yaw": 48.4161
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     4.9576,
+     0.1431,
+     -0.1988
+    ],
+    "rotation_quat_xyzw": [
+     0.089984,
+     -0.017016,
+     0.128066,
+     -0.987528
+    ],
+    "rotation_deg": {
+     "roll": 10.4916,
+     "pitch": -0.605,
+     "yaw": -14.8337
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 27,
+   "name": "pinky_02_l",
+   "parent": "pinky_01_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     54.5455,
+     18.7614,
+     94.4662
+    ],
+    "rotation_quat_xyzw": [
+     -0.4662,
+     -0.630878,
+     0.38483,
+     -0.486371
+    ],
+    "rotation_deg": {
+     "roll": 172.0861,
+     "pitch": -76.5312,
+     "yaw": 113.3195
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     3.816,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     -0.0,
+     0.184698,
+     -0.982795
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.0,
+     "yaw": -21.287
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 28,
+   "name": "pinky_03_l",
+   "parent": "pinky_02_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     54.3574,
+     19.1977,
+     92.4823
+    ],
+    "rotation_quat_xyzw": [
+     0.438709,
+     0.650295,
+     -0.405339,
+     0.469416
+    ],
+    "rotation_deg": {
+     "roll": 153.4434,
+     "pitch": -75.054,
+     "yaw": 132.538
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     2.04,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     0.042896,
+     -0.99908
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": -4.917
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 29,
+   "name": "ring_metacarpal_l",
+   "parent": "hand_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     50.3309,
+     17.1326,
+     102.4047
+    ],
+    "rotation_quat_xyzw": [
+     -0.683578,
+     -0.437283,
+     0.11611,
+     -0.572733
+    ],
+    "rotation_deg": {
+     "roll": -114.9458,
+     "pitch": -41.2719,
+     "yaw": 38.2044
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     3.3743,
+     0.5425,
+     1.0918
+    ],
+    "rotation_quat_xyzw": [
+     -0.116599,
+     0.100569,
+     -0.02566,
+     -0.987741
+    ],
+    "rotation_deg": {
+     "roll": -13.2998,
+     "pitch": 11.8093,
+     "yaw": 1.5946
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 30,
+   "name": "ring_01_l",
+   "parent": "ring_metacarpal_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     53.6885,
+     19.7768,
+     98.7157
+    ],
+    "rotation_quat_xyzw": [
+     0.519751,
+     0.609446,
+     -0.224624,
+     0.554957
+    ],
+    "rotation_deg": {
+     "roll": -133.0505,
+     "pitch": -65.4958,
+     "yaw": 67.8709
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     5.6455,
+     0.0416,
+     -0.0207
+    ],
+    "rotation_quat_xyzw": [
+     0.054216,
+     -0.013177,
+     0.25354,
+     -0.965715
+    ],
+    "rotation_deg": {
+     "roll": 6.3958,
+     "pitch": 0.1169,
+     "yaw": -29.4145
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 31,
+   "name": "ring_02_l",
+   "parent": "ring_01_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     54.4661,
+     21.689,
+     94.1869
+    ],
+    "rotation_quat_xyzw": [
+     -0.412251,
+     -0.686742,
+     0.312978,
+     -0.510371
+    ],
+    "rotation_deg": {
+     "roll": 178.1657,
+     "pitch": -73.5441,
+     "yaw": 119.4181
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     4.977,
+     0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     0.0,
+     0.164738,
+     -0.986337
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": -18.964
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 32,
+   "name": "ring_03_l",
+   "parent": "ring_02_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     54.151,
+     22.2479,
+     92.0147
+    ],
+    "rotation_quat_xyzw": [
+     0.356048,
+     0.717493,
+     -0.352766,
+     0.483725
+    ],
+    "rotation_deg": {
+     "roll": 150.2605,
+     "pitch": -70.9689,
+     "yaw": 148.6516
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     2.265,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     -0.0,
+     0.079921,
+     -0.996801
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.0,
+     "yaw": -9.168
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 33,
+   "name": "thumb_01_l",
+   "parent": "hand_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     46.2267,
+     18.4958,
+     102.9584
+    ],
+    "rotation_quat_xyzw": [
+     -0.209337,
+     -0.589572,
+     -0.520378,
+     -0.581196
+    ],
+    "rotation_deg": {
+     "roll": -75.7794,
+     "pitch": -27.8686,
+     "yaw": 105.5358
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     1.9924,
+     -1.3566,
+     -2.5815
+    ],
+    "rotation_quat_xyzw": [
+     0.505193,
+     -0.36913,
+     -0.067039,
+     -0.777193
+    ],
+    "rotation_deg": {
+     "roll": 73.5645,
+     "pitch": -39.9042,
+     "yaw": -20.5087
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 34,
+   "name": "thumb_02_l",
+   "parent": "thumb_01_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     45.1901,
+     22.2247,
+     100.912
+    ],
+    "rotation_quat_xyzw": [
+     0.071741,
+     0.595866,
+     0.409653,
+     0.687009
+    ],
+    "rotation_deg": {
+     "roll": -64.5224,
+     "pitch": -49.46,
+     "yaw": 94.0358
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     4.378,
+     -0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.033565,
+     0.010302,
+     0.201856,
+     -0.978786
+    ],
+    "rotation_deg": {
+     "roll": 3.5306,
+     "pitch": 1.9323,
+     "yaw": -23.246
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 35,
+   "name": "thumb_03_l",
+   "parent": "thumb_02_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     45.0489,
+     24.2255,
+     98.5668
+    ],
+    "rotation_quat_xyzw": [
+     -0.019535,
+     -0.599852,
+     -0.348218,
+     -0.720098
+    ],
+    "rotation_deg": {
+     "roll": -57.9105,
+     "pitch": -58.2442,
+     "yaw": 85.8764
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     3.086,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     -0.0,
+     0.087156,
+     -0.996195
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.0,
+     "yaw": -10.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 36,
+   "name": "index_metacarpal_l",
+   "parent": "hand_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     48.1391,
+     19.7001,
+     103.2308
+    ],
+    "rotation_quat_xyzw": [
+     -0.594347,
+     -0.553386,
+     -0.048497,
+     -0.581518
+    ],
+    "rotation_deg": {
+     "roll": -113.1801,
+     "pitch": -35.8708,
+     "yaw": 61.8082
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     3.4445,
+     0.3847,
+     -2.3793
+    ],
+    "rotation_quat_xyzw": [
+     0.028966,
+     -0.063705,
+     -0.007109,
+     -0.997523
+    ],
+    "rotation_deg": {
+     "roll": 3.2877,
+     "pitch": -7.3255,
+     "yaw": 0.6062
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 37,
+   "name": "index_01_l",
+   "parent": "index_metacarpal_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     50.5319,
+     23.7315,
+     99.678
+    ],
+    "rotation_quat_xyzw": [
+     0.469935,
+     0.662303,
+     -0.070299,
+     0.579287
+    ],
+    "rotation_deg": {
+     "roll": -125.2496,
+     "pitch": -56.4495,
+     "yaw": 78.2205
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     5.8771,
+     -0.0432,
+     0.2409
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     -0.0,
+     0.202557,
+     -0.979271
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.0,
+     "yaw": -23.373
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 38,
+   "name": "index_02_l",
+   "parent": "index_01_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     50.9922,
+     25.9389,
+     96.2778
+    ],
+    "rotation_quat_xyzw": [
+     -0.38014,
+     -0.71762,
+     0.144779,
+     -0.565292
+    ],
+    "rotation_deg": {
+     "roll": -145.164,
+     "pitch": -67.1319,
+     "yaw": 100.659
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     4.08,
+     -0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     -0.0,
+     0.129597,
+     -0.991567
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.0,
+     "yaw": -14.8926
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 39,
+   "name": "index_03_l",
+   "parent": "index_02_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     50.8057,
+     26.93,
+     93.8867
+    ],
+    "rotation_quat_xyzw": [
+     0.299647,
+     0.754782,
+     -0.205539,
+     0.546141
+    ],
+    "rotation_deg": {
+     "roll": -176.9447,
+     "pitch": -71.372,
+     "yaw": 134.4994
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     2.595,
+     -0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     0.0,
+     0.109009,
+     -0.994041
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.0,
+     "yaw": -12.5164
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 40,
+   "name": "wrist_inner_l",
+   "parent": "hand_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     46.399,
+     14.8043,
+     103.7102
+    ],
+    "rotation_quat_xyzw": [
+     -0.785061,
+     -0.467843,
+     0.399807,
+     0.070403
+    ],
+    "rotation_deg": {
+     "roll": 144.1365,
+     "pitch": -34.1853,
+     "yaw": 72.9495
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.7036,
+     -1.6588,
+     0.038
+    ],
+    "rotation_quat_xyzw": [
+     -0.71632,
+     -0.08078,
+     0.116103,
+     -0.683287
+    ],
+    "rotation_deg": {
+     "roll": -92.3426,
+     "pitch": -16.0649,
+     "yaw": -2.5608
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 41,
+   "name": "wrist_outer_l",
+   "parent": "hand_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     49.1467,
+     16.3812,
+     106.0981
+    ],
+    "rotation_quat_xyzw": [
+     -0.070403,
+     -0.399807,
+     -0.467843,
+     -0.785061
+    ],
+    "rotation_deg": {
+     "roll": -35.8635,
+     "pitch": -34.1853,
+     "yaw": 72.9495
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.0197,
+     2.2385,
+     -0.1241
+    ],
+    "rotation_quat_xyzw": [
+     0.683287,
+     -0.116103,
+     -0.08078,
+     -0.71632
+    ],
+    "rotation_deg": {
+     "roll": 87.6574,
+     "pitch": -16.0649,
+     "yaw": -2.5608
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 42,
+   "name": "weapon_l",
+   "parent": "hand_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     47.7686,
+     15.6989,
+     102.6341
+    ],
+    "rotation_quat_xyzw": [
+     -0.620458,
+     -0.461259,
+     0.179337,
+     -0.608367
+    ],
+    "rotation_deg": {
+     "roll": -108.3437,
+     "pitch": -51.6072,
+     "yaw": 34.7704
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     1.1634,
+     -1.3171,
+     0.5195
+    ],
+    "rotation_quat_xyzw": [
+     -0.089812,
+     0.143877,
+     0.059294,
+     -0.983726
+    ],
+    "rotation_deg": {
+     "roll": -11.6176,
+     "pitch": 15.8084,
+     "yaw": -8.5171
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 43,
+   "name": "upperarm_twist_01_l",
+   "parent": "upperarm_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     24.3422,
+     -2.3405,
+     136.0197
+    ],
+    "rotation_quat_xyzw": [
+     -0.031716,
+     -0.443569,
+     0.000654,
+     -0.895679
+    ],
+    "rotation_deg": {
+     "roll": -5.315,
+     "pitch": -52.6205,
+     "yaw": 2.5458
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     9.257,
+     -0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     -5.4e-05,
+     0.01879,
+     -0.00285,
+     -0.999819
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 2.1533,
+     "yaw": 0.3266
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 44,
+   "name": "upperarm_twistCor_01_l",
+   "parent": "upperarm_twist_01_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     24.3422,
+     -2.3405,
+     136.0197
+    ],
+    "rotation_quat_xyzw": [
+     0.03301,
+     0.426568,
+     0.001279,
+     0.903852
+    ],
+    "rotation_deg": {
+     "roll": -5.4755,
+     "pitch": -50.446,
+     "yaw": 2.743
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.0,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -5.4e-05,
+     0.01879,
+     -0.00285,
+     -0.999819
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 2.1533,
+     "yaw": 0.3266
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 45,
+   "name": "upperarm_twist_02_l",
+   "parent": "upperarm_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     29.6746,
+     -2.1237,
+     128.4558
+    ],
+    "rotation_quat_xyzw": [
+     -0.030411,
+     -0.460409,
+     0.002586,
+     -0.887182
+    ],
+    "rotation_deg": {
+     "roll": -5.1329,
+     "pitch": -54.7946,
+     "yaw": 2.3276
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     18.5141,
+     -0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     -0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": -0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 46,
+   "name": "upperarm_tricep_l",
+   "parent": "upperarm_twist_02_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     29.7194,
+     -6.9689,
+     127.5655
+    ],
+    "rotation_quat_xyzw": [
+     0.673263,
+     0.302166,
+     -0.343426,
+     0.580923
+    ],
+    "rotation_deg": {
+     "roll": -98.8204,
+     "pitch": -54.4395,
+     "yaw": 0.7751
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.6398,
+     -4.8806,
+     -0.2017
+    ],
+    "rotation_quat_xyzw": [
+     -0.736975,
+     0.008088,
+     0.002391,
+     -0.675867
+    ],
+    "rotation_deg": {
+     "roll": -94.9564,
+     "pitch": 0.4245,
+     "yaw": -0.8683
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 47,
+   "name": "upperarm_bicep_l",
+   "parent": "upperarm_twist_02_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     28.7474,
+     2.4242,
+     127.1005
+    ],
+    "rotation_quat_xyzw": [
+     -0.580923,
+     0.343426,
+     0.302166,
+     0.673263
+    ],
+    "rotation_deg": {
+     "roll": 81.1796,
+     "pitch": -54.4395,
+     "yaw": 0.7751
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.6797,
+     4.4394,
+     -1.7918
+    ],
+    "rotation_quat_xyzw": [
+     0.675867,
+     -0.002391,
+     0.008088,
+     -0.736975
+    ],
+    "rotation_deg": {
+     "roll": 85.0436,
+     "pitch": 0.4245,
+     "yaw": -0.8683
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 48,
+   "name": "upperarm_twistCor_02_l",
+   "parent": "upperarm_twist_02_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     29.6746,
+     -2.1237,
+     128.4558
+    ],
+    "rotation_quat_xyzw": [
+     0.034292,
+     0.409414,
+     0.003211,
+     0.911698
+    ],
+    "rotation_deg": {
+     "roll": -5.6179,
+     "pitch": -48.2712,
+     "yaw": 2.9224
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.0,
+     -0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.000161,
+     0.056343,
+     -0.008545,
+     -0.998375
+    ],
+    "rotation_deg": {
+     "roll": 0.037,
+     "pitch": 6.4598,
+     "yaw": 0.9828
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 49,
+   "name": "upperarm_correctiveRoot_l",
+   "parent": "upperarm_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     19.0099,
+     -2.5572,
+     143.5835
+    ],
+    "rotation_quat_xyzw": [
+     -0.030411,
+     -0.460409,
+     0.002586,
+     -0.887182
+    ],
+    "rotation_deg": {
+     "roll": -5.1329,
+     "pitch": -54.7946,
+     "yaw": 2.3276
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     -0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 50,
+   "name": "upperarm_bck_l",
+   "parent": "upperarm_correctiveRoot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     19.9214,
+     -10.1748,
+     142.2115
+    ],
+    "rotation_quat_xyzw": [
+     0.542027,
+     0.372526,
+     -0.270568,
+     0.70301
+    ],
+    "rotation_deg": {
+     "roll": -76.4715,
+     "pitch": -54.7946,
+     "yaw": 2.3276
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     1.4677,
+     -7.6444,
+     0.3859
+    ],
+    "rotation_quat_xyzw": [
+     -0.583106,
+     -0.0,
+     0.0,
+     -0.812396
+    ],
+    "rotation_deg": {
+     "roll": -71.3386,
+     "pitch": -0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 51,
+   "name": "upperarm_fwd_l",
+   "parent": "upperarm_correctiveRoot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     20.2939,
+     6.0722,
+     140.7524
+    ],
+    "rotation_quat_xyzw": [
+     -0.688735,
+     0.361302,
+     0.277877,
+     0.563817
+    ],
+    "rotation_deg": {
+     "roll": 110.0175,
+     "pitch": -52.2027,
+     "yaw": -17.5044
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     3.255,
+     8.5092,
+     -1.063
+    ],
+    "rotation_quat_xyzw": [
+     0.757051,
+     -0.067623,
+     0.080101,
+     -0.644891
+    ],
+    "rotation_deg": {
+     "roll": 98.9452,
+     "pitch": 1.952,
+     "yaw": -11.8776
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 52,
+   "name": "upperarm_in_l",
+   "parent": "upperarm_correctiveRoot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     18.8308,
+     -1.5955,
+     135.6397
+    ],
+    "rotation_quat_xyzw": [
+     -0.997846,
+     0.014777,
+     0.058065,
+     0.026705
+    ],
+    "rotation_deg": {
+     "roll": 177.0231,
+     "pitch": -6.6999,
+     "yaw": -1.5226
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     6.4101,
+     0.5444,
+     -4.7618
+    ],
+    "rotation_quat_xyzw": [
+     0.912855,
+     0.0,
+     0.408284,
+     -0.0
+    ],
+    "rotation_deg": {
+     "roll": 180.0,
+     "pitch": 48.1941,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 53,
+   "name": "upperarm_out_l",
+   "parent": "upperarm_correctiveRoot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     23.8757,
+     -2.9307,
+     146.7335
+    ],
+    "rotation_quat_xyzw": [
+     0.030411,
+     0.460409,
+     -0.002586,
+     0.887182
+    ],
+    "rotation_deg": {
+     "roll": -5.1329,
+     "pitch": -54.7946,
+     "yaw": 2.3276
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.2203,
+     -0.0517,
+     5.8041
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     -0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": -0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 54,
+   "name": "clavicle_out_l",
+   "parent": "clavicle_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     14.0693,
+     -1.8603,
+     150.7051
+    ],
+    "rotation_quat_xyzw": [
+     0.004788,
+     0.049426,
+     0.014159,
+     0.998666
+    ],
+    "rotation_deg": {
+     "roll": -0.6312,
+     "pitch": -5.6577,
+     "yaw": 1.6558
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     11.8134,
+     0.4439,
+     6.2818
+    ],
+    "rotation_quat_xyzw": [
+     -0.00259,
+     0.027061,
+     -0.037471,
+     -0.998928
+    ],
+    "rotation_deg": {
+     "roll": -0.1805,
+     "pitch": 3.1103,
+     "yaw": 4.2916
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 55,
+   "name": "clavicle_scap_l",
+   "parent": "clavicle_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     10.6343,
+     -9.7614,
+     142.8349
+    ],
+    "rotation_quat_xyzw": [
+     -0.049426,
+     0.004788,
+     -0.998666,
+     0.014159
+    ],
+    "rotation_deg": {
+     "roll": 0.6312,
+     "pitch": 5.6577,
+     "yaw": -178.3442
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     9.9858,
+     -7.5782,
+     -1.9931
+    ],
+    "rotation_quat_xyzw": [
+     -0.027061,
+     -0.00259,
+     0.998928,
+     -0.037471
+    ],
+    "rotation_deg": {
+     "roll": 0.1805,
+     "pitch": -3.1103,
+     "yaw": -175.7084
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 56,
+   "name": "clavicle_r",
+   "parent": "spine_05",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -1.4279,
+     -1.7398,
+     146.301
+    ],
+    "rotation_quat_xyzw": [
+     0.996801,
+     0.02302,
+     0.076541,
+     3.9e-05
+    ],
+    "rotation_deg": {
+     "roll": -179.7912,
+     "pitch": 8.777,
+     "yaw": 2.6619
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     5.5162,
+     -1.3148,
+     1.4279
+    ],
+    "rotation_quat_xyzw": [
+     0.75456,
+     0.083278,
+     -0.649614,
+     0.04129
+    ],
+    "rotation_deg": {
+     "roll": 163.2636,
+     "pitch": -80.8312,
+     "yaw": 26.8756
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 57,
+   "name": "upperarm_r",
+   "parent": "clavicle_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -19.0099,
+     -2.5573,
+     143.583
+    ],
+    "rotation_quat_xyzw": [
+     -0.887182,
+     -0.002586,
+     -0.460409,
+     0.030411
+    ],
+    "rotation_deg": {
+     "roll": 174.8671,
+     "pitch": 54.7946,
+     "yaw": -2.3276
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -17.8096,
+     -0.0,
+     0.0004
+    ],
+    "rotation_quat_xyzw": [
+     -0.019948,
+     -0.391731,
+     -0.02019,
+     -0.919642
+    ],
+    "rotation_deg": {
+     "roll": -4.3373,
+     "pitch": -46.0296,
+     "yaw": 4.3585
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 58,
+   "name": "lowerarm_r",
+   "parent": "upperarm_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -35.0067,
+     -1.9071,
+     120.8918
+    ],
+    "rotation_quat_xyzw": [
+     0.837212,
+     -0.293555,
+     0.423883,
+     -0.182276
+    ],
+    "rotation_deg": {
+     "roll": 136.0218,
+     "pitch": 37.0667,
+     "yaw": -54.0636
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -27.7707,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     0.0,
+     -0.333633,
+     -0.942703
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": 38.9788
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 59,
+   "name": "lowerarm_twist_02_r",
+   "parent": "lowerarm_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -39.2606,
+     3.9616,
+     115.4167
+    ],
+    "rotation_quat_xyzw": [
+     -0.85047,
+     0.280964,
+     -0.411107,
+     0.169558
+    ],
+    "rotation_deg": {
+     "roll": 139.328,
+     "pitch": 37.1562,
+     "yaw": -50.765
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -9.0837,
+     0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.011478,
+     0.014877,
+     0.017495,
+     -0.99967
+    ],
+    "rotation_deg": {
+     "roll": 1.2857,
+     "pitch": 1.7275,
+     "yaw": -1.9858
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 60,
+   "name": "lowerarm_twist_01_r",
+   "parent": "lowerarm_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -43.5144,
+     9.8302,
+     109.9416
+    ],
+    "rotation_quat_xyzw": [
+     -0.85047,
+     0.280964,
+     -0.411107,
+     0.169558
+    ],
+    "rotation_deg": {
+     "roll": 139.328,
+     "pitch": 37.1562,
+     "yaw": -50.765
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -18.1673,
+     0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.011478,
+     0.014877,
+     0.017495,
+     -0.99967
+    ],
+    "rotation_deg": {
+     "roll": 1.2857,
+     "pitch": 1.7275,
+     "yaw": -1.9858
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 61,
+   "name": "lowerarm_correctiveRoot_r",
+   "parent": "lowerarm_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -35.007,
+     -1.907,
+     120.892
+    ],
+    "rotation_quat_xyzw": [
+     -0.845699,
+     0.29556,
+     -0.407654,
+     0.176792
+    ],
+    "rotation_deg": {
+     "roll": 138.2551,
+     "pitch": 35.8029,
+     "yaw": -52.5712
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.0,
+     -0.0,
+     -0.0003
+    ],
+    "rotation_quat_xyzw": [
+     0.011752,
+     0.01521,
+     0.000179,
+     -0.999815
+    ],
+    "rotation_deg": {
+     "roll": 1.3469,
+     "pitch": 1.7431,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 62,
+   "name": "lowerarm_out_r",
+   "parent": "lowerarm_correctiveRoot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -37.8974,
+     -2.0927,
+     121.9144
+    ],
+    "rotation_quat_xyzw": [
+     0.845699,
+     -0.29556,
+     0.407654,
+     -0.176792
+    ],
+    "rotation_deg": {
+     "roll": 138.2551,
+     "pitch": 35.8029,
+     "yaw": -52.5712
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.7071,
+     0.6178,
+     -2.9245
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     -0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": -0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 63,
+   "name": "lowerarm_in_r",
+   "parent": "lowerarm_correctiveRoot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -32.683,
+     -1.7556,
+     117.6342
+    ],
+    "rotation_quat_xyzw": [
+     0.176792,
+     -0.407654,
+     -0.29556,
+     0.845699
+    ],
+    "rotation_deg": {
+     "roll": -41.7449,
+     "pitch": 35.8029,
+     "yaw": -52.5712
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.8578,
+     0.8169,
+     3.8255
+    ],
+    "rotation_quat_xyzw": [
+     1.0,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "rotation_deg": {
+     "roll": 180.0,
+     "pitch": -0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 64,
+   "name": "lowerarm_fwd_r",
+   "parent": "lowerarm_correctiveRoot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -34.4447,
+     2.0102,
+     121.6321
+    ],
+    "rotation_quat_xyzw": [
+     0.723011,
+     -0.497247,
+     0.079262,
+     0.472989
+    ],
+    "rotation_deg": {
+     "roll": -131.7449,
+     "pitch": 35.8029,
+     "yaw": -52.5712
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -1.8127,
+     -3.5877,
+     0.226
+    ],
+    "rotation_quat_xyzw": [
+     0.707107,
+     -0.0,
+     0.0,
+     -0.707107
+    ],
+    "rotation_deg": {
+     "roll": 90.0,
+     "pitch": -0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 65,
+   "name": "lowerarm_bck_r",
+   "parent": "lowerarm_correctiveRoot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -36.3844,
+     -5.1675,
+     117.1428
+    ],
+    "rotation_quat_xyzw": [
+     0.472989,
+     0.079262,
+     0.497247,
+     -0.723011
+    ],
+    "rotation_deg": {
+     "roll": 48.2551,
+     "pitch": 35.8029,
+     "yaw": -52.5712
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.7723,
+     5.0016,
+     0.9858
+    ],
+    "rotation_quat_xyzw": [
+     -0.707107,
+     0.0,
+     0.0,
+     -0.707107
+    ],
+    "rotation_deg": {
+     "roll": -90.0,
+     "pitch": -0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 66,
+   "name": "hand_r",
+   "parent": "lowerarm_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -47.7683,
+     15.6988,
+     104.4664
+    ],
+    "rotation_quat_xyzw": [
+     -0.59846,
+     -0.009649,
+     -0.5206,
+     0.608875
+    ],
+    "rotation_deg": {
+     "roll": 68.4731,
+     "pitch": 39.4101,
+     "yaw": -53.6665
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -27.251,
+     0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.557587,
+     -0.001678,
+     0.020561,
+     -0.829862
+    ],
+    "rotation_deg": {
+     "roll": -67.7708,
+     "pitch": -1.4735,
+     "yaw": -1.8489
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 67,
+   "name": "middle_metacarpal_r",
+   "parent": "hand_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -49.6886,
+     18.1298,
+     102.917
+    ],
+    "rotation_quat_xyzw": [
+     0.575612,
+     0.017165,
+     0.507205,
+     -0.641186
+    ],
+    "rotation_deg": {
+     "roll": 64.9564,
+     "pitch": 37.2949,
+     "yaw": -52.4445
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -3.3758,
+     -0.754,
+     0.1828
+    ],
+    "rotation_quat_xyzw": [
+     -0.037291,
+     0.000386,
+     -0.020259,
+     -0.999099
+    ],
+    "rotation_deg": {
+     "roll": -4.2725,
+     "pitch": 0.1308,
+     "yaw": 2.3184
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 68,
+   "name": "middle_01_r",
+   "parent": "middle_metacarpal_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -52.6456,
+     21.9758,
+     99.2218
+    ],
+    "rotation_quat_xyzw": [
+     -0.549232,
+     -0.173114,
+     -0.66251,
+     0.479017
+    ],
+    "rotation_deg": {
+     "roll": 41.392,
+     "pitch": 63.328,
+     "yaw": -82.0318
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -6.0984,
+     0.0001,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     -0.0,
+     0.272051,
+     -0.962283
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": -31.5727
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 69,
+   "name": "middle_02_r",
+   "parent": "middle_01_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -52.9672,
+     24.2736,
+     94.6028
+    ],
+    "rotation_quat_xyzw": [
+     0.509031,
+     0.26928,
+     0.738003,
+     -0.35175
+    ],
+    "rotation_deg": {
+     "roll": -6.6657,
+     "pitch": 70.1813,
+     "yaw": -133.7185
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -5.169,
+     0.0001,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     -0.0,
+     0.180255,
+     -0.98362
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.0,
+     "yaw": -20.7692
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 70,
+   "name": "middle_03_r",
+   "parent": "middle_02_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -52.3875,
+     24.8799,
+     92.2753
+    ],
+    "rotation_quat_xyzw": [
+     -0.483624,
+     -0.31262,
+     -0.765852,
+     0.286091
+    ],
+    "rotation_deg": {
+     "roll": -30.9723,
+     "pitch": 66.8741,
+     "yaw": -159.7677
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -2.474,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     0.0,
+     0.087156,
+     -0.996195
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": -10.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 71,
+   "name": "pinky_metacarpal_r",
+   "parent": "hand_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -50.9451,
+     16.0742,
+     101.904
+    ],
+    "rotation_quat_xyzw": [
+     0.536536,
+     0.272286,
+     0.418367,
+     -0.680411
+    ],
+    "rotation_deg": {
+     "roll": 61.2141,
+     "pitch": 55.0318,
+     "yaw": -28.9184
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -3.3147,
+     -0.3059,
+     -2.3913
+    ],
+    "rotation_quat_xyzw": [
+     -0.218231,
+     0.188166,
+     0.058286,
+     -0.955809
+    ],
+    "rotation_deg": {
+     "roll": -27.769,
+     "pitch": 19.5277,
+     "yaw": -11.8506
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 72,
+   "name": "pinky_01_r",
+   "parent": "pinky_metacarpal_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -53.5398,
+     17.628,
+     97.9685
+    ],
+    "rotation_quat_xyzw": [
+     -0.549081,
+     -0.288378,
+     -0.533918,
+     0.5747
+    ],
+    "rotation_deg": {
+     "roll": 54.4789,
+     "pitch": 66.605,
+     "yaw": -48.4161
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -4.9573,
+     -0.1433,
+     0.1989
+    ],
+    "rotation_quat_xyzw": [
+     0.089984,
+     -0.017016,
+     0.128066,
+     -0.987528
+    ],
+    "rotation_deg": {
+     "roll": 10.4916,
+     "pitch": -0.605,
+     "yaw": -14.8337
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 73,
+   "name": "pinky_02_r",
+   "parent": "pinky_01_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -54.5455,
+     18.7614,
+     94.4662
+    ],
+    "rotation_quat_xyzw": [
+     0.486371,
+     0.38483,
+     0.630878,
+     -0.4662
+    ],
+    "rotation_deg": {
+     "roll": -7.9139,
+     "pitch": 76.5312,
+     "yaw": -113.3195
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -3.816,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     -0.0,
+     0.184698,
+     -0.982795
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": -0.0,
+     "yaw": -21.287
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 74,
+   "name": "pinky_03_r",
+   "parent": "pinky_02_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -54.3574,
+     19.1977,
+     92.4823
+    ],
+    "rotation_quat_xyzw": [
+     -0.469416,
+     -0.405339,
+     -0.650295,
+     0.438709
+    ],
+    "rotation_deg": {
+     "roll": -26.5566,
+     "pitch": 75.054,
+     "yaw": -132.538
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -2.04,
+     0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     -0.0,
+     0.042896,
+     -0.99908
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": -4.917
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 75,
+   "name": "ring_metacarpal_r",
+   "parent": "hand_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -50.3309,
+     17.1326,
+     102.405
+    ],
+    "rotation_quat_xyzw": [
+     0.572733,
+     0.11611,
+     0.437283,
+     -0.683578
+    ],
+    "rotation_deg": {
+     "roll": 65.0542,
+     "pitch": 41.2719,
+     "yaw": -38.2044
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -3.3742,
+     -0.543,
+     -1.0918
+    ],
+    "rotation_quat_xyzw": [
+     -0.116599,
+     0.100569,
+     -0.02566,
+     -0.987741
+    ],
+    "rotation_deg": {
+     "roll": -13.2998,
+     "pitch": 11.8093,
+     "yaw": 1.5946
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 76,
+   "name": "ring_01_r",
+   "parent": "ring_metacarpal_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -53.6885,
+     19.7768,
+     98.7157
+    ],
+    "rotation_quat_xyzw": [
+     -0.554957,
+     -0.224624,
+     -0.609446,
+     0.519751
+    ],
+    "rotation_deg": {
+     "roll": 46.9495,
+     "pitch": 65.4958,
+     "yaw": -67.8709
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -5.6457,
+     -0.0414,
+     0.0207
+    ],
+    "rotation_quat_xyzw": [
+     0.054216,
+     -0.013177,
+     0.25354,
+     -0.965715
+    ],
+    "rotation_deg": {
+     "roll": 6.3958,
+     "pitch": 0.1169,
+     "yaw": -29.4145
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 77,
+   "name": "ring_02_r",
+   "parent": "ring_01_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -54.4661,
+     21.689,
+     94.1869
+    ],
+    "rotation_quat_xyzw": [
+     0.510371,
+     0.312978,
+     0.686742,
+     -0.412251
+    ],
+    "rotation_deg": {
+     "roll": -1.8343,
+     "pitch": 73.5441,
+     "yaw": -119.4181
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -4.9771,
+     0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     -0.0,
+     0.164738,
+     -0.986337
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": -0.0,
+     "yaw": -18.964
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 78,
+   "name": "ring_03_r",
+   "parent": "ring_02_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -54.151,
+     22.2479,
+     92.0147
+    ],
+    "rotation_quat_xyzw": [
+     -0.483725,
+     -0.352766,
+     -0.717493,
+     0.356048
+    ],
+    "rotation_deg": {
+     "roll": -29.7395,
+     "pitch": 70.9689,
+     "yaw": -148.6516
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -2.265,
+     -0.0001,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     0.0,
+     0.079921,
+     -0.996801
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": -9.168
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 79,
+   "name": "thumb_01_r",
+   "parent": "hand_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -46.2267,
+     18.4958,
+     102.958
+    ],
+    "rotation_quat_xyzw": [
+     0.581196,
+     -0.520378,
+     0.589572,
+     -0.209337
+    ],
+    "rotation_deg": {
+     "roll": 104.2206,
+     "pitch": 27.8686,
+     "yaw": -105.5358
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -1.9928,
+     1.3567,
+     2.5813
+    ],
+    "rotation_quat_xyzw": [
+     0.505193,
+     -0.36913,
+     -0.067039,
+     -0.777193
+    ],
+    "rotation_deg": {
+     "roll": 73.5645,
+     "pitch": -39.9042,
+     "yaw": -20.5087
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 80,
+   "name": "thumb_02_r",
+   "parent": "thumb_01_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -45.1901,
+     22.2247,
+     100.912
+    ],
+    "rotation_quat_xyzw": [
+     -0.687009,
+     0.409653,
+     -0.595866,
+     0.071741
+    ],
+    "rotation_deg": {
+     "roll": 115.4776,
+     "pitch": 49.46,
+     "yaw": -94.0358
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -4.3778,
+     -0.0004,
+     -0.0001
+    ],
+    "rotation_quat_xyzw": [
+     0.033565,
+     0.010302,
+     0.201856,
+     -0.978786
+    ],
+    "rotation_deg": {
+     "roll": 3.5306,
+     "pitch": 1.9323,
+     "yaw": -23.246
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 81,
+   "name": "thumb_03_r",
+   "parent": "thumb_02_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -45.0489,
+     24.2255,
+     98.5668
+    ],
+    "rotation_quat_xyzw": [
+     0.720098,
+     -0.348218,
+     0.599852,
+     -0.019535
+    ],
+    "rotation_deg": {
+     "roll": 122.0895,
+     "pitch": 58.2442,
+     "yaw": -85.8764
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -3.086,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     -0.0,
+     0.087156,
+     -0.996195
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.0,
+     "yaw": -10.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 82,
+   "name": "index_metacarpal_r",
+   "parent": "hand_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -48.1391,
+     19.7001,
+     103.231
+    ],
+    "rotation_quat_xyzw": [
+     0.581518,
+     -0.048497,
+     0.553386,
+     -0.594347
+    ],
+    "rotation_deg": {
+     "roll": 66.8199,
+     "pitch": 35.8708,
+     "yaw": -61.8082
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -3.4445,
+     -0.3852,
+     2.3793
+    ],
+    "rotation_quat_xyzw": [
+     0.028966,
+     -0.063705,
+     -0.007109,
+     -0.997523
+    ],
+    "rotation_deg": {
+     "roll": 3.2877,
+     "pitch": -7.3255,
+     "yaw": 0.6062
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 83,
+   "name": "index_01_r",
+   "parent": "index_metacarpal_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -50.5319,
+     23.7315,
+     99.678
+    ],
+    "rotation_quat_xyzw": [
+     -0.579287,
+     -0.070299,
+     -0.662303,
+     0.469935
+    ],
+    "rotation_deg": {
+     "roll": 54.7504,
+     "pitch": 56.4495,
+     "yaw": -78.2205
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -5.8772,
+     0.0434,
+     -0.241
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     0.202557,
+     -0.979271
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": -23.373
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 84,
+   "name": "index_02_r",
+   "parent": "index_01_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -50.9922,
+     25.9389,
+     96.2778
+    ],
+    "rotation_quat_xyzw": [
+     0.565292,
+     0.144779,
+     0.71762,
+     -0.38014
+    ],
+    "rotation_deg": {
+     "roll": 34.836,
+     "pitch": 67.1319,
+     "yaw": -100.659
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -4.0799,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     0.0,
+     0.129597,
+     -0.991567
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": -14.8926
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 85,
+   "name": "index_03_r",
+   "parent": "index_02_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -50.8057,
+     26.93,
+     93.8867
+    ],
+    "rotation_quat_xyzw": [
+     -0.546141,
+     -0.205539,
+     -0.754782,
+     0.299647
+    ],
+    "rotation_deg": {
+     "roll": 3.0553,
+     "pitch": 71.372,
+     "yaw": -134.4994
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -2.5951,
+     -0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     -0.0,
+     0.109009,
+     -0.994041
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.0,
+     "yaw": -12.5164
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 86,
+   "name": "wrist_inner_r",
+   "parent": "hand_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -46.399,
+     14.8043,
+     103.71
+    ],
+    "rotation_quat_xyzw": [
+     -0.070403,
+     0.399807,
+     0.467843,
+     -0.785061
+    ],
+    "rotation_deg": {
+     "roll": -35.8635,
+     "pitch": 34.1853,
+     "yaw": -72.9495
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.7033,
+     1.6587,
+     -0.0382
+    ],
+    "rotation_quat_xyzw": [
+     -0.71632,
+     -0.08078,
+     0.116103,
+     -0.683287
+    ],
+    "rotation_deg": {
+     "roll": -92.3426,
+     "pitch": -16.0649,
+     "yaw": -2.5608
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 87,
+   "name": "wrist_outer_r",
+   "parent": "hand_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -49.1467,
+     16.3812,
+     106.098
+    ],
+    "rotation_quat_xyzw": [
+     0.785061,
+     -0.467843,
+     0.399807,
+     -0.070403
+    ],
+    "rotation_deg": {
+     "roll": 144.1365,
+     "pitch": 34.1853,
+     "yaw": -72.9495
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.0199,
+     -2.2387,
+     0.124
+    ],
+    "rotation_quat_xyzw": [
+     0.683287,
+     -0.116103,
+     -0.08078,
+     -0.71632
+    ],
+    "rotation_deg": {
+     "roll": 87.6574,
+     "pitch": -16.0649,
+     "yaw": -2.5608
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 88,
+   "name": "weapon_r",
+   "parent": "hand_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -47.7683,
+     15.6988,
+     102.634
+    ],
+    "rotation_quat_xyzw": [
+     0.608367,
+     0.179337,
+     0.461259,
+     -0.620458
+    ],
+    "rotation_deg": {
+     "roll": 71.6563,
+     "pitch": 51.6072,
+     "yaw": -34.7704
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -1.1634,
+     1.3171,
+     -0.5195
+    ],
+    "rotation_quat_xyzw": [
+     -0.089812,
+     0.143877,
+     0.059294,
+     -0.983726
+    ],
+    "rotation_deg": {
+     "roll": -11.6176,
+     "pitch": 15.8084,
+     "yaw": -8.5171
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 89,
+   "name": "upperarm_twist_01_r",
+   "parent": "upperarm_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -24.3422,
+     -2.3405,
+     136.0193
+    ],
+    "rotation_quat_xyzw": [
+     0.895679,
+     0.000654,
+     0.443569,
+     -0.031716
+    ],
+    "rotation_deg": {
+     "roll": 174.685,
+     "pitch": 52.6205,
+     "yaw": -2.5458
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -9.2569,
+     -0.0,
+     -0.0001
+    ],
+    "rotation_quat_xyzw": [
+     -5.4e-05,
+     0.01879,
+     -0.00285,
+     -0.999819
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 2.1533,
+     "yaw": 0.3266
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 90,
+   "name": "upperarm_twistCor_01_r",
+   "parent": "upperarm_twist_01_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -24.3422,
+     -2.3405,
+     136.0193
+    ],
+    "rotation_quat_xyzw": [
+     -0.903852,
+     0.001279,
+     -0.426568,
+     0.03301
+    ],
+    "rotation_deg": {
+     "roll": 174.5245,
+     "pitch": 50.446,
+     "yaw": -2.743
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -5.4e-05,
+     0.01879,
+     -0.00285,
+     -0.999819
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 2.1533,
+     "yaw": 0.3266
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 91,
+   "name": "upperarm_twist_02_r",
+   "parent": "upperarm_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -29.6746,
+     -2.1238,
+     128.4557
+    ],
+    "rotation_quat_xyzw": [
+     0.887182,
+     0.002586,
+     0.460409,
+     -0.030411
+    ],
+    "rotation_deg": {
+     "roll": 174.8671,
+     "pitch": 54.7946,
+     "yaw": -2.3276
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -18.5138,
+     -0.0,
+     -0.0002
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     -0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 92,
+   "name": "upperarm_tricep_r",
+   "parent": "upperarm_twist_02_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -29.9493,
+     -6.9684,
+     127.5834
+    ],
+    "rotation_quat_xyzw": [
+     -0.580923,
+     -0.343426,
+     -0.302166,
+     0.673263
+    ],
+    "rotation_deg": {
+     "roll": 81.1796,
+     "pitch": 54.4395,
+     "yaw": -0.7751
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.7575,
+     4.8717,
+     0.0035
+    ],
+    "rotation_quat_xyzw": [
+     -0.736975,
+     0.008088,
+     0.002391,
+     -0.675867
+    ],
+    "rotation_deg": {
+     "roll": -94.9564,
+     "pitch": 0.4245,
+     "yaw": -0.8683
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 93,
+   "name": "upperarm_bicep_r",
+   "parent": "upperarm_twist_02_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -28.9782,
+     2.4247,
+     127.1178
+    ],
+    "rotation_quat_xyzw": [
+     -0.673263,
+     0.302166,
+     -0.343426,
+     -0.580923
+    ],
+    "rotation_deg": {
+     "roll": -98.8204,
+     "pitch": 54.4395,
+     "yaw": -0.7751
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.7985,
+     -4.4483,
+     1.5933
+    ],
+    "rotation_quat_xyzw": [
+     0.675867,
+     -0.002391,
+     0.008088,
+     -0.736975
+    ],
+    "rotation_deg": {
+     "roll": 85.0436,
+     "pitch": 0.4245,
+     "yaw": -0.8683
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 94,
+   "name": "upperarm_twistCor_02_r",
+   "parent": "upperarm_twist_02_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -29.6746,
+     -2.1238,
+     128.4557
+    ],
+    "rotation_quat_xyzw": [
+     -0.911698,
+     0.003211,
+     -0.409414,
+     0.034292
+    ],
+    "rotation_deg": {
+     "roll": 174.3821,
+     "pitch": 48.2712,
+     "yaw": -2.9224
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.000161,
+     0.056343,
+     -0.008545,
+     -0.998375
+    ],
+    "rotation_deg": {
+     "roll": 0.037,
+     "pitch": 6.4598,
+     "yaw": 0.9828
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 95,
+   "name": "upperarm_correctiveRoot_r",
+   "parent": "upperarm_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -19.0099,
+     -2.5573,
+     143.583
+    ],
+    "rotation_quat_xyzw": [
+     0.887182,
+     0.002586,
+     0.460409,
+     -0.030411
+    ],
+    "rotation_deg": {
+     "roll": 174.8671,
+     "pitch": 54.7946,
+     "yaw": -2.3276
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.0,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     -0.0,
+     -0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": -0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 96,
+   "name": "upperarm_bck_r",
+   "parent": "upperarm_correctiveRoot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -20.1531,
+     -10.1758,
+     142.213
+    ],
+    "rotation_quat_xyzw": [
+     -0.70301,
+     -0.270568,
+     -0.372526,
+     0.542027
+    ],
+    "rotation_deg": {
+     "roll": 103.5285,
+     "pitch": 54.7946,
+     "yaw": -2.3276
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -1.5996,
+     7.6377,
+     -0.5764
+    ],
+    "rotation_quat_xyzw": [
+     -0.583106,
+     0.0,
+     -0.0,
+     -0.812396
+    ],
+    "rotation_deg": {
+     "roll": -71.3386,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 97,
+   "name": "upperarm_in_r",
+   "parent": "upperarm_correctiveRoot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -19.0793,
+     -1.602,
+     135.6417
+    ],
+    "rotation_quat_xyzw": [
+     -0.026705,
+     0.058065,
+     -0.014777,
+     -0.997846
+    ],
+    "rotation_deg": {
+     "roll": -2.9769,
+     "pitch": 6.6999,
+     "yaw": 1.5226
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -6.5511,
+     -0.5461,
+     4.557
+    ],
+    "rotation_quat_xyzw": [
+     0.912855,
+     0.0,
+     0.408284,
+     -0.0
+    ],
+    "rotation_deg": {
+     "roll": 180.0,
+     "pitch": 48.1941,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 98,
+   "name": "upperarm_fwd_r",
+   "parent": "upperarm_correctiveRoot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -20.5254,
+     6.0721,
+     140.7523
+    ],
+    "rotation_quat_xyzw": [
+     -0.563817,
+     0.277877,
+     -0.361302,
+     -0.688735
+    ],
+    "rotation_deg": {
+     "roll": -69.9825,
+     "pitch": 52.2027,
+     "yaw": 17.5044
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -3.388,
+     -8.5167,
+     0.8737
+    ],
+    "rotation_quat_xyzw": [
+     0.757051,
+     -0.067623,
+     0.080101,
+     -0.644891
+    ],
+    "rotation_deg": {
+     "roll": 98.9452,
+     "pitch": 1.952,
+     "yaw": -11.8776
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 99,
+   "name": "upperarm_out_r",
+   "parent": "upperarm_correctiveRoot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -24.1073,
+     -2.9308,
+     146.7335
+    ],
+    "rotation_quat_xyzw": [
+     -0.887182,
+     -0.002586,
+     -0.460409,
+     0.030411
+    ],
+    "rotation_deg": {
+     "roll": 174.8671,
+     "pitch": 54.7946,
+     "yaw": -2.3276
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.3533,
+     0.0442,
+     -5.9935
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 100,
+   "name": "clavicle_out_r",
+   "parent": "clavicle_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -14.2999,
+     -1.8725,
+     150.7045
+    ],
+    "rotation_quat_xyzw": [
+     -0.998666,
+     0.014159,
+     -0.049426,
+     0.004788
+    ],
+    "rotation_deg": {
+     "roll": 179.3688,
+     "pitch": 5.6577,
+     "yaw": -1.6558
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -12.0417,
+     -0.4423,
+     -6.3166
+    ],
+    "rotation_quat_xyzw": [
+     -0.00259,
+     0.027061,
+     -0.037471,
+     -0.998928
+    ],
+    "rotation_deg": {
+     "roll": -0.1805,
+     "pitch": 3.1103,
+     "yaw": 4.2916
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 101,
+   "name": "clavicle_scap_r",
+   "parent": "clavicle_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -10.8659,
+     -9.7616,
+     142.8355
+    ],
+    "rotation_quat_xyzw": [
+     -0.014159,
+     -0.998666,
+     -0.004788,
+     -0.049426
+    ],
+    "rotation_deg": {
+     "roll": -179.3688,
+     "pitch": -5.6577,
+     "yaw": 178.3442
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -10.2145,
+     7.5677,
+     1.9571
+    ],
+    "rotation_quat_xyzw": [
+     -0.027061,
+     -0.00259,
+     0.998928,
+     -0.037471
+    ],
+    "rotation_deg": {
+     "roll": 0.1805,
+     "pitch": -3.1103,
+     "yaw": -175.7084
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 102,
+   "name": "clavicle_pec_r",
+   "parent": "spine_05",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -9.6355,
+     9.9426,
+     133.4014
+    ],
+    "rotation_quat_xyzw": [
+     0.99756,
+     0.05846,
+     0.037971,
+     0.003767
+    ],
+    "rotation_deg": {
+     "roll": -179.3131,
+     "pitch": 4.3194,
+     "yaw": 6.7336
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -9.2378,
+     7.9155,
+     9.6355
+    ],
+    "rotation_quat_xyzw": [
+     0.725483,
+     0.108504,
+     -0.679296,
+     0.02141
+    ],
+    "rotation_deg": {
+     "roll": 123.2209,
+     "pitch": -82.0055,
+     "yaw": 67.3465
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 103,
+   "name": "spine_04_latissimus_l",
+   "parent": "spine_05",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     15.4435,
+     -2.2761,
+     130.4818
+    ],
+    "rotation_quat_xyzw": [
+     0.017577,
+     -0.101284,
+     0.123462,
+     -0.98701
+    ],
+    "rotation_deg": {
+     "roll": 3.4905,
+     "pitch": -11.2796,
+     "yaw": -14.6046
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -9.9618,
+     -4.6263,
+     -15.4435
+    ],
+    "rotation_quat_xyzw": [
+     0.167311,
+     -0.757724,
+     0.01926,
+     -0.630468
+    ],
+    "rotation_deg": {
+     "roll": 130.3847,
+     "pitch": -71.622,
+     "yaw": -118.2095
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 104,
+   "name": "spine_04_latissimus_r",
+   "parent": "spine_05",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -15.4547,
+     -2.2759,
+     130.4764
+    ],
+    "rotation_quat_xyzw": [
+     0.998941,
+     -0.025726,
+     0.038153,
+     0.000557
+    ],
+    "rotation_deg": {
+     "roll": 179.9511,
+     "pitch": 4.3733,
+     "yaw": -2.9523
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -9.9671,
+     -4.627,
+     15.4547
+    ],
+    "rotation_quat_xyzw": [
+     0.732042,
+     0.047045,
+     -0.675083,
+     0.07852
+    ],
+    "rotation_deg": {
+     "roll": -145.9767,
+     "pitch": -84.7251,
+     "yaw": -23.8247
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 105,
+   "name": "clavicle_pec_l",
+   "parent": "spine_05",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     9.3102,
+     9.7164,
+     133.3558
+    ],
+    "rotation_quat_xyzw": [
+     0.003765,
+     -0.037946,
+     0.058466,
+     -0.997561
+    ],
+    "rotation_deg": {
+     "roll": 0.6866,
+     "pitch": -4.3165,
+     "yaw": -6.7343
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -9.2429,
+     7.6848,
+     -9.3102
+    ],
+    "rotation_quat_xyzw": [
+     0.108506,
+     -0.725465,
+     -0.021406,
+     -0.679315
+    ],
+    "rotation_deg": {
+     "roll": 123.2009,
+     "pitch": -82.0065,
+     "yaw": -112.6337
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 106,
+   "name": "thigh_r",
+   "parent": "pelvis",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -9.9691,
+     2.55,
+     93.5434
+    ],
+    "rotation_quat_xyzw": [
+     0.685741,
+     0.053695,
+     -0.72414,
+     0.04997
+    ],
+    "rotation_deg": {
+     "roll": 9.7467,
+     "pitch": -86.8736,
+     "yaw": 178.6639
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -2.3657,
+     0.1195,
+     9.9691
+    ],
+    "rotation_quat_xyzw": [
+     0.029462,
+     -0.072405,
+     0.996519,
+     -0.028969
+    ],
+    "rotation_deg": {
+     "roll": 8.4085,
+     "pitch": 3.1255,
+     "yaw": -176.4399
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 107,
+   "name": "calf_r",
+   "parent": "thigh_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -12.3322,
+     2.6051,
+     50.2666
+    ],
+    "rotation_quat_xyzw": [
+     -0.687432,
+     -0.023704,
+     0.721268,
+     -0.08154
+    ],
+    "rotation_deg": {
+     "roll": -55.3983,
+     "pitch": -84.5685,
+     "yaw": -116.0565
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     43.3413,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     -0.043662,
+     -0.999046
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": 5.0048
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 108,
+   "name": "foot_r",
+   "parent": "calf_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -14.0876,
+     -0.9848,
+     8.2382
+    ],
+    "rotation_quat_xyzw": [
+     0.705887,
+     0.041376,
+     -0.704247,
+     0.063632
+    ],
+    "rotation_deg": {
+     "roll": -89.9554,
+     "pitch": -88.1917,
+     "yaw": -81.5271
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     42.2179,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.000666,
+     -0.026877,
+     0.023239,
+     -0.999368
+    ],
+    "rotation_deg": {
+     "roll": -0.0047,
+     "pitch": -3.0812,
+     "yaw": -2.6641
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 109,
+   "name": "ball_r",
+   "parent": "foot_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -15.7777,
+     13.9382,
+     0.7514
+    ],
+    "rotation_quat_xyzw": [
+     -0.528394,
+     0.46988,
+     0.452983,
+     -0.542972
+    ],
+    "rotation_deg": {
+     "roll": -89.9986,
+     "pitch": 1.8083,
+     "yaw": -81.4825
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     7.0094,
+     -15.2376,
+     -0.5389
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     -0.0,
+     -0.707107,
+     -0.707107
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.0,
+     "yaw": 90.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 110,
+   "name": "ankle_fwd_r",
+   "parent": "foot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -14.4618,
+     4.1799,
+     10.2444
+    ],
+    "rotation_quat_xyzw": [
+     -0.415413,
+     -0.522179,
+     0.500067,
+     -0.551992
+    ],
+    "rotation_deg": {
+     "roll": 30.1596,
+     "pitch": -82.7228,
+     "yaw": -111.0393
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -2.1681,
+     -5.0974,
+     -0.3948
+    ],
+    "rotation_quat_xyzw": [
+     0.710262,
+     0.050049,
+     -0.005507,
+     -0.702134
+    ],
+    "rotation_deg": {
+     "roll": 90.8012,
+     "pitch": 3.581,
+     "yaw": 4.5301
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 111,
+   "name": "ankle_bck_r",
+   "parent": "foot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -14.4106,
+     -5.1013,
+     8.8921
+    ],
+    "rotation_quat_xyzw": [
+     -0.551992,
+     0.500067,
+     0.522179,
+     0.415413
+    ],
+    "rotation_deg": {
+     "roll": -149.8404,
+     "pitch": -82.7228,
+     "yaw": -111.0393
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.5266,
+     4.0418,
+     0.9291
+    ],
+    "rotation_quat_xyzw": [
+     -0.702134,
+     -0.005507,
+     -0.050049,
+     -0.710262
+    ],
+    "rotation_deg": {
+     "roll": -89.1988,
+     "pitch": 3.581,
+     "yaw": 4.5301
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 112,
+   "name": "calf_twist_02_r",
+   "parent": "calf_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -12.9546,
+     1.403,
+     36.2592
+    ],
+    "rotation_quat_xyzw": [
+     0.688324,
+     0.039796,
+     -0.721421,
+     0.064631
+    ],
+    "rotation_deg": {
+     "roll": -32.6484,
+     "pitch": -86.6467,
+     "yaw": -138.8787
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     14.0726,
+     -0.0,
+     0.0377
+    ],
+    "rotation_quat_xyzw": [
+     -9.3e-05,
+     -0.002251,
+     0.023249,
+     -0.999727
+    ],
+    "rotation_deg": {
+     "roll": -0.0047,
+     "pitch": -0.2582,
+     "yaw": -2.6643
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 113,
+   "name": "calf_twistCor_02_r",
+   "parent": "calf_twist_02_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -12.9546,
+     1.403,
+     36.2592
+    ],
+    "rotation_quat_xyzw": [
+     -0.688324,
+     -0.039796,
+     0.721421,
+     -0.064631
+    ],
+    "rotation_deg": {
+     "roll": -32.6484,
+     "pitch": -86.6467,
+     "yaw": -138.8787
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     -0.0,
+     -0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 114,
+   "name": "calf_twist_01_r",
+   "parent": "calf_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -13.577,
+     0.2008,
+     22.2518
+    ],
+    "rotation_quat_xyzw": [
+     0.688324,
+     0.039796,
+     -0.721421,
+     0.064631
+    ],
+    "rotation_deg": {
+     "roll": -32.6484,
+     "pitch": -86.6467,
+     "yaw": -138.8787
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     28.1453,
+     -0.0,
+     0.0755
+    ],
+    "rotation_quat_xyzw": [
+     -9.3e-05,
+     -0.002251,
+     0.023249,
+     -0.999727
+    ],
+    "rotation_deg": {
+     "roll": -0.0047,
+     "pitch": -0.2582,
+     "yaw": -2.6643
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 115,
+   "name": "calf_correctiveRoot_r",
+   "parent": "calf_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -12.3322,
+     2.6051,
+     50.2666
+    ],
+    "rotation_quat_xyzw": [
+     0.686462,
+     0.02361,
+     -0.722188,
+     0.081586
+    ],
+    "rotation_deg": {
+     "roll": -54.0873,
+     "pitch": -84.4799,
+     "yaw": -117.371
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     2.2e-05,
+     0.001341,
+     0.0,
+     -0.999999
+    ],
+    "rotation_deg": {
+     "roll": 0.0025,
+     "pitch": 0.1536,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 116,
+   "name": "calf_kneeBack_r",
+   "parent": "calf_correctiveRoot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -11.0508,
+     -3.0259,
+     50.5369
+    ],
+    "rotation_quat_xyzw": [
+     -0.560833,
+     0.497437,
+     0.52579,
+     0.401955
+    ],
+    "rotation_deg": {
+     "roll": -149.7678,
+     "pitch": -81.7515,
+     "yaw": -109.4609
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.1554,
+     5.7634,
+     -0.4276
+    ],
+    "rotation_quat_xyzw": [
+     -0.69334,
+     -0.012998,
+     -0.021529,
+     -0.720172
+    ],
+    "rotation_deg": {
+     "roll": -87.8094,
+     "pitch": 0.6379,
+     "yaw": 2.8107
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 117,
+   "name": "calf_knee_r",
+   "parent": "calf_correctiveRoot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -13.1272,
+     7.7593,
+     49.6688
+    ],
+    "rotation_quat_xyzw": [
+     -0.401955,
+     -0.52579,
+     0.497437,
+     -0.560833
+    ],
+    "rotation_deg": {
+     "roll": 30.2322,
+     "pitch": -81.7515,
+     "yaw": -109.4609
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.19,
+     -5.2458,
+     -0.0016
+    ],
+    "rotation_quat_xyzw": [
+     0.720172,
+     0.021529,
+     -0.012998,
+     -0.69334
+    ],
+    "rotation_deg": {
+     "roll": 92.1906,
+     "pitch": 0.6379,
+     "yaw": 2.8107
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 118,
+   "name": "thigh_twist_01_r",
+   "parent": "thigh_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -10.7568,
+     2.5684,
+     79.1178
+    ],
+    "rotation_quat_xyzw": [
+     -0.687938,
+     -0.046,
+     0.721975,
+     -0.058124
+    ],
+    "rotation_deg": {
+     "roll": -15.3828,
+     "pitch": -87.072,
+     "yaw": -156.1698
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     14.4471,
+     -0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     2.6e-05,
+     -0.002253,
+     -0.011408,
+     -0.999932
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.2582,
+     "yaw": 1.3073
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 119,
+   "name": "thigh_twistCor_01_r",
+   "parent": "thigh_twist_01_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -10.7568,
+     2.5684,
+     79.1178
+    ],
+    "rotation_quat_xyzw": [
+     0.687938,
+     0.046,
+     -0.721975,
+     0.058124
+    ],
+    "rotation_deg": {
+     "roll": -15.3828,
+     "pitch": -87.072,
+     "yaw": -156.1698
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.0,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     0.0,
+     -0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 120,
+   "name": "thigh_twist_02_r",
+   "parent": "thigh_r",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -11.5445,
+     2.5868,
+     64.6922
+    ],
+    "rotation_quat_xyzw": [
+     -0.687938,
+     -0.046,
+     0.721975,
+     -0.058124
+    ],
+    "rotation_deg": {
+     "roll": -15.3828,
+     "pitch": -87.072,
+     "yaw": -156.1698
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     28.8942,
+     -0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     2.6e-05,
+     -0.002253,
+     -0.011408,
+     -0.999932
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.2582,
+     "yaw": 1.3073
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 121,
+   "name": "thigh_twistCor_02_r",
+   "parent": "thigh_twist_02_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -11.5445,
+     2.5868,
+     64.6922
+    ],
+    "rotation_quat_xyzw": [
+     0.687938,
+     0.046,
+     -0.721975,
+     0.058124
+    ],
+    "rotation_deg": {
+     "roll": -15.3828,
+     "pitch": -87.072,
+     "yaw": -156.1698
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.0,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     -0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 122,
+   "name": "thigh_correctiveRoot_r",
+   "parent": "thigh_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -9.9691,
+     2.55,
+     93.5434
+    ],
+    "rotation_quat_xyzw": [
+     -0.685741,
+     -0.053695,
+     0.72414,
+     -0.04997
+    ],
+    "rotation_deg": {
+     "roll": 9.7467,
+     "pitch": -86.8736,
+     "yaw": 178.6639
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     -0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 123,
+   "name": "thigh_fwd_r",
+   "parent": "thigh_correctiveRoot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -9.9812,
+     9.3569,
+     97.8
+    ],
+    "rotation_quat_xyzw": [
+     0.449558,
+     0.550013,
+     -0.474076,
+     0.520226
+    ],
+    "rotation_deg": {
+     "roll": 99.7467,
+     "pitch": -86.8736,
+     "yaw": 178.6639
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -4.2409,
+     -6.7747,
+     -0.7551
+    ],
+    "rotation_quat_xyzw": [
+     0.707107,
+     0.0,
+     0.0,
+     -0.707107
+    ],
+    "rotation_deg": {
+     "roll": 90.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 124,
+   "name": "thigh_bck_r",
+   "parent": "thigh_correctiveRoot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -6.7246,
+     -7.1881,
+     98.3988
+    ],
+    "rotation_quat_xyzw": [
+     0.520226,
+     -0.474076,
+     -0.550013,
+     -0.449558
+    ],
+    "rotation_deg": {
+     "roll": -80.2533,
+     "pitch": -86.8736,
+     "yaw": 178.6639
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -5.0375,
+     10.0623,
+     -1.5192
+    ],
+    "rotation_quat_xyzw": [
+     -0.707107,
+     0.0,
+     -0.0,
+     -0.707107
+    ],
+    "rotation_deg": {
+     "roll": -90.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 125,
+   "name": "thigh_out_r",
+   "parent": "thigh_correctiveRoot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -14.612,
+     1.2009,
+     99.6205
+    ],
+    "rotation_quat_xyzw": [
+     -0.04997,
+     0.72414,
+     0.053695,
+     0.685741
+    ],
+    "rotation_deg": {
+     "roll": -170.2533,
+     "pitch": -86.8736,
+     "yaw": 178.6639
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -5.8166,
+     0.6006,
+     5.1102
+    ],
+    "rotation_quat_xyzw": [
+     1.0,
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "rotation_deg": {
+     "roll": 180.0,
+     "pitch": 0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 126,
+   "name": "thigh_in_r",
+   "parent": "thigh_correctiveRoot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -2.2037,
+     4.5765,
+     82.1773
+    ],
+    "rotation_quat_xyzw": [
+     0.685741,
+     0.053695,
+     -0.72414,
+     0.04997
+    ],
+    "rotation_deg": {
+     "roll": 9.7467,
+     "pitch": -86.8736,
+     "yaw": 178.6639
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     10.9283,
+     -0.7659,
+     -8.5779
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 127,
+   "name": "thigh_bck_lwr_r",
+   "parent": "thigh_correctiveRoot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -7.221,
+     -7.7578,
+     88.0962
+    ],
+    "rotation_quat_xyzw": [
+     0.520226,
+     -0.474076,
+     -0.550013,
+     -0.449558
+    ],
+    "rotation_deg": {
+     "roll": -80.2533,
+     "pitch": -86.8736,
+     "yaw": 178.6639
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     5.2762,
+     10.6485,
+     -1.4992
+    ],
+    "rotation_quat_xyzw": [
+     -0.707107,
+     0.0,
+     -0.0,
+     -0.707107
+    ],
+    "rotation_deg": {
+     "roll": -90.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 128,
+   "name": "thigh_fwd_lwr_r",
+   "parent": "thigh_correctiveRoot_r",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     -10.3171,
+     9.4827,
+     92.5417
+    ],
+    "rotation_quat_xyzw": [
+     0.449558,
+     0.550013,
+     -0.474076,
+     0.520226
+    ],
+    "rotation_deg": {
+     "roll": 99.7467,
+     "pitch": -86.8736,
+     "yaw": 178.6639
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     1.028,
+     -6.8997,
+     -0.7243
+    ],
+    "rotation_quat_xyzw": [
+     0.707107,
+     0.0,
+     0.0,
+     -0.707107
+    ],
+    "rotation_deg": {
+     "roll": 90.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 129,
+   "name": "thigh_l",
+   "parent": "pelvis",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     9.9692,
+     2.5406,
+     93.5428
+    ],
+    "rotation_quat_xyzw": [
+     -0.04997,
+     -0.72414,
+     -0.053695,
+     0.685741
+    ],
+    "rotation_deg": {
+     "roll": -170.2533,
+     "pitch": 86.8736,
+     "yaw": -178.6639
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -2.3657,
+     0.11,
+     -9.9692
+    ],
+    "rotation_quat_xyzw": [
+     0.072405,
+     0.029462,
+     -0.028969,
+     -0.996519
+    ],
+    "rotation_deg": {
+     "roll": 8.4085,
+     "pitch": 3.1255,
+     "yaw": 3.5601
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 130,
+   "name": "calf_l",
+   "parent": "thigh_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     12.3323,
+     2.5957,
+     50.266
+    ],
+    "rotation_quat_xyzw": [
+     0.08154,
+     0.721268,
+     0.023704,
+     -0.687432
+    ],
+    "rotation_deg": {
+     "roll": 124.6017,
+     "pitch": 84.5685,
+     "yaw": 116.0565
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -43.3413,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     -0.043662,
+     -0.999046
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": 5.0048
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 131,
+   "name": "foot_l",
+   "parent": "calf_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     14.0877,
+     -0.9943,
+     8.2376
+    ],
+    "rotation_quat_xyzw": [
+     -0.063632,
+     -0.704247,
+     -0.041376,
+     0.705887
+    ],
+    "rotation_deg": {
+     "roll": 90.0446,
+     "pitch": 88.1917,
+     "yaw": 81.5271
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -42.2179,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.000666,
+     -0.026877,
+     0.023239,
+     -0.999368
+    ],
+    "rotation_deg": {
+     "roll": -0.0047,
+     "pitch": -3.0812,
+     "yaw": -2.6641
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 132,
+   "name": "ball_l",
+   "parent": "foot_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     15.7779,
+     13.9288,
+     0.7508
+    ],
+    "rotation_quat_xyzw": [
+     0.542972,
+     0.452983,
+     -0.46988,
+     -0.528394
+    ],
+    "rotation_deg": {
+     "roll": 90.0014,
+     "pitch": -1.8083,
+     "yaw": 81.4825
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -7.0094,
+     15.2376,
+     0.5389
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     -0.0,
+     -0.707107,
+     -0.707107
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.0,
+     "yaw": 90.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 133,
+   "name": "ankle_bck_l",
+   "parent": "foot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     14.0678,
+     -4.4521,
+     8.9587
+    ],
+    "rotation_quat_xyzw": [
+     -0.452226,
+     0.490775,
+     -0.536408,
+     -0.516621
+    ],
+    "rotation_deg": {
+     "roll": 28.471,
+     "pitch": 82.8599,
+     "yaw": 117.3939
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.6127,
+     -3.4437,
+     -0.4925
+    ],
+    "rotation_quat_xyzw": [
+     -0.750163,
+     -0.001976,
+     -0.050312,
+     -0.659333
+    ],
+    "rotation_deg": {
+     "roll": -97.2288,
+     "pitch": 4.1793,
+     "yaw": 3.9849
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 134,
+   "name": "ankle_fwd_l",
+   "parent": "foot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     15.0378,
+     3.5639,
+     9.8716
+    ],
+    "rotation_quat_xyzw": [
+     0.516621,
+     0.536408,
+     0.490775,
+     -0.452226
+    ],
+    "rotation_deg": {
+     "roll": -151.529,
+     "pitch": 82.8599,
+     "yaw": 117.3939
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     1.7798,
+     4.5948,
+     -0.2646
+    ],
+    "rotation_quat_xyzw": [
+     0.659333,
+     0.050312,
+     -0.001976,
+     -0.750163
+    ],
+    "rotation_deg": {
+     "roll": 82.7712,
+     "pitch": 4.1793,
+     "yaw": 3.9849
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 135,
+   "name": "calf_twist_02_l",
+   "parent": "calf_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     12.9175,
+     1.3991,
+     36.2565
+    ],
+    "rotation_quat_xyzw": [
+     -0.064631,
+     -0.721421,
+     -0.039796,
+     0.688324
+    ],
+    "rotation_deg": {
+     "roll": 147.3516,
+     "pitch": 86.6467,
+     "yaw": 138.8787
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -14.0726,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     -9.3e-05,
+     -0.002251,
+     0.023249,
+     -0.999727
+    ],
+    "rotation_deg": {
+     "roll": -0.0047,
+     "pitch": -0.2582,
+     "yaw": -2.6643
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 136,
+   "name": "calf_twistCor_02_l",
+   "parent": "calf_twist_02_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     12.9175,
+     1.3991,
+     36.2565
+    ],
+    "rotation_quat_xyzw": [
+     0.064631,
+     0.721421,
+     0.039796,
+     -0.688324
+    ],
+    "rotation_deg": {
+     "roll": 147.3516,
+     "pitch": 86.6467,
+     "yaw": 138.8787
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.0,
+     0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     -0.0,
+     0.0,
+     -0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 137,
+   "name": "calf_twist_01_l",
+   "parent": "calf_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     13.5771,
+     0.1914,
+     22.2511
+    ],
+    "rotation_quat_xyzw": [
+     -0.064631,
+     -0.721421,
+     -0.039796,
+     0.688324
+    ],
+    "rotation_deg": {
+     "roll": 147.3516,
+     "pitch": 86.6467,
+     "yaw": 138.8787
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -28.1453,
+     -0.0,
+     -0.0754
+    ],
+    "rotation_quat_xyzw": [
+     -9.3e-05,
+     -0.002251,
+     0.023249,
+     -0.999727
+    ],
+    "rotation_deg": {
+     "roll": -0.0047,
+     "pitch": -0.2582,
+     "yaw": -2.6643
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 138,
+   "name": "calf_correctiveRoot_l",
+   "parent": "calf_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     12.3324,
+     2.5957,
+     50.266
+    ],
+    "rotation_quat_xyzw": [
+     -0.081586,
+     -0.722188,
+     -0.02361,
+     0.686462
+    ],
+    "rotation_deg": {
+     "roll": 125.9127,
+     "pitch": 84.4799,
+     "yaw": 117.371
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     2.2e-05,
+     0.001341,
+     0.0,
+     -0.999999
+    ],
+    "rotation_deg": {
+     "roll": 0.0025,
+     "pitch": 0.1536,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 139,
+   "name": "calf_kneeBack_l",
+   "parent": "calf_correctiveRoot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     11.0751,
+     -3.0343,
+     50.534
+    ],
+    "rotation_quat_xyzw": [
+     -0.401954,
+     0.525799,
+     -0.497438,
+     -0.560825
+    ],
+    "rotation_deg": {
+     "roll": 30.2413,
+     "pitch": 81.7518,
+     "yaw": 109.47
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.1586,
+     -5.7585,
+     0.404
+    ],
+    "rotation_quat_xyzw": [
+     -0.69334,
+     -0.012986,
+     -0.021529,
+     -0.720172
+    ],
+    "rotation_deg": {
+     "roll": -87.8093,
+     "pitch": 0.6389,
+     "yaw": 2.8098
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 140,
+   "name": "calf_knee_l",
+   "parent": "calf_correctiveRoot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     13.1307,
+     7.7526,
+     49.6652
+    ],
+    "rotation_quat_xyzw": [
+     0.560825,
+     0.497438,
+     0.525799,
+     -0.401954
+    ],
+    "rotation_deg": {
+     "roll": -149.7587,
+     "pitch": 81.7518,
+     "yaw": 109.47
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.1928,
+     5.2492,
+     -0.0011
+    ],
+    "rotation_quat_xyzw": [
+     0.720172,
+     0.021529,
+     -0.012986,
+     -0.69334
+    ],
+    "rotation_deg": {
+     "roll": 92.1907,
+     "pitch": 0.6389,
+     "yaw": 2.8098
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 141,
+   "name": "thigh_twist_01_l",
+   "parent": "thigh_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     10.7569,
+     2.559,
+     79.1172
+    ],
+    "rotation_quat_xyzw": [
+     0.058124,
+     0.721975,
+     0.046,
+     -0.687938
+    ],
+    "rotation_deg": {
+     "roll": 164.6172,
+     "pitch": 87.072,
+     "yaw": 156.1698
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -14.4471,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     2.6e-05,
+     -0.002253,
+     -0.011408,
+     -0.999932
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.2582,
+     "yaw": 1.3073
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 142,
+   "name": "thigh_twistCor_01_l",
+   "parent": "thigh_twist_01_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     10.7569,
+     2.559,
+     79.1172
+    ],
+    "rotation_quat_xyzw": [
+     -0.058124,
+     -0.721975,
+     -0.046,
+     0.687938
+    ],
+    "rotation_deg": {
+     "roll": 164.6172,
+     "pitch": 87.072,
+     "yaw": 156.1698
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     -0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 143,
+   "name": "thigh_twist_02_l",
+   "parent": "thigh_l",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     11.5446,
+     2.5773,
+     64.6916
+    ],
+    "rotation_quat_xyzw": [
+     0.058124,
+     0.721975,
+     0.046,
+     -0.687938
+    ],
+    "rotation_deg": {
+     "roll": 164.6172,
+     "pitch": 87.072,
+     "yaw": 156.1698
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -28.8942,
+     0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     2.6e-05,
+     -0.002253,
+     -0.011408,
+     -0.999932
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": -0.2582,
+     "yaw": 1.3073
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 144,
+   "name": "thigh_twistCor_02_l",
+   "parent": "thigh_twist_02_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     11.5446,
+     2.5773,
+     64.6916
+    ],
+    "rotation_quat_xyzw": [
+     -0.058124,
+     -0.721975,
+     -0.046,
+     0.687938
+    ],
+    "rotation_deg": {
+     "roll": 164.6172,
+     "pitch": 87.072,
+     "yaw": 156.1698
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     -0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 145,
+   "name": "thigh_correctiveRoot_l",
+   "parent": "thigh_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     9.9692,
+     2.5406,
+     93.5428
+    ],
+    "rotation_quat_xyzw": [
+     0.04997,
+     0.72414,
+     0.053695,
+     -0.685741
+    ],
+    "rotation_deg": {
+     "roll": -170.2533,
+     "pitch": 86.8736,
+     "yaw": -178.6639
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.0,
+     0.0,
+     -0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 146,
+   "name": "thigh_bck_l",
+   "parent": "thigh_correctiveRoot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     6.7517,
+     -7.1949,
+     98.3977
+    ],
+    "rotation_quat_xyzw": [
+     0.449558,
+     -0.550013,
+     0.474076,
+     0.520226
+    ],
+    "rotation_deg": {
+     "roll": 99.7467,
+     "pitch": 86.8736,
+     "yaw": -178.6639
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     5.0355,
+     -10.0558,
+     1.493
+    ],
+    "rotation_quat_xyzw": [
+     -0.707107,
+     0.0,
+     0.0,
+     -0.707107
+    ],
+    "rotation_deg": {
+     "roll": -90.0,
+     "pitch": 0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 147,
+   "name": "thigh_fwd_l",
+   "parent": "thigh_correctiveRoot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     9.9893,
+     9.3448,
+     97.7884
+    ],
+    "rotation_quat_xyzw": [
+     -0.520226,
+     -0.474076,
+     -0.550013,
+     0.449558
+    ],
+    "rotation_deg": {
+     "roll": -80.2533,
+     "pitch": 86.8736,
+     "yaw": -178.6639
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     4.2296,
+     6.7731,
+     0.7474
+    ],
+    "rotation_quat_xyzw": [
+     0.707107,
+     -0.0,
+     0.0,
+     -0.707107
+    ],
+    "rotation_deg": {
+     "roll": 90.0,
+     "pitch": 0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 148,
+   "name": "thigh_out_l",
+   "parent": "thigh_correctiveRoot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     14.6267,
+     1.2036,
+     99.6182
+    ],
+    "rotation_quat_xyzw": [
+     -0.685741,
+     0.053695,
+     -0.72414,
+     -0.04997
+    ],
+    "rotation_deg": {
+     "roll": 9.7467,
+     "pitch": 86.8736,
+     "yaw": -178.6639
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     5.8141,
+     -0.5864,
+     -5.1227
+    ],
+    "rotation_quat_xyzw": [
+     1.0,
+     -0.0,
+     0.0,
+     -0.0
+    ],
+    "rotation_deg": {
+     "roll": 180.0,
+     "pitch": 0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 149,
+   "name": "thigh_bck_lwr_l",
+   "parent": "thigh_correctiveRoot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     7.5111,
+     -7.6513,
+     88.0892
+    ],
+    "rotation_quat_xyzw": [
+     0.449558,
+     -0.550013,
+     0.474076,
+     0.520226
+    ],
+    "rotation_deg": {
+     "roll": 99.7467,
+     "pitch": 86.8736,
+     "yaw": -178.6639
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -5.2985,
+     -10.4915,
+     1.2302
+    ],
+    "rotation_quat_xyzw": [
+     -0.707107,
+     0.0,
+     0.0,
+     -0.707107
+    ],
+    "rotation_deg": {
+     "roll": -90.0,
+     "pitch": 0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 150,
+   "name": "thigh_in_l",
+   "parent": "thigh_correctiveRoot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     2.2319,
+     4.6238,
+     82.2379
+    ],
+    "rotation_quat_xyzw": [
+     -0.04997,
+     -0.72414,
+     -0.053695,
+     0.685741
+    ],
+    "rotation_deg": {
+     "roll": -170.2533,
+     "pitch": 86.8736,
+     "yaw": -178.6639
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -10.8688,
+     0.8267,
+     8.5552
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     -0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 151,
+   "name": "thigh_fwd_lwr_l",
+   "parent": "thigh_correctiveRoot_l",
+   "in_mesh": false,
+   "world": {
+    "translation_cm": [
+     10.4686,
+     9.9452,
+     92.4569
+    ],
+    "rotation_quat_xyzw": [
+     -0.520226,
+     -0.474076,
+     -0.550013,
+     0.449558
+    ],
+    "rotation_deg": {
+     "roll": -80.2533,
+     "pitch": 86.8736,
+     "yaw": -178.6639
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -1.1209,
+     7.3878,
+     0.6484
+    ],
+    "rotation_quat_xyzw": [
+     0.707107,
+     -0.0,
+     0.0,
+     -0.707107
+    ],
+    "rotation_deg": {
+     "roll": 90.0,
+     "pitch": 0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 152,
+   "name": "ik_hand_root",
+   "parent": "root",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.0,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     -0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 153,
+   "name": "ik_hand_gun",
+   "parent": "ik_hand_root",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -47.7683,
+     15.6988,
+     104.4664
+    ],
+    "rotation_quat_xyzw": [
+     -0.59846,
+     -0.009649,
+     -0.5206,
+     0.608875
+    ],
+    "rotation_deg": {
+     "roll": 68.4731,
+     "pitch": 39.4101,
+     "yaw": -53.6665
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -47.7683,
+     15.6988,
+     104.4664
+    ],
+    "rotation_quat_xyzw": [
+     0.59846,
+     0.009649,
+     0.5206,
+     -0.608875
+    ],
+    "rotation_deg": {
+     "roll": 68.4731,
+     "pitch": 39.4101,
+     "yaw": -53.6665
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 154,
+   "name": "ik_hand_r",
+   "parent": "ik_hand_gun",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -47.7683,
+     15.6988,
+     104.4664
+    ],
+    "rotation_quat_xyzw": [
+     0.59846,
+     0.009649,
+     0.5206,
+     -0.608875
+    ],
+    "rotation_deg": {
+     "roll": 68.4731,
+     "pitch": 39.4101,
+     "yaw": -53.6665
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -0.0,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     -0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 155,
+   "name": "ik_hand_l",
+   "parent": "ik_hand_gun",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     47.7686,
+     15.6989,
+     104.4665
+    ],
+    "rotation_quat_xyzw": [
+     -0.608875,
+     -0.520599,
+     0.009649,
+     -0.59846
+    ],
+    "rotation_deg": {
+     "roll": -111.5269,
+     "pitch": -39.4101,
+     "yaw": 53.6665
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     43.7336,
+     61.6698,
+     58.4081
+    ],
+    "rotation_quat_xyzw": [
+     -0.457766,
+     -0.645509,
+     -0.611366,
+     0.0
+    ],
+    "rotation_deg": {
+     "roll": -107.7376,
+     "pitch": 34.0368,
+     "yaw": 134.507
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 156,
+   "name": "ik_foot_root",
+   "parent": "root",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.0,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     -0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 157,
+   "name": "ik_foot_l",
+   "parent": "ik_foot_root",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     14.0877,
+     -0.9943,
+     8.2376
+    ],
+    "rotation_quat_xyzw": [
+     -0.063632,
+     -0.704247,
+     -0.041376,
+     0.705887
+    ],
+    "rotation_deg": {
+     "roll": 90.0446,
+     "pitch": 88.1917,
+     "yaw": 81.5271
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     14.0877,
+     -0.9943,
+     8.2376
+    ],
+    "rotation_quat_xyzw": [
+     0.063632,
+     0.704247,
+     0.041376,
+     -0.705887
+    ],
+    "rotation_deg": {
+     "roll": 90.0446,
+     "pitch": 88.1917,
+     "yaw": 81.5271
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 158,
+   "name": "ik_foot_r",
+   "parent": "ik_foot_root",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     -14.0876,
+     -0.9848,
+     8.2382
+    ],
+    "rotation_quat_xyzw": [
+     -0.705887,
+     -0.041376,
+     0.704247,
+     -0.063632
+    ],
+    "rotation_deg": {
+     "roll": -89.9554,
+     "pitch": -88.1917,
+     "yaw": -81.5271
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     -14.0876,
+     -0.9848,
+     8.2382
+    ],
+    "rotation_quat_xyzw": [
+     0.705887,
+     0.041376,
+     -0.704247,
+     0.063632
+    ],
+    "rotation_deg": {
+     "roll": -89.9554,
+     "pitch": -88.1917,
+     "yaw": -81.5271
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 159,
+   "name": "interaction",
+   "parent": "root",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.0,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     -0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "index": 160,
+   "name": "center_of_mass",
+   "parent": "root",
+   "in_mesh": true,
+   "world": {
+    "translation_cm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": -0.0,
+     "pitch": 0.0,
+     "yaw": 0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "local": {
+    "translation_cm": [
+     0.0,
+     -0.0,
+     0.0
+    ],
+    "rotation_quat_xyzw": [
+     0.0,
+     -0.0,
+     0.0,
+     -1.0
+    ],
+    "rotation_deg": {
+     "roll": 0.0,
+     "pitch": 0.0,
+     "yaw": -0.0
+    },
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  }
+ ],
+ "imported_bounds": {
+  "origin_cm": [
+   0.0,
+   6.8536,
+   90.2517
+  ],
+  "box_extent_cm": [
+   55.437,
+   21.2459,
+   90.272
+  ],
+  "sphere_radius_cm": 108.0448
+ }
+}
