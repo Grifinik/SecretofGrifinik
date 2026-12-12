@@ -1,6 +1,6 @@
-# Build scripts – Mission 1 "The Breakout" and the main menu
+# Build scripts – Mission 1 "The Breakout", Mission 2 "The Assignment" and the main menu
 
-These Python scripts build the mission and the main menu (the map) inside the Unreal Editor. They are only for **building**.
+These Python scripts build the missions and the main menu (the map) inside the Unreal Editor. They are only for **building**.
 The game itself is plain Blueprints and C++ plus the levels, so you don't need the scripts to play or to edit by hand.
 
 | Script | What it builds |
@@ -9,8 +9,10 @@ The game itself is plain Blueprints and C++ plus the levels, so you don't need t
 | `build_gameplay.py` | Everything in `Content/Breakout/Blueprints`, `Content/Breakout/Input` and `Content/Breakout/Materials`: the player, HUD/subtitles, doors, keycards, talk points, lockers and cover spots (hiding places), story triggers, the story characters, SCP-682 and the Story Director |
 | `build_breakout.py` | The graybox level `Content/Breakout/Maps/L_Breakout`: the west part, the big facility (built from a grid of 400 cm cells; around the route a maze of corridors and 63 more rooms with graybox furniture, signs and doors; it checks that every room can be reached), lights, signs, the route of Grifinik and the girl with about 35 dead guards along it, the hiding spots along that route (it checks that there is always one within 7.5 m), 17 more dead guards out in the rest of the facility, the invisible walls that close the other sections while you follow them (`build_gates`: the north ring, the east wing, the lower level; it checks that none is near the route), all gameplay actors and the Director wiring |
 | `test_breakout.py` | Automatic play test: starts Play-In-Editor and plays the mission three times with a "robot player" (once answering the phone, once ignoring it, once as a later playthrough that skips the girl's conversation). It deletes the save file first, talks to the girl once and picks her questions (and once lets the time run out). It sneaks after Grifinik and the girl on the girl's trail, looking around for the dead (checking that each body glows about 2 s after it was seen and is gone about 3.5 s after, that the girl walks beside Grifinik and that they never stand waiting where you could see them), walks into an invisible wall, comes too close once and gets ahead of them once (and runs into cover, without a teleport), gets lost once (and hears from which side the girl's voice comes), tries four doors of the new rooms, walks up to the slumped guard and takes his pistol, opens the notebook, picks up a thing in a room and fills its pockets, sneaks up to the corner for the 682 scene, refuses to shoot the girl and shoots 682 once, runs through the holding cells while 682 smashes the walls, grabs the backup keycard, checks the near miss, the cave-in (both ways out of the lobby blocked), the walk out of the elevator and the helicopter outside, and checks the animations and the colours of Grifinik's armour. Writes PASS/FAIL to `Saved/test_breakout_report.txt` |
+| `build_offshore.py` | Mission 2 under `Content/Offshore`: its Blueprints (`BP_OffshoreDirector` the mission script, `BP_OffshoreHeli` a helicopter with an open cabin, `BP_RangeTarget` pop-up targets, `BP_Rain`), its materials (the elite soldiers', the Commander's and the squad's colours) and the level `Content/Offshore/Maps/L_Offshore`: the platform at night in a storm (helipad, deck with containers, a fenced training area, the tower with the elevator, the hangar), and inside it the corridor, the command hall with its big window onto the sea, the armory and the firing range. It uses Mission 1's player, HUD, doors, pickups, talk points, soldiers and sounds. Three phases: `assets`, `graphs`, `level` |
+| `test_offshore.py` | Automatic play test of Mission 2 in its own window: the whole mission once as if you answered the phone in Mission 1 (the landing, the escort across the deck and down the elevator, the command hall and the conversation with two picked questions and one left to the timer, the hand on your shoulder and the red glow, the armory and that you can't leave it half-dressed, the gear in the notebook, the firing range, the hangar and meeting all six of the squad, the squad following you, stopping when you stop and catching up out of sight, boarding, the end card and the map), once as if you refused (read from the save: the colder soldiers, the rifle behind you), and from each Debug Start. Writes `Saved/test_offshore_report.txt` and screenshots to `Saved/Screenshots/Mission2` |
 | `build_menu.py` | The main menu: the materials of the map in `Content/Menu/Materials` (land with contour lines and a grid, sea, fog, markers, the dotted line) and the level `Content/Menu/Maps/L_MainMenu` (the map actor, a low evening sun, the post process look, the menu's game mode). It also adds the mouse sensitivity / invert Y modifier to the look actions in `Content/Input/Actions`. The map itself (its shape, the fog, the camera flights, the menu) is C++, see `Source/SecretOfGrifinik` |
-| `test_menu.py` | Automatic play test of the menu: starts Play-In-Editor in a big window (1920 x 1080 asked) and plays a first start, New Game, Settings, the pause menu and Back to the map, Continue from each checkpoint (Esc and skipping the card), the end of the mission (To be continued) and New Game over a save, and checks that places you have not been to never show on the map. Writes PASS/FAIL to `Saved/test_menu_report.txt` and screenshots to `Saved/Screenshots/Menu`. Your own save files are put aside while it runs and brought back afterwards. Leave the PC alone while it runs (about 12 minutes): the game window takes the keyboard and mouse |
+| `test_menu.py` | Automatic play test of the menu: starts Play-In-Editor in a big window (1920 x 1080 asked) and plays a first start, New Game, Settings, the pause menu and Back to the map, Continue from each checkpoint (Esc and skipping the card), the end of Mission 1 (the map shows the flight to the offshore platform, Continue opens Mission 2, Back to the map from Mission 2, Continue from its armory), the end of Mission 2 (the flight to the abandoned city, To be continued) and New Game over a save, and checks that places you have not been to never show on the map. Writes PASS/FAIL to `Saved/test_menu_report.txt` and screenshots to `Saved/Screenshots/Menu`. Your own save files are put aside while it runs and brought back afterwards. Leave the PC alone while it runs (about 12 minutes): the game window takes the keyboard and mouse |
 | `bo_lib.py` | Shared helpers |
 | `run_build.ps1` | Starts the editor without a window, runs one script, then closes the editor (`-WithRHI` lets it draw: the menu test needs that for its window and screenshots) |
 
@@ -25,9 +27,16 @@ cd "$HOME\Documents\Unreal Projects\SecretOfGrifinik"
 .\Scripts\run_build.ps1 build_gameplay -Phase graphs
 .\Scripts\run_build.ps1 build_breakout
 .\Scripts\run_build.ps1 test_breakout -TimeoutSec 1400   # optional: plays the mission three times and checks every story beat
+.\Scripts\run_build.ps1 build_offshore -Phase assets
+.\Scripts\run_build.ps1 build_offshore -Phase graphs
+.\Scripts\run_build.ps1 build_offshore -Phase level
+.\Scripts\run_build.ps1 test_offshore -WithRHI -TimeoutSec 1800   # optional: plays Mission 2 (a window opens, about 12 minutes)
 .\Scripts\run_build.ps1 build_menu -WithRHI
-.\Scripts\run_build.ps1 test_menu -WithRHI -TimeoutSec 1500   # optional: plays the menu (a window opens for a few minutes)
+.\Scripts\run_build.ps1 test_menu -WithRHI -TimeoutSec 1900   # optional: plays the menu (a window opens, about 16 minutes)
 ```
+
+`build_offshore` uses the Blueprints of `build_gameplay`, so run its three phases again after every `build_gameplay`.
+Always run all three of them (`assets` makes the Blueprints new, so the level has to be built again after it).
 
 `build_menu` does not touch `Content/Breakout`, so it can run on its own any time (it only needs the C++ to be built).
 
@@ -43,8 +52,8 @@ powershell -ExecutionPolicy Bypass -File .\Scripts\run_build.ps1 build_gameplay 
 ```
 
 Always run them in this order. The level uses the Blueprints, so whenever you rebuild the Blueprints, rebuild the level afterwards too.
-Each script writes a report to `Saved/build_gameplay_report.txt`, `Saved/build_breakout_report.txt` or `Saved/build_menu_report.txt`. It should say `ERRORS (0)`.
-The play tests write `Saved/test_breakout_report.txt` and `Saved/test_menu_report.txt`. They should say `PASSED n / n` (the mission test also lists every subtitle with the game time it appeared).
+Each script writes a report to `Saved/build_gameplay_report.txt`, `Saved/build_breakout_report.txt`, `Saved/build_offshore_report.txt` or `Saved/build_menu_report.txt`. It should say `ERRORS (0)`.
+The play tests write `Saved/test_breakout_report.txt`, `Saved/test_offshore_report.txt` and `Saved/test_menu_report.txt`. They should say `PASSED n / n` (the mission test also lists every subtitle with the game time it appeared).
 
 The story text (dialogue lines), the movement speeds, the spying distances and the fear settings are at the top of `build_gameplay.py`.
 The route of Grifinik and the girl is `girl_path()` in `build_breakout.py`; the dead guards are placed along it by `fallen_positions()` (the side rooms' ones from `SIDE_ROOMS`), the hiding spots by `build_hiding_spots()`.
@@ -60,11 +69,20 @@ The mission's checkpoints for the map are in `build_gameplay.py` too (search for
 the chase, and **Mark Mission Complete** at the end. When Play starts, the Director uses **Debug Start** if it is not 0,
 otherwise **Get Requested Start** (where Continue on the map wants the mission to start; 0 when you open the level directly).
 
+### Mission 2
+
+Mission 2's lines, the Commander's placeholder name (`VILLAIN`), the squad (`SQUAD_PEOPLE`), the gear on the armory counter
+(`GEAR`) and the layout numbers are at the top of `build_offshore.py`. Select **OffshoreDirector** in `L_Offshore` to try parts
+of it: **Debug Start** 1 starts at the command hall's door, 2 at the armory, 3 outside the hangar with your gear, 4 on the
+flight deck with your squad behind you. **Phone Override** 1 plays it as if you answered the phone in Mission 1, 2 as if
+you refused (0 uses what Mission 1 saved). Set both back to 0 before you save the level. Its checkpoints are the helipad,
+the command hall, the armory, the hangar and the flight deck.
+
 The gameplay script runs as two separate editor starts, `assets` and then `graphs`. The second start can then see the Blueprints the first one created.
 
 ## Important: hand edits get overwritten
 
-Rebuilding replaces everything in `Content/Breakout` except `FX` and `Audio`. When you start polishing by hand (real meshes, sounds, lighting), stop running the scripts for the part you edit, or copy the asset to another folder first.
+Rebuilding replaces everything in `Content/Breakout` except `FX` and `Audio` (and `build_offshore` everything in `Content/Offshore`). When you start polishing by hand (real meshes, sounds, lighting), stop running the scripts for the part you edit, or copy the asset to another folder first.
 
 ## How the graphs are written
 

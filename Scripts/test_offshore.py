@@ -1,0 +1,1315 @@
+"""Automatic play test for Mission 2 "The Assignment" (L_Offshore).
+
+Starts Play-In-Editor in its own window and walks a "robot player" through the mission (teleporting behind the
+soldier who leads you, pressing E with the real Interact code, picking the questions with keys 1 2 3 through the
+player's Choose functions, firing at the range). It checks every beat and writes PASS/FAIL lines to
+Saved/test_offshore_report.txt, screenshots to Saved/Screenshots/Mission2.
+
+  run 1: the whole mission with no save (= you answered the phone in Mission 1): the landing, the walk across the
+         deck, the elevator, the command hall and the conversation (two questions picked, the third left to the
+         timer), the hand on your shoulder, the armory (can't leave before you have everything), the firing range,
+         the hangar and the squad, the squad following you (and catching up), boarding, the end card, the map
+  run 2: the save says you refused the phone: the colder soldiers, the rifle behind you, as far as the hall
+  run 3-6: Debug Start 1-4 (the command hall, the armory, the hangar, the flight deck); run 6 plays to the end
+
+The scripted parts run at 4x game speed; the squad walk runs at normal speed.
+Your own Progress.sav is put aside first and brought back at the end.
+Leave the PC alone while it runs (about 12 minutes): the game window takes the keyboard and the mouse.
+
+Run:  .\\Scripts\\run_build.ps1 test_offshore -WithRHI -TimeoutSec 1800
+"""
+
+import math
+import os
+import time
+import traceback
+
+import unreal
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROJECT = os.path.abspath(os.path.join(HERE, ".."))
+REPORT = os.path.join(PROJECT, "Saved", "test_offshore_report.txt")
+SHOTS = os.path.join(PROJECT, "Saved", "Screenshots", "Mission2")
+MAP = "/Game/Offshore/Maps/L_Offshore"
+PROGRESS = os.path.join(PROJECT, "Saved", "SaveGames", "Progress.sav")
+PROGRESS_ASIDE = PROGRESS + ".before_offshore_test"
+PROGRESS_NONE = PROGRESS + ".none_before_offshore_test"
+TIMEOUT = 1700
+STEP_TIMEOUT = 150
+POLL = 0.1
+FAST = 4.0
+WIDTH, HEIGHT = 1600, 900
+
+# build_offshore.py
+DZ = -1000.0
+HP = (-1500.0, 0.0)
+LIFT = (1650.0, 0.0)
+GEAR = [(13, "vest", 9), (14, "earpiece", 2), (15, "flashlight", 3), (16, "sidearm", 7), (17, "magazines", 2),
+        (18, "rifle", 6)]   # (item id, label key, half height of the thing on the counter)
+SQUAD = [("Kade", "squad leader", "I lead this circus"), ("Mira", "medic", "Medic. If you get hurt"),
+         ("Bronn", "heavy gunner", "I carry the big gun"), ("Teo", "radio and tech", "anything with a battery"),
+         ("Ash", "scout and sniper", "...Ash."), ("Lukas", "rifleman", "Stick with me")]
+
+KEEP_EDITOR_OPEN = True
+
+LES = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+UES = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
+EAS = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+GS = unreal.GameplayStatics
+TL = unreal.GrifinikTestLibrary
+PL = unreal.GrifinikProgressLibrary
+
+AGAIN = "again"
+results = []
+subtitles = []
+state = {"run": 1, "shots": [], "bigtexts": set()}
+
+
+def check(name, ok, detail=""):
+    tag = f"[run {state['run']}] " if state["run"] > 1 else ""
+    results.append(("PASS" if ok else "FAIL", tag + name, str(detail)))
+    (unreal.log if ok else unreal.log_warning)(f"[OffshoreTest] {'PASS' if ok else 'FAIL'} {tag}{name} {detail}")
+
+
+# ---------------------------------------------------------------------------
+# Looking at the game
+# ---------------------------------------------------------------------------
+
+def world():
+    return UES.get_game_world()
+
+
+def level():
+    w = world()
+    return str(GS.get_current_level_name(w, True)) if w else ""
+
+
+_found = {"world": None, "actors": {}}
+
+
+def actor(label):
+    w = world()
+    try:
+        same = _found["world"] is not None and w is not None and _found["world"] == w
+    except Exception:
+        same = False
+    if not same:
+        _found["world"], _found["actors"] = w, {}
+    a = _found["actors"].get(label)
+    if a is not None and unreal.SystemLibrary.is_valid(a):
+        return a
+    for a in GS.get_all_actors_of_class(w, unreal.Actor):
+        if a.get_actor_label() == label:
+            _found["actors"][label] = a
+            return a
+    return None
+
+
+def prop(obj, name):
+    return obj.get_editor_property(name)
+
+
+def hidden(a):
+    for n in ("hidden", "bHidden"):
+        try:
+            return bool(a.get_editor_property(n))
+        except Exception:
+            pass
+    return None
+
+
+def player():
+    return GS.get_player_pawn(world(), 0)
+
+
+def pc():
+    return GS.get_player_controller(world(), 0)
+
+
+def hud():
+    return pc().get_hud()
+
+
+def director():
+    return actor("OffshoreDirector")
+
+
+def stage():
+    return int(prop(director(), "Stage"))
+
+
+def game_time():
+    return GS.get_time_seconds(world())
+
+
+def speed(x):
+    GS.set_global_time_dilation(world(), x)
+
+
+def V(x, y, z):
+    return unreal.Vector(float(x), float(y), float(z))
+
+
+def tp(x, y, z=100.0):
+    p = player()
+    if dist2d(p.get_actor_location(), V(x, y, z)) > 400.0:
+        state["t_jump"] = game_time()   # a long jump of the robot: the soldiers need a moment to catch up
+    p.set_actor_location(V(x, y, z), False, True)
+
+
+def tp_in(x, y):
+    tp(x, y, DZ + 100.0)
+
+
+def sweep_to(x, y, z):
+    """Walk-like move: the capsule stops at the first thing that blocks it."""
+    player().set_actor_location(V(x, y, z), True, False)
+    return player().get_actor_location()
+
+
+def look_at(x, y, z):
+    cam = GS.get_player_camera_manager(world(), 0).get_camera_location()
+    pc().set_control_rotation(unreal.MathLibrary.find_look_at_rotation(cam, V(x, y, z)))
+
+
+def face_yaw(yaw):
+    pc().set_control_rotation(unreal.Rotator(roll=0.0, pitch=0.0, yaw=yaw))
+
+
+def dist2d(a, b):
+    return ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5
+
+
+def ploc():
+    return player().get_actor_location()
+
+
+def said(text, since=0.0):
+    return any(text.lower() in s.lower() for run, t, s in subtitles if run == state["run"] and t >= since)
+
+
+def objective():
+    return str(prop(hud(), "ObjectiveText"))
+
+
+def frozen():
+    return bool(prop(player(), "bFrozen"))
+
+
+def items():
+    return [int(i) for i in prop(player(), "Items")]
+
+
+def gun(a):
+    for c in a.get_components_by_class(unreal.StaticMeshComponent):
+        if c.get_name().startswith("Gun"):
+            return c
+    return None
+
+
+def body_mat(a):
+    for c in a.get_components_by_class(unreal.SkeletalMeshComponent):
+        if c.get_name().startswith("Body"):
+            m = c.get_material(0)
+            return m.get_name() if m else None
+    return None
+
+
+def light(a, name):
+    for c in a.get_components_by_class(unreal.PointLightComponent):
+        if c.get_name().startswith(name):
+            return c
+    return None
+
+
+def squad():
+    return [actor(f"Squad_{n}") for n, _r, _l in SQUAD]
+
+
+def escort_a():
+    return actor("Escort_Front")
+
+
+def escort_b():
+    return actor("Escort_Back")
+
+
+def villain():
+    return actor("Commander")
+
+
+def heli():
+    return actor("Helicopter")
+
+
+def map_progress():
+    r = PL.get_progress_summary(world())
+    if r is None:
+        return False, "", "", "", False
+    mission, cp, _title, loc, _visited, done = r[-6:]
+    return str(mission) not in ("", "None"), str(mission), str(cp), str(loc), bool(done)
+
+
+def story_state():
+    st = PL.get_story_state(world())
+    if not st:
+        return [], []
+    return [str(m) for m in st[0]], [str(f) for f in st[-1]]
+
+
+def shot(name):
+    os.makedirs(SHOTS, exist_ok=True)
+    path = os.path.join(SHOTS, name + ".png")
+    if os.path.exists(path):
+        os.remove(path)
+    TL.request_ui_screenshot(path)
+    state["shots"].append(path)
+
+
+def yaw_to(a, b):
+    """Degrees between a's facing and the direction from a to b."""
+    al, bl = a.get_actor_location(), b if isinstance(b, unreal.Vector) else b.get_actor_location()
+    want = math.degrees(math.atan2(bl.y - al.y, bl.x - al.x))
+    have = a.get_actor_rotation().yaw
+    return abs((want - have + 180.0) % 360.0 - 180.0)
+
+
+def behind(a, back=200.0):
+    """A spot `back` cm behind a story actor (the opposite way it faces)."""
+    l, f = a.get_actor_location(), a.get_actor_forward_vector()
+    return l.x - f.x * back, l.y - f.y * back
+
+
+def follow_until(name, done, zf=100.0, back=200.0):
+    """Robot follows the soldier who leads (teleport behind him) until done() is true."""
+    def fn():
+        if done():
+            return None
+        x, y = behind(escort_a(), back)
+        z = ploc().z if zf is None else zf
+        tp(x, y, z)
+        look_at(escort_a().get_actor_location().x, escort_a().get_actor_location().y, z + 60)
+        watch_escort_b()
+        return AGAIN
+    fn.__name__ = name
+    return fn
+
+
+def watch_escort_b():
+    if game_time() - state.get("t_jump", -99.0) < 5.0:
+        return   # (right after the robot jumped somewhere he can't be next to you yet)
+    d = dist2d(escort_b().get_actor_location(), ploc())
+    state.setdefault("eb_d", []).append(d)
+
+
+def aim_and_use(label, x, y, z, name, prompt=None):
+    """Look at a point (x None: at the actor itself, z above it), then press E. The actor is looked up when the step
+    runs (there is no game yet while the step lists are made)."""
+    def aim():
+        if x is None:
+            l = actor(label).get_actor_location()
+            look_at(l.x, l.y, l.z + z)
+        else:
+            look_at(x, y, z)
+
+    def use():
+        p = player()
+        f = prop(p, "FocusActor")
+        pr = str(prop(hud(), "PromptText"))
+        ok = f == actor(label) and (prompt is None or prompt.lower() in pr.lower())
+        check(f"looking at {name} -> focus + prompt", ok, f"{f.get_actor_label() if f else None} prompt={pr}")
+        p.call_method("DoInteract")
+    aim.__name__ = f"aim_{name}"
+    use.__name__ = f"use_{name}"
+    return [(0.2, aim), (0.2, aim), (0.2, use)]
+
+
+def wait_stage(n, then=None):
+    def fn():
+        if stage() < n:
+            return AGAIN
+        return then() if then else None
+    fn.__name__ = f"s_wait_stage_{n}"
+    return fn
+
+
+def wait_until(cond, name, then=None):
+    def fn():
+        if not cond():
+            return AGAIN
+        return then() if then else None
+    fn.__name__ = name
+    return fn
+
+
+def busy_free():
+    return game_time() > float(prop(director(), "BusyUntil"))
+
+
+# ---------------------------------------------------------------------------
+# Run 1: the whole mission (no save: you answered the phone)
+# ---------------------------------------------------------------------------
+
+def s_ready():
+    if not (LES.is_in_play_in_editor() and world() is not None and director() is not None and player() is not None
+            and prop(director(), "bReady")):
+        return AGAIN
+
+
+def s_start_checks():
+    p = player()
+    check("the mission level is L_Offshore", level() == "L_Offshore", level())
+    check("player is BP_BreakoutPlayer", "BP_BreakoutPlayer" in p.get_class().get_name(), p.get_class().get_name())
+    check("HUD is BP_BreakoutHUD", "BP_BreakoutHUD" in hud().get_class().get_name(), hud().get_class().get_name())
+    d = director()
+    check("no save: you answered the phone in Mission 1 (polite escorts)", prop(d, "bRefused") is False)
+    check("the landing: the helicopter flies in with you inside, you can only look around",
+          prop(d, "bLanding") and frozen() and (ploc() - heli().get_actor_location()).length() < 250,
+          (prop(d, "bLanding"), frozen(), round((ploc() - heli().get_actor_location()).length())))
+    check("...from out over the sea", dist2d(heli().get_actor_location(), V(*HP, 0)) > 2500,
+          heli().get_actor_location())
+    ea, eb = escort_a(), escort_b()
+    check("two soldiers wait at the helipad", ea is not None and eb is not None and not hidden(ea) and not hidden(eb))
+    check("answered: the escorts have slung their rifles (no gun in their hands)",
+          prop(ea, "AnimSet") == 0 and prop(eb, "AnimSet") == 0 and not gun(ea).is_visible() and not gun(eb).is_visible(),
+          (prop(ea, "AnimSet"), prop(eb, "AnimSet")))
+    elites = [actor(f"Elite_{s}{i}") for s in "NS" for i in range(4)]
+    check("eight elite soldiers in the command hall", all(e is not None for e in elites))
+    check("the elite soldiers have their own colours", all(body_mat(e) == "MI_Body_Elite_A" for e in elites),
+          [body_mat(e) for e in elites][:2])
+    check("the Commander waits at the window", villain() is not None and body_mat(villain()) == "MI_Body_Villain_A")
+    mats = [body_mat(m) for m in squad()]
+    check("six soldiers for your squad, each in slightly different colours", len(set(mats)) == 6 and None not in mats,
+          mats)
+    check("doors locked at the start (hall, armory, hangar)",
+          all(prop(actor(n), "bLocked") for n in ("Door_Hall", "Door_Armory", "Door_Hangar")))
+    check("it rains (rain around you outside)", actor("Rain") is not None and not hidden(actor("Rain")))
+    # (the test runs the editor with -NoSound: there the sounds can't play, so only check they exist)
+    check("rain, wind and sea sounds exist", all(unreal.load_asset(f"/Game/Breakout/Audio/{n}") is not None
+                                                 for n in ("S_Rain", "S_Wind", "S_Sea", "S_Rotor", "S_Thunder")))
+    check("the save: Mission 2, the helipad", map_progress()[1:3] == ("offshore", "arrival"), map_progress())
+    shot("01_flying_in")
+    speed(FAST)
+
+
+def s_landed():
+    if not prop(director(), "bLanded"):
+        return AGAIN
+    check("the title card: MISSION 2 - THE ASSIGNMENT", any("MISSION 2 - THE ASSIGNMENT" in b for b in state["bigtexts"]),
+          state["bigtexts"])
+    check("the pilot talks on the way in", said("Coming in"))
+    check("the helicopter lands on the helipad", dist2d(heli().get_actor_location(), V(*HP, 0)) < 30 and
+          abs(heli().get_actor_location().z) < 5, heli().get_actor_location())
+    check("after landing you can move: climb out", not frozen() and "Climb out" in objective(), objective())
+    speed(1.0)
+    shot("02_landed")
+
+
+def s_climb_out():
+    speed(FAST)
+    tp(-1150, 25)
+    state["t_out"] = game_time()
+
+
+def s_greeted():
+    if stage() < 1:
+        return AGAIN
+    check("climbing out: the soldiers greet you (answered: polite)", True)
+
+
+def s_greet_line():
+    if not said("Welcome to the platform", state["t_out"]):
+        return AGAIN
+    check("...'Welcome to the platform, careful, the deck is slippery'", True)
+
+
+def s_escort_moving():
+    if not prop(escort_a(), "bMoving"):
+        return AGAIN
+    check("the soldier in front leads you across the deck", True)
+    check("the second soldier walks behind you", prop(escort_b(), "bFollowLeader") and
+          prop(escort_b(), "LeaderActor") == player())
+
+
+def s_fall_behind():
+    ea = escort_a()
+    if ea.get_actor_location().x < -650:
+        x, y = behind(ea, 200)
+        tp(x, y)
+        return AGAIN
+    l = ea.get_actor_location()
+    tp(l.x - 800, l.y)
+    state["t_behind"] = game_time()
+
+
+def s_escort_waits():
+    ea = escort_a()
+    check("you fall behind: the soldier in front waits for you, facing you",
+          prop(ea, "bPaused") and yaw_to(ea, player()) < 30, (prop(ea, "bPaused"), round(yaw_to(ea, player()))))
+
+
+def s_cant_wander():
+    tp(0, -300)
+    p = sweep_to(0, -1000, 100)
+    check("you can't wander off into the training area (a fence)", p.y > -490, p)
+    tp(-300, 300)
+    p = sweep_to(-300, 1200, 100)
+    check("...or into the hangar (its wall)", p.y < 700, p)
+
+
+def s_deck_done():
+    check("soldiers train behind the fence ('AGAIN! You think the storm cares')", said("You think the storm cares"))
+    check("answered: '...Don't mind them'", said("Don't mind them"))
+    check("the escort tells you about the elevator", said("Elevator's inside"))
+    check("the helicopter has flown off", hidden(heli()) is True and not prop(director(), "bHeliLeaving"))
+    check("at the elevator: 'Step into the elevator'", "Step into the elevator" in objective(), objective())
+    d = state.get("eb_d", [])
+    check("the soldier behind you stays behind you on the deck", bool(d) and max(d) < 700,
+          round(max(d)) if d else None)
+    state["eb_d"] = []
+    shot("03_elevator")
+
+
+def s_ride_down():
+    tp(*LIFT)
+    state["t_lift"] = game_time()
+
+
+def s_down():
+    if stage() < 3:
+        return AGAIN
+    check("the elevator takes you down into the platform", ploc().z < DZ + 250, ploc())
+    check("...both soldiers with you", escort_a().get_actor_location().z < -500 and escort_b().get_actor_location().z < -500)
+    check("answered: 'You did the right thing tonight'", said("You did the right thing", state["t_lift"]))
+    check("you can move again after the ride", not frozen())
+
+
+def s_hall():
+    d = director()
+    check("the hall: the save says the command hall", map_progress()[2] == "villain_room", map_progress())
+    check("the hall door opened for you", prop(actor("Door_Hall"), "bOpen"))
+    check("answered corridor line: 'he doesn't bite. Usually'", said("doesn't bite"))
+    shot("04_command_hall")
+    _ = d
+
+
+def s_greet_done():
+    if not prop(director(), "bGreetDone"):
+        return AGAIN
+    check("the Commander greets you: 'You answered when we called'", said("You answered when we called"))
+    check("...he turns from the window to you", yaw_to(villain(), player()) < 35, round(yaw_to(villain(), player())))
+    check("'Walk up to the Commander'", "Walk up to the" in objective(), objective())
+
+
+def s_walk_up():
+    tp_in(-1980, 160)   # past the end of the map table, about 3.4 m from him
+
+
+def s_talk_started():
+    if stage() < 5:
+        return AGAIN
+    check("next to him the conversation starts; you stay where you are (free look)", frozen())
+    state["villain_min"] = 99999.0
+    state["glow_max"] = 0.0
+    state["watch_villain"] = True
+
+
+def s_round(n, pick):
+    def fn():
+        d = director()
+        if not prop(d, "bChoosing") or int(prop(d, "ChoiceRound")) != n:
+            return AGAIN
+        h = hud()
+        a, b, c = str(prop(h, "ChoiceA")), str(prop(h, "ChoiceB")), str(prop(h, "ChoiceC"))
+        if n == 1:
+            check("the questions: [1] Who was the man in armor? / [2] Why me? / [3] What will happen to her?",
+                  a == "[1]  Who was the man in armor?" and b == "[2]  Why me?" and c == "[3]  What will happen to her?",
+                  (a, b, c))
+            check("...with a title", "1, 2 or 3" in str(prop(h, "ChoiceTitle")), prop(h, "ChoiceTitle"))
+            if "t_shot5" not in state:
+                shot("05_questions")
+                state["t_shot5"] = game_time()
+            if game_time() - state["t_shot5"] < 1.0:
+                return AGAIN   # (let the screenshot show the questions before picking one)
+        if n == 2:
+            check("round 2: the question you asked is gone, a new one came", "Who was the man" not in a + b + c and
+                  "Who are you people?" in a + b + c, (a, b, c))
+        if pick:
+            player().call_method(f"Choose{pick}")
+        else:
+            state["t_timer"] = game_time()
+    fn.__name__ = f"s_round{n}"
+    return fn
+
+
+def s_timer_picked():
+    d = director()
+    if prop(d, "bChoosing"):
+        return AGAIN
+    check("round 3: nothing pressed - after 15 s you ask the first question",
+          game_time() - state["t_timer"] > 13.0, round(game_time() - state["t_timer"], 1))
+
+
+def s_talk_done():
+    if not prop(director(), "bTalkDone"):
+        return AGAIN
+    d = director()
+    asked = [int(x) for x in prop(d, "Asked")]
+    check("three questions asked: armor, her, why me", asked == [0, 2, 1], asked)
+    check("the answers: 'He calls himself a protector' / 'We were friends, once'",
+          said("calls himself a protector") and said("We were friends, once"))
+    check("...'Nothing bad. Not while I'm alive' / 'You want to believe him'",
+          said("Not while I'm alive") and said("You want to believe him"))
+    check("...'In all those years, she reached out to one person'", said("reached out to one person"))
+    check("he says Grifinik's name with contempt", said("You saw him up close, didn't you. Grifinik") and
+          said("like something sour"))
+    check("he knows Grifinik spared you", said("He spared you"))
+    check("the lie: 'We will bring the girl home... Back to the Foundation'", said("Back to the Foundation"))
+    check("he walks over and puts his hand on your shoulder", state["villain_min"] < 170 and said("hand on your shoulder"),
+          round(state["villain_min"]))
+    check("a faint red glow flickers at his hand", state["glow_max"] > 500, round(state["glow_max"]))
+    check("'...did his hand just glow?'", said("did his hand just glow"))
+    check("'She trusts you. That's why you.'", said("She trusts you. That's why you"))
+    check("he gives you six of his best, Kade leads them", said("six of my best") and said("Kade leads them"))
+    check("...and sends you to the armory", said("take the doctor down to the armory"))
+    check("after the talk you can move again, the soldier leads you", not frozen() and stage() == 6 and
+          "armory" in objective(), (frozen(), stage(), objective()))
+    state["watch_villain"] = False
+
+
+def s_at_armory():
+    check("at the armory: the door opens, the save says the armory",
+          prop(actor("Door_Armory"), "bOpen") and map_progress()[2] == "armory", map_progress())
+    check("'Armory. The quartermaster will sort you out'", said("The quartermaster will sort you out"))
+
+
+def s_armory_in():
+    tp_in(700, -450)
+
+
+def s_armory_greet():
+    if not prop(director(), "bArmoryEntered"):
+        return AGAIN
+    state["t_qm"] = game_time()
+    check("in the armory: the objective says take your gear", "Take your gear" in objective(), objective())
+
+
+def s_qm_greet():
+    if not said("Arms out", state["t_qm"] - 1):
+        return AGAIN
+    check("the quartermaster: 'Arms out'", True)
+    check("you won't fire here: NoFireLine is set", len(str(prop(player(), "NoFireLine"))) > 0)
+
+
+def s_try_leave():
+    if not prop(director(), "bBlockOn"):
+        tp_in(700, -450)
+        return AGAIN
+    p = sweep_to(700, 200, DZ + 100)
+    check("you can't leave the armory before you have everything", p.y < -200, p)
+    state["t_stop"] = game_time()
+
+
+def s_qm_stop():
+    if not said("Nobody leaves my armory", state["t_stop"]):
+        return AGAIN
+    check("...'Not so fast. Nobody leaves my armory half-dressed'", True)
+
+
+def take_gear():
+    steps = []
+    for k, (iid, key, hh) in enumerate(GEAR):
+        x = 330 + k * 130
+
+        def go(x=x):
+            tp_in(x, -545)
+        go.__name__ = f"s_to_{key}"
+        steps.append((0.2, go))
+        steps += aim_and_use(f"Gear_{key}", x, -655, DZ + 95 + hh, f"the {key}", prompt="[E] Take")
+
+        def got(iid=iid, key=key):
+            check(f"the {key} is in your notebook", iid in items(), items())
+        got.__name__ = f"s_got_{key}"
+        steps.append((0.3, got))
+    return steps
+
+
+def s_gear_done():
+    if not prop(director(), "bArmoryDone"):
+        return AGAIN
+    p = player()
+    check("the vest replaces the lab coat and has more pockets", 0 not in items() and int(prop(p, "PocketSlots")) == 14,
+          (items(), prop(p, "PocketSlots")))
+    check("...'Your lab coat goes on a hook'", said("lab coat goes on a hook"))
+    check("guns loaded: pistol 12 + 2 magazines, rifle 30 + 3", (prop(p, "SideAmmo"), prop(p, "SideMags"),
+                                                                 prop(p, "RifleAmmo"), prop(p, "RifleMags")) == (12, 2, 30, 3),
+          (prop(p, "SideAmmo"), prop(p, "SideMags"), prop(p, "RifleAmmo"), prop(p, "RifleMags")))
+    check("you hold the rifle (the last thing you took)", int(prop(p, "Weapon")) == 3, prop(p, "Weapon"))
+    check("everything taken: the way out is open", not prop(director(), "bBlockOn") or
+          not actor("Armory_Block").get_actor_enable_collision())
+    shot("06_armory")
+
+
+def s_qm_done():
+    if not said("Range is through there"):
+        return AGAIN
+    check("the quartermaster: 'you might survive a week' / 'Range is through there... your squad is waiting in the hangar'",
+          said("survive a week"))
+
+
+def s_flashlight():
+    p = player()
+    p.call_method("ToggleFlashlight")
+    on = prop(p, "bFlashlightOn")
+    p.call_method("ToggleFlashlight")
+    check("[F] the flashlight goes on and off", on is True and prop(p, "bFlashlightOn") is False)
+
+
+def s_nofire_here():
+    p = player()
+    p.call_method("AimStart")
+    a0 = prop(p, "RifleAmmo")
+    p.call_method("Fire")
+    check("in the armory you don't fire ('Not here. Not with all of them watching')",
+          prop(p, "RifleAmmo") == a0 and str(prop(p, "NoFireLine")) != "", prop(p, "RifleAmmo"))
+    p.call_method("AimStop")
+
+
+def s_to_range():
+    tp_in(1120, -1300)
+
+
+def s_range_aim():
+    p = player()
+    if str(prop(p, "NoFireLine")) != "":
+        return AGAIN
+    tl = actor("RangeTarget2").get_actor_location()
+    p.call_method("AimStart")
+    look_at(tl.x, tl.y, tl.z + 110)
+
+
+def s_range_fire():
+    p = player()
+    t = actor("RangeTarget2")
+    tl = t.get_actor_location()
+    look_at(tl.x, tl.y, tl.z + 110)
+    p.call_method("Fire")
+    check("at the range you can fire: one rifle round less", prop(p, "RifleAmmo") == 29, prop(p, "RifleAmmo"))
+    check("a hit: the target falls back", prop(t, "bDown") and int(prop(p, "TargetHits")) >= 1,
+          (prop(t, "bDown"), prop(p, "TargetHits")))
+    state["t_down"] = game_time()
+    shot("07_range")
+
+
+def s_range_switch():
+    p = player()
+    p.call_method("SwitchWeapon")
+    check("X switches to the pistol", int(prop(p, "Weapon")) == 2, prop(p, "Weapon"))
+    tl = actor("RangeTarget3").get_actor_location()
+    look_at(tl.x, tl.y, tl.z + 110)
+
+
+def s_range_pistol():
+    p = player()
+    p.call_method("Fire")
+    check("the pistol fires too (11 left)", prop(p, "SideAmmo") == 11, prop(p, "SideAmmo"))
+    p.call_method("Reload")
+    check("[R] reloads: a full magazine, one spare left", (prop(p, "SideAmmo"), prop(p, "SideMags")) == (12, 1),
+          (prop(p, "SideAmmo"), prop(p, "SideMags")))
+    p.call_method("AimStop")
+
+
+def s_target_up():
+    if game_time() - state["t_down"] < 3.6:
+        return AGAIN
+    check("the target stands up again by itself", not prop(actor("RangeTarget2"), "bDown"))
+    check("the quartermaster about the range", said("Targets stand back up"))
+
+
+def s_leave_armory():
+    tp_in(700, -60)
+
+
+def s_left_armory():
+    if stage() < 8:
+        return AGAIN
+    check("you walk out: the soldier takes you up to the hangar", said("Hangar's up top"))
+
+
+def s_ride_up():
+    tp(*LIFT, z=DZ + 100)
+    state["t_up"] = game_time()
+
+
+def s_up():
+    if stage() < 10:
+        return AGAIN
+    check("the elevator takes you back up", ploc().z > -300, ploc())
+    check("'Your squad is waiting in the hangar'", said("Your squad is waiting in the hangar", state["t_up"]))
+    h = heli()
+    check("a helicopter is back on the helipad, rotor turning", not hidden(h) and dist2d(h.get_actor_location(), V(*HP, 0)) < 30
+          and prop(director(), "bRotorOn"))
+
+
+def s_hangar_open():
+    check("the hangar door opens", prop(actor("Door_Hangar"), "bOpen"))
+    tp(800, 900)
+
+
+def s_hangar():
+    if stage() < 12:
+        return AGAIN
+    check("in the hangar: the save says the hangar", map_progress()[2] == "squad", map_progress())
+    state["t_hangar"] = game_time()
+
+
+def s_kade_greet():
+    if not (said("precious cargo") and busy_free()):
+        return AGAIN
+    check("answered: Kade - 'The Commander says you're precious cargo'", True)
+    check("'Meet your squad'", "Meet your squad" in objective() and "(0 of 6)" in objective(), objective())
+    shot("08_squad")
+
+
+def meet_by_talking(i):
+    name, role, line = SQUAD[i]
+    steps = [(0.1, wait_until(busy_free, f"s_free_{name}"))]
+
+    def go():
+        l = actor(f"Squad_{name}").get_actor_location()
+        tp(l.x, l.y - 150)
+    go.__name__ = f"s_to_{name}"
+    steps.append((0.1, go))
+    steps += aim_and_use(f"Talk_{name}", None, None, 0.0, name, prompt=f"{name.upper()} - {role}")
+
+    def heard():
+        if not said(line):
+            return AGAIN
+        check(f"{name} introduces themself ({role})", i in [int(x) for x in prop(director(), "Met")])
+    heard.__name__ = f"s_heard_{name}"
+    steps.append((0.2, heard))
+    return steps
+
+
+def meet_by_walking(i):
+    name, role, line = SQUAD[i]
+
+    def go():
+        if not busy_free():
+            return AGAIN
+        l = actor(f"Squad_{name}").get_actor_location()
+        tp(l.x, l.y - 160)
+    go.__name__ = f"s_walk_to_{name}"
+
+    def heard():
+        if not said(line):
+            return AGAIN
+        check(f"walking up to {name}: they introduce themself ({role})", True)
+    heard.__name__ = f"s_heard_{name}"
+    return [(0.1, go), (0.2, heard)]
+
+
+def s_squad_ready():
+    if stage() < 13:
+        return AGAIN
+    check("all six met", len(prop(director(), "Met")) == 6)
+    check("Kade: 'That's everyone. The chopper's on the pad'", said("That's everyone"))
+    check("the save says the flight deck", map_progress()[2] == "helicopter", map_progress())
+
+
+def s_following():
+    if not prop(director(), "bSquadFollowing"):
+        return AGAIN
+    check("the squad follows you", all(prop(m, "bFollowLeader") for m in squad()))
+    check("the hangar door rolls up", float(prop(director(), "ShutterT")) > 0.0)
+    check("'Walk to the helicopter'", "helicopter" in objective(), objective())
+    speed(1.0)
+    state["walk"] = [(800, 900), (500, 900), (200, 820), (0, 560), (-200, 380), (-450, 240), (-650, 160)]
+    state["walk_i"] = 0
+    state["walk_pos"] = (800.0, 900.0)
+    state["squad_min"] = 99999.0
+    state["watch_squad"] = True
+
+
+def s_walk_squad():
+    """Walks you (250 cm/s) out of the hangar toward the helipad, the squad behind you."""
+    if float(prop(director(), "ShutterT")) < 0.7:
+        return AGAIN
+    pts, i = state["walk"], state["walk_i"]
+    state.setdefault("t_walk0", game_time())
+    if i >= len(pts):
+        state["t_stop"] = game_time()
+        return None
+    x, y = state["walk_pos"]
+    tx, ty = pts[i]
+    d = math.hypot(tx - x, ty - y)
+    stepl = 250.0 * 0.1
+    if d <= stepl:
+        state["walk_pos"] = (float(tx), float(ty))
+        state["walk_i"] += 1
+    else:
+        state["walk_pos"] = (x + (tx - x) / d * stepl, y + (ty - y) / d * stepl)
+    nx, ny = state["walk_pos"]
+    state["walk_dir"] = (tx - x, ty - y)
+    tp(nx, ny)
+    face_yaw(math.degrees(math.atan2(ty - y, tx - x)))
+    return AGAIN
+
+
+def s_squad_stops():
+    if game_time() - state["t_stop"] < 4.0:
+        return AGAIN
+    p = ploc()
+    ds = [round(dist2d(m.get_actor_location(), p)) for m in squad()]
+    check("you stop: they stop too", not any(prop(m, "bStepping") for m in squad()), [prop(m, "bStepping") for m in squad()])
+    check("...close around you, never on top of you", all(90 < d < 750 for d in ds), ds)
+    check("while you walked nobody stood in your way", state["squad_min"] > 55, round(state["squad_min"]))
+    dx, dy = state["walk_dir"]
+    n = math.hypot(dx, dy) or 1.0
+    behind_n = sum(1 for m in squad() if ((m.get_actor_location().x - p.x) * dx + (m.get_actor_location().y - p.y) * dy) / n < 60)
+    check("...they keep behind you (loose formation)", behind_n >= 5, behind_n)
+    shot("09_squad_following")
+
+
+def s_far_ahead():
+    tp(-1300, -1500)
+    face_yaw(-90.0)
+    state["catch0"] = int(prop(director(), "CatchUps"))
+    state["watch_squad"] = False
+
+
+def s_caught_up():
+    face_yaw(-90.0)
+    if int(prop(director(), "CatchUps")) <= state["catch0"]:
+        return AGAIN
+    p = ploc()
+    check("far behind and out of sight: they catch up behind you",
+          all(dist2d(m.get_actor_location(), p) < 1500 for m in squad()),
+          [round(dist2d(m.get_actor_location(), p)) for m in squad()])
+
+
+def s_to_pad():
+    speed(FAST)
+    tp(-1150, -480)
+    face_yaw(90.0)
+
+
+def s_board_squad():
+    if stage() < 14:
+        return AGAIN
+    check("at the helicopter: 'Mount up!'", said("Mount up"))
+
+
+def s_can_board():
+    if not prop(director(), "bCanBoard"):
+        return AGAIN
+    if any(prop(m, "bMoving") for m in squad()):
+        return AGAIN
+    h = heli().get_actor_location()
+    inside = [round(dist2d(m.get_actor_location(), h)) for m in squad()[1:]]
+    check("five of them climb in", all(d < 270 for d in inside), inside)
+    check("Kade waits at the door: 'In you get, doc'", said("In you get") and
+          dist2d(squad()[0].get_actor_location(), h) < 450, round(dist2d(squad()[0].get_actor_location(), h)))
+    check("'Climb into the helicopter [E]'", "Climb into the helicopter" in objective(), objective())
+    tp(-1215, 25)
+    speed(1.0)
+    shot("10_boarding")
+
+
+def s_end_card():
+    if not any("END OF MISSION 2" in b for b in state["bigtexts"]):
+        return AGAIN
+    check("you climb in: 'END OF MISSION 2 - THE ASSIGNMENT'", True)
+    check("'Welcome to the family, doc'", said("Welcome to the family"))
+    p = map_progress()
+    check("the save: Mission 2 complete (Continue shows 'To be continued')", p[1] == "offshore" and p[4], p)
+    r = PL.get_pending_reveal(world())
+    check("...and the map shows the flight to the next place first",
+          r is not None and [str(x) for x in r[-2:]] == ["offshore", "city"], r)
+    done, _flags = story_state()
+    check("Mission 2 is in the save as completed", "offshore" in done, done)
+
+
+def s_to_map():
+    if level() != "L_MainMenu":
+        return AGAIN
+    if str(TL.get_menu_reveal(world())) != "offshore>city":
+        return AGAIN
+    check("after the end card the map opens: the flight from the platform to the next place", True)
+    state["t_map"] = time.time()
+
+
+def s_map_shot():
+    if time.time() - state["t_map"] < 6.0:
+        return AGAIN
+    shot("11_map_flight")
+
+
+def s_set_refused():
+    PL.set_story_flag(world(), "phone_answered", False)
+    PL.set_story_flag(world(), "phone_refused", True)
+    check("(test) the save now says you refused the phone in Mission 1", "phone_refused" in story_state()[1],
+          story_state())
+
+
+# ---------------------------------------------------------------------------
+# Run 2: you refused the phone (read from the save)
+# ---------------------------------------------------------------------------
+
+def s_run2_start():
+    d = director()
+    check("the save says you refused the phone: the director knows", prop(d, "bRefused") is True)
+    eb = escort_b()
+    check("refused: the soldier behind you keeps his rifle up", prop(eb, "AnimSet") == 1 and gun(eb).is_visible())
+    speed(FAST)
+
+
+def s_run2_landed():
+    if not prop(director(), "bLanded"):
+        return AGAIN
+    tp(-1150, 25)
+    state["t_out"] = game_time()
+
+
+def s_run2_greet():
+    if not said("didn't pick up the phone", state["t_out"]):
+        return AGAIN
+    check("refused: 'That's him. The one who didn't pick up the phone'", True)
+
+
+def s_run2_rifle():
+    if not said("never lowers his rifle"):
+        return AGAIN
+    check("refused: 'Walk. I'm right behind you - and so is my rifle'", said("so is my rifle"))
+
+
+def s_run2_deck_done():
+    check("refused: 'Eyes front. Keep walking'", said("Eyes front"))
+    d = state.get("eb_d", [])
+    check("the soldier with the rifle stays close behind you", bool(d) and sorted(d)[len(d) // 2] < 400,
+          round(sorted(d)[len(d) // 2]) if d else None)
+    state["eb_d"] = []
+    tp(*LIFT)
+    state["t_lift"] = game_time()
+
+
+def s_run2_down():
+    if stage() < 3:
+        return AGAIN
+    check("refused: 'Next time somebody calls you, you pick up'", said("Next time somebody calls you"))
+
+
+def s_run2_hall():
+    check("refused corridor line: 'Don't speak until he speaks to you'", said("Don't speak until he speaks"))
+
+
+def s_run2_greet_done():
+    if not prop(director(), "bGreetDone"):
+        return AGAIN
+    check("refused: the Commander - 'You didn't answer your phone. My men had to... improvise'",
+          said("You didn't answer your phone"))
+    shot("12_refused_hall")
+
+
+# ---------------------------------------------------------------------------
+# Runs 3-6: Debug Start (where Continue puts you)
+# ---------------------------------------------------------------------------
+
+def s_run3_start():
+    p = ploc()
+    check("Debug Start 1: you begin at the command hall's door", dist2d(p, V(-580, 0, 0)) < 150 and p.z < -500, p)
+    check("...the helicopter is gone, the soldier stands aside", hidden(heli()) is True and
+          dist2d(escort_a().get_actor_location(), V(-640, 300, 0)) < 60)
+
+
+def s_run3_greet():
+    if not prop(director(), "bGreetDone"):
+        return AGAIN
+    check("the Commander greets you there", said("Thank you, Sergeant") and map_progress()[2] == "villain_room",
+          map_progress())
+
+
+def s_run4_start():
+    if stage() < 7:
+        return AGAIN
+    p = ploc()
+    check("Debug Start 2: you begin in the corridor at the armory, its door open",
+          dist2d(p, V(480, 60, 0)) < 200 and p.z < -500 and prop(actor("Door_Armory"), "bOpen"), p)
+    check("...'Go into the armory', the save says the armory",
+          "Go into the armory" in objective() and map_progress()[2] == "armory", (objective(), map_progress()))
+
+
+def s_run5_start():
+    p = ploc()
+    check("Debug Start 3: you begin outside the hangar, its door open", dist2d(p, V(800, 520, 0)) < 200 and
+          prop(actor("Door_Hangar"), "bOpen"), p)
+    check("...with all your gear", all(i in items() for i, _k, _h in GEAR), items())
+    check("...the helicopter waits on the helipad", not hidden(heli()) and
+          dist2d(heli().get_actor_location(), V(*HP, 0)) < 30)
+    tp(800, 900)
+
+
+def s_run5_hangar():
+    if stage() < 12:
+        return AGAIN
+    check("walking in: Kade greets you", True)
+
+
+def s_run6_start():
+    if stage() < 13:
+        return AGAIN
+    check("Debug Start 4: on the flight deck with your squad following you",
+          all(prop(m, "bFollowLeader") for m in squad()) and len(prop(director(), "Met")) == 6)
+    check("...with all your gear, the hangar door open", all(i in items() for i, _k, _h in GEAR) and
+          float(prop(director(), "ShutterT")) > 0.9)
+    check("the save says the flight deck", map_progress()[2] == "helicopter", map_progress())
+    speed(FAST)
+
+
+def s_run6_to_pad():
+    tp(-1150, -480)
+    face_yaw(90.0)
+
+
+def s_run6_board():
+    if not prop(director(), "bCanBoard") or any(prop(m, "bMoving") for m in squad()):
+        return AGAIN
+    tp(-1215, 25)
+
+
+def s_run6_end():
+    if not any("END OF MISSION 2" in b for b in state["bigtexts"]):
+        return AGAIN
+    check("boarding ends the mission again", map_progress()[4], map_progress())
+
+
+# ---------------------------------------------------------------------------
+# Starting and stopping Play
+# ---------------------------------------------------------------------------
+
+def editor_director():
+    for a in EAS.get_all_level_actors():
+        if a.get_actor_label() == "OffshoreDirector":
+            return a
+    return None
+
+
+def s_end_pie():
+    if LES.is_in_play_in_editor():
+        key = f"end_requested_{state['run']}"
+        if not state.get(key):
+            speed(1.0)
+            state[key] = True
+            LES.editor_request_end_play()
+        return AGAIN
+
+
+def start_run(n, debug_start, phone=0):
+    def fn():
+        if LES.is_in_play_in_editor():
+            return AGAIN
+        d = editor_director()
+        d.set_editor_property("DebugStart", debug_start)   # only for this test, the level is not saved
+        d.set_editor_property("PhoneOverride", phone)
+        state["editor_director"] = d
+        state["run"] = n
+        state["bigtexts"] = set()
+        if not TL.start_play_in_new_window(WIDTH, HEIGHT):
+            return AGAIN
+    fn.__name__ = f"s_start_run{n}"
+    return fn
+
+
+def watch():
+    """Every frame: subtitles, big texts, the Commander's distance and glow, the squad around you."""
+    try:
+        h = hud()
+        s = str(prop(h, "SubtitleText"))
+        last = [x for x in subtitles if x[0] == state["run"]]
+        if s and (not last or last[-1][2] != s):
+            subtitles.append((state["run"], game_time(), s))
+        b = str(prop(h, "BigText"))
+        if b:
+            state["bigtexts"].add(b)
+    except Exception:
+        pass
+    if state.get("watch_villain"):
+        try:
+            state["villain_min"] = min(state["villain_min"], dist2d(villain().get_actor_location(), ploc()))
+            g = light(director(), "VillainGlow")
+            state["glow_max"] = max(state["glow_max"], float(g.get_editor_property("intensity")))
+        except Exception:
+            state["watch_err"] = traceback.format_exc().splitlines()[-1]
+    if state.get("watch_squad") and game_time() - state.get("t_walk0", game_time() + 99.0) > 2.5:
+        # (not the first moments: the robot was put down at the start of the walk, maybe next to one of them)
+        try:
+            p = ploc()
+            state["squad_min"] = min([state["squad_min"]] + [dist2d(m.get_actor_location(), p) for m in squad()])
+        except Exception:
+            state["watch_err"] = traceback.format_exc().splitlines()[-1]
+
+
+IN_HALL = (lambda: bool(prop(director(), "bInHall")))
+
+RUN1 = [
+    (0.5, s_ready), (1.0, s_start_checks), (0.2, s_landed), (1.0, s_climb_out), (0.1, s_greeted), (0.1, s_greet_line),
+    (0.1, s_escort_moving), (0.1, s_fall_behind), (1.5, s_escort_waits), (0.1, s_cant_wander),
+    (0.1, follow_until("s_follow_deck", lambda: stage() >= 2)), (0.5, s_deck_done),
+    (0.2, s_ride_down), (0.2, s_down),
+    (0.1, follow_until("s_follow_corridor", IN_HALL, zf=DZ + 100)), (0.5, s_hall), (0.1, s_greet_done),
+    (0.2, s_walk_up), (0.1, s_talk_started),
+    (0.1, s_round(1, 1)), (0.1, s_round(2, 2)), (0.1, s_round(3, 0)), (0.1, s_timer_picked), (0.2, s_talk_done),
+    (0.1, follow_until("s_follow_to_armory", lambda: stage() >= 7, zf=DZ + 100)), (0.3, s_at_armory),
+    (0.1, s_armory_in), (0.1, s_armory_greet), (0.1, s_qm_greet), (0.3, s_try_leave), (0.1, s_qm_stop),
+    *take_gear(), (0.2, s_gear_done), (0.1, s_qm_done), (0.2, s_flashlight), (0.2, s_nofire_here),
+    (0.2, s_to_range), (0.3, s_range_aim), (0.4, s_range_fire), (0.5, s_range_switch), (0.4, s_range_pistol),
+    (0.2, s_target_up),
+    (0.2, s_leave_armory), (0.1, s_left_armory),
+    (0.1, follow_until("s_follow_to_lift", lambda: stage() >= 9, zf=DZ + 100)), (0.3, s_ride_up), (0.2, s_up),
+    (0.1, follow_until("s_follow_to_hangar", lambda: stage() >= 11)), (0.3, s_hangar_open), (0.1, s_hangar),
+    (0.1, s_kade_greet),
+    *meet_by_talking(0), *meet_by_talking(1), *meet_by_talking(2),
+    *meet_by_walking(3), *meet_by_walking(4), *meet_by_walking(5),
+    (0.2, s_squad_ready), (0.2, s_following), (0.1, s_walk_squad), (0.1, s_squad_stops),
+    (0.2, s_far_ahead), (0.3, s_caught_up), (0.5, s_to_pad), (0.1, s_board_squad), (0.2, s_can_board),
+    *aim_and_use("Talk_HeliDoor", None, None, 0.0, "the helicopter door", prompt="Climb into the helicopter"),
+    (0.2, s_end_card), (0.2, s_to_map), (0.2, s_map_shot), (0.2, s_set_refused),
+]
+RUN2 = [
+    (0.5, s_end_pie), (0.5, start_run(2, 0)), (0.5, s_ready), (1.0, s_run2_start), (0.2, s_run2_landed),
+    (0.1, s_run2_greet), (0.1, s_run2_rifle),
+    (0.1, follow_until("s_follow_deck", lambda: stage() >= 2, back=180)), (0.3, s_run2_deck_done), (0.2, s_run2_down),
+    (0.1, follow_until("s_follow_corridor", IN_HALL, zf=DZ + 100)), (0.3, s_run2_hall), (0.1, s_run2_greet_done),
+]
+RUN3 = [(0.5, s_end_pie), (0.5, start_run(3, 1)), (0.5, s_ready), (2.5, s_run3_start), (0.1, s_run3_greet)]
+RUN4 = [(0.5, s_end_pie), (0.5, start_run(4, 2)), (0.5, s_ready), (1.0, s_run4_start)]
+RUN5 = [(0.5, s_end_pie), (0.5, start_run(5, 3)), (0.5, s_ready), (2.5, s_run5_start), (0.2, s_run5_hangar)]
+RUN6 = [
+    (0.5, s_end_pie), (0.5, start_run(6, 4)), (0.5, s_ready), (1.0, s_run6_start), (1.0, s_run6_to_pad),
+    (0.2, s_run6_board),
+    *aim_and_use("Talk_HeliDoor", None, None, 0.0, "the helicopter door", prompt="Climb into the helicopter"),
+    (0.2, s_run6_end), (0.2, s_to_map),
+]
+STEPS = RUN1 + RUN2 + RUN3 + RUN4 + RUN5 + RUN6
+
+ctx = {"phase": "load", "t": 0.0, "i": 0, "handle": None, "started": time.time(), "step_started": None, "again": False}
+
+
+def finish():
+    ctx["phase"] = "done"
+    try:
+        if LES.is_in_play_in_editor():
+            speed(1.0)
+            LES.editor_request_end_play()
+    except Exception:
+        pass
+    try:
+        d = state.get("editor_director") or editor_director()
+        if d:
+            d.set_editor_property("DebugStart", 0)
+            d.set_editor_property("PhoneOverride", 0)
+    except Exception:
+        pass
+    if state.get("watch_err"):
+        check("the per-frame watcher ran without errors", False, state["watch_err"])
+    for p in state["shots"]:
+        check(f"screenshot saved: {os.path.basename(p)}", os.path.exists(p), p)
+    passed = sum(1 for r in results if r[0] == "PASS")
+    with open(REPORT, "w", encoding="utf-8") as f:
+        f.write(f"PASSED {passed} / {len(results)}\n\n")
+        for r in results:
+            f.write(f"{r[0]}  {r[1]}  {r[2]}\n")
+        f.write("\nSUBTITLES (run, game time)\n")
+        for run, t, s in subtitles:
+            f.write(f"{run} {t:7.1f}  {s}\n")
+    unreal.log(f"[OffshoreTest] finished: {passed}/{len(results)} passed")
+    restore_progress()
+    if ctx["handle"] is not None:
+        unreal.unregister_slate_post_tick_callback(ctx["handle"])
+    unreal.SystemLibrary.quit_editor()
+
+
+def tick(dt):
+    if ctx["phase"] == "done":
+        return
+    try:
+        now = time.time()
+        if now - ctx["started"] > TIMEOUT:
+            check("test finished in time", False, f"stuck at step {ctx['i']} "
+                                                  f"({STEPS[ctx['i']][1].__name__ if ctx['i'] < len(STEPS) else ''})")
+            finish()
+            return
+        if ctx["phase"] == "load":
+            ctx["phase"] = "loading"
+            LES.load_level(MAP)
+            d = editor_director()
+            if d:
+                d.set_editor_property("DebugStart", 0)
+                d.set_editor_property("PhoneOverride", 0)
+                state["editor_director"] = d
+            ctx["phase"], ctx["t"] = "start_pie", now
+        elif ctx["phase"] == "start_pie":
+            if TL.start_play_in_new_window(WIDTH, HEIGHT):
+                ctx["phase"], ctx["t"] = "wait_pie", now
+            elif now - ctx["t"] > 30:
+                check("PIE started", False, "Play-In-Editor did not start")
+                finish()
+        elif ctx["phase"] == "wait_pie":
+            if LES.is_in_play_in_editor() and world() is not None and player() is not None:
+                ctx["phase"], ctx["t"] = "steps", now
+            elif now - ctx["t"] > 60:
+                check("PIE started", False, "Play-In-Editor did not start")
+                finish()
+        elif ctx["phase"] == "steps":
+            if world() is not None and LES.is_in_play_in_editor():
+                watch()
+            wait, fn = STEPS[ctx["i"]]
+            if now - ctx["t"] >= (POLL if ctx["again"] else wait):
+                if ctx["step_started"] is None:
+                    ctx["step_started"] = now
+                try:
+                    r = fn()
+                except Exception:
+                    check(fn.__name__, False, traceback.format_exc().splitlines()[-1])
+                    r = None
+                ctx["t"] = now
+                if r == AGAIN and now - ctx["step_started"] < STEP_TIMEOUT:
+                    ctx["again"] = True
+                    return
+                if r == AGAIN:
+                    check(fn.__name__ + " (waited too long)", False, f"{STEP_TIMEOUT}s")
+                ctx["again"], ctx["step_started"] = False, None
+                ctx["i"] += 1
+                if ctx["i"] >= len(STEPS):
+                    finish()
+    except Exception:
+        check("test harness", False, traceback.format_exc())
+        finish()
+
+
+def put_progress_aside():
+    if os.path.exists(PROGRESS_ASIDE) or os.path.exists(PROGRESS_NONE):
+        if os.path.exists(PROGRESS):
+            os.remove(PROGRESS)
+        return
+    if os.path.exists(PROGRESS):
+        os.replace(PROGRESS, PROGRESS_ASIDE)
+    else:
+        os.makedirs(os.path.dirname(PROGRESS), exist_ok=True)
+        open(PROGRESS_NONE, "w").close()
+
+
+def restore_progress():
+    try:
+        if os.path.exists(PROGRESS_ASIDE):
+            os.replace(PROGRESS_ASIDE, PROGRESS)
+        elif os.path.exists(PROGRESS_NONE):
+            if os.path.exists(PROGRESS):
+                os.remove(PROGRESS)
+            os.remove(PROGRESS_NONE)
+    except Exception:
+        unreal.log_warning("[OffshoreTest] could not restore Progress.sav: " + traceback.format_exc().splitlines()[-1])
+
+
+put_progress_aside()
+ctx["handle"] = unreal.register_slate_post_tick_callback(tick)
