@@ -448,6 +448,25 @@ def snd_target():
     return fade(normalize(out, 0.6), 0.001, 0.1)
 
 
+def snd_explosion():
+    # 5.5 s: a big blast far away - a deep thump, crackling debris, then a long rolling rumble
+    rng = random.Random(19)
+    n = int(5.5 * RATE)
+    noise = [rng.uniform(-1, 1) for _ in range(n)]
+    low = lowpass(noise, 110, 3)
+    mid = highpass(lowpass(noise, 1400, 2), 150)
+    out = []
+    crack = 0.0
+    for i in range(n):
+        t = i / RATE
+        if i % 220 == 0:   # debris: random little cracks, fewer as it settles
+            crack = 1.0 if rng.random() < 0.35 * math.exp(-t / 1.2) else crack * 0.3
+        thump = math.sin(2 * math.pi * (52.0 - 20.0 * min(1.0, t / 0.6)) * t) * math.exp(-t / 0.4)
+        out.append(thump * 0.9 + mid[i] * (0.5 * math.exp(-t / 0.35) + 0.35 * crack * math.exp(-t / 1.5)) +
+                   low[i] * 14.0 * min(1.0, t / 0.12) * math.exp(-t / 1.7))
+    return fade(normalize(out, 0.95), 0.003, 0.7)
+
+
 SOUNDS = {   # name: (generator, looping)
     "S_Gunfire_Muffled": (snd_gunfire_muffled, False),
     "S_Gunshot": (snd_gunshot, False),
@@ -472,6 +491,8 @@ SOUNDS = {   # name: (generator, looping)
     "S_Thunder": (snd_thunder, False),
     "S_Sea": (snd_sea, True),
     "S_Target": (snd_target, False),
+    # the cliffhanger in the abandoned city
+    "S_Explosion": (snd_explosion, False),
 }
 
 

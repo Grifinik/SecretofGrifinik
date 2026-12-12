@@ -139,7 +139,15 @@ void AGrifinikMenuPlayerController::BeginPlay()
 		TargetLocation = S->LocationId;
 		const FMapLocation* L = GrifinikWorld::FindLocation(TargetLocation);
 		const FGrifinikMission* M = GrifinikWorld::FindMission(S->MissionId);
-		Menu->ShowCard(L->Name, S->CheckpointTitle, M ? M->Title : FString());
+		if (S->bMissionComplete && M)
+		{
+			// (back from the teaser at the end of the story so far)
+			Menu->ShowCard(L->Name, M->EndLine, M->EndLine2);
+		}
+		else
+		{
+			Menu->ShowCard(L->Name, S->CheckpointTitle, M ? M->Title : FString());
+		}
 		Flow = EGrifinikMenuFlow::ReturnIntro;
 		Current = LocationPose(TargetLocation);
 		Menu->SetInteractive(false);
@@ -251,6 +259,19 @@ void AGrifinikMenuPlayerController::OnMenuAction(FName Action)
 	}
 }
 
+// The mission the story so far ends with, if it has a teaser level at the next place (see FGrifinikMission::EndTeaserMap).
+static const FGrifinikMission* EndTeaserMission(const UObject* Context)
+{
+	const UGrifinikProgressSubsystem* P = Progress(Context);
+	const UGrifinikProgressSave* S = P ? P->GetProgress() : nullptr;
+	if (!S || !S->bMissionComplete)
+	{
+		return nullptr;
+	}
+	const FGrifinikMission* M = GrifinikWorld::FindMission(S->MissionId);
+	return (M && !M->EndTeaserMap.IsEmpty()) ? M : nullptr;
+}
+
 void AGrifinikMenuPlayerController::StartFlight(EGrifinikMenuPurpose InPurpose, FName Location)
 {
 	if (!GrifinikWorld::FindLocation(Location) || !Map)
@@ -289,7 +310,7 @@ void AGrifinikMenuPlayerController::StartFlight(EGrifinikMenuPurpose InPurpose, 
 void AGrifinikMenuPlayerController::EndHold(bool bBack)
 {
 	Menu->SetSkipHint(false);
-	if (Purpose == EGrifinikMenuPurpose::Epilogue || bBack)
+	if ((Purpose == EGrifinikMenuPurpose::Epilogue && !EndTeaserMission(this)) || bBack)
 	{
 		Menu->HideCard(0.6f);
 		if (Purpose == EGrifinikMenuPurpose::NewGame)
@@ -389,9 +410,21 @@ void AGrifinikMenuPlayerController::FinishReveal()
 		P->ClearPendingReveal();
 	}
 	Menu->SetSkipHint(false);
-	Menu->HideCard(0.7f);
+	const bool bTeaser = EndTeaserMission(this) != nullptr;
+	if (!bTeaser)
+	{
+		Menu->HideCard(0.7f);
+	}
 	RefreshFromProgress(false);   // Continue now says where you are (the map is already right)
 	TargetLocation = RevealTo;
+	if (bTeaser)
+	{
+		// the story so far ends with a teaser there: dive down into it (the card stays up if it is shown already)
+		const bool bHadCard = bCardShown;
+		StartFlight(EGrifinikMenuPurpose::Epilogue, RevealTo);
+		bCardShown = bHadCard;
+		return;
+	}
 	StartFlyBack();
 }
 
@@ -418,6 +451,19 @@ void AGrifinikMenuPlayerController::OpenMission()
 	UGrifinikProgressSubsystem* P = Progress(this);
 	if (!P)
 	{
+		return;
+	}
+	if (Purpose == EGrifinikMenuPurpose::Epilogue)
+	{
+		// the story so far ends with a teaser at the new place (it says "To be continued" and comes back here)
+		if (const FGrifinikMission* TM = EndTeaserMission(this))
+		{
+			P->RequestStart(0);
+			P->SetFadeInOnNextLevel(true);
+			LastRequestedStart = 0;
+			PendingMap = TM->EndTeaserMap;
+			UGameplayStatics::OpenLevel(this, FName(*TM->EndTeaserMap));
+		}
 		return;
 	}
 	FName MissionId;
@@ -547,7 +593,15 @@ void AGrifinikMenuPlayerController::UpdateCamera(float DeltaSeconds)
 			else if (Purpose == EGrifinikMenuPurpose::Epilogue)
 			{
 				const FGrifinikMission* M = GrifinikWorld::FindMission(S->MissionId);
-				Menu->ShowCard(L->Name, M ? M->EndLine : FString(), M ? M->EndLine2 : FString());
+				if (M && !M->EndTeaserMap.IsEmpty())
+				{
+					// diving down into the teaser: "To be continued" comes at its end
+					Menu->ShowCard(L->Name, M->EndTitle, M->Title);
+				}
+				else
+				{
+					Menu->ShowCard(L->Name, M ? M->EndLine : FString(), M ? M->EndLine2 : FString());
+				}
 			}
 			else
 			{
@@ -566,7 +620,11 @@ void AGrifinikMenuPlayerController::UpdateCamera(float DeltaSeconds)
 				// (a mission that leads somewhere has shown its flight already, when the map opened after it)
 				const UGrifinikProgressSubsystem* PS = Progress(this);
 				const FGrifinikMission* EM = PS && PS->GetProgress() ? GrifinikWorld::FindMission(PS->GetProgress()->MissionId) : nullptr;
-				if (EM && EM->NextLocation.IsNone())
+				if (EM && !EM->EndTeaserMap.IsEmpty())
+				{
+					HoldLength = 2.6f;   // a short look, then down into the teaser
+				}
+				else if (EM && EM->NextLocation.IsNone())
 				{
 					Map->ShowRoute(TargetLocation, 3.2f);
 					HoldLength = 6.5f;
@@ -689,6 +747,11 @@ void AGrifinikMenuPlayerController::UpdateCamera(float DeltaSeconds)
 			{
 				// where the next mission starts
 				Menu->ShowCard(L->Name, S->CheckpointTitle, M ? M->Title : FString());
+			}
+			else if (M && !M->EndTeaserMap.IsEmpty())
+			{
+				// the story so far ends here, with a teaser: "To be continued" comes at its end
+				Menu->ShowCard(L->Name, M->EndTitle, M->Title);
 			}
 			else
 			{

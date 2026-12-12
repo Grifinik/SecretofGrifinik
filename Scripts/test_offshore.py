@@ -235,7 +235,28 @@ def escort_b():
 
 
 def villain():
-    return actor("Commander")
+    return actor("Villain")
+
+
+def slung(m):
+    """The rifle slung on a squad member's back (its parts: rifle, barrel, magazine, strap)."""
+    return [a for a in m.get_attached_actors() if a.get_actor_label().startswith(m.get_actor_label() + "_")]
+
+
+def on_back(m):
+    """Where the rifle sits: how far behind the soldier's middle, how high above it, and how long it is (cm)."""
+    r = [a for a in slung(m) if a.get_actor_label().endswith("_Rifle")]
+    if not r:
+        return None
+    d = r[0].get_actor_location() - m.get_actor_location()
+    f = m.get_actor_forward_vector()
+    return (round(-(d.x * f.x + d.y * f.y)), round(d.z), round(r[0].get_actor_scale3d().x * 100.0))
+
+
+def rifles_on_backs(ms):
+    """True when every rifle is a rifle (half a metre to a metre long) across the soldier's back at shoulder height."""
+    b = [on_back(m) for m in ms]
+    return all(x is not None and 8 <= x[0] <= 60 and 10 <= x[1] <= 90 and 50 <= x[2] <= 100 for x in b), b
 
 
 def heli():
@@ -377,10 +398,18 @@ def s_start_checks():
     check("eight elite soldiers in the command hall", all(e is not None for e in elites))
     check("the elite soldiers have their own colours", all(body_mat(e) == "MI_Body_Elite_A" for e in elites),
           [body_mat(e) for e in elites][:2])
-    check("the Commander waits at the window", villain() is not None and body_mat(villain()) == "MI_Body_Villain_A")
+    check("...and they keep their rifles in their hands", all(prop(e, "AnimSet") == 1 and gun(e).is_visible() for e in elites))
+    check("the General waits at the window", villain() is not None and body_mat(villain()) == "MI_Body_Villain_A")
+    check("...his title is General (subtitles, his name)", str(prop(villain(), "DisplayName")) == "General",
+          prop(villain(), "DisplayName"))
     mats = [body_mat(m) for m in squad()]
     check("six soldiers for your squad, each in slightly different colours", len(set(mats)) == 6 and None not in mats,
           mats)
+    sl = [len(slung(m)) for m in squad()]
+    check("...each of them carries a rifle, slung on the back", sl == [4] * 6 and
+          all(not hidden(a) for m in squad() for a in slung(m)), sl)
+    ok, b = rifles_on_backs(squad())
+    check("...across the back at shoulder height (behind, above the middle, length in cm)", ok, b)
     check("doors locked at the start (hall, armory, hangar)",
           all(prop(actor(n), "bLocked") for n in ("Door_Hall", "Door_Armory", "Door_Hangar")))
     check("it rains (rain around you outside)", actor("Rain") is not None and not hidden(actor("Rain")))
@@ -462,7 +491,12 @@ def s_deck_done():
     check("answered: '...Don't mind them'", said("Don't mind them"))
     check("the escort tells you about the elevator", said("Elevator's inside"))
     check("the helicopter has flown off", hidden(heli()) is True and not prop(director(), "bHeliLeaving"))
-    check("at the elevator: 'Step into the elevator'", "Step into the elevator" in objective(), objective())
+    # (the robot followed the soldier into the lift, so the ride can start in the same frame and the objective is
+    # never shown: then it is enough that the ride started)
+    seen = [o for r, o in state.get("objectives", set()) if r == state["run"] and "Step into the elevator" in o]
+    riding = not prop(director(), "bLiftWaiting")
+    check("at the elevator: 'Step into the elevator' (or you're in it already and it goes)", bool(seen) or riding,
+          (objective(), riding))
     d = state.get("eb_d", [])
     check("the soldier behind you stays behind you on the deck", bool(d) and max(d) < 700,
           round(max(d)) if d else None)
@@ -471,8 +505,10 @@ def s_deck_done():
 
 
 def s_ride_down():
-    tp(*LIFT)
-    state["t_lift"] = game_time()
+    # only step in while the lift still waits (the robot may be in it already), never pull the player back up
+    state["t_lift"] = game_time() - 5.0
+    if prop(director(), "bLiftWaiting"):
+        tp(*LIFT)
 
 
 def s_down():
@@ -496,9 +532,9 @@ def s_hall():
 def s_greet_done():
     if not prop(director(), "bGreetDone"):
         return AGAIN
-    check("the Commander greets you: 'You answered when we called'", said("You answered when we called"))
+    check("the General greets you: 'You answered when we called'", said("You answered when we called"))
     check("...he turns from the window to you", yaw_to(villain(), player()) < 35, round(yaw_to(villain(), player())))
-    check("'Walk up to the Commander'", "Walk up to the" in objective(), objective())
+    check("'Walk up to the General'", "Walk up to the General" in objective(), objective())
 
 
 def s_walk_up():
@@ -522,9 +558,8 @@ def s_round(n, pick):
         h = hud()
         a, b, c = str(prop(h, "ChoiceA")), str(prop(h, "ChoiceB")), str(prop(h, "ChoiceC"))
         if n == 1:
-            check("the questions: [1] Who was the man in armor? / [2] Why me? / [3] What will happen to her?",
-                  a == "[1]  Who was the man in armor?" and b == "[2]  Why me?" and c == "[3]  What will happen to her?",
-                  (a, b, c))
+            check("the questions: [1] Who are you? / [2] Where are we? / [3] Why am I here?",
+                  a == "[1]  Who are you?" and b == "[2]  Where are we?" and c == "[3]  Why am I here?", (a, b, c))
             check("...with a title", "1, 2 or 3" in str(prop(h, "ChoiceTitle")), prop(h, "ChoiceTitle"))
             if "t_shot5" not in state:
                 shot("05_questions")
@@ -532,8 +567,8 @@ def s_round(n, pick):
             if game_time() - state["t_shot5"] < 1.0:
                 return AGAIN   # (let the screenshot show the questions before picking one)
         if n == 2:
-            check("round 2: the question you asked is gone, a new one came", "Who was the man" not in a + b + c and
-                  "Who are you people?" in a + b + c, (a, b, c))
+            check("round 2: the question you asked is gone, a new one came", "Who are you?" not in a + b + c and
+                  "Who was the man in armor?" in a + b + c, (a, b, c))
         if pick:
             player().call_method(f"Choose{pick}")
         else:
@@ -555,12 +590,16 @@ def s_talk_done():
         return AGAIN
     d = director()
     asked = [int(x) for x in prop(d, "Asked")]
-    check("three questions asked: armor, her, why me", asked == [0, 2, 1], asked)
-    check("the answers: 'He calls himself a protector' / 'We were friends, once'",
-          said("calls himself a protector") and said("We were friends, once"))
-    check("...'Nothing bad. Not while I'm alive' / 'You want to believe him'",
-          said("Not while I'm alive") and said("You want to believe him"))
-    check("...'In all those years, she reached out to one person'", said("reached out to one person"))
+    check("three questions asked: who are you, why am I here, where are we", asked == [0, 2, 1], asked)
+    check("who are you: no name - 'Names are dangerous things... I am simply the General'",
+          said("Names are dangerous things") and said("I am simply the General"))
+    check("...'we make sure the cages hold' / he never tells you his real name",
+          said("make sure the cages hold") and said("never tells you his real name"))
+    check("where are we: 'In the middle of the sea' / 'One of our facilities'",
+          said("In the middle of the sea") and said("One of our facilities"))
+    check("why am I here: 'Because she trusts you' / 'she reached out to one person'",
+          said("Because she trusts you") and said("reached out to one person"))
+    check("...nobody calls him Commander any more", not said("Commander"))
     check("he says Grifinik's name with contempt", said("You saw him up close, didn't you. Grifinik") and
           said("like something sour"))
     check("he knows Grifinik spared you", said("He spared you"))
@@ -737,15 +776,18 @@ def s_left_armory():
 
 
 def s_ride_up():
-    tp(*LIFT, z=DZ + 100)
-    state["t_up"] = game_time()
+    # the robot followed the soldier into the lift, so the ride may have started already (a slow frame can even
+    # bring it up before this step): only step in while the lift still waits, never pull the player back down
+    state["t_up"] = game_time() - 5.0
+    if prop(director(), "bLiftWaiting"):
+        tp(*LIFT, z=DZ + 100)
 
 
 def s_up():
     if stage() < 10:
         return AGAIN
     check("the elevator takes you back up", ploc().z > -300, ploc())
-    check("'Your squad is waiting in the hangar'", said("Your squad is waiting in the hangar", state["t_up"]))
+    check("'Your squad is waiting in the hangar. Top deck'", said("waiting in the hangar. Top deck", state["t_up"]))
     h = heli()
     check("a helicopter is back on the helipad, rotor turning", not hidden(h) and dist2d(h.get_actor_location(), V(*HP, 0)) < 30
           and prop(director(), "bRotorOn"))
@@ -766,7 +808,7 @@ def s_hangar():
 def s_kade_greet():
     if not (said("precious cargo") and busy_free()):
         return AGAIN
-    check("answered: Kade - 'The Commander says you're precious cargo'", True)
+    check("answered: Kade - 'The General says you're precious cargo'", said("The General says you're precious cargo"))
     check("'Meet your squad'", "Meet your squad" in objective() and "(0 of 6)" in objective(), objective())
     shot("08_squad")
 
@@ -868,6 +910,9 @@ def s_squad_stops():
     n = math.hypot(dx, dy) or 1.0
     behind_n = sum(1 for m in squad() if ((m.get_actor_location().x - p.x) * dx + (m.get_actor_location().y - p.y) * dy) / n < 60)
     check("...they keep behind you (loose formation)", behind_n >= 5, behind_n)
+    far = [round((a.get_actor_location() - m.get_actor_location()).length()) for m in squad() for a in slung(m)]
+    check("...and their rifles came along on their backs", far and max(far) < 130 and rifles_on_backs(squad())[0],
+          (max(far) if far else far, rifles_on_backs(squad())[1]))
     shot("09_squad_following")
 
 
@@ -989,8 +1034,9 @@ def s_run2_deck_done():
     check("the soldier with the rifle stays close behind you", bool(d) and sorted(d)[len(d) // 2] < 400,
           round(sorted(d)[len(d) // 2]) if d else None)
     state["eb_d"] = []
-    tp(*LIFT)
-    state["t_lift"] = game_time()
+    state["t_lift"] = game_time() - 5.0
+    if prop(director(), "bLiftWaiting"):   # (the ride may have started already: never pull the player back up)
+        tp(*LIFT)
 
 
 def s_run2_down():
@@ -1006,7 +1052,7 @@ def s_run2_hall():
 def s_run2_greet_done():
     if not prop(director(), "bGreetDone"):
         return AGAIN
-    check("refused: the Commander - 'You didn't answer your phone. My men had to... improvise'",
+    check("refused: the General - 'You didn't answer your phone. My men had to... improvise'",
           said("You didn't answer your phone"))
     shot("12_refused_hall")
 
@@ -1025,7 +1071,7 @@ def s_run3_start():
 def s_run3_greet():
     if not prop(director(), "bGreetDone"):
         return AGAIN
-    check("the Commander greets you there", said("Thank you, Sergeant") and map_progress()[2] == "villain_room",
+    check("the General greets you there", said("Thank you, Sergeant") and map_progress()[2] == "villain_room",
           map_progress())
 
 
@@ -1121,7 +1167,7 @@ def start_run(n, debug_start, phone=0):
 
 
 def watch():
-    """Every frame: subtitles, big texts, the Commander's distance and glow, the squad around you."""
+    """Every frame: subtitles, big texts, the General's distance and glow, the squad around you."""
     try:
         h = hud()
         s = str(prop(h, "SubtitleText"))
@@ -1131,6 +1177,9 @@ def watch():
         b = str(prop(h, "BigText"))
         if b:
             state["bigtexts"].add(b)
+        o = objective()
+        if o:
+            state.setdefault("objectives", set()).add((state["run"], o))
     except Exception:
         pass
     if state.get("watch_villain"):

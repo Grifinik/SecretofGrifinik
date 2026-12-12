@@ -30,6 +30,7 @@ Debug Start (BP_OffshoreDirector "OffshoreDirector" in the level, Details panel)
 """
 
 import math
+import random
 import os
 import sys
 
@@ -39,7 +40,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bo_lib as L  # noqa: E402
 from bo_lib import BT, color, vec, log, err  # noqa: E402
 
-PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | assets | graphs | level
+PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | assets | graphs | level | teaser
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "build_offshore_report.txt")
 
 # Mission 1's shared things (made by build_gameplay.py / build_fx.py)
@@ -53,15 +54,16 @@ L.MAP_DIR = L.ROOT + "/Maps"
 MAP = L.MAP_DIR + "/L_Offshore"
 
 # ---------------------------------------------------------------------------
-# The villain's name is not decided yet: every line he speaks starts with this placeholder label.
-VILLAIN = "Commander"
+# The villain's title. He never says his real name (it comes out at the end of the game: "Doctor ...").
+# Every line he speaks starts with it and everybody calls him by it - change it here and only here.
+VILLAIN = "General"
 # ---------------------------------------------------------------------------
 
 # Subtitle colours (the same as Mission 1 where the speaker is the same kind of person)
 W = color(0.95, 0.95, 0.95)        # narration
 YOU = color(0.95, 0.9, 0.75)       # you (thinking / talking to yourself)
 SOLDIER = color(1.0, 0.55, 0.45)   # the faction's soldiers
-BOSS = color(1.0, 0.32, 0.26)      # the Commander
+BOSS = color(1.0, 0.32, 0.26)      # the villain
 SQUAD = color(0.95, 0.78, 0.5)     # your squad
 PILOT = color(0.75, 0.85, 1.0)
 GOOD = color(0.6, 1.0, 0.6)
@@ -118,7 +120,7 @@ LANDED = [("The skids slam onto the deck. Wind and rain roar in through the open
           ("Pilot: Out you go, doc. I can't sit here long in this wind.", PILOT, 3.5)]
 PILOT_HURRY = "Pilot: Doc! Out! I have to take off!"
 GREET_ANSWERED = [("Soldier: Doctor! Welcome to the platform. Careful - the deck is slippery as hell.", SOLDIER, 4.5),
-                  ("Soldier: Stay between us, please. The Commander is expecting you.", SOLDIER, 4.0)]
+                  (f"Soldier: Stay between us, please. The {VILLAIN} is expecting you.", SOLDIER, 4.0)]
 GREET_REFUSED = [("Soldier: That's him. The one who didn't pick up the phone.", SOLDIER, 3.5),
                  ("Soldier: Walk. I'm right behind you - and so is my rifle.", SOLDIER, 4.0),
                  ("The soldier behind you never lowers his rifle.", W, 3.5)]
@@ -132,7 +134,7 @@ RIDE_DOWN_REFUSED = ("Soldier: Next time somebody calls you, you pick up.", SOLD
 RIDE_UP = ("Soldier: Your squad is waiting in the hangar. Top deck, north side.", SOLDIER, 3.5)
 CORRIDOR_LINE_ANSWERED = ("Soldier: Command hall's at the end. Relax - he doesn't bite. Usually.", SOLDIER, 4.0)
 CORRIDOR_LINE_REFUSED = ("Soldier: Command hall. Don't speak until he speaks to you.", SOLDIER, 3.5)
-AT_HALL_DOOR = ("Soldier: Commander. The scientist is here.", SOLDIER, 3.0)
+AT_HALL_DOOR = (f"Soldier: {VILLAIN}. The scientist is here.", SOLDIER, 3.0)
 
 HALL_GREET = [(f"{VILLAIN}: Thank you, Sergeant.", BOSS, 2.5),
               ("At the far end, a tall man in black turns away from the huge window.", W, 4.0)]
@@ -150,27 +152,29 @@ TALK_OPENING = [
 CHOICE_TITLE = "Ask him (press 1, 2 or 3):"
 CHOICE_SECONDS = 15.0
 CHOICE_ROUNDS = 3
+# 3 rounds of 3 questions: the first round shows the first three
 QUESTIONS = [
+    ("Who are you?", [
+        (f"{VILLAIN}: Names are dangerous things, Doctor. Here, I am simply the {VILLAIN}.", BOSS, 4.5),
+        (f"{VILLAIN}: My people clean up the messes nobody else will touch. The Foundation keeps monsters in cages - we make sure the cages hold.", BOSS, 6.0),
+        ("He never tells you his real name. You get the feeling nobody on this platform knows it.", W, 4.0)]),
+    ("Where are we?", [
+        (f"{VILLAIN}: In the middle of the sea. Hundreds of kilometres from the nearest coast.", BOSS, 4.0),
+        (f"{VILLAIN}: One of our facilities. We have a few like it. Out here, nobody asks questions and nobody comes knocking.", BOSS, 5.5),
+        ("Outside the window, the storm throws waves against the platform's legs.", W, 3.5)]),
+    ("Why am I here?", [
+        (f"{VILLAIN}: Because she trusts you.", BOSS, 2.5),
+        (f"{VILLAIN}: You were kind to her. Coffee, crayons, the small things. You think nobody noticed? She noticed.", BOSS, 5.0),
+        (f"{VILLAIN}: In all those years, she reached out to one person. When we find her, she will run from us... not from you.", BOSS, 5.5)]),
     ("Who was the man in armor?", [
         (f"{VILLAIN}: Grifinik. He calls himself a protector. Of what, he has never said.", BOSS, 4.5),
         (f"{VILLAIN}: We were friends, once. A long time ago.", BOSS, 3.5),
         (f"{VILLAIN}: He is strong. Stronger than me... for now.", BOSS, 3.5),
         ("He smiles. It doesn't reach his eyes.", W, 3.0)]),
-    ("Why me?", [
-        (f"{VILLAIN}: You were kind to her. Coffee, crayons, the small things.", BOSS, 4.0),
-        (f"{VILLAIN}: You think nobody noticed? She noticed. In all those years, she reached out to one person.", BOSS, 5.0)]),
     ("What will happen to her?", [
         (f"{VILLAIN}: Nothing bad. Not while I'm alive.", BOSS, 3.0),
         (f"{VILLAIN}: Grifinik took her. We take her back. Simple.", BOSS, 3.5),
         ("He says it softly. Kindly. You want to believe him.", W, 3.5)]),
-    ("Who are you people?", [
-        (f"{VILLAIN}: People who clean up the messes nobody else will touch.", BOSS, 4.0),
-        (f"{VILLAIN}: The Foundation keeps monsters in cages. We make sure the cages hold.", BOSS, 4.5),
-        (f"{VILLAIN}: That is all you need to know for now, Doctor.", BOSS, 3.5)]),
-    ("What do you want from me?", [
-        (f"{VILLAIN}: Your eyes. Your memory. And your notebook - I hear you write everything down.", BOSS, 5.0),
-        (f"{VILLAIN}: In return: money. More than the Foundation ever paid you. And protection.", BOSS, 4.5),
-        (f"{VILLAIN}: Grifinik let you live once. He may not be so generous twice. With us, you are safe.", BOSS, 5.0)]),
 ]
 BETWEEN = {1: [("Lightning. For a second the whole sea outside is white.", W, 3.5)],
            2: [(f"{VILLAIN}: Go on. One more.", BOSS, 2.5)]}
@@ -187,10 +191,10 @@ CLOSING_B = [
     (f"{VILLAIN}: I'm giving you six of my best. Kade leads them. Listen to him.", BOSS, 4.5),
     (f"{VILLAIN}: But first, the armory. You can't walk into the dark in a lab coat.", BOSS, 4.0),
     (f"{VILLAIN}: Sergeant - take the doctor down to the armory.", BOSS, 3.0),
-    ("Soldier: Yes, Commander. Doctor - with me.", SOLDIER, 3.0),
+    (f"Soldier: Yes, {VILLAIN}. Doctor - with me.", SOLDIER, 3.0),
 ]
 AT_ARMORY = ("Soldier: Armory. The quartermaster will sort you out. I'll wait here.", SOLDIER, 4.0)
-QM_GREET = [("Quartermaster: So you're the Commander's new scientist. Arms out.", SOLDIER, 3.5),
+QM_GREET = [(f"Quartermaster: So you're the {VILLAIN}'s new scientist. Arms out.", SOLDIER, 3.5),
             ("Quartermaster: Everything on the counter is yours. Take all of it - I'm not running after you with the rest.", SOLDIER, 5.0)]
 QM_STOP = "Quartermaster: Not so fast. Nobody leaves my armory half-dressed. Take everything on the counter."
 QM_DONE = [("Quartermaster: There. Now you look like you might survive a week.", SOLDIER, 3.5),
@@ -203,8 +207,8 @@ AT_HANGAR = ("Soldier: Your squad is inside. Good luck, doctor - I mean it.", SO
 NOFIRE = "You (to yourself): Not here. Not with all of them watching."
 SQUAD_NOFIRE = "You (to yourself): Not here. Save it for the real thing."
 
-KADE_GREET_ANSWERED = ("Kade: So you're the doctor. The Commander says you're precious cargo.", SQUAD, 4.0)
-KADE_GREET_REFUSED = ("Kade: So you're the one who didn't pick up the phone. The Commander still wants you. Lucky you.", SQUAD, 5.0)
+KADE_GREET_ANSWERED = (f"Kade: So you're the doctor. The {VILLAIN} says you're precious cargo.", SQUAD, 4.0)
+KADE_GREET_REFUSED = (f"Kade: So you're the one who didn't pick up the phone. The {VILLAIN} still wants you. Lucky you.", SQUAD, 5.0)
 KADE_MEET = ("Kade: These are your people now. Meet them - make it quick, the weather's getting worse.", SQUAD, 4.5)
 # your squad: name, role (the prompt when you look at them), how they introduce themselves, what they say after
 SQUAD_PEOPLE = [
@@ -237,6 +241,33 @@ BOARD_INVITE = ("Kade: In you get, doc. Mind your head.", SQUAD, 3.5)
 BOARDED = [("You climb in. Kade drags the door shut, and the deck drops away into the rain.", W, 4.5),
            ("Lukas: Welcome to the family, doc.", SQUAD, 3.0)]
 HELI_START = ("Kade: The chopper's on the pad, doc. Lead the way - we're right behind you.", SQUAD, 4.5)
+
+# ---------------------------------------------------------------------------
+# The cliffhanger. After the map's flight to the abandoned city the camera dives down into a short teaser, its own
+# small level: the helicopter has landed at the edge of the city, the squad jumps out, something explodes far up
+# the street, the squad raises their rifles at something in the dust... cut to black, TO BE CONTINUED, back to the
+# map. Continue on the map plays it again. You can look around, but not walk.
+# ---------------------------------------------------------------------------
+TEASER_MAP = L.MAP_DIR + "/L_CityTeaser"
+TEASER_OUT = ("Kade: Out, out! Spread out - eyes on the street.", SQUAD, 2.8)
+TEASER_QUIET = [("Bronn: Smells like nobody's lived here in twenty years.", SQUAD, 3.2),
+                ("Mira: No birds. Not a single one.", SQUAD, 2.6)]
+TEASER_BOOM = ("Far up the street a fireball rolls into the sky. The ground shakes under your boots.", W, 3.8)
+TEASER_TEO = ("Teo: That was no gas line.", SQUAD, 2.3)
+TEASER_CONTACT = ("Kade: Contact. Stay behind me, doc.", SQUAD, 3.0)
+TEASER_ASH = ("Ash: ...Movement. Twelve o'clock.", SQUAD, 2.4)
+TEASER_END = "TO BE CONTINUED"
+TEASER_HELI = (150.0, -650.0)            # the helicopter, landed on an empty lot by the street (nose +x, door +y)
+TEASER_PLAYER = (-450.0, -100.0)         # you, just out of it
+TEASER_LOOK_YAW = -20.0                  # looking up the street, the helicopter on your left
+TEASER_BLAST = (8300.0, -300.0, 0.0)     # far up the street, in the square at its end
+TEASER_THREAT = (2600.0, -150.0, 100.0)  # in the dust: what the squad aims at
+# where the squad runs to after jumping out (in front of you, Kade closest; the same order as SQUAD_PEOPLE)
+TEASER_SPOTS = [(-150.0, -70.0), (-250.0, 300.0), (200.0, -330.0), (120.0, 160.0), (480.0, 320.0), (380.0, -120.0)]
+SMOKE_PUFFS = 10                         # the smoke column after the explosion
+DUST_PUFFS = 11                          # the dust rolling down the street
+FIRE_LUMENS = 2500000.0
+EYE_LUMENS = 1500.0
 
 # the six squad members: following offsets (cm to the right, cm behind the player)
 FOLLOW = [(-80.0, 170.0), (-125.0, 330.0), (-60.0, 480.0), (125.0, 330.0), (110.0, 520.0), (90.0, 190.0)]
@@ -351,6 +382,12 @@ def build_materials():
     make_mi("MI_HallWall", grid, {"SurfaceColor": (0.05, 0.05, 0.055), "TopSurfaceColor": (0.05, 0.05, 0.055),
                                   "GridColor": (0.2, 0.02, 0.02), "TopGridColor": (0.2, 0.02, 0.02)}, {"Grid Size": 100.0})
     make_mi("MI_Shutter", grid, {"SurfaceColor": (0.2, 0.22, 0.2), "TopSurfaceColor": (0.2, 0.22, 0.2)}, {"Grid Size": 40.0})
+    make_mi("MI_Concrete", grid, {"SurfaceColor": (0.3, 0.28, 0.25), "TopSurfaceColor": (0.3, 0.28, 0.25),
+                                  "GridColor": (0.22, 0.21, 0.19), "TopGridColor": (0.22, 0.21, 0.19)}, {"Grid Size": 400.0})
+    make_mi("MI_Asphalt", grid, {"SurfaceColor": (0.055, 0.055, 0.06), "TopSurfaceColor": (0.055, 0.055, 0.06),
+                                 "GridColor": (0.07, 0.07, 0.075), "TopGridColor": (0.07, 0.07, 0.075)}, {"Grid Size": 400.0})
+    make_mi("MI_RuinWall", grid, {"SurfaceColor": (0.27, 0.26, 0.24), "TopSurfaceColor": (0.27, 0.26, 0.24),
+                                  "GridColor": (0.2, 0.19, 0.18), "TopGridColor": (0.2, 0.19, 0.18)}, {"Grid Size": 300.0})
     colours = {
         "MI_Steel": (0.16, 0.17, 0.18), "MI_Rail": (0.7, 0.5, 0.02), "MI_Black": (0.012, 0.012, 0.014),
         "MI_White": (0.8, 0.8, 0.78), "MI_Ceil": (0.05, 0.05, 0.055), "MI_HeliBody": (0.07, 0.085, 0.07),
@@ -359,6 +396,9 @@ def build_materials():
         "MI_Paper": (0.62, 0.6, 0.5), "MI_Crate": (0.22, 0.17, 0.08), "MI_GearKit": (0.16, 0.16, 0.17),
         "MI_Red": (0.5, 0.02, 0.025), "MI_Target": (0.75, 0.72, 0.6), "MI_Sand": (0.3, 0.25, 0.15),
         "MI_Pad": (0.03, 0.035, 0.035), "MI_LiftFloor": (0.3, 0.3, 0.32),
+        # the abandoned city (the teaser)
+        "MI_Burnt": (0.03, 0.026, 0.022), "MI_Rust": (0.2, 0.075, 0.03), "MI_Rubble": (0.24, 0.22, 0.19),
+        "MI_Paint": (0.42, 0.4, 0.34), "MI_RuinDark": (0.045, 0.045, 0.047),
     }
     for n, c in colours.items():
         make_mi(n, flat, {"Base Color": c})
@@ -377,8 +417,28 @@ def build_materials():
     mel.connect_material_property(mul, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.recompile_material(g)
     for n, c, k in (("MI_LampWarm", (1.0, 0.8, 0.55), 6.0), ("MI_LampCold", (0.75, 0.85, 1.0), 6.0),
-                    ("MI_LampGreen", (0.1, 1.0, 0.25), 8.0), ("MI_LampRed", (1.0, 0.08, 0.05), 8.0)):
+                    ("MI_LampGreen", (0.1, 1.0, 0.25), 8.0), ("MI_LampRed", (1.0, 0.08, 0.05), 8.0),
+                    ("MI_Fire", (1.0, 0.33, 0.05), 14.0), ("MI_FireCore", (1.0, 0.7, 0.3), 22.0),
+                    ("MI_EyeRed", (1.0, 0.04, 0.02), 90.0)):
         make_mi(n, mat_path("M_OffGlow"), {"Color": c}, {"Glow": k})
+    # smoke and dust: translucent, lit, the edges fade out (so a ball of it doesn't look like a ball)
+    for n, c, op in (("M_Smoke", (0.04, 0.037, 0.035), 0.9), ("M_Dust", (0.2, 0.17, 0.14), 0.88)):
+        m = new_material(n)
+        m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+        base = mel.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -500, 0)
+        base.set_editor_property("constant", unreal.LinearColor(c[0], c[1], c[2], 1.0))
+        fres = mel.create_material_expression(m, unreal.MaterialExpressionFresnel, -700, 250)
+        fres.set_editor_property("exponent", 1.6)
+        inv = mel.create_material_expression(m, unreal.MaterialExpressionOneMinus, -500, 250)
+        k = mel.create_material_expression(m, unreal.MaterialExpressionConstant, -500, 400)
+        k.set_editor_property("r", op)
+        mul = mel.create_material_expression(m, unreal.MaterialExpressionMultiply, -300, 300)
+        mel.connect_material_expressions(fres, "", inv, "")
+        mel.connect_material_expressions(inv, "", mul, "A")
+        mel.connect_material_expressions(k, "", mul, "B")
+        mel.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+        mel.connect_material_property(mul, "", unreal.MaterialProperty.MP_OPACITY)
+        mel.recompile_material(m)
     # glass: translucent, a little blue
     m = new_material("M_OffGlass")
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
@@ -416,7 +476,7 @@ def build_materials():
     mel.connect_material_property(rc, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.connect_material_property(ro, "", unreal.MaterialProperty.MP_OPACITY)
     mel.recompile_material(r)
-    # the people: the template mannequins, tinted. Elite guard: black with a gold spark. The Commander: black and
+    # the people: the template mannequins, tinted. Elite guard: black with a gold spark. The villain: black and
     # deep red. The squad: the faction's charcoal and crimson with small differences each (and their own logo colour).
     mm = "/Game/Characters/Mannequins/Materials/Manny"
     bodies = {
@@ -434,6 +494,53 @@ def build_materials():
         make_mi(f"MI_Body_{grp}_A", f"{mm}/MI_Manny_01_New", {"Paint Tint": c1, "LogoTint": logo})
         make_mi(f"MI_Body_{grp}_B", f"{mm}/MI_Manny_02_New", {"Paint Tint": c2, "LogoTint": logo})
     L.save_dir(L.MAT_DIR)
+
+
+def build_teaser_assets(sa_c, pl_c, heli_c):
+    """BP_CityTeaser: the cliffhanger's director, with the explosion (fireballs, a flash, a smoke column) and the
+    dust rolling down the street (and what hides in it) as its own components."""
+    Actor = unreal.Actor.static_class()
+    t = L.create_bp("BP_CityTeaser", Actor)
+    L.add_comp(t, unreal.SceneComponent, "Root")
+    L.add_comp(t, unreal.BillboardComponent, "Icon")
+    tiny = (1, 1, 1)   # (the puffs start invisible; the script sizes them)
+    blast = L.add_comp(t, unreal.SceneComponent, "Blast")
+    for n, m in (("Fire0", "MI_FireCore"), ("Fire1", "MI_Fire"), ("Fire2", "MI_Fire")):
+        cube_comp(t, n, (0, 0, 0), tiny, m, parent=blast, shape=L.SPHERE, collision="NoCollision")
+    fl = L.add_comp(blast, unreal.PointLightComponent, "FireLight")
+    L.set_props(fl, intensity_units=unreal.LightUnits.LUMENS)
+    L.set_props(fl, relative_location=vec(0, 0, 500), intensity=0.0, attenuation_radius=30000.0, cast_shadows=False,
+                light_color=unreal.Color(r=255, g=140, b=50, a=255))
+    for i in range(SMOKE_PUFFS):
+        cube_comp(t, f"Smoke{i}", (0, 0, 0), tiny, "M_Smoke", parent=blast, shape=L.SPHERE, collision="NoCollision")
+    dust = L.add_comp(t, unreal.SceneComponent, "DustRoot")
+    for j in range(DUST_PUFFS):
+        cube_comp(t, f"Dust{j}", (0, 0, 0), tiny, "M_Dust", parent=dust, shape=L.SPHERE, collision="NoCollision")
+    # two red points, low in the dust, for a second
+    for n, y in (("EyeL", -14.0), ("EyeR", 14.0)):
+        e = cube_comp(t, n, (0, y, 70), (12, 12, 9), "MI_EyeRed", parent=dust, shape=L.SPHERE, collision="NoCollision")
+        L.set_props(e, visible=False)
+    el = L.add_comp(dust, unreal.PointLightComponent, "EyeLight")
+    L.set_props(el, intensity_units=unreal.LightUnits.LUMENS)
+    L.set_props(el, relative_location=vec(-30, 0, 70), intensity=0.0, attenuation_radius=260.0, cast_shadows=False,
+                light_color=unreal.Color(r=255, g=20, b=10, a=255))
+    for n, ty in (("Heli", heli_c), ("Threat", Actor), ("BlastSpot", Actor)):
+        L.add_var(t, n, ty, editable=True)
+    L.add_var(t, "Squad", sa_c, array=True, editable=True)
+    L.add_var(t, "Slung", Actor, array=True, editable=True)
+    for n, ty in (("Pl", pl_c), ("bReady", "bool"), ("T0", "float"), ("bBoom", "bool"), ("BoomAt", "float"),
+                  ("bDust", "bool"), ("DustAt", "float"), ("bTurn", "bool"), ("bEyes", "bool"), ("EyesAt", "float"),
+                  ("bCut", "bool"), ("WindAudio", unreal.AudioComponent.static_class()),
+                  ("RotorAudio", unreal.AudioComponent.static_class())):
+        L.add_var(t, n, ty)
+    for n, ins in (("SayLine", [("Text", "string"), ("Color", "LinearColor"), ("Duration", "float")]),
+                   ("BigText", [("Text", "string"), ("Duration", "float")]),
+                   ("Fade", [("FromAlpha", "float"), ("ToAlpha", "float"), ("Duration", "float")]),
+                   ("Cinematic", [("On", "bool")]), ("PlayerFreeze", [("On", "bool")]),
+                   ("Boom", []), ("Raise", []), ("FxTick", [("DeltaSeconds", "float")])):
+        L.add_fn(t, n, ins, [])
+    L.add_event(t, "Begin")
+    L.compile_bp(t)
 
 
 def cube_comp(owner, name, loc, size, material, parent=None, shape=L.CUBE, rot=(0, 0, 0), collision=None):
@@ -495,10 +602,10 @@ def assets_phase():
     L.set_props(lamp, relative_location=vec(400, 0, 60), relative_rotation=unreal.Rotator(roll=0.0, pitch=-35.0, yaw=0.0),
                 intensity_units=unreal.LightUnits.LUMENS)
     L.set_props(lamp, intensity=60000.0, attenuation_radius=4000.0, outer_cone_angle=26.0,
-                light_color=unreal.Color(255, 245, 225, 255))
+                light_color=unreal.Color(r=255, g=245, b=225, a=255))
     cab = L.add_comp(h, unreal.PointLightComponent, "CabinLight")
     L.set_props(cab, relative_location=vec(0, 0, 240), intensity_units=unreal.LightUnits.LUMENS)
-    L.set_props(cab, intensity=700.0, attenuation_radius=420.0, light_color=unreal.Color(255, 70, 50, 255),
+    L.set_props(cab, intensity=700.0, attenuation_radius=420.0, light_color=unreal.Color(r=255, g=70, b=50, a=255),
                 cast_shadows=False)
     L.add_var(h, "RotorSpeed", "float", editable=True)
     L.compile_bp(h)
@@ -533,6 +640,8 @@ def assets_phase():
         L.add_var(r, n, "Vector", array=True, editable=True)
     L.compile_bp(r)
     L.set_defaults(r, {"TileSize": 700.0, "Period": 600.0, "PerTile": 70, "FallSpeed": 1500.0, "DryBelowZ": -500.0})
+
+    build_teaser_assets(sa_c, pl_c, heli_c)
 
     # ---- the director
     d = L.create_bp("BP_OffshoreDirector", Actor)
@@ -604,7 +713,7 @@ def assets_phase():
         lc = L.add_comp(d, unreal.PointLightComponent, n)
         L.set_props(lc, intensity_units=unreal.LightUnits.LUMENS)
         L.set_props(lc, intensity=0.0, attenuation_radius=radius, cast_shadows=False,
-                    light_color=unreal.Color(255, 30, 20, 255) if n == "VillainGlow" else unreal.Color(200, 215, 255, 255))
+                    light_color=unreal.Color(r=255, g=30, b=20, a=255) if n == "VillainGlow" else unreal.Color(r=200, g=215, b=255, a=255))
     L.compile_bp(d)
     L.set_defaults(d, {
         "QuestionTexts": [q for q, _l in QUESTIONS],
@@ -643,7 +752,8 @@ def graphs_phase():
     tgt = L.load_bp("BP_RangeTarget")
     rain = L.load_bp("BP_Rain")
     d = L.load_bp("BP_OffshoreDirector")
-    for b in (heli, tgt, rain, d):
+    tz = L.load_bp("BP_CityTeaser")
+    for b in (heli, tgt, rain, d, tz):
         L.clear_event_graph(b)
 
     # ---------------- helicopter: the rotors keep turning
@@ -704,8 +814,158 @@ def graphs_phase():
     L.compile_bp(rain)
 
     build_director(d)
+    build_teaser_director(tz)
     L.save_dir(L.BP_DIR)
     log("graphs phase done")
+
+
+def clamp01(x):
+    return f"(Math|Float|Clamp(Float) {x} 0.0 1.0)"
+
+
+def build_teaser_director(t):
+    L.write_graph(t, "EventGraph", "(event Custom|Begin)")
+    L.compile_bp(t)
+    L.refresh_node_cache()
+
+    def g(n):
+        return f"(@BP_BreakoutPlayer.{n} :self {PL}"
+
+    L.write_graph(t, "SayLine", "(fn SayLine (Text Color Duration)" + hud_call("ShowSubtitle", ":Text Text :Color Color :Duration Duration") + ")")
+    L.write_graph(t, "BigText", "(fn BigText (Text Duration)" + hud_call("ShowBigText", ":Text Text :Duration Duration") + ")")
+    L.write_graph(t, "Cinematic", "(fn Cinematic (On)" + hud_call("SetLetterbox", ":On On") + ")")
+    L.write_graph(t, "Fade", """(fn Fade (FromAlpha ToAlpha Duration)
+  (CameraFades|StartCameraFade :self (Game|GetPlayerCameraManager 0) :FromAlpha FromAlpha :ToAlpha ToAlpha :Duration Duration :bHoldWhenFinished true))""")
+    L.write_graph(t, "PlayerFreeze", f"(fn PlayerFreeze (On) {g('Freeze')} :On On))")
+    L.write_graph(t, "Boom", f"""(fn Boom ()
+  (@SetbBoom true)
+  (@SetBoomAt {NOW})
+  {sfx('S_Explosion', 1.0)}
+  (Camera|PlayWorldCameraShake :Shake "{BO_BP}/BP_FlinchShake.BP_FlinchShake_C" :Epicenter (Transformation|GetActorLocation {PLAYER}) :InnerRadius 0.0 :OuterRadius 50000.0)
+  (for sq (@GetSquad)
+    {sa('FaceActor', 'sq', ':Target (@GetBlastSpot)')}))""")
+    # rifles up: the slung ones go, the ones in their hands come out (AnimSet 1: the aiming pose)
+    L.write_graph(t, "Raise", f"""(fn Raise ()
+  (for sl (@GetSlung)
+    (Rendering|SetActorHiddenInGame sl true))
+  (for sr (@GetSquad)
+    {sa('SetAnimSet', 'sr', ':AnimSet 1')}
+    {sa('StandUp', 'sr')}
+    {sa('FaceActor', 'sr', ':Target (@GetThreat)')})
+  {sfx('S_Reload', 0.7)})""")
+    fire = []
+    # name, delay, biggest size (x 100 cm), rise (cm/s), offset x, offset y, shrinking from / gone at (s)
+    for n, dl, mx, rise, ox, oy, s0, s1 in (("Fire0", 0.0, 11.0, 260.0, 0.0, 0.0, 1.6, 3.6),
+                                            ("Fire1", 0.12, 16.0, 320.0, 260.0, -200.0, 2.2, 4.6),
+                                            ("Fire2", 0.3, 13.0, 420.0, -220.0, 240.0, 2.6, 5.0)):
+        k = n.lower()
+        fire.append(f"""(bind {k}a (- bt {dl}))
+    (bind {k}p {clamp01(f'(/ {k}a 0.8)')})
+    (bind {k}s (Math|Float|Max(Float) 0.01 (* (* {mx} (- 1.0 (* (- 1.0 {k}p) (- 1.0 {k}p)))) {clamp01(f'(/ (- {s1} {k}a) {round(s1 - s0, 2)})')})))
+    (Transformation|SetRelativeLocation (@Get{n}) (Math|Vector|MakeVector {ox} {oy} (+ 150.0 (* (Math|Float|Max(Float) {k}a 0.0) {rise}))))
+    (Transformation|SetWorldScale3D (@Get{n}) (Math|Vector|MakeVector {k}s {k}s (* {k}s 0.85)))""")
+    smoke = []
+    for i in range(SMOKE_PUFFS):
+        st, top, size = 0.35 + 0.28 * i, 600.0 + i * 520.0, 5.0 + i * 1.1
+        smoke.append(f"""(bind s{i}a (- bt {st:.2f}))
+    (bind s{i}p {clamp01(f'(/ s{i}a 3.2)')})
+    (bind s{i}e (- 1.0 (* (- 1.0 s{i}p) (- 1.0 s{i}p))))
+    (bind s{i}l (Math|Float|Max(Float) (- s{i}a 3.2) 0.0))
+    (bind s{i}s (select (> s{i}a 0.0) (+ (+ 0.8 (* s{i}e {size:.2f})) (* s{i}l 0.12)) 0.01))
+    (Transformation|SetRelativeLocation (@GetSmoke{i}) (Math|Vector|MakeVector (* s{i}e {i * 20.0}) (+ (* s{i}e {i * 55.0}) (* s{i}l {i * 14.0})) (+ (+ 250.0 (* s{i}e {top})) (* s{i}l 40.0))))
+    (Transformation|SetWorldScale3D (@GetSmoke{i}) (Math|Vector|MakeVector s{i}s s{i}s (* s{i}s 0.8)))""")
+    dust = []
+    for j in range(DUST_PUFFS):
+        x0, x1 = 1500.0 + j * 140.0, -300.0 + (j % 4) * 140.0
+        y, z, size = ((j * 137) % 800) - 400.0, 60.0 + (j % 3) * 90.0, 4.5 + (j % 4) * 0.8
+        dust.append(f"""(bind d{j}s (+ 0.01 (* de {size:.2f})))
+    (Transformation|SetRelativeLocation (@GetDust{j}) (Math|Vector|MakeVector (Math|Float|Lerp {x0} {x1} de) {y} {z}))
+    (Transformation|SetWorldScale3D (@GetDust{j}) (Math|Vector|MakeVector d{j}s d{j}s (* d{j}s 0.6)))""")
+    nl = "\n    "
+    L.write_graph(t, "FxTick", f"""(fn FxTick (DeltaSeconds)
+  (bind ft (- {NOW} (@GetT0)))
+  (bind spin {clamp01('(/ ft 18.0)')})
+  (@BP_OffshoreHeli.SetRotorSpeed :self (@GetHeli) :RotorSpeed (Math|Float|Lerp 260.0 25.0 spin))
+  (Class|AudioComponent|SetVolumeMultiplier :self (@GetRotorAudio) :VolumeMultiplier (select (@GetbCut) 0.0 (Math|Float|Lerp 0.6 0.06 spin)))
+  (if (@GetbBoom)
+    (bind bt (- {NOW} (@GetBoomAt)))
+    {nl.join(fire)}
+    (bind flk {clamp01('(- 1.0 (/ bt 2.8))')})
+    (Rendering|Components|Light|SetIntensity (@GetFireLight) (* {FIRE_LUMENS} (* flk flk)))
+    {nl.join(smoke)})
+  (if (@GetbDust)
+    (bind dt0 (- {NOW} (@GetDustAt)))
+    (bind dp {clamp01('(/ dt0 6.5)')})
+    (bind de (- 1.0 (* (- 1.0 dp) (- 1.0 dp))))
+    {nl.join(dust)})
+  (if (@GetbEyes)
+    (bind et (- {NOW} (@GetEyesAt)))
+    (bind eon (and (not (@GetbCut)) (or (< et 0.6) (and (> et 0.85) (< et 1.7)))))
+    (Rendering|SetVisibility (@GetEyeL) eon)
+    (Rendering|SetVisibility (@GetEyeR) eon)
+    (Rendering|Components|Light|SetIntensity (@GetEyeLight) (select eon {EYE_LUMENS} 0.0)))
+  (if (and (@GetbTurn) (not (@GetbCut)))
+    (bind thr (Transformation|GetActorLocation (@GetThreat)))
+    (bind tgt (Math|Rotator|FindLookatRotation (Camera|GetCameraLocation (Game|GetPlayerCameraManager 0)) (Math|Vector|MakeVector (.x thr) (.y thr) (+ (.z thr) 60.0))))
+    (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Interpolation|RInterpTo (Pawn|GetControlRotation (Game|GetPlayerController 0)) tgt DeltaSeconds 2.4))))""")
+    jump = []
+    for i in range(len(SQUAD_PEOPLE)):
+        jump.append(sa('StartRoute', f"(Utilities|Array|Get(acopy) (@GetSquad) {i})", ':Route 0 :Speed 270.0 :HideAtEnd false'))
+        jump.append(wait(0.25))
+    L.write_graph(t, "EventGraph", f"""(event EventBeginPlay
+  {wait(0.1)}
+  (bind bpl (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
+    (:then (@SetPl bpl) (@Begin))
+    (:CastFailed)))
+(event Custom|Begin
+  (@SetT0 {NOW})
+  (@PlayerFreeze true)
+  (@Cinematic true)
+  (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|MakeRotator 0.0 -4.0 {TEASER_LOOK_YAW}))
+  (Transformation|SetWorldLocation :self (@GetBlast) :NewLocation (Transformation|GetActorLocation (@GetBlastSpot)))
+  (Transformation|SetWorldLocation :self (@GetDustRoot) :NewLocation (Transformation|GetActorLocation (@GetThreat)))
+  (@SetWindAudio (Audio|SpawnSound2D :Sound "{snd('S_Wind')}" :VolumeMultiplier 0.45))
+  (@SetRotorAudio (Audio|SpawnSound2D :Sound "{snd('S_Rotor')}" :VolumeMultiplier 0.6))
+  (@SetbReady true)
+  {wait(0.6)}
+  {say(*TEASER_OUT)}
+  {nl.join(jump)}
+  {wait(round(TEASER_OUT[2] + 0.4 - 0.25 * len(SQUAD_PEOPLE), 2))}
+  {talk(TEASER_QUIET)}
+  {wait(0.3)}
+  (@Boom)
+  {wait(0.8)}
+  {say(*TEASER_BOOM)}
+  {wait(0.7)}
+  (@SetbDust true)
+  (@SetDustAt {NOW})
+  {wait(round(TEASER_BOOM[2] - 0.3, 2))}
+  {say(*TEASER_TEO)}
+  {wait(0.7)}
+  (@Raise)
+  {wait(round(TEASER_TEO[2] - 0.3, 2))}
+  {say(*TEASER_CONTACT)}
+  {wait(0.3)}
+  (@SetbTurn true)
+  {wait(round(TEASER_CONTACT[2] - 0.2, 2))}
+  (@SetbEyes true)
+  (@SetEyesAt {NOW})
+  {sfx('S_Heartbeat', 0.8)}
+  {wait(0.3)}
+  {say(*TEASER_ASH)}
+  {wait(round(TEASER_ASH[2] + 0.2, 2))}
+  (@SetbCut true)
+  (@Fade 0.0 1.0 0.12)
+  (Audio|Components|Audio|Stop (@GetWindAudio))
+  (Audio|Components|Audio|Stop (@GetRotorAudio))
+  {wait(0.9)}
+  (@BigText "{TEASER_END}" 30.0)
+  {wait(4.2)}
+  (Grifinik|OpenWorldMap))
+(event EventTick (DeltaSeconds)
+  (if (@GetbReady)
+    (@FxTick DeltaSeconds)))""")
+    L.compile_bp(t)
 
 
 def build_director(d):
@@ -1615,8 +1875,39 @@ MANNY = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"
 QUINN = "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"
 
 
-def person(label, loc, yaw, group, name, scale=1.0, rifle=True, quinn=False, folder="People", **props):
-    """A faction soldier (BP_Soldier: grey kit with red stripes) as a tinted mannequin."""
+_slung = []   # the slung rifles' parts made by person() (the teaser hides them when the squad raises their rifles)
+
+
+def sling_rifle(body, label, folder):
+    """A rifle slung across the back (behind the soldier's backpack), and its strap across the chest: plain boxes
+    placed by the body (its mesh space: +Y forward, -X right, z up from the feet; the backpack: y -25 to -14,
+    z 120 to 150; the vest's front: y +15) and attached to the soldier's root, so they go where it goes. (Not to the
+    body itself: the Blueprint makes the body anew when the level loads, and things attached to it lose their place.)"""
+    pitch = -38.0
+    c, s_ = math.cos(math.radians(pitch)), math.sin(math.radians(pitch))
+    root = body.get_owner().root_component
+    bw = body.get_world_transform()
+    parts = []
+    # name, centre (mesh space), offset along the rifle / up from it, size
+    for n, centre, (lx, lz), size in (("Rifle", (0.0, -30.0, 128.0), (0.0, 0.0), (74.0, 6.0, 11.0)),
+                                      ("Barrel", (0.0, -30.0, 128.0), (-47.0, 2.0), (22.0, 3.0, 3.0)),
+                                      ("Mag", (0.0, -30.0, 128.0), (8.0, -9.0), (6.0, 4.0, 12.0)),
+                                      ("Strap", (0.0, 16.5, 128.0), (0.0, 0.0), (62.0, 1.5, 4.0))):
+        part = box(f"{label}_{n}", (0.0, 0.0, 0.0), size, mat("MI_Black"), f"{folder}/Rifles", collision="NoCollision",
+                   solid=False, movable=True)
+        want = unreal.Transform(vec(centre[0] + lx * c - lz * s_, centre[1], centre[2] + lx * s_ + lz * c),
+                                rot(0.0, pitch, 0.0), vec(size[0] / 100.0, size[1] / 100.0, size[2] / 100.0))
+        part.set_actor_transform(unreal.MathLibrary.compose_transforms(want, bw), False, True)
+        part.attach_to_component(root, "", unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD,
+                                 unreal.AttachmentRule.KEEP_WORLD, False)
+        parts.append(part)
+    _slung.extend(parts)
+    return parts
+
+
+def person(label, loc, yaw, group, name, scale=1.0, rifle=True, quinn=False, folder="People", slung=False, **props):
+    """A faction soldier (BP_Soldier: grey kit with red stripes) as a tinted mannequin. rifle: in their hands, ready
+    (the aiming pose); slung: on their back (and they stand and walk relaxed)."""
     a = spawn_bo("BP_Soldier", (loc[0], loc[1], loc[2]), yaw, label, folder)
     a.set_actor_scale3d(vec(0.55, 0.55, 1.8))
     smc = a.static_mesh_component
@@ -1640,6 +1931,8 @@ def person(label, loc, yaw, group, name, scale=1.0, rifle=True, quinn=False, fol
         sk[0].set_material(1, mb)
         sk[0].set_relative_scale3d(vec(scale, scale, scale))
         sk[0].set_visibility(True)
+        if slung:
+            sling_rifle(sk[0], label, folder)
     smc.set_visibility(False)
     return a
 
@@ -2002,8 +2295,8 @@ def build_people_and_gameplay(targets, shutter):
     shooters = [person(f"Shooter{i}", (x, -1900, FZ), -90.0, "Squaddie", "Soldier", folder="People/Training")
                 for i, x in enumerate((400, 650))]
     shoot_target = box("ShootTarget", (520, -2120, 110), (40, 6, 90), mat("MI_Target"), "Deck/Training", solid=False)
-    # the command hall: the Commander at the window (his back to you), eight elite soldiers along the walls
-    villain = person("Commander", (-2280, 0, zi), 180.0, "Villain", VILLAIN, scale=1.1, rifle=False, folder="People/Hall")
+    # the command hall: the villain at the window (his back to you), eight elite soldiers along the walls
+    villain = person("Villain", (-2280, 0, zi), 180.0, "Villain", VILLAIN, scale=1.1, rifle=False, folder="People/Hall")
     elites = []
     for i, x in enumerate((-2200, -1750, -1300, -850)):
         elites.append(person(f"Elite_N{i}", (x, 880, zi), -90.0, "Elite", "Elite guard", scale=1.04, folder="People/Hall"))
@@ -2020,9 +2313,9 @@ def build_people_and_gameplay(targets, shutter):
         board = [V(*DOOR_OUT[:2], FZ), V(*DOOR_IN), V(*seat)] if seat else [V(DOOR_OUT[0] + 40, DOOR_OUT[1] + 150, FZ)]
         if seat:
             board[0] = V(DOOR_OUT[0] + 60, DOOR_OUT[1] + (i - 3) * 50, FZ)
-        # (relaxed, rifles slung: they are your squad, they don't aim at you while they say hello)
+        # (relaxed, rifles slung on their backs: they are your squad, they don't aim at you while they say hello)
         m = person(f"Squad_{name}", (x, y, FZ), -90.0, name, name, scale=scales[i], quinn=name in ("Mira", "Ash"),
-                   rifle=False, folder="People/Squad", RouteA=board)
+                   rifle=False, slung=True, folder="People/Squad", RouteA=board)
         talk_point(f"Talk_{name}", (x, y, FZ), (0.7, 0.7, 1.8), SQUAD_TOPIC + i,
                    f"{name.upper()} - {role}   [E] Talk", attach_to=m)
         squad.append(m)
@@ -2098,10 +2391,10 @@ def build_people_and_gameplay(targets, shutter):
     return d
 
 
-def new_level():
-    if L.EAL.does_asset_exist(MAP):
-        if not LES.load_level(MAP):
-            raise RuntimeError("could not load " + MAP)
+def new_level(path=MAP):
+    if L.EAL.does_asset_exist(path):
+        if not LES.load_level(path):
+            raise RuntimeError("could not load " + path)
         keep = (unreal.WorldSettings,)
         actors = [a for a in EAS.get_all_level_actors() if not isinstance(a, keep)]
         EAS.destroy_actors(actors)
@@ -2111,9 +2404,9 @@ def new_level():
     L.ensure_dir(L.MAP_DIR)
     ok = False
     try:
-        ok = LES.new_level(MAP, False)
+        ok = LES.new_level(path, False)
     except TypeError:
-        ok = LES.new_level(MAP)
+        ok = LES.new_level(path)
     if not ok:
         raise RuntimeError("new_level failed")
 
@@ -2135,6 +2428,207 @@ def level_phase():
     log(f"level built: {_count['n']} boxes")
 
 
+# ---------------------------------------------------------------------------
+# The teaser level: the edge of the abandoned city, in daylight
+# ---------------------------------------------------------------------------
+
+def ruin(label, x0, x1, side, height, depth, rng, folder="City/Ruins"):
+    """A ruined block on one side of the street (side +1: y > 0): a concrete frame - columns and floor slabs, some of
+    them broken or gone - in front of its dark, burnt-out core, and rubble at its feet."""
+    yf = side * 820.0                    # the facade line
+    w, cx = x1 - x0, (x0 + x1) / 2
+    core_h = height * rng.uniform(0.7, 0.95)
+    box(f"{label}_Core", (cx, side * (820.0 + 230.0 + (depth - 230.0) / 2), core_h / 2), (w - 60, depth - 230, core_h),
+        mat("MI_RuinDark"), folder)
+    ncol = max(2, int(round(w / 380.0)) + 1)
+    for c in range(ncol):
+        x = x0 + 25 + (w - 50) * c / (ncol - 1)
+        h = height if rng.random() > 0.3 else height * rng.uniform(0.35, 0.8)
+        box(f"{label}_Col{c}", (x, yf + side * 25, h / 2), (45, 45, h), mat("MI_RuinWall"), folder)
+    for k in range(1, int(height // 340) + 1):
+        z = k * 340.0
+        if z > height - 60:
+            break
+        r = rng.random()
+        if r < 0.15 and k > 1:
+            continue                     # this floor is gone
+        if r < 0.5:
+            # broken off: only a part of it is left, now and then hanging down
+            cut = rng.uniform(0.3, 0.7)
+            a, b = (x0, x0 + w * cut) if rng.random() < 0.5 else (x0 + w * cut, x1)
+            sag = rng.uniform(5, 14) if rng.random() < 0.4 else 0.0
+            box(f"{label}_Slab{k}", ((a + b) / 2, yf + side * 115, z), (b - a, 230, 28), mat("MI_RuinWall"), folder,
+                pitch=sag if a == x0 else -sag)
+        else:
+            box(f"{label}_Slab{k}", (cx, yf + side * 115, z), (w, 230, 28), mat("MI_RuinWall"), folder)
+    for i in range(rng.randint(3, 6)):
+        rubble_stone(f"{label}_Rubble{i}", rng.uniform(x0, x1), yf - side * rng.uniform(30, 250), rng, folder)
+
+
+def rubble_stone(label, x, y, rng, folder="City/Rubble", big=170.0):
+    sz = rng.uniform(45, big)
+    box(label, (x, y, sz * 0.25), (sz, sz * rng.uniform(0.6, 1.2), sz * 0.6), mat("MI_Rubble"), folder,
+        yaw=rng.uniform(0, 90), pitch=rng.uniform(-25, 25), roll=rng.uniform(-25, 25), solid=False)
+
+
+def rubble_pile(label, x, y, rng, n=7, radius=200.0):
+    for i in range(n):
+        a = rng.uniform(0, 2 * math.pi)
+        r = rng.uniform(0, radius)
+        rubble_stone(f"{label}_{i}", x + r * math.cos(a), y + r * math.sin(a), rng, "City/Rubble", 200.0)
+
+
+def wreck(label, x, y, yaw, rng, folder="City/Wrecks"):
+    """A burnt-out car."""
+    m = mat("MI_Burnt") if rng.random() < 0.6 else mat("MI_Rust")
+    c, s_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    box(f"{label}_Body", (x, y, 55), (420, 180, 60), m, folder, yaw=yaw, solid=False)
+    off = rng.uniform(-40, 10)
+    box(f"{label}_Cabin", (x + off * c, y + off * s_, 108), (210, 160, 48), m, folder, yaw=yaw, solid=False)
+    for k, d in (("WheelsF", 130.0), ("WheelsB", -130.0)):
+        box(f"{label}_{k}", (x + d * c, y + d * s_, 20), (60, 190, 40), mat("MI_Black"), folder, yaw=yaw, solid=False)
+
+
+def street_lamp(label, x, side, folder="City/Lamps"):
+    y = side * 720.0
+    box(f"{label}_Pole", (x, y, 330), (14, 14, 660), mat("MI_Steel"), folder, solid=False)
+    box(f"{label}_Arm", (x, y - side * 90, 650), (12, 180, 10), mat("MI_Steel"), folder, solid=False)
+
+
+def smoke_column(label, x, y, rng, n=7):
+    """A thin column of smoke far away (fires that have been burning for a while)."""
+    for i in range(n):
+        sz = 500 + i * 160
+        box(f"{label}_{i}", (x + i * 60 + rng.uniform(-40, 40), y + i * 90, 300 + i * 520), (sz, sz, sz * 0.8),
+            unreal.load_asset(mat_path("M_Smoke")), "City/Smoke", shape=L.SPHERE, collision="NoCollision", solid=False)
+
+
+def build_city():
+    rng = random.Random(23)
+    box("Ground", (3000, 0, -10), (44000, 44000, 20), mat("MI_Concrete"), "City/Street")
+    box("Road", (3500, 0, 1), (16000, 1300, 2), mat("MI_Asphalt"), "City/Street")
+    for side in (-1, 1):
+        box(f"Curb{side}", (3500, side * 660, 7), (16000, 22, 14), mat("MI_RuinWall"), "City/Street", solid=False)
+    for i, x in enumerate(range(-4200, 11400, 600)):
+        if rng.random() < 0.75:   # the centre line, faded and broken
+            box(f"Line{i}", (x, 0, 2.6), (300, 16, 1.2), mat("MI_Paint"), "City/Street", collision="NoCollision", solid=False)
+    for i in range(12):           # cracks and burnt patches
+        box(f"Patch{i}", (rng.uniform(-2000, 9000), rng.uniform(-600, 600), 2.3),
+            (rng.uniform(80, 260), rng.uniform(60, 200), 1.0), mat("MI_Burnt"), "City/Street", yaw=rng.uniform(0, 180),
+            collision="NoCollision", solid=False)
+    # the street: ruined blocks on both sides (on the left an empty lot first, where the helicopter landed)
+    for side, start in ((1, -1500.0), (-1, 1500.0)):
+        x, n = start, 0
+        while x < 7100:
+            w = rng.uniform(900, 1500)
+            ruin(f"Ruin{'R' if side > 0 else 'L'}{n}", x, min(x + w, 7300), side, rng.uniform(900, 3100),
+                 rng.uniform(900, 1400), rng)
+            x += w + rng.uniform(150, 420)
+            n += 1
+    # behind you: more of the same, lower
+    ruin("RuinBackL", -4200, -2000, -1, 1200, 1200, rng)
+    ruin("RuinBackR", -4200, -2300, 1, 1700, 1000, rng)
+    # the empty lot: a collapsed building, pushed aside
+    for i in range(6):
+        box(f"Lot_Slab{i}", (rng.uniform(-1400, 1200), rng.uniform(-2600, -1700), 80),
+            (rng.uniform(500, 900), rng.uniform(300, 500), 30), mat("MI_RuinWall"), "City/Lot",
+            yaw=rng.uniform(0, 180), pitch=rng.uniform(-18, 18), roll=rng.uniform(-12, 12), solid=False)
+    rubble_pile("Lot_Pile0", -900, -2000, rng, 10, 350.0)
+    rubble_pile("Lot_Pile1", 700, -2300, rng, 9, 300.0)
+    for i, x in enumerate((-1300, -1050, 1250)):
+        box(f"Barrier{i}", (x, -760, 40), (200, 60, 80), mat("MI_RuinWall"), "City/Lot", yaw=rng.uniform(-10, 10))
+    # the far end: a square, and the block that will go up
+    ruin("RuinEnd", 7600, 9200, -1, 1800, 1200, rng)
+    ruin("RuinEnd2", 8000, 9800, 1, 2600, 1400, rng)
+    box("EndWall", (10200, 0, 900), (300, 3000, 1800), mat("MI_RuinDark"), "City/Ruins")
+    # the skyline far behind it, in the haze
+    for i in range(12):
+        hgt = rng.uniform(3000, 9000)
+        box(f"Tower{i}", (rng.uniform(11500, 17000), rng.uniform(-7000, 7000), hgt / 2),
+            (rng.uniform(1200, 2400), rng.uniform(1200, 2400), hgt), mat("MI_RuinDark"), "City/Skyline", solid=False)
+    for i in range(8):
+        hgt = rng.uniform(2500, 6000)
+        box(f"TowerSide{i}", (rng.uniform(-3000, 10000), rng.choice((-1, 1)) * rng.uniform(4500, 8000), hgt / 2),
+            (rng.uniform(1200, 2000), rng.uniform(1200, 2000), hgt), mat("MI_RuinDark"), "City/Skyline", solid=False)
+    # in the street
+    for i, (x, y, yaw) in enumerate(((1900, 380, 12.0), (3300, -420, 170.0), (4600, 250, 70.0), (5900, -320, -15.0),
+                                     (-900, 430, 5.0))):
+        wreck(f"Car{i}", x, y, yaw, rng)
+    box("Bus", (2600, 520, 125), (1100, 280, 250), mat("MI_Rust"), "City/Wrecks", yaw=3.0, solid=False)
+    for i, (x, y) in enumerate(((2100, -520), (4200, 470), (5200, -120), (6500, 330))):
+        rubble_pile(f"Pile{i}", x, y, rng)
+    for i, (x, side) in enumerate(((0, 1), (1500, -1), (3000, 1), (4500, -1), (6000, 1), (-1500, -1))):
+        street_lamp(f"Lamp{i}", x, side)
+    box("Lamp_Fallen", (3900, 150, 22), (660, 14, 14), mat("MI_Steel"), "City/Lamps", yaw=70.0, solid=False)
+    smoke_column("FarSmoke0", 13500, 4200, rng)
+    smoke_column("FarSmoke1", 9000, -6500, rng, 6)
+
+
+def build_city_lights():
+    sun = spawn(unreal.DirectionalLight, (0, 0, 2000), 0.0, "Sun", "Lights")
+    sun.set_actor_rotation(rot(-35.0, -24.0), False)
+    sc = sun.get_component_by_class(unreal.DirectionalLightComponent)
+    sc.set_mobility(unreal.ComponentMobility.MOVABLE)
+    setp(sc, intensity=8.0, light_color=unreal.Color(r=255, g=228, b=196, a=255), atmosphere_sun_light=True)
+    spawn(unreal.SkyAtmosphere, (0, 0, 0), 0.0, "Sky", "Lights")
+    sky = spawn(unreal.SkyLight, (0, 0, 600), 0.0, "SkyLight", "Lights")
+    slc = sky.get_component_by_class(unreal.SkyLightComponent)
+    slc.set_mobility(unreal.ComponentMobility.MOVABLE)
+    setp(slc, real_time_capture=True)
+    fog = spawn(unreal.ExponentialHeightFog, (0, 0, 0), 0.0, "Haze", "Lights")
+    fc = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
+    for k, v in (("fog_density", 0.025), ("fog_height_falloff", 0.12), ("start_distance", 800.0)):
+        try:
+            fc.set_editor_property(k, v)
+        except Exception as e:
+            err(f"haze {k}: {e}")
+    ppv = spawn(unreal.PostProcessVolume, (0, 0, 200), 0.0, "PostProcess", "Lights")
+    setp(ppv, unbound=True)
+    st = ppv.get_editor_property("settings")
+    for k, v in (("override_vignette_intensity", True), ("vignette_intensity", 0.5),
+                 ("override_auto_exposure_bias", True), ("auto_exposure_bias", -1.5)):
+        try:
+            st.set_editor_property(k, v)
+        except Exception as e:
+            err(f"post process {k}: {e}")
+    setp(ppv, settings=st)
+
+
+def teaser_phase():
+    for n in ("BP_CityTeaser", "BP_OffshoreHeli"):
+        if not L.EAL.does_asset_exist(L.bp_path(n)):
+            raise RuntimeError(f"{n} is missing: run the assets and graphs phases first")
+    new_level(TEASER_MAP)
+    _slung.clear()
+    build_city()
+    build_city_lights()
+    hx, hy = TEASER_HELI
+    heli = spawn_own("BP_OffshoreHeli", (hx, hy, 0), 0.0, "Heli", "Teaser")
+
+    def hw(lx, ly, z):   # a point of the helicopter (nose +x, its open door on the right, +y)
+        return V(hx + lx, hy + ly, z)
+
+    squad = []
+    scales = {0: 1.03, 1: 0.97, 2: 1.1, 3: 1.0, 4: 0.96, 5: 1.0}
+    for i, (name, _role, _intro, _again) in enumerate(SQUAD_PEOPLE):
+        lx = -170.0 + i * 68.0
+        sx, sy = TEASER_SPOTS[i]
+        jump = [hw(-25.0, 95.0, 55.0 + FZ), hw(-25.0 + (i - 2.5) * 30.0, 260.0, FZ), V(sx, sy, FZ)]
+        m = person(f"Squad_{name}", (hx + lx, hy + 10.0, 55.0 + FZ), 90.0, name, name, scale=scales[i],
+                   quinn=name in ("Mira", "Ash"), rifle=False, slung=True, folder="Teaser/Squad", RouteA=jump)
+        squad.append(m)
+    threat = spawn(unreal.TargetPoint, TEASER_THREAT, 180.0, "Teaser_Threat", "Teaser")
+    blast = spawn(unreal.TargetPoint, TEASER_BLAST, 0.0, "Teaser_Blast", "Teaser")
+    d = spawn_own("BP_CityTeaser", (0, 0, 400), 0.0, "CityTeaser", "Teaser")
+    setp(d, Squad=squad, Slung=list(_slung), Heli=heli, Threat=threat, BlastSpot=blast)
+    spawn(unreal.PlayerStart, (TEASER_PLAYER[0], TEASER_PLAYER[1], 100), TEASER_LOOK_YAW, "PlayerStart", "Teaser")
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    setp(world.get_world_settings(), default_game_mode=bo_class("BP_BreakoutGameMode"))
+    if not LES.save_current_level():
+        err("save_current_level returned False (teaser)")
+    log(f"teaser level built: {_count['n']} boxes, {len(_slung)} slung rifle parts")
+
+
 def main():
     try:
         with L.tool_raising_exceptions():
@@ -2144,6 +2638,8 @@ def main():
                 graphs_phase()
             if PHASE in ("all", "level"):
                 level_phase()
+            if PHASE in ("all", "teaser"):
+                teaser_phase()
     except Exception:
         import traceback
         err("FATAL: " + traceback.format_exc())

@@ -93,6 +93,12 @@ struct FGrifinikMission
 	/** The mission that starts there (none = the story so far ends here: Continue shows "To be continued"). */
 	UPROPERTY(BlueprintReadOnly, Category = "Grifinik")
 	FName NextMission;
+
+	/** Optional, for the mission the story so far ends with: a short teaser level at the next place. After the map's
+	 *  flight there (and on Continue) the camera dives down and opens it; it ends with "To be continued" and comes
+	 *  back to the map. Empty = no teaser (the card says "To be continued" right away). */
+	UPROPERTY(BlueprintReadOnly, Category = "Grifinik")
+	FString EndTeaserMap;
 };
 
 namespace GrifinikWorld

@@ -75,6 +75,7 @@ namespace GrifinikWorld
 			Offshore.EndLine2 = TEXT("To be continued");
 			Offshore.EndTitle = TEXT("Flying out with your squad");
 			Offshore.NextLocation = TEXT("city");
+			Offshore.EndTeaserMap = TEXT("/Game/Offshore/Maps/L_CityTeaser");
 			T.Add(Offshore);
 			return T;
 		}();

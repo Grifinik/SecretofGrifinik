@@ -15,19 +15,22 @@ What it plays:
   4. after the end of Mission 1: the map opens on the facility and shows the helicopter's flight out to the
      offshore platform, the fog clears there, the card names Mission 2's start; Continue opens Mission 2 (and its
      pause menu's Back to the map works); Continue from Mission 2's armory checkpoint; after the end of Mission 2
-     the flight to the abandoned city, then Continue shows "You flew out with your new squad... / To be continued"
-     and flies back to the menu (no mission opens).
+     the flight to the abandoned city, then the camera dives down into the teaser there (the squad jumps out of the
+     helicopter, an explosion, rifles up, cut to black, TO BE CONTINUED) and it comes back to the map with
+     "You flew out with your new squad... / To be continued"; Continue plays the teaser again (left through the
+     pause menu's Back to the map).
   5. New Game with a save: "Start over?" (Cancel, then Esc during the dive keeps the save), then a real new game.
   6. Quit ends the game.
 Everywhere it checks that places you have not been to have no marker, no name and stay under the fog.
 
 Your own Progress.sav, Settings.sav and Breakout.sav are put aside first and brought back at the end.
-Leave the PC alone while it runs (about 16 minutes): the game window takes the keyboard and the mouse, so a key
+Leave the PC alone while it runs (about 18 minutes): the game window takes the keyboard and the mouse, so a key
 press or a click goes into the game and spoils the test.
 
-Run:  .\\Scripts\\run_build.ps1 test_menu -WithRHI -TimeoutSec 1900
+Run:  .\\Scripts\\run_build.ps1 test_menu -WithRHI -TimeoutSec 2050
 """
 
+import math
 import os
 import re
 import time
@@ -42,7 +45,7 @@ SHOTS = os.path.join(PROJECT, "Saved", "Screenshots", "Menu")
 SAVES = os.path.join(PROJECT, "Saved", "SaveGames")
 MENU_MAP = "/Game/Menu/Maps/L_MainMenu"
 WIDTH, HEIGHT = 1920, 1080
-TIMEOUT = 1750         # seconds (real time) for the whole test
+TIMEOUT = 1900         # seconds (real time) for the whole test
 STEP_TIMEOUT = 120     # seconds (real time) a "wait until" step may keep waiting
 POLL = 0.1
 
@@ -783,51 +786,305 @@ def s_reveal2_start():
           (round(fog("city"), 3), markers()))
 
 
+CITY_CARD = ["THE ABANDONED CITY", "Flying out with your squad", "THE ASSIGNMENT"]
+TBC_CARD = ["THE ABANDONED CITY", "You flew out with your new squad...", "TO BE CONTINUED"]
+TEASER_SQUAD = ("Kade", "Mira", "Bronn", "Teo", "Ash", "Lukas")
+
+
 def s_reveal2_card():
     c = card()
     if c[:1] != ["THE ABANDONED CITY"]:
         return AGAIN
-    check("the card: THE ABANDONED CITY / You flew out with your new squad... / TO BE CONTINUED",
-          c == ["THE ABANDONED CITY", "You flew out with your new squad...", "TO BE CONTINUED"], c)
+    check("the card: THE ABANDONED CITY / Flying out with your squad / THE ASSIGNMENT (no 'To be continued' yet)",
+          c == CITY_CARD, c)
     shot("11_city_card")
     key("Enter")
 
 
-def s_reveal2_done():
-    if flow() != "Overview":
+def s_dive():
+    check("then the camera dives down into the city (it doesn't pull back to the menu)",
+          flow() == "FlyIn" and purpose() == "Epilogue", (flow(), purpose()))
+    check("...the card stays up", card() == CITY_CARD, card())
+
+
+# ---- the teaser level
+
+def teaser():
+    return actor("CityTeaser")
+
+
+def tprop(name):
+    return teaser().get_editor_property(name)
+
+
+def gtime():
+    return float(GS.get_time_seconds(world()))
+
+
+def teaser_t():
+    return gtime() - float(tprop("T0"))
+
+
+def teaser_squad():
+    return [actor(f"Squad_{n}") for n in TEASER_SQUAD]
+
+
+def slung(m):
+    return [a for a in m.get_attached_actors() if a.get_actor_label().startswith(m.get_actor_label() + "_")]
+
+
+def on_back(m):
+    """Where the rifle sits: how far behind the soldier's middle, how high above it, and how long it is (cm)."""
+    r = [a for a in slung(m) if a.get_actor_label().endswith("_Rifle")]
+    if not r:
+        return None
+    d = r[0].get_actor_location() - m.get_actor_location()
+    f = m.get_actor_forward_vector()
+    return (round(-(d.x * f.x + d.y * f.y)), round(d.z), round(r[0].get_actor_scale3d().x * 100.0))
+
+
+def rifles_on_backs(ms):
+    """True when every rifle is a rifle (half a metre to a metre long) across the soldier's back at shoulder height."""
+    b = [on_back(m) for m in ms]
+    return all(x is not None and 8 <= x[0] <= 60 and 10 <= x[1] <= 90 and 50 <= x[2] <= 100 for x in b), b
+
+
+def comp(a, name):
+    for c in a.get_components_by_class(unreal.SceneComponent):
+        if c.get_name() == name:
+            return c
+    return None
+
+
+def gun(a):
+    for c in a.get_components_by_class(unreal.StaticMeshComponent):
+        if c.get_name().startswith("Gun"):
+            return c
+    return None
+
+
+def hidden(a):
+    for n in ("hidden", "bHidden"):
+        try:
+            return bool(a.get_editor_property(n))
+        except Exception:
+            pass
+    return False
+
+
+def yaw_to(a, loc):
+    here = a.get_actor_location()
+    want = math.degrees(math.atan2(loc.y - here.y, loc.x - here.x))
+    return abs((want - a.get_actor_rotation().yaw + 180.0) % 360.0 - 180.0)
+
+
+def said(text):
+    return any(text.lower() in x.lower() for x in state.get("subs", []))
+
+
+def watch_teaser():
+    """Every frame in the teaser: what the subtitles and the big text say."""
+    if level() != "L_CityTeaser":
+        return
+    h = GS.get_player_controller(world(), 0).get_hud()
+    sub = str(h.get_editor_property("SubtitleText"))
+    subs = state.setdefault("subs", [])
+    if sub and (not subs or subs[-1] != sub):
+        subs.append(sub)
+    big = str(h.get_editor_property("BigText"))
+    if big:
+        state.setdefault("bigs", set()).add(big)
+
+
+def wait_teaser(extra=None):
+    def fn():
+        if not (level() == "L_CityTeaser" and teaser() is not None and player() is not None and tprop("bReady")):
+            return AGAIN
+        return extra() if extra else None
+    fn.__name__ = "s_wait_teaser"
+    return fn
+
+
+def s_teaser_start():
+    p = progress()
+    check("the dive opens a short teaser at the edge of the abandoned city (its own small level)",
+          level() == "L_CityTeaser", level())
+    check("...the progress stays as it was (Mission 2 done, you are at the city)",
+          p["done"] and p["mission"] == "offshore" and p["loc"] == "city", p)
+    check("...you can look around but not walk", bool(player().get_editor_property("bFrozen")))
+    heli = actor("Heli")
+    sq = teaser_squad()
+    check("the helicopter has landed (on the ground, rotors still turning)",
+          heli is not None and heli.get_actor_location().z < 30 and float(heli.get_editor_property("RotorSpeed")) > 100,
+          heli.get_actor_location() if heli else None)
+    check("your squad of six is still inside it", all(m is not None for m in sq) and
+          all(dist2d(m.get_actor_location(), heli.get_actor_location()) < 300 for m in sq),
+          [round(dist2d(m.get_actor_location(), heli.get_actor_location())) for m in sq if m])
+    check("...each with a rifle slung on the back", [len(slung(m)) for m in sq] == [4] * 6 and rifles_on_backs(sq)[0],
+          ([len(slung(m)) for m in sq], rifles_on_backs(sq)[1]))
+
+
+def s_teaser_out():
+    if teaser_t() < 8.6:   # (Mira's line comes at about 7.9 s)
         return AGAIN
+    h = actor("Heli").get_actor_location()
+    sq = teaser_squad()
+    ds = [round(dist2d(m.get_actor_location(), h)) for m in sq]
+    check("Kade: 'Out, out!' - the squad jumps out and spreads out in front of you", said("Out, out") and
+          all(d > 300 for d in ds), ds)
+    far = [round((a.get_actor_location() - m.get_actor_location()).length()) for m in sq for a in slung(m)]
+    check("...their rifles came along on their backs", far and max(far) < 130 and rifles_on_backs(sq)[0],
+          (max(far) if far else far, rifles_on_backs(sq)[1]))
+    check("Bronn and Mira: nobody has lived here for years, no birds", said("nobody's lived here") and said("No birds"))
+    shot("12_teaser_squad_out")
+
+
+def s_teaser_boom():
+    if not tprop("bBoom") or gtime() - float(tprop("BoomAt")) < 1.0:
+        return AGAIN
+    d = teaser()
+    fire = comp(d, "Fire1")
+    check("far up the street something explodes: a fireball", fire is not None and fire.get_world_scale().x > 5.0,
+          fire.get_world_scale().x if fire else None)
+    fl = comp(d, "FireLight")
+    check("...with a flash of orange light", float(fl.get_editor_property("intensity")) > 500000.0,
+          round(float(fl.get_editor_property("intensity"))))
+    blast = actor("Teaser_Blast").get_actor_location()
+    yaws = [round(yaw_to(m, blast)) for m in teaser_squad()]
+    check("...the squad turns toward it", all(y < 30 for y in yaws), yaws)
+    check("...and a sound for it (S_Explosion; the test runs without sound)",
+          unreal.load_asset("/Game/Breakout/Audio/S_Explosion") is not None)
+    shot("13_teaser_explosion")
+
+
+def s_teaser_smoke():
+    if gtime() - float(tprop("BoomAt")) < 4.5:
+        return AGAIN
+    top = comp(teaser(), f"Smoke{9}")
+    check("a column of smoke climbs into the sky", top.get_editor_property("relative_location").z > 2000 and top.get_world_scale().x > 5,
+          (round(top.get_editor_property("relative_location").z), round(top.get_world_scale().x, 1)))
+    check("'Far up the street a fireball rolls into the sky'", said("fireball rolls into the sky"))
+
+
+def s_teaser_raise():
+    sq = teaser_squad()
+    if not all(int(m.get_editor_property("AnimSet")) == 1 for m in sq):
+        return AGAIN
+    check("Teo: 'That was no gas line.'", said("no gas line"))
+    check("the squad raises their rifles: in their hands now, the slung ones are gone",
+          all(gun(m).is_visible() for m in sq) and all(hidden(a) for m in sq for a in slung(m)))
+    thr = actor("Teaser_Threat").get_actor_location()
+    yaws = [round(yaw_to(m, thr)) for m in sq]
+    check("...aiming at the same spot up the street, in the dust", all(y < 20 for y in yaws), yaws)
+
+
+def s_teaser_eyes():
+    if not tprop("bEyes"):
+        return AGAIN
+    check("Kade: 'Contact. Stay behind me, doc.'", said("Contact. Stay behind me, doc."))
+    pcm = GS.get_player_camera_manager(world(), 0)
+    cl, cr = pcm.get_camera_location(), pcm.get_camera_rotation()
+    thr = actor("Teaser_Threat").get_actor_location()
+    want = math.degrees(math.atan2(thr.y - cl.y, thr.x - cl.x))
+    ang = abs((want - cr.yaw + 180.0) % 360.0 - 180.0)
+    check("your view turns toward it by itself", ang < 12, round(ang, 1))
+    d = comp(teaser(), "DustRoot")
+    puff = comp(teaser(), "Dust0")
+    check("a wall of dust has rolled down the street", puff.get_world_scale().x > 2.0 and
+          d.get_world_location().x > 1500, round(puff.get_world_scale().x, 1))
+
+
+def s_teaser_eyes_shot():
+    check("for a moment two red points glow in the dust", comp(teaser(), "EyeL").is_visible())
+    shot("14_teaser_contact")
+
+
+def s_teaser_cut():
+    if not tprop("bCut"):
+        return AGAIN
+    mark("cut")
+    check("Ash: '...Movement. Twelve o'clock.'", said("Movement. Twelve o'clock"))
+    t = teaser_t()
+    check("then it cuts to black, about 20-30 seconds in", 20.0 < t < 30.0, round(t, 1))
+
+
+def s_teaser_tbc():
+    if "TO BE CONTINUED" not in state.get("bigs", set()):
+        return AGAIN
+    check("TO BE CONTINUED", True)
+    shot("15_teaser_to_be_continued")
+
+
+def s_teaser_back():
+    if not (level() == "L_MainMenu" and flow() == "ReturnIntro"):
+        return AGAIN
+    d, _fov = cam_distance("city")
+    check("then back to the map, right above the city", d < 7000, round(d))
+    check("...with the card: THE ABANDONED CITY / You flew out with your new squad... / TO BE CONTINUED",
+          card() == TBC_CARD, card())
+    mark("tbc_map")
+
+
+def s_teaser_back_shot():
+    if since("tbc_map") < 1.5:   # (the map fades in from black first)
+        return AGAIN
+    shot("07_to_be_continued")
+
+
+def s_after_teaser():
     t = texts()
+    check("then the menu, Continue first", entries()[:1] == ["CONTINUE"] and selected() == 0, (entries(), selected()))
     check("Continue says: The Abandoned City · Flying out with your squad",
           "The Abandoned City  ·  Flying out with your squad" in t, t)
-    check_nothing_unvisited("after the second flight", ["facility", "offshore", "city"])
+    check("the progress is the same as before the teaser", progress()["done"] and progress()["loc"] == "city", progress())
+    check_nothing_unvisited("after the teaser", ["facility", "offshore", "city"])
 
 
 def s_epilogue_start():
-    check("after the end, Continue is still there (and chosen)", entries()[:1] == ["CONTINUE"] and selected() == 0,
-          (entries(), selected()))
     key("Enter")
-    check("... and starts the epilogue flight", flow() == "FlyIn" and purpose() == "Epilogue", (flow(), purpose()))
+    check("Continue (the story so far is over) flies down to the city again", flow() == "FlyIn" and purpose() == "Epilogue",
+          (flow(), purpose()))
 
 
 def s_epilogue_hold():
     c = card()
-    check("the card says THE ABANDONED CITY / You flew out with your new squad... / TO BE CONTINUED",
-          c == ["THE ABANDONED CITY", "You flew out with your new squad...", "TO BE CONTINUED"], c)
-    mark("hold")
-    shot("07_to_be_continued")
-
-
-def s_epilogue_no_route():
-    if since("hold") < 2.0:
-        return AGAIN
+    check("the card: THE ABANDONED CITY / Flying out with your squad / THE ASSIGNMENT", c == CITY_CARD, c)
     check("no second dotted line (the flight was shown when the map opened)", not TL.is_route_visible(world()))
+    key("Enter")
 
 
-def s_epilogue_back():
-    if flow() != "Overview":
+def s_teaser_again():
+    state["subs"] = []
+    sq = teaser_squad()
+    h = actor("Heli").get_actor_location()
+    check("...and plays the teaser again from the start", not tprop("bBoom") and
+          all(dist2d(m.get_actor_location(), h) < 300 for m in sq))
+    mark("teaser2")
+    state.pop("p_pressed", None)
+
+
+def s_teaser_pause():
+    if since("teaser2") < 3.0:
         return AGAIN
-    check("then it flies back to the menu by itself (no mission opens)", level() == "L_MainMenu" and
-          TL.is_menu_panel_shown(world()) and entries()[:1] == ["CONTINUE"], (level(), entries()))
+    if not TL.is_pause_menu_open(world()):
+        if since("p_pressed") > 0.8:
+            TL.simulate_game_key(world(), "P")
+            mark("p_pressed")
+        return AGAIN
+    if not state.get("teaser_pause_seen"):
+        state["teaser_pause_seen"] = True
+        check("in the teaser too, P opens the pause menu", entries() == ["RESUME", "SETTINGS", "BACK TO THE MAP", "QUIT"],
+              entries())
+    if not click("BACK TO THE MAP"):
+        return AGAIN
+    click("BACK TO THE MAP")   # (it asks first: Go back to the map?)
+
+
+def s_teaser_back2():
+    if not (level() == "L_MainMenu" and flow() == "ReturnIntro"):
+        return AGAIN
+    check("Back to the map leaves the teaser: the card says TO BE CONTINUED", card() == TBC_CARD, card())
+    check("...the progress is still the same", progress()["done"] and progress()["loc"] == "city", progress())
 
 
 # ---------------------------------------------------------------------------
@@ -933,9 +1190,12 @@ RUN4 = [(0.5, s_fake_m1_complete)] + restart_reveal(4) + [
     (0.0, s_m2_back_on_map), (0.0, wait_flow("Overview")), (0.5, s_fake_m2_armory)] + restart(4) + [
     (0.5, s_continue_armory), (0.0, wait_flow("Hold")), (0.3, s_skip_armory_card), (0.0, wait_offshore(s_m2_armory_ready)),
     (0.5, s_fake_m2_complete)] + restart_reveal(4) + [
-    (0.3, s_reveal2_start), (0.0, s_reveal2_card), (0.0, s_reveal2_done),
-    (0.5, s_epilogue_start), (0.0, wait_flow("Hold", s_epilogue_hold)), (0.0, s_epilogue_no_route),
-    (0.0, s_epilogue_back), (0.3, s_newgame_confirm), (0.4, s_newgame_start_over),
+    (0.3, s_reveal2_start), (0.0, s_reveal2_card), (0.2, s_dive), (0.0, wait_teaser(s_teaser_start)),
+    (0.0, s_teaser_out), (0.0, s_teaser_boom), (0.0, s_teaser_smoke), (0.0, s_teaser_raise), (0.0, s_teaser_eyes),
+    (0.3, s_teaser_eyes_shot), (0.0, s_teaser_cut), (0.0, s_teaser_tbc), (0.0, s_teaser_back), (0.0, s_teaser_back_shot),
+    (0.0, wait_flow("Overview", s_after_teaser)), (0.5, s_epilogue_start), (0.0, wait_flow("Hold", s_epilogue_hold)),
+    (0.0, wait_teaser(s_teaser_again)), (0.0, s_teaser_pause), (0.0, s_teaser_back2), (0.0, wait_flow("Overview")),
+    (0.3, s_newgame_confirm), (0.4, s_newgame_start_over),
     (0.0, wait_flow("Hold", s_newgame_hold2)), (0.0, s_newgame_changed_mind), (0.0, s_newgame_for_real),
     (0.0, wait_flow("Hold")), (0.3, s_newgame_skip), (0.0, wait_mission(newgame_ready)),
 ]
@@ -1028,6 +1288,10 @@ def tick(dt):
             return
         if ctx["phase"] == "loading":
             return
+        try:
+            watch_teaser()
+        except Exception:
+            pass
         wait, fn = STEPS[ctx["i"]]
         if now - ctx["t"] >= (POLL if ctx["again"] else wait):
             if ctx["step_started"] is None:
