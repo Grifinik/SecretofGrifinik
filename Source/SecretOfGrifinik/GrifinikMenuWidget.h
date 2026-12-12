@@ -131,7 +131,8 @@ public:
 	bool IsCardShown() const { return CardTarget > 0.5f; }
 
 	/** The hint at the bottom while the location card is up (skip / back). */
-	void SetSkipHint(bool bShown);
+	/** The hint under the card; Text empty = "ENTER continue / ESC back to the menu". */
+	void SetSkipHint(bool bShown, const FString& Text = FString());
 
 	/** Fades the whole screen to black (1) or back (0). */
 	void FadeTo(float Alpha, float Seconds);

@@ -138,6 +138,10 @@ public:
 
 	/** The dotted line of the helicopter flight: from a place out over the sea into the fog. */
 	void ShowRoute(FName From, float Seconds);
+	/** The dotted line of a flight from one place to another, drawn over a few seconds (a gentle arc). */
+	void ShowRouteBetween(FName From, FName To, float Seconds);
+	/** 0..1: how much of the dotted line has been drawn (-1 when there is none). */
+	float GetRouteProgress() const { return RouteReveal; }
 	void HideRoute();
 	/** Fades the dotted line out, then removes it. */
 	void FadeOutRoute(float Seconds);
@@ -166,7 +170,7 @@ private:
 	UProceduralMeshComponent* MakeMesh(const TCHAR* Name, int32 SortPriority);
 	void AddMarker(FName Location, bool bInstant);
 	void RemoveMarker(FName Location);
-	void BuildRoute(FName From);
+	void BuildRoute(FName From, FName To = NAME_None);
 	FMapReveal* FindReveal(FName Location);
 	float RevealAt(float North, float East) const;
 

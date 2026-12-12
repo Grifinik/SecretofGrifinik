@@ -701,12 +701,12 @@ TArray<FString> UGrifinikMenuWidget::GetCardLines() const
 	return Out;
 }
 
-void UGrifinikMenuWidget::SetSkipHint(bool bShown)
+void UGrifinikMenuWidget::SetSkipHint(bool bShown, const FString& Text)
 {
 	bSkipHint = bShown;
 	if (bShown && SkipHintText)
 	{
-		SkipHintText->SetText(FText::FromString(TEXT("ENTER   continue        ESC   back to the menu")));
+		SkipHintText->SetText(FText::FromString(Text.IsEmpty() ? TEXT("ENTER   continue        ESC   back to the menu") : *Text));
 	}
 }
 

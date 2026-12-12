@@ -32,6 +32,17 @@ void UGrifinikProgressSubsystem::LoadProgress()
 	{
 		Progress = Cast<UGrifinikProgressSave>(UGameplayStatics::CreateSaveGameObject(UGrifinikProgressSave::StaticClass()));
 	}
+	// a save from before the story went on (a finished mission that now has a next one): move it on
+	if (Progress->bHasGame && Progress->bMissionComplete)
+	{
+		const FGrifinikMission* M = GrifinikWorld::FindMission(Progress->MissionId);
+		if (M && !M->NextMission.IsNone() && GrifinikWorld::FirstCheckpoint(M->NextMission))
+		{
+			AdvancePast(Progress->MissionId);
+			SaveProgress();
+			UE_LOG(LogGrifinik, Log, TEXT("Old save moved on past %s"), *M->Id.ToString());
+		}
+	}
 }
 
 void UGrifinikProgressSubsystem::SaveProgress()
@@ -64,21 +75,83 @@ void UGrifinikProgressSubsystem::ReachCheckpoint(FName Mission, FName Checkpoint
 
 void UGrifinikProgressSubsystem::MarkMissionComplete(FName Mission)
 {
-	const FGrifinikMission* Def = GrifinikWorld::FindMission(Mission);
-	if (!Def || !Progress)
+	if (!GrifinikWorld::FindMission(Mission) || !Progress)
 	{
 		UE_LOG(LogGrifinik, Warning, TEXT("MarkMissionComplete: unknown mission %s"), *Mission.ToString());
 		return;
 	}
-	Progress->bHasGame = true;
-	Progress->MissionId = Mission;
-	Progress->CheckpointId = TEXT("complete");
-	Progress->CheckpointTitle = Def->EndTitle;
-	Progress->LocationId = Def->EndLocation;
-	Progress->VisitedLocations.AddUnique(Def->EndLocation);
-	Progress->bMissionComplete = true;
+	AdvancePast(Mission);
 	SaveProgress();
-	UE_LOG(LogGrifinik, Log, TEXT("Mission complete: %s"), *Mission.ToString());
+	UE_LOG(LogGrifinik, Log, TEXT("Mission complete: %s (now %s / %s)"), *Mission.ToString(), *Progress->MissionId.ToString(),
+		*Progress->CheckpointId.ToString());
+}
+
+void UGrifinikProgressSubsystem::AdvancePast(FName Mission)
+{
+	const FGrifinikMission* Def = GrifinikWorld::FindMission(Mission);
+	if (!Def || !Progress)
+	{
+		return;
+	}
+	Progress->bHasGame = true;
+	Progress->CompletedMissions.AddUnique(Mission);
+	Progress->VisitedLocations.AddUnique(Def->EndLocation);
+
+	// the map shows the flight to where the story goes next, and the fog clears there
+	const bool bNextPlace = GrifinikWorld::FindLocation(Def->NextLocation) != nullptr;
+	Progress->bPendingReveal = bNextPlace;
+	Progress->RevealFrom = bNextPlace ? Def->EndLocation : NAME_None;
+	Progress->RevealTo = bNextPlace ? Def->NextLocation : NAME_None;
+	if (bNextPlace)
+	{
+		Progress->VisitedLocations.AddUnique(Def->NextLocation);
+	}
+
+	const FGrifinikCheckpoint* First = Def->NextMission.IsNone() ? nullptr : GrifinikWorld::FirstCheckpoint(Def->NextMission);
+	if (First)
+	{
+		// the story goes on: Continue starts the next mission from its beginning
+		Progress->MissionId = Def->NextMission;
+		Progress->CheckpointId = First->Id;
+		Progress->CheckpointTitle = First->Title;
+		Progress->LocationId = First->Location;
+		Progress->bMissionComplete = false;
+	}
+	else
+	{
+		// the story so far ends here: Continue shows "To be continued" at the new place
+		Progress->MissionId = Mission;
+		Progress->CheckpointId = TEXT("complete");
+		Progress->CheckpointTitle = Def->EndTitle;
+		Progress->LocationId = bNextPlace ? Def->NextLocation : Def->EndLocation;
+		Progress->bMissionComplete = true;
+	}
+}
+
+void UGrifinikProgressSubsystem::SetStoryFlag(FName Flag, bool bSet)
+{
+	if (!Progress || Flag.IsNone())
+	{
+		return;
+	}
+	if (bSet)
+	{
+		Progress->StoryFlags.AddUnique(Flag);
+	}
+	else
+	{
+		Progress->StoryFlags.Remove(Flag);
+	}
+	SaveProgress();
+}
+
+void UGrifinikProgressSubsystem::ClearPendingReveal()
+{
+	if (Progress && Progress->bPendingReveal)
+	{
+		Progress->bPendingReveal = false;
+		SaveProgress();
+	}
 }
 
 void UGrifinikProgressSubsystem::ResetProgress()
@@ -185,5 +258,55 @@ void UGrifinikProgressLibrary::ReloadProgress(const UObject* WorldContextObject)
 	if (UGrifinikProgressSubsystem* S = UGrifinikProgressSubsystem::Get(WorldContextObject))
 	{
 		S->LoadProgress();
+	}
+}
+
+void UGrifinikProgressLibrary::SetStoryFlag(const UObject* WorldContextObject, FName Flag, bool bSet)
+{
+	if (UGrifinikProgressSubsystem* S = UGrifinikProgressSubsystem::Get(WorldContextObject))
+	{
+		S->SetStoryFlag(Flag, bSet);
+	}
+}
+
+bool UGrifinikProgressLibrary::HasStoryFlag(const UObject* WorldContextObject, FName Flag)
+{
+	const UGrifinikProgressSubsystem* S = UGrifinikProgressSubsystem::Get(WorldContextObject);
+	return S && S->HasStoryFlag(Flag);
+}
+
+void UGrifinikProgressLibrary::OpenWorldMap(const UObject* WorldContextObject)
+{
+	if (UGrifinikProgressSubsystem* S = UGrifinikProgressSubsystem::Get(WorldContextObject))
+	{
+		S->SetReturnToMap(true);
+	}
+	UGameplayStatics::OpenLevel(WorldContextObject, FName(GrifinikWorld::MenuMapPath()));
+}
+
+bool UGrifinikProgressLibrary::GetPendingReveal(const UObject* WorldContextObject, FName& From, FName& To)
+{
+	From = NAME_None;
+	To = NAME_None;
+	const UGrifinikProgressSubsystem* S = UGrifinikProgressSubsystem::Get(WorldContextObject);
+	const UGrifinikProgressSave* P = S ? S->GetProgress() : nullptr;
+	if (!P || !P->bPendingReveal)
+	{
+		return false;
+	}
+	From = P->RevealFrom;
+	To = P->RevealTo;
+	return true;
+}
+
+void UGrifinikProgressLibrary::GetStoryState(const UObject* WorldContextObject, TArray<FName>& CompletedMissions, TArray<FName>& StoryFlags)
+{
+	CompletedMissions.Reset();
+	StoryFlags.Reset();
+	const UGrifinikProgressSubsystem* S = UGrifinikProgressSubsystem::Get(WorldContextObject);
+	if (const UGrifinikProgressSave* P = S ? S->GetProgress() : nullptr)
+	{
+		CompletedMissions = P->CompletedMissions;
+		StoryFlags = P->StoryFlags;
 	}
 }

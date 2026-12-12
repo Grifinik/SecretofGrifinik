@@ -1058,17 +1058,32 @@ void AGrifinikWorldMap::RemoveMarker(FName Location)
 	}
 }
 
-void AGrifinikWorldMap::BuildRoute(FName From)
+void AGrifinikWorldMap::BuildRoute(FName From, FName To)
 {
 	const FMapLocation* L = GrifinikWorld::FindLocation(From);
+	const FMapLocation* LT = To.IsNone() ? nullptr : GrifinikWorld::FindLocation(To);
 	if (!L || !RouteMesh)
 	{
 		return;
 	}
-	// From the place, east over the coast and out over the open sea, curving a little, into the fog.
 	const FVector2D P0 = L->MapPosition;
-	TArray<FVector2D> Ctrl = {P0 - FVector2D(-0.02, -0.06), P0, P0 + FVector2D(0.07, 0.20), P0 + FVector2D(0.04, 0.45),
-		P0 + FVector2D(-0.09, 0.70), P0 + FVector2D(-0.20, 0.92), P0 + FVector2D(-0.26, 1.05)};
+	TArray<FVector2D> Ctrl;
+	if (LT)
+	{
+		// from one place to the other in a gentle arc, ending just outside the other place's marker ring
+		const FVector2D P1 = LT->MapPosition;
+		const FVector2D D = P1 - P0;
+		const FVector2D Dir = D.GetSafeNormal();
+		const FVector2D Perp(-Dir.Y, Dir.X);
+		const double Bend = 0.13 * D.Size();
+		Ctrl = {P0 - Dir * 0.06, P0, P0 + D * 0.33 + Perp * Bend, P0 + D * 0.67 + Perp * Bend, P1, P1 + Dir * 0.06};
+	}
+	else
+	{
+		// From the place, east over the coast and out over the open sea, curving a little, into the fog.
+		Ctrl = {P0 - FVector2D(-0.02, -0.06), P0, P0 + FVector2D(0.07, 0.20), P0 + FVector2D(0.04, 0.45),
+			P0 + FVector2D(-0.09, 0.70), P0 + FVector2D(-0.20, 0.92), P0 + FVector2D(-0.26, 1.05)};
+	}
 	auto Spline = [&Ctrl](float T)
 	{
 		const int32 NSeg = Ctrl.Num() - 3;
@@ -1122,7 +1137,8 @@ void AGrifinikWorldMap::BuildRoute(FName From)
 		return FMath::Lerp(Pts[k - 1], Pts[k], FMath::Clamp(A, 0.0f, 1.0f));
 	};
 	const float StartD = 260.0f;   // start just outside the marker ring
-	for (float D = StartD; D + Dash < Total; D += Dash + Gap)
+	const float EndD = LT ? Total - 260.0f : Total;   // (and end outside the other place's ring)
+	for (float D = StartD; D + Dash < EndD; D += Dash + Gap)
 	{
 		const FVector A = At(D), B = At(D + Dash);
 		const FVector Dir = (B - A).GetSafeNormal2D();
@@ -1130,7 +1146,9 @@ void AGrifinikWorldMap::BuildRoute(FName From)
 		const int32 Start = V.Num();
 		V.Append({A - Side, A + Side, B - Side, B + Side});
 		const float TA = D / Total, TB = (D + Dash) / Total;
-		const float FadeA = 1.0f - SmoothStep(0.30f, 0.95f, TA), FadeB = 1.0f - SmoothStep(0.30f, 0.95f, TB);
+		// out into the fog the line fades away; between two places it stays (just a little fainter in the middle)
+		const float FadeA = LT ? 1.0f - 0.25f * FMath::Sin(PI * TA) : 1.0f - SmoothStep(0.30f, 0.95f, TA);
+		const float FadeB = LT ? 1.0f - 0.25f * FMath::Sin(PI * TB) : 1.0f - SmoothStep(0.30f, 0.95f, TB);
 		for (int32 k = 0; k < 4; ++k)
 		{
 			N.Add(FVector::UpVector);
@@ -1161,6 +1179,19 @@ void AGrifinikWorldMap::BuildRoute(FName From)
 void AGrifinikWorldMap::ShowRoute(FName From, float Seconds)
 {
 	BuildRoute(From);
+	RouteReveal = 0.0f;
+	RouteSpeed = 1.0f / FMath::Max(Seconds, 0.05f);
+	RouteFade = 1.0f;
+	RouteFadeSpeed = 0.0f;
+	if (RouteMID)
+	{
+		RouteMID->SetScalarParameterValue(TEXT("Fade"), 1.0f);
+	}
+}
+
+void AGrifinikWorldMap::ShowRouteBetween(FName From, FName To, float Seconds)
+{
+	BuildRoute(From, To);
 	RouteReveal = 0.0f;
 	RouteSpeed = 1.0f / FMath::Max(Seconds, 0.05f);
 	RouteFade = 1.0f;

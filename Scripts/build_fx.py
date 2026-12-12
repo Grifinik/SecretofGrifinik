@@ -341,6 +341,113 @@ def snd_heartbeat():
     return fade(normalize(x, 0.95), 0.005, 0.3)
 
 
+def loopify(x, overlap):
+    """Crossfade the last `overlap` seconds into the start, so the sound loops without a seam."""
+    n = int(overlap * RATE)
+    body, tail = x[:-n], x[-n:]
+    for i in range(n):
+        k = i / n
+        body[i] = body[i] * k + tail[i] * (1.0 - k)
+    return body
+
+
+def snd_click():
+    # a small mechanical click (flashlight switch, empty gun)
+    rng = random.Random(11)
+    n = int(0.12 * RATE)
+    out = [rng.uniform(-1, 1) * math.exp(-i / RATE / 0.004) + 0.5 * math.sin(2 * math.pi * 2400 * i / RATE) *
+           math.exp(-i / RATE / 0.01) for i in range(n)]
+    return fade(normalize(highpass(out, 900), 0.6), 0.0005, 0.03)
+
+
+def snd_reload():
+    # the magazine slides out, a new one clacks in, the slide racks
+    rng = random.Random(12)
+    x = silence(1.0)
+    for t0, cut, gain in ((0.0, 1800, 0.6), (0.38, 2500, 1.0), (0.7, 3200, 0.9), (0.78, 2800, 0.7)):
+        clack = [rng.uniform(-1, 1) * math.exp(-i / RATE / 0.012) for i in range(int(0.08 * RATE))]
+        mix(x, highpass(lowpass(clack, cut), 300), t0, gain)
+    return fade(normalize(x, 0.7), 0.001, 0.05)
+
+
+def snd_rain():
+    # 8 s loop: steady hiss plus single drops ticking on metal
+    rng = random.Random(13)
+    n = int(9.0 * RATE)
+    hiss = highpass(lowpass([rng.uniform(-1, 1) for _ in range(n)], 5000), 400)
+    drops = [0.0] * n
+    for _ in range(900):
+        i0 = rng.randrange(n - 400)
+        f, a = rng.uniform(1500, 4500), rng.uniform(0.05, 0.25)
+        for i in range(300):
+            drops[i0 + i] += a * math.sin(2 * math.pi * f * i / RATE) * math.exp(-i / RATE / 0.004)
+    return normalize(loopify([h * 0.5 + d for h, d in zip(hiss, drops)], 1.0), 0.45)
+
+
+def snd_wind():
+    # 10 s loop: low rushing noise with slow gusts
+    rng = random.Random(14)
+    n = int(11.0 * RATE)
+    noise = lowpass([rng.uniform(-1, 1) for _ in range(n)], 420, 2)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        g = 0.55 + 0.3 * math.sin(2 * math.pi * t / 5.5) + 0.15 * math.sin(2 * math.pi * t / 2.3 + 1.0)
+        out.append(noise[i] * g)
+    return normalize(loopify(out, 1.0), 0.5)
+
+
+def snd_rotor():
+    # 2 s loop: helicopter blades thumping 6 times a second over a turbine whine
+    rng = random.Random(15)
+    n = int(2.5 * RATE)
+    noise = lowpass([rng.uniform(-1, 1) for _ in range(n)], 260, 2)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        ph = (t * 6.0) % 1.0
+        thump = math.exp(-ph / 0.07)
+        whine = 0.12 * math.sin(2 * math.pi * 1250 * t) + 0.06 * math.sin(2 * math.pi * 2500 * t)
+        out.append(noise[i] * (0.4 + 2.5 * thump) + whine)
+    return normalize(loopify(out, 0.5), 0.6)
+
+
+def snd_thunder():
+    # 6 s: a crack, then a long low rumble rolling away
+    rng = random.Random(16)
+    n = int(6.0 * RATE)
+    noise = [rng.uniform(-1, 1) for _ in range(n)]
+    crack = highpass(lowpass(noise, 3000), 200)
+    rumble = lowpass(noise, 90, 3)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        out.append(crack[i] * math.exp(-t / 0.25) * 0.5 +
+                   rumble[i] * 14.0 * min(1.0, t / 0.4) * math.exp(-t / 2.2) * (0.7 + 0.3 * math.sin(2 * math.pi * 1.3 * t)))
+    return fade(normalize(out, 0.9), 0.005, 0.5)
+
+
+def snd_sea():
+    # 12 s loop: heavy waves rolling in against the platform's legs
+    rng = random.Random(17)
+    n = int(13.0 * RATE)
+    noise = lowpass([rng.uniform(-1, 1) for _ in range(n)], 700, 2)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        w = max(0.0, math.sin(2 * math.pi * t / 6.5)) ** 2
+        out.append(noise[i] * (0.25 + 1.2 * w))
+    return normalize(loopify(out, 1.0), 0.5)
+
+
+def snd_target():
+    # a pop-up target on the range clanging when a round hits it
+    n = int(0.6 * RATE)
+    out = [(math.sin(2 * math.pi * 820 * i / RATE) + 0.7 * math.sin(2 * math.pi * 1370 * i / RATE) +
+            0.4 * math.sin(2 * math.pi * 2210 * i / RATE)) * math.exp(-i / RATE / 0.12) for i in range(n)]
+    return fade(normalize(out, 0.6), 0.001, 0.1)
+
+
 SOUNDS = {   # name: (generator, looping)
     "S_Gunfire_Muffled": (snd_gunfire_muffled, False),
     "S_Gunshot": (snd_gunshot, False),
@@ -356,6 +463,15 @@ SOUNDS = {   # name: (generator, looping)
     "S_Breath_Scared": (snd_breath_scared, False),
     "S_Sniff": (snd_sniff, False),
     "S_Heartbeat": (snd_heartbeat, False),
+    # Mission 2 (the offshore platform)
+    "S_Click": (snd_click, False),
+    "S_Reload": (snd_reload, False),
+    "S_Rain": (snd_rain, True),
+    "S_Wind": (snd_wind, True),
+    "S_Rotor": (snd_rotor, True),
+    "S_Thunder": (snd_thunder, False),
+    "S_Sea": (snd_sea, True),
+    "S_Target": (snd_target, False),
 }
 
 

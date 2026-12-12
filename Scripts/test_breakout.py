@@ -2127,10 +2127,31 @@ def s_boarded():
 def s_wait_end():
     if "END OF MISSION 1" not in str(prop(hud(), "BigText")):
         return AGAIN
+    speed(1.0)   # the map opens 6.5 s after the end card: time for the last checks in the mission
     check("mission end text", True, prop(hud(), "BigText"))
     p = map_progress()
-    check("the map remembers that the mission is complete (you left in the helicopter)",
-          p[0] and p[1] == "breakout" and p[3] == "facility" and p[4], p)
+    check("the map remembers that the mission is complete: Continue now starts Mission 2 at its beginning",
+          p[0] and p[1] == "offshore" and p[2] == "arrival" and p[3] == "offshore" and not p[4], p)
+    r = unreal.GrifinikProgressLibrary.get_pending_reveal(world())
+    check("...and shows the flight from the facility to the new place first",
+          r is not None and [str(x) for x in r[-2:]] == ["facility", "offshore"], r)
+    st = unreal.GrifinikProgressLibrary.get_story_state(world())
+    flags = [str(f) for f in st[-1]] if st else []
+    want = "phone_answered" if state["run"] == 1 else "phone_refused"
+    other = "phone_refused" if state["run"] == 1 else "phone_answered"
+    check(f"the save remembers the phone call for Mission 2 ({want})", want in flags and other not in flags, flags)
+    check("Mission 1 is in the save as completed", st is not None and "breakout" in [str(m) for m in st[0]], st)
+
+
+def s_to_map():
+    """After the end card the map opens by itself: the camera over the facility, then the flight to the new place."""
+    w = world()
+    if w is None or GS.get_current_level_name(w, True) != "L_MainMenu":
+        return AGAIN
+    rv = str(unreal.GrifinikTestLibrary.get_menu_reveal(w))
+    if rv != "facility>offshore":
+        return AGAIN
+    check("after the end card the map opens: the flight from the facility to the offshore platform", True, rv)
 
 
 def s_ending_answer():
@@ -2325,13 +2346,14 @@ RUN1 = [
     *aim_and_use("Door_Elevator", 6700, -4000, 150, "the elevator door"), (0.8, s_after_lift_door),
     (0.2, s_ride), (0.2, s_wait_top), (0.2, s_wait_top_door), (0.1, s_wait_outside), (0.2, s_walk_to_heli),
     (0.2, s_boarded), (0.2, s_wait_end), (0.5, s_ending_answer),
-    (0.1, s_story_rules),
+    (0.1, s_story_rules), (0.2, s_to_map),
 ]
 RUN2 = [
     (0.5, s_end_pie), (0.5, start_run(2, 1)), (0.5, s_wait_pie2), (1.0, s_run2_start), (0.2, s_run2_ring),
     (3.0, s_after_ignore), (0.2, s_run2_wait_lift),
     *aim_and_use("Door_Elevator", 6700, -4000, 150, "the elevator door"), (0.8, s_after_lift_door),
     (0.2, s_ride), (0.2, s_wait_top), (0.2, s_wait_top_door), (0.2, s_wait_end), (0.5, s_ending_ignore),
+    (0.2, s_to_map),
 ]
 RUN3 = [
     (0.5, s_end_pie), (0.5, start_run(3, 2)), (0.5, s_wait_pie2), (1.0, s_run3_start),

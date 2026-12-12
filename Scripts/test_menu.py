@@ -12,17 +12,20 @@ What it plays:
   2. Continue from "Subject G's room": Esc while the card is up goes back to the menu; the second time the
      mission opens locked in the girl's room.
   3. Continue from "The staff lobby": the mission opens with your phone ringing.
-  4. after the end of the mission: Continue shows "You left in the helicopter... / To be continued", a dotted
-     line out over the sea, and flies back to the menu (no mission opens).
+  4. after the end of Mission 1: the map opens on the facility and shows the helicopter's flight out to the
+     offshore platform, the fog clears there, the card names Mission 2's start; Continue opens Mission 2 (and its
+     pause menu's Back to the map works); Continue from Mission 2's armory checkpoint; after the end of Mission 2
+     the flight to the abandoned city, then Continue shows "You flew out with your new squad... / To be continued"
+     and flies back to the menu (no mission opens).
   5. New Game with a save: "Start over?" (Cancel, then Esc during the dive keeps the save), then a real new game.
   6. Quit ends the game.
 Everywhere it checks that places you have not been to have no marker, no name and stay under the fog.
 
 Your own Progress.sav, Settings.sav and Breakout.sav are put aside first and brought back at the end.
-Leave the PC alone while it runs (about 12 minutes): the game window takes the keyboard and the mouse, so a key
+Leave the PC alone while it runs (about 16 minutes): the game window takes the keyboard and the mouse, so a key
 press or a click goes into the game and spoils the test.
 
-Run:  .\\Scripts\\run_build.ps1 test_menu -WithRHI -TimeoutSec 1500
+Run:  .\\Scripts\\run_build.ps1 test_menu -WithRHI -TimeoutSec 1900
 """
 
 import os
@@ -39,7 +42,7 @@ SHOTS = os.path.join(PROJECT, "Saved", "Screenshots", "Menu")
 SAVES = os.path.join(PROJECT, "Saved", "SaveGames")
 MENU_MAP = "/Game/Menu/Maps/L_MainMenu"
 WIDTH, HEIGHT = 1920, 1080
-TIMEOUT = 1300         # seconds (real time) for the whole test
+TIMEOUT = 1750         # seconds (real time) for the whole test
 STEP_TIMEOUT = 120     # seconds (real time) a "wait until" step may keep waiting
 POLL = 0.1
 
@@ -618,9 +621,185 @@ def lobby_ready():
 # Run 4: after the end of the mission
 # ---------------------------------------------------------------------------
 
-def s_fake_complete():
+def s_fake_m1_complete():
     PL.mark_mission_complete(world(), "breakout")
-    check("(test) the mission is marked complete", progress()["done"], progress())
+    p = progress()
+    check("(test) Mission 1 marked complete: Continue now means Mission 2 from its start",
+          p["mission"] == "offshore" and p["cp"] == "arrival" and not p["done"], p)
+
+
+def restart_reveal(run):
+    """Like restart(), but the map opens with the flight to a new place (it doesn't wait for the menu)."""
+    def s_restart_mark():
+        state["run"] = run
+        mark("reveal")
+
+    def s_wait_reveal():
+        if not (LES.is_in_play_in_editor() and world() is not None and level() == "L_MainMenu" and flow() == "Reveal"):
+            return AGAIN
+    return [(0.0, s_end_pie), (0.5, s_wait_no_pie), (1.0, s_start_pie), (0.0, s_wait_reveal), (0.0, s_restart_mark)]
+
+
+def s_reveal1_start():
+    check("after Mission 1 the map opens with the flight from the facility to the new place",
+          str(TL.get_menu_reveal(world())) == "facility>offshore", TL.get_menu_reveal(world()))
+    c = card()
+    check("...it starts above the facility with the line the mission ended on",
+          c[:2] == ["THE FACILITY", "You left in the helicopter..."], c)
+    check("...no menu yet", not TL.is_menu_panel_shown(world()))
+    check("...the new place is still under the fog", fog("offshore") > 0.85 and "offshore" not in markers(),
+          (round(fog("offshore"), 3), markers()))
+    check_nothing_unvisited("before the flight", ["facility"])
+
+
+def s_reveal1_route():
+    if since("reveal") < 4.0:
+        return AGAIN
+    check("a dotted line runs from the facility out over the sea", TL.is_route_visible(world()) and
+          TL.get_route_progress(world()) > 0.2, TL.get_route_progress(world()))
+    shot("09_flight_to_the_platform")
+
+
+def s_reveal1_card():
+    c = card()
+    if c[:1] != ["THE OFFSHORE PLATFORM"]:
+        return AGAIN
+    check("the fog clears over the new place, the card: THE OFFSHORE PLATFORM / The helipad / THE ASSIGNMENT",
+          c == ["THE OFFSHORE PLATFORM", "The helipad", "THE ASSIGNMENT"], c)
+    shot("10_offshore_card")
+
+
+def s_reveal1_cleared():
+    if fog("offshore") > 0.3:
+        return AGAIN
+    check("...the fog over the platform is gone", True, round(fog("offshore"), 3))
+    check_nothing_unvisited("during the flight", ["facility", "offshore"])
+
+
+def s_reveal1_done():
+    if flow() != "Overview":
+        return AGAIN
+    t = texts()
+    check("then the menu comes back with Continue first", entries()[:1] == ["CONTINUE"] and selected() == 0, entries())
+    check("Continue says: The Offshore Platform · The helipad", "The Offshore Platform  ·  The helipad" in t, t)
+    check("the platform has its marker now", "offshore" in markers(), markers())
+    check("the flight is shown only once (the save forgets it)", PL.get_pending_reveal(world()) is None,
+          PL.get_pending_reveal(world()))
+    check_nothing_unvisited("after the flight", ["facility", "offshore"])
+
+
+def s_continue_m2():
+    key("Enter")
+    check("Continue starts the flight to the platform", flow() == "FlyIn" and purpose() == "Continue", (flow(), purpose()))
+
+
+def s_m2_card():
+    c = card()
+    check("the card: THE OFFSHORE PLATFORM / The helipad / THE ASSIGNMENT",
+          c == ["THE OFFSHORE PLATFORM", "The helipad", "THE ASSIGNMENT"], c)
+    TL.menu_click_screen(world())
+
+
+def offshore_director():
+    return actor("OffshoreDirector")
+
+
+def wait_offshore(extra=None):
+    def fn():
+        if not (level() == "L_Offshore" and offshore_director() is not None and player() is not None and
+                offshore_director().get_editor_property("bReady")):
+            return AGAIN
+        if extra:
+            return extra()
+    fn.__name__ = "s_wait_offshore"
+    return fn
+
+
+def s_m2_started():
+    d = offshore_director()
+    check("Continue opens Mission 2 at its start: you fly in to the platform", d.get_editor_property("bLanding") and
+          d.get_editor_property("Stage") == 0, (d.get_editor_property("bLanding"), d.get_editor_property("Stage")))
+    mark("mission")
+    state.pop("p_pressed", None)
+
+
+def s_m2_pause():
+    if since("mission") < 3.0:
+        return AGAIN
+    if not TL.is_pause_menu_open(world()):
+        if since("p_pressed") > 0.8:
+            TL.simulate_game_key(world(), "P")
+            mark("p_pressed")
+        return AGAIN
+    check("Mission 2: P opens the pause menu", entries() == ["RESUME", "SETTINGS", "BACK TO THE MAP", "QUIT"], entries())
+    if not click("BACK TO THE MAP"):
+        return AGAIN
+    click("BACK TO THE MAP")
+
+
+def s_m2_back_on_map():
+    if not (level() == "L_MainMenu" and flow() == "ReturnIntro"):
+        return AGAIN
+    d, _fov = cam_distance("offshore")
+    check("Mission 2: Back to the map opens the map right above the platform", d < 7000, round(d))
+    c = card()
+    check("... with the card of where you are", c == ["THE OFFSHORE PLATFORM", "The helipad", "THE ASSIGNMENT"], c)
+
+
+def s_fake_m2_armory():
+    PL.reach_checkpoint(world(), "offshore", "armory")
+    check("(test) the progress is set to Mission 2's armory", progress()["cp"] == "armory", progress())
+
+
+def s_continue_armory():
+    t = texts()
+    check("Continue says: The Offshore Platform · The armory", "The Offshore Platform  ·  The armory" in t, t)
+    key("Enter")
+
+
+def s_skip_armory_card():
+    key("SpaceBar")
+
+
+def s_m2_armory_ready():
+    d = offshore_director()
+    if d.get_editor_property("Stage") < 6:
+        return AGAIN
+    p = player().get_actor_location()
+    check("Continue from the armory: you are at the armory door, it is open",
+          dist2d(p, unreal.Vector(480, 60, 0)) < 250 and p.z < -500, p)
+
+
+def s_fake_m2_complete():
+    PL.mark_mission_complete(world(), "offshore")
+    p = progress()
+    check("(test) Mission 2 marked complete", p["done"] and p["loc"] == "city", p)
+
+
+def s_reveal2_start():
+    check("after Mission 2 the map shows the flight from the platform to the next place",
+          str(TL.get_menu_reveal(world())) == "offshore>city", TL.get_menu_reveal(world()))
+    check("...the city is still under the fog", fog("city") > 0.85 and "city" not in markers(),
+          (round(fog("city"), 3), markers()))
+
+
+def s_reveal2_card():
+    c = card()
+    if c[:1] != ["THE ABANDONED CITY"]:
+        return AGAIN
+    check("the card: THE ABANDONED CITY / You flew out with your new squad... / TO BE CONTINUED",
+          c == ["THE ABANDONED CITY", "You flew out with your new squad...", "TO BE CONTINUED"], c)
+    shot("11_city_card")
+    key("Enter")
+
+
+def s_reveal2_done():
+    if flow() != "Overview":
+        return AGAIN
+    t = texts()
+    check("Continue says: The Abandoned City · Flying out with your squad",
+          "The Abandoned City  ·  Flying out with your squad" in t, t)
+    check_nothing_unvisited("after the second flight", ["facility", "offshore", "city"])
 
 
 def s_epilogue_start():
@@ -632,16 +811,16 @@ def s_epilogue_start():
 
 def s_epilogue_hold():
     c = card()
-    check("the card says THE FACILITY / You left in the helicopter... / TO BE CONTINUED",
-          c == ["THE FACILITY", "You left in the helicopter...", "TO BE CONTINUED"], c)
+    check("the card says THE ABANDONED CITY / You flew out with your new squad... / TO BE CONTINUED",
+          c == ["THE ABANDONED CITY", "You flew out with your new squad...", "TO BE CONTINUED"], c)
     mark("hold")
-
-
-def s_epilogue_route():
-    if since("hold") < 3.4:
-        return AGAIN
-    check("a dotted line runs from the facility out over the sea", TL.is_route_visible(world()))
     shot("07_to_be_continued")
+
+
+def s_epilogue_no_route():
+    if since("hold") < 2.0:
+        return AGAIN
+    check("no second dotted line (the flight was shown when the map opened)", not TL.is_route_visible(world()))
 
 
 def s_epilogue_back():
@@ -649,14 +828,6 @@ def s_epilogue_back():
         return AGAIN
     check("then it flies back to the menu by itself (no mission opens)", level() == "L_MainMenu" and
           TL.is_menu_panel_shown(world()) and entries()[:1] == ["CONTINUE"], (level(), entries()))
-    mark("overview")
-
-
-def s_route_gone():
-    if since("overview") < 1.8:
-        return AGAIN
-    check("the dotted line fades away", not TL.is_route_visible(world()))
-    check_nothing_unvisited("after the end of the mission", ["facility"])
 
 
 # ---------------------------------------------------------------------------
@@ -689,7 +860,8 @@ def s_newgame_changed_mind():
     if flow() != "Overview":
         return AGAIN
     check("Esc during a New Game flight keeps your save and your map",
-          progress()["has"] and progress()["done"] and markers() == ["facility"] and entries()[:1] == ["CONTINUE"],
+          progress()["has"] and progress()["done"] and sorted(markers()) == ["city", "facility", "offshore"] and
+          entries()[:1] == ["CONTINUE"],
           (progress(), markers(), entries()))
     mark("overview")
 
@@ -755,9 +927,15 @@ RUN2 = [(0.5, s_fake_girls_room)] + restart(2) + [
 RUN3 = [(0.5, s_fake_after_chase)] + restart(3) + [
     (0.5, s_continue_menu_lobby), (0.0, wait_flow("Hold")), (0.3, s_skip_space), (0.0, wait_mission(lobby_ready)),
 ]
-RUN4 = [(0.5, s_fake_complete)] + restart(4) + [
-    (0.5, s_epilogue_start), (0.0, wait_flow("Hold", s_epilogue_hold)), (0.0, s_epilogue_route),
-    (0.0, s_epilogue_back), (0.0, s_route_gone), (0.3, s_newgame_confirm), (0.4, s_newgame_start_over),
+RUN4 = [(0.5, s_fake_m1_complete)] + restart_reveal(4) + [
+    (0.3, s_reveal1_start), (0.0, s_reveal1_route), (0.0, s_reveal1_card), (0.0, s_reveal1_cleared), (0.0, s_reveal1_done),
+    (0.5, s_continue_m2), (0.0, wait_flow("Hold", s_m2_card)), (0.0, wait_offshore(s_m2_started)), (0.0, s_m2_pause),
+    (0.0, s_m2_back_on_map), (0.0, wait_flow("Overview")), (0.5, s_fake_m2_armory)] + restart(4) + [
+    (0.5, s_continue_armory), (0.0, wait_flow("Hold")), (0.3, s_skip_armory_card), (0.0, wait_offshore(s_m2_armory_ready)),
+    (0.5, s_fake_m2_complete)] + restart_reveal(4) + [
+    (0.3, s_reveal2_start), (0.0, s_reveal2_card), (0.0, s_reveal2_done),
+    (0.5, s_epilogue_start), (0.0, wait_flow("Hold", s_epilogue_hold)), (0.0, s_epilogue_no_route),
+    (0.0, s_epilogue_back), (0.3, s_newgame_confirm), (0.4, s_newgame_start_over),
     (0.0, wait_flow("Hold", s_newgame_hold2)), (0.0, s_newgame_changed_mind), (0.0, s_newgame_for_real),
     (0.0, wait_flow("Hold")), (0.3, s_newgame_skip), (0.0, wait_mission(newgame_ready)),
 ]

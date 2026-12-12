@@ -348,6 +348,27 @@ ITEMS = [
     ("key", "Small key", 1, "room", "Tagged 'LOCKER 9'.", "Which locker? Which room?",
      [[(20, 40), (35, 30), (45, 40), (35, 55), (20, 40)], [(45, 42), (88, 42)], [(75, 42), (75, 52)],
       [(82, 42), (82, 50)], [(20, 45), (12, 70)]]),
+    # Mission 2 (the offshore platform): the gear the quartermaster hands out. The vest replaces the lab coat
+    # and has more pockets (VEST_POCKETS); the pistol and the rifle are theirs (see ApplyItem).
+    ("vest", "Field vest", 0, "worn", "Grey, with a red stripe. Pockets", "that actually fit things.",
+     [[(25, 10), (40, 10), (50, 22), (60, 10), (75, 10), (80, 25), (80, 90), (20, 90), (20, 25), (25, 10)],
+      [(28, 50), (45, 50), (45, 68), (28, 68), (28, 50)], [(55, 50), (72, 50), (72, 68), (55, 68), (55, 50)],
+      [(20, 35), (80, 35)]]),
+    ("earpiece", "Radio earpiece", 0, "worn", "The squad channel. Kade talks,", "I listen.",
+     [[(40, 20), (55, 15), (65, 25), (65, 45), (55, 55), (50, 70)],
+      [(35, 40), (45, 35), (52, 42), (48, 52), (38, 52), (33, 46), (35, 40)], [(50, 70), (75, 82)]]),
+    ("flashlight", "Flashlight", 1, "story", "[F] on and off. Brighter than", "anything in my old lab.",
+     [[(15, 40), (60, 40), (60, 60), (15, 60), (15, 40)], [(60, 35), (80, 28), (80, 72), (60, 65)],
+      [(85, 40), (95, 35)], [(85, 50), (97, 50)], [(85, 60), (95, 65)]]),
+    ("sidearm", "Pistol", 2, "story", "Theirs. Heavier than the guard's.", "[R] reloads.  X switches guns.",
+     [[(12, 35), (82, 35), (82, 47), (48, 47), (46, 52), (44, 84), (28, 84), (30, 47), (12, 47), (12, 35)],
+      [(46, 52), (56, 52), (56, 60), (46, 60)], [(70, 35), (70, 30), (76, 30), (76, 35)]]),
+    ("magazines", "Spare magazines", 1, "story", "Two, for the pistol. I hope", "I never need them.",
+     [[(25, 25), (42, 25), (45, 85), (28, 85), (25, 25)], [(52, 25), (69, 25), (72, 85), (55, 85), (52, 25)],
+      [(28, 35), (42, 35)], [(55, 35), (69, 35)]]),
+    ("rifle", "Compact rifle", 0, "story", "On a sling. Short bursts, breathe", "out, squeeze. Kade's rules.",
+     [[(5, 45), (20, 40), (55, 40), (55, 35), (70, 35), (70, 42), (95, 42), (95, 48), (70, 48), (62, 55), (58, 72),
+       (48, 72), (50, 52), (30, 52), (20, 60), (8, 60), (5, 45)], [(40, 32), (55, 32)], [(40, 32), (40, 40)]]),
 ]
 ITEM_ID = {k: i for i, (k, *_r) in enumerate(ITEMS)}
 START_ITEMS = ["coat", "nametag", "pen", "notebook"]
@@ -368,6 +389,16 @@ HIT_682_SLOW = 1.0          # seconds it stumbles when hit
 NO_SHOOT_LINE = "You (to yourself): No. Not them. Your arm won't do it."
 CLICK_LINE = "*click*  Empty. That was the only magazine."
 HIT_682_LINE = "It barely flinches. The bullet might as well be a pebble."
+# Mission 2's guns (the faction's): a pistol with SIDEARM_MAGS spare magazines and a compact rifle with RIFLE_MAGS.
+# Weapon: 0 none, 1 the guard's pistol (Mission 1), 2 their pistol, 3 the rifle. X / the mouse wheel switches,
+# R reloads. While NoFireLine is set (Mission 2, everywhere but the firing range) you won't pull the trigger.
+VEST_POCKETS = 14
+SIDEARM_AMMO, SIDEARM_MAGS = 12, 2
+RIFLE_AMMO, RIFLE_MAGS = 30, 3
+RIFLE_KICK = 1.4
+EMPTY_LINE = "*click*  Empty. [R] to reload."
+NO_MAGS_LINE = "You (to yourself): No magazines left for this one."
+RELOAD_LINE = "You fumble the magazine out, push a new one in. It clicks."
 PISTOL_GUARD = [   # the slumped guard about halfway along their route: walk up to him and you take his pistol
     ("You kneel beside him and open his fingers, one by one, from the grip of his pistol.", W, 3.5),
     ("You: Sorry. I need this more than you now.", YOU, 2.5),
@@ -449,7 +480,7 @@ def build_input():
         return a
     actions = {}
     for name in ("IA_Interact", "IA_Crouch", "IA_Ignore", "IA_Choice1", "IA_Choice2", "IA_Choice3",
-                 "IA_Notebook", "IA_Fire", "IA_Aim"):
+                 "IA_Notebook", "IA_Fire", "IA_Aim", "IA_Flashlight", "IA_Reload", "IA_Weapon"):
         actions[name] = make(name, unreal.InputAction, None)
     imc = make("IMC_Breakout", unreal.InputMappingContext, unreal.InputMappingContext_Factory())
     imc.unmap_all()
@@ -458,7 +489,8 @@ def build_input():
                     ("IA_Choice1", "One"), ("IA_Choice1", "NumPadOne"), ("IA_Choice2", "Two"),
                     ("IA_Choice2", "NumPadTwo"), ("IA_Choice3", "Three"), ("IA_Choice3", "NumPadThree"),
                     ("IA_Notebook", "Tab"), ("IA_Notebook", "I"), ("IA_Fire", "LeftMouseButton"),
-                    ("IA_Aim", "RightMouseButton")):
+                    ("IA_Aim", "RightMouseButton"), ("IA_Flashlight", "F"), ("IA_Reload", "R"),
+                    ("IA_Weapon", "X"), ("IA_Weapon", "MouseScrollUp"), ("IA_Weapon", "MouseScrollDown")):
         k = unreal.Key()
         k.import_text(key)
         imc.map_key(actions[ia], k)
@@ -800,6 +832,8 @@ def assets_phase():
     L.add_var(inter, "Prompt", "string", editable=True)
     L.add_fn(inter, "Interact", [("Player", Actor)], [("Handled", "bool")])  # has an output so children override it as a function
     L.add_fn(inter, "SayLine", [("Text", "string"), ("Color", "LinearColor"), ("Duration", "float")])
+    # hit by one of your shots (Mission 2's range targets override it)
+    L.add_fn(inter, "OnShot", [("Player", Actor)], [("Handled", "bool")])
     L.add_comp(inter, unreal.SceneComponent, "Root")
     L.compile_bp(inter)
     inter_c = inter.generated_class()
@@ -871,6 +905,21 @@ def assets_phase():
     L.add_fn(pl, "AimTick", [("DeltaSeconds", "float")])
     L.add_fn(pl, "GivePistol")
     L.add_fn(pl, "AimedAt", [("Eye", "Vector"), ("Fwd", "Vector"), ("At", "Vector")], [("Yes", "bool")])
+    # Mission 2: more pockets (the vest), the flashlight (F), the faction's pistol and rifle (Weapon, X switches,
+    # R reloads), a line instead of a shot where you mustn't fire (NoFireLine), and a mailbox for the level's own
+    # director (a Mission 2 director is no BP_StoryDirector): PendingChoice = key 1 2 3 pressed, PendingTopic = a
+    # talk point used (-1 none). The director reads them and puts them back to 0 / -1.
+    for n, t in (("PocketSlots", "int"), ("PendingChoice", "int"), ("PendingTopic", "int"), ("bFlashlightOn", "bool"),
+                 ("Weapon", "int"), ("SideAmmo", "int"), ("SideMags", "int"), ("RifleAmmo", "int"), ("RifleMags", "int"),
+                 ("NoFireLine", "string"), ("Reloads", "int"), ("Switches", "int"), ("TargetHits", "int")):
+        L.add_var(pl, n, t)
+    L.add_fn(pl, "ApplyItem", [("Id", "int")])
+    L.add_fn(pl, "ToggleFlashlight")
+    L.add_fn(pl, "Reload")
+    L.add_fn(pl, "SwitchWeapon")
+    L.add_fn(pl, "ShowGun")
+    L.add_fn(pl, "GunAmmo", [], [("Rounds", "int")])
+    L.add_fn(pl, "UseRound")
     pistol = L.mesh_comp(pl, "PistolMesh", L.CUBE, loc=(0, 0, 0), scale=(0.28, 0.05, 0.07), material=mat("MI_Helmet"),
                          collision="NoCollision")
     L.set_props(pistol, visible=False, cast_shadow=False)
@@ -879,9 +928,24 @@ def assets_phase():
                 relative_scale3d=vec(0.3, 1.0, 1.6), visible=False, cast_shadow=False)
     grip.set_material(0, unreal.load_asset(mat("MI_Helmet")))
     grip.set_collision_profile_name("NoCollision")
+    # the compact rifle (Mission 2): a longer black box with a magazine and a stock, held lower and further out
+    rifle = L.mesh_comp(pl, "RifleMesh", L.CUBE, loc=(0, 0, 0), scale=(0.62, 0.06, 0.08), material=mat("MI_Helmet"),
+                        collision="NoCollision")
+    L.set_props(rifle, visible=False, cast_shadow=False)
+    for n, loc, sc in (("RifleMag", (8, 0, -110), (0.12, 0.8, 1.6)), ("RifleStock", (-62, 0, -40), (0.25, 0.9, 1.6))):
+        c = L.add_comp(rifle, unreal.StaticMeshComponent, n)
+        L.set_props(c, static_mesh=unreal.load_asset(L.CUBE), relative_location=vec(*loc), relative_scale3d=vec(*sc),
+                    visible=False, cast_shadow=False)
+        c.set_material(0, unreal.load_asset(mat("MI_Helmet")))
+        c.set_collision_profile_name("NoCollision")
+    # the flashlight: a spot light on the camera (attached in FindCamRig), off until you have one and press F
+    fl = L.add_comp(pl, unreal.SpotLightComponent, "Flashlight")
+    L.set_props(fl, intensity=9000.0, attenuation_radius=2600.0, outer_cone_angle=22.0, inner_cone_angle=12.0,
+                light_color=unreal.Color(255, 244, 222, 255), visible=False, cast_shadows=True)
     L.compile_bp(pl)
     L.set_defaults(pl, {"Items": [ITEM_ID[k] for k in START_ITEMS], "ItemSlots": [it[2] for it in ITEMS],
-                        "ItemKinds": [{"worn": 0, "story": 1, "room": 2}[it[3]] for it in ITEMS]})
+                        "ItemKinds": [{"worn": 0, "story": 1, "room": 2}[it[3]] for it in ITEMS],
+                        "PocketSlots": POCKET_SLOTS, "PendingTopic": -1})
     # allow crouching + a calmer walking speed (sprint speed and stamina stay as in the template)
     try:
         cdo = BT.get_default_object(pl)
@@ -1023,6 +1087,9 @@ def assets_phase():
                      # left); bStepping: actually moving this frame (for the walk animation)
                      ("LeaderActor", Actor, False), ("FollowSide", "float", False), ("bFollowLeader", "bool", False),
                      ("bStepping", "bool", False), ("LastLeaderLoc", "Vector", False),
+                     # ...or behind him (Mission 2's squad behind the player): FollowBack cm behind the way he
+                     # walks (FollowYaw, smoothed), CurSpeed: how fast it walks this frame (for the animation)
+                     ("FollowBack", "float", False), ("FollowYaw", "float", False), ("CurSpeed", "float", False),
                      # how long a collected body's glow takes to drift over to Grifinik; when you first saw the
                      # body (SeenAt) and when it starts to glow because of that (CollectAt)
                      ("DriftDur", "float", False), ("SeenAt", "float", False), ("CollectAt", "float", False)):
@@ -1033,6 +1100,7 @@ def assets_phase():
         L.add_var(sa, n, c, editable=True)
     L.add_fn(sa, "StartRoute", [("Route", "int"), ("Speed", "float"), ("HideAtEnd", "bool")])
     L.add_fn(sa, "StartFollow", [("Leader", Actor), ("Side", "float"), ("Speed", "float")])
+    L.add_fn(sa, "StartFollowBehind", [("Leader", Actor), ("Side", "float"), ("Back", "float"), ("Speed", "float")])
     L.add_fn(sa, "StopFollow")
     L.add_fn(sa, "SideTick", [("DeltaSeconds", "float")])
     L.add_fn(sa, "Appear")
@@ -1442,12 +1510,15 @@ def graphs_phase():
     (:then
       (bind its (@BP_BreakoutPlayer.GetItems :self npl))
       (bind used (@BP_BreakoutPlayer.UsedSlots :self npl))
+      (bind slots (@BP_BreakoutPlayer.GetPocketSlots :self npl))
+      (bind pstep (select (> slots 8) 16.0 26.0))
+      (bind psize (select (> slots 8) 12.0 18.0))
       (HUD|DrawText :Text "Pockets:" :TextColor "{pencil}" :ScreenX (+ nx 620) :ScreenY (+ ny 16) :Scale 1.1)
-      (for ps (range {POCKET_SLOTS})
+      (for ps (range slots)
         (if (< ps used)
-          (HUD|DrawRect :RectColor "{ink}" :ScreenX (+ (+ nx 710) (* ps 26)) :ScreenY (+ ny 18) :ScreenW 18.0 :ScreenH 18.0)
+          (HUD|DrawRect :RectColor "{ink}" :ScreenX (+ (+ nx 710) (* ps pstep)) :ScreenY (+ ny 20) :ScreenW psize :ScreenH psize)
           (else
-            (HUD|DrawRect :RectColor "{empty}" :ScreenX (+ (+ nx 710) (* ps 26)) :ScreenY (+ ny 18) :ScreenW 18.0 :ScreenH 18.0))))
+            (HUD|DrawRect :RectColor "{empty}" :ScreenX (+ (+ nx 710) (* ps pstep)) :ScreenY (+ ny 20) :ScreenW psize :ScreenH psize))))
       (@SetDropCount 0)
       (for ni (range (Utilities|Array|Length its))
         (bind iid (Utilities|Array|Get(acopy) its ni))
@@ -1462,6 +1533,10 @@ def graphs_phase():
         (if (== iid {ITEM_ID['pistol']})
           (for ai (range (@BP_BreakoutPlayer.GetAmmo :self npl))
             (HUD|DrawLine :StartScreenX (+ (+ ex 96) (* ai 10)) :StartScreenY (+ ey 70) :EndScreenX (+ (+ ex 96) (* ai 10)) :EndScreenY (+ ey 86) :LineColor "{ink}" :LineThickness 2.0)))
+        (if (== iid {ITEM_ID['sidearm']})
+          (HUD|DrawText :Text (Utilities|String|Append (Utilities|String|Append "Rounds: " (Utilities|String|ToString(Integer) (@BP_BreakoutPlayer.GetSideAmmo :self npl))) (Utilities|String|Append "     spare magazines: " (Utilities|String|ToString(Integer) (@BP_BreakoutPlayer.GetSideMags :self npl)))) :TextColor "{ink}" :ScreenX (+ ex 96) :ScreenY (+ ey 68) :Scale 0.95))
+        (if (== iid {ITEM_ID['rifle']})
+          (HUD|DrawText :Text (Utilities|String|Append (Utilities|String|Append "Rounds: " (Utilities|String|ToString(Integer) (@BP_BreakoutPlayer.GetRifleAmmo :self npl))) (Utilities|String|Append "     spare magazines: " (Utilities|String|ToString(Integer) (@BP_BreakoutPlayer.GetRifleMags :self npl)))) :TextColor "{ink}" :ScreenX (+ ex 96) :ScreenY (+ ey 68) :Scale 0.95))
         (if (== (Utilities|Array|Get(acopy) (@GetItemKinds) iid) 2)
           (@SetDropCount (+ (@GetDropCount) 1))
           (if (<= (@GetDropCount) 3)
@@ -1499,6 +1574,7 @@ def graphs_phase():
     # ---------------- Interactable base
     i = bp["BP_Interactable"]
     L.write_graph(i, "Interact", "(fn Interact (Player) (return false))")
+    L.write_graph(i, "OnShot", "(fn OnShot (Player) (return false))")
     L.write_graph(i, "SayLine", SAY_FN)
     L.compile_bp(i)
 
@@ -1559,7 +1635,13 @@ def graphs_phase():
       (@SetCamComp camc)
       (Transformation|AttachComponentToComponent :self (@GetPistolMesh) :Parent camc)
       (Transformation|SetRelativeLocation (@GetPistolMesh) (Math|Vector|MakeVector 38.0 14.0 -14.0))
-      (Transformation|SetRelativeRotation (@GetPistolMesh) (Math|Rotator|MakeRotator 0.0 0.0 0.0)))
+      (Transformation|SetRelativeRotation (@GetPistolMesh) (Math|Rotator|MakeRotator 0.0 0.0 0.0))
+      (Transformation|AttachComponentToComponent :self (@GetRifleMesh) :Parent camc)
+      (Transformation|SetRelativeLocation (@GetRifleMesh) (Math|Vector|MakeVector 46.0 15.0 -19.0))
+      (Transformation|SetRelativeRotation (@GetRifleMesh) (Math|Rotator|MakeRotator 0.0 0.0 0.0))
+      (Transformation|AttachComponentToComponent :self (@GetFlashlight) :Parent camc)
+      (Transformation|SetRelativeLocation (@GetFlashlight) (Math|Vector|MakeVector 10.0 -16.0 -12.0))
+      (Transformation|SetRelativeRotation (@GetFlashlight) (Math|Rotator|MakeRotator 0.0 0.0 0.0)))
     (:CastFailed)))""")
     L.write_graph(p, "CrouchCameraTick", """(fn CrouchCameraTick (DeltaSeconds)
   (@SetCrouchOffset (Math|Interpolation|FInterpTo (@GetCrouchOffset) (select (Variables|Character|GetIsCrouched) (- 0.0 (@GetCrouchDrop)) 0.0) DeltaSeconds 10.0))
@@ -1645,7 +1727,7 @@ def graphs_phase():
     (else
       (bind dch{k} {DIRECTOR}
         (:then (@BP_StoryDirector.PickChoice :self dch{k} :N {k}))
-        (:CastFailed)))))""")
+        (:CastFailed (@SetPendingChoice {k}))))))""")
     # ---- what you carry
     L.write_graph(p, "HasItem", "(fn HasItem (Id) (return (Utilities|Array|ContainsItem (@GetItems) Id)))")
     L.write_graph(p, "UsedSlots", """(fn UsedSlots ()
@@ -1654,10 +1736,66 @@ def graphs_phase():
     (@SetSlotCount (+ (@GetSlotCount) (Utilities|Array|Get(acopy) (@GetItemSlots) ui))))
   (return (@GetSlotCount)))""")
     L.write_graph(p, "AddItem", f"""(fn AddItem (Id)
-  (bind full (and (not (@HasItem Id)) (and (== (Utilities|Array|Get(acopy) (@GetItemKinds) Id) 2) (> (+ (@UsedSlots) (Utilities|Array|Get(acopy) (@GetItemSlots) Id)) {POCKET_SLOTS}))))
+  (bind had (@HasItem Id))
+  (bind full (and (not had) (and (== (Utilities|Array|Get(acopy) (@GetItemKinds) Id) 2) (> (+ (@UsedSlots) (Utilities|Array|Get(acopy) (@GetItemSlots) Id)) (@GetPocketSlots)))))
   (if (not full)
-    (Utilities|Array|AddUnique (@GetItems) Id))
+    (Utilities|Array|AddUnique (@GetItems) Id)
+    (if (not had)
+      (@ApplyItem Id)))
   (return (not full)))""")
+    # what a new thing changes: the vest replaces the lab coat (more pockets), the guns come loaded
+    I = ITEM_ID
+    L.write_graph(p, "ApplyItem", f"""(fn ApplyItem (Id)
+  (if (== Id {I['pistol']})
+    (@SetWeapon 1))
+  (if (== Id {I['vest']})
+    (Utilities|Array|RemoveItem (@GetItems) {I['coat']})
+    (@SetPocketSlots {VEST_POCKETS}))
+  (if (== Id {I['sidearm']})
+    (@SetSideAmmo {SIDEARM_AMMO})
+    (if (< (@GetWeapon) 2)
+      (@SetWeapon 2)))
+  (if (== Id {I['magazines']})
+    (@SetSideMags {SIDEARM_MAGS}))
+  (if (== Id {I['rifle']})
+    (@SetRifleAmmo {RIFLE_AMMO})
+    (@SetRifleMags {RIFLE_MAGS})
+    (@SetWeapon 3)))""")
+    L.write_graph(p, "ToggleFlashlight", f"""(fn ToggleFlashlight ()
+  (if (@HasItem {I['flashlight']})
+    (@SetbFlashlightOn (not (@GetbFlashlightOn)))
+    (Rendering|SetVisibility (@GetFlashlight) (@GetbFlashlightOn))
+    (Audio|PlaySound2D :Sound "{snd('S_Click')}" :VolumeMultiplier 0.6)))""")
+    def reload_branch(w, ammo, mags, full):
+        return f"""(if (and (not (@GetbFrozen)) (== (@GetWeapon) {w}))
+    (if (and (> (@Get{mags}) 0) (< (@Get{ammo}) {full}))
+      (@Set{mags} (- (@Get{mags}) 1))
+      (@Set{ammo} {full})
+      (@SetReloads (+ (@GetReloads) 1))
+      (Audio|PlaySound2D :Sound "{snd('S_Reload')}" :VolumeMultiplier 0.8)
+      (@SayLine "{RELOAD_LINE}" "{YOU}" 2.5)
+      (elif (<= (@Get{mags}) 0)
+        (@SayLine "{NO_MAGS_LINE}" "{YOU}" 2.5))))"""
+    L.write_graph(p, "Reload", f"""(fn Reload ()
+  {reload_branch(2, "SideAmmo", "SideMags", SIDEARM_AMMO)}
+  {reload_branch(3, "RifleAmmo", "RifleMags", RIFLE_AMMO)})""")
+    L.write_graph(p, "SwitchWeapon", f"""(fn SwitchWeapon ()
+  (if (and (@HasItem {I['sidearm']}) (@HasItem {I['rifle']}))
+    (@SetWeapon (select (== (@GetWeapon) 3) 2 3))
+    (@SetSwitches (+ (@GetSwitches) 1))
+    (@ShowGun)
+    (@SayLine (select (== (@GetWeapon) 3) "You sling the pistol and take the rifle." "You let the rifle hang and draw the pistol.") "{YOU}" 2.0)))""")
+    L.write_graph(p, "ShowGun", """(fn ShowGun ()
+  (Rendering|SetVisibility (@GetPistolMesh) (and (@GetbAiming) (< (@GetWeapon) 3)) true)
+  (Rendering|SetVisibility (@GetRifleMesh) (and (@GetbAiming) (== (@GetWeapon) 3)) true))""")
+    L.write_graph(p, "GunAmmo", """(fn GunAmmo ()
+  (return (select (== (@GetWeapon) 3) (@GetRifleAmmo) (select (== (@GetWeapon) 2) (@GetSideAmmo) (@GetAmmo)))))""")
+    L.write_graph(p, "UseRound", """(fn UseRound ()
+  (if (== (@GetWeapon) 3)
+    (@SetRifleAmmo (- (@GetRifleAmmo) 1))
+    (elif (== (@GetWeapon) 2)
+      (@SetSideAmmo (- (@GetSideAmmo) 1))
+      (else (@SetAmmo (- (@GetAmmo) 1))))))""")
     L.write_graph(p, "DropRoomItem", f"""(fn DropRoomItem (N)
   (@SetDropTmp 0)
   (@SetSlotCount -1)
@@ -1680,13 +1818,13 @@ def graphs_phase():
   (@AddItem {ITEM_ID['pistol']})
   (@SetAmmo {PISTOL_AMMO}))""")
     L.write_graph(p, "AimStart", f"""(fn AimStart ()
-  (if (and (@HasItem {ITEM_ID['pistol']}) (not (@GetbFrozen)))
+  (if (and (> (@GetWeapon) 0) (not (@GetbFrozen)))
     (@SetbAiming true)
-    (Rendering|SetVisibility (@GetPistolMesh) true true)))""")
+    (@ShowGun)))""")
     L.write_graph(p, "AimStop", """(fn AimStop ()
   (@SetbAiming false)
   (@SetbNoShoot false)
-  (Rendering|SetVisibility (@GetPistolMesh) false true))""")
+  (@ShowGun))""")
     L.write_graph(p, "AimedAt", f"""(fn AimedAt (Eye Fwd At)
   (bind ax (- (.x At) (.x Eye)))
   (bind ay (- (.y At) (.y Eye)))
@@ -1699,7 +1837,7 @@ def graphs_phase():
       (@AimStop)
       (else
         (bind acr (Pawn|GetControlRotation (Game|GetPlayerController 0)))
-        (bind ash (* {PISTOL_SHAKE} (+ 0.4 (@GetFear))))
+        (bind ash (* (* {PISTOL_SHAKE} (+ 0.4 (@GetFear))) (select (== (@GetWeapon) 3) 0.45 1.0)))
         (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|MakeRotator 0.0 (+ (.pitch acr) (Math|Random|RandomFloatinRange (- 0.0 ash) ash)) (+ (.yaw acr) (Math|Random|RandomFloatinRange (- 0.0 ash) ash))))
         (bind acam (Game|GetPlayerCameraManager 0))
         (bind ace (Camera|GetCameraLocation acam))
@@ -1714,29 +1852,38 @@ def graphs_phase():
     (if (@GetbNoShoot)
       (@SetRefusals (+ (@GetRefusals) 1))
       (@SayLine "{NO_SHOOT_LINE}" "{YOU}" 3.0)
-      (elif (<= (@GetAmmo) 0)
-        (@SayLine "{CLICK_LINE}" "{ALARM}" 3.0)
-        (else
-          (@SetAmmo (- (@GetAmmo) 1))
-          (@SetShots (+ (@GetShots) 1))
-          (Audio|PlaySound2D :Sound "{snd('S_Gunshot')}" :VolumeMultiplier 1.0)
-          (@Flinch)
-          (bind kr (Pawn|GetControlRotation (Game|GetPlayerController 0)))
-          (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|MakeRotator 0.0 (+ (.pitch kr) {PISTOL_KICK}) (+ (.yaw kr) (Math|Random|RandomFloatinRange -1.0 1.0))))
-          (bind fcam (Game|GetPlayerCameraManager 0))
-          (bind fs (Camera|GetCameraLocation fcam))
-          (bind ff (Math|Vector|GetForwardVector (Camera|GetCameraRotation fcam)))
-          (bind fe (Math|Vector|MakeVector (+ (.x fs) (* (.x ff) {PISTOL_RANGE})) (+ (.y fs) (* (.y ff) {PISTOL_RANGE})) (+ (.z fs) (* (.z ff) {PISTOL_RANGE}))))
-          (bind (fhit fok) (Collision|LineTraceByChannel :Start fs :End fe :TraceChannel "TraceTypeQuery1" :bIgnoreSelf true))
-          (if fok
-            (bind (c1 c2 c3 c4 c5 c6 c7 c8 c9 fact) (Collision|BreakHitResult fhit))
-            (bind m682 (Utilities|Casting|CastToBP_SCP682 fact)
-              (:then
-                (@SetHits682 (+ (@GetHits682) 1))
-                (@BP_SCP682.Hurt :self m682)
-                (if (== (@GetHits682) 1)
-                  (@SayLine "{HIT_682_LINE}" "{W}" 3.0)))
-              (:CastFailed))))))))""")
+      (elif (> (Utilities|String|Len (@GetNoFireLine)) 0)
+        (@SetRefusals (+ (@GetRefusals) 1))
+        (@SayLine (@GetNoFireLine) "{YOU}" 3.0)
+        (elif (<= (@GunAmmo) 0)
+          (@SayLine (select (== (@GetWeapon) 1) "{CLICK_LINE}" "{EMPTY_LINE}") "{ALARM}" 3.0)
+          (Audio|PlaySound2D :Sound "{snd('S_Click')}" :VolumeMultiplier 0.7)
+          (else
+            (@UseRound)
+            (@SetShots (+ (@GetShots) 1))
+            (Audio|PlaySound2D :Sound "{snd('S_Gunshot')}" :VolumeMultiplier 1.0)
+            (if (== (@GetWeapon) 3)
+              (@Scare 0.12)
+              (else (@Flinch)))
+            (bind kr (Pawn|GetControlRotation (Game|GetPlayerController 0)))
+            (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|MakeRotator 0.0 (+ (.pitch kr) (select (== (@GetWeapon) 3) {RIFLE_KICK} {PISTOL_KICK})) (+ (.yaw kr) (Math|Random|RandomFloatinRange -1.0 1.0))))
+            (bind fcam (Game|GetPlayerCameraManager 0))
+            (bind fs (Camera|GetCameraLocation fcam))
+            (bind ff (Math|Vector|GetForwardVector (Camera|GetCameraRotation fcam)))
+            (bind fe (Math|Vector|MakeVector (+ (.x fs) (* (.x ff) {PISTOL_RANGE})) (+ (.y fs) (* (.y ff) {PISTOL_RANGE})) (+ (.z fs) (* (.z ff) {PISTOL_RANGE}))))
+            (bind (fhit fok) (Collision|LineTraceByChannel :Start fs :End fe :TraceChannel "TraceTypeQuery1" :bIgnoreSelf true))
+            (if fok
+              (bind (c1 c2 c3 c4 c5 c6 c7 c8 c9 fact) (Collision|BreakHitResult fhit))
+              (bind m682 (Utilities|Casting|CastToBP_SCP682 fact)
+                (:then
+                  (@SetHits682 (+ (@GetHits682) 1))
+                  (@BP_SCP682.Hurt :self m682)
+                  (if (== (@GetHits682) 1)
+                    (@SayLine "{HIT_682_LINE}" "{W}" 3.0)))
+                (:CastFailed
+                  (bind shot (Utilities|Casting|CastToBP_Interactable fact)
+                    (:then (@BP_Interactable.OnShot :self shot :Player self))
+                    (:CastFailed)))))))))))""")
     L.write_graph(p, "EventGraph", """(event EventTick (DeltaSeconds)
   (@UpdateFocus)
   (@CrouchCameraTick DeltaSeconds)
@@ -1760,6 +1907,9 @@ def graphs_phase():
     L.wire_input(p, "IA_Aim", "Started", "AimStart", (0, 2700))
     L.wire_input(p, "IA_Aim", "Completed", "AimStop", (0, 2700))
     L.wire_input(p, "IA_Fire", "Started", "Fire", (0, 3000))
+    L.wire_input(p, "IA_Flashlight", "Started", "ToggleFlashlight", (0, 3300))
+    L.wire_input(p, "IA_Reload", "Started", "Reload", (0, 3600))
+    L.wire_input(p, "IA_Weapon", "Started", "SwitchWeapon", (0, 3900))
     L.compile_bp(p)
 
     # ---------------- Keycard
@@ -1775,10 +1925,15 @@ def graphs_phase():
 
     # ---------------- Talk point
     tpb = bp["BP_TalkPoint"]
+    # Mission 1: the director's RoomInteract. Elsewhere (no BP_StoryDirector): the topic goes into the player's
+    # PendingTopic for that level's own director.
     L.write_graph(tpb, "Interact", f"""(fn Interact (Player)
   (bind dt {DIRECTOR}
     (:then (@BP_StoryDirector.RoomInteract :self dt :Topic (@GetTopic)))
-    (:CastFailed)))""")
+    (:CastFailed
+      (bind tpl (Utilities|Casting|CastToBP_BreakoutPlayer Player)
+        (:then (@BP_BreakoutPlayer.SetPendingTopic :self tpl :PendingTopic (@GetTopic)))
+        (:CastFailed)))))""")
     L.compile_bp(tpb)
 
     # ---------------- Pickup
@@ -1909,21 +2064,35 @@ def graphs_phase():
   (@SetbMoving true)
   (@Appear))""")
     L.write_graph(s, "StopFollow", "(fn StopFollow () (@SetbFollowLeader false) (@SetbMoving false) (@SetbStepping false))")
+    # Behind someone (Mission 2's squad behind the player): a spot Back cm behind him and Side cm to the right of
+    # the way he WALKS (FollowYaw turns slowly toward where he goes, not where he looks, so looking around does
+    # not send the squad running around him). Far behind (more than 7 m) they jog to catch up.
+    L.write_graph(s, "StartFollowBehind", """(fn StartFollowBehind (Leader Side Back Speed)
+  (@SetFollowBack Back)
+  (@SetFollowYaw (.yaw (Transformation|GetActorRotation Leader)))
+  (@StartFollow Leader Side Speed))""")
     L.write_graph(s, "SideTick", """(fn SideTick (DeltaSeconds)
   (if (@GetbFollowLeader)
     (bind fl (@GetLeaderActor))
     (bind ll (Transformation|GetActorLocation fl))
-    (bind lrot (Transformation|GetActorRotation fl))
+    (bind back (@GetFollowBack))
+    (bind moved (Math|Vector|Distance(Vector) ll (@GetLastLeaderLoc)))
+    (if (and (> back 0.0) (> moved (* DeltaSeconds 40.0)))
+      (bind myaw (.yaw (Math|Rotator|FindLookatRotation (@GetLastLeaderLoc) ll)))
+      (@SetFollowYaw (.yaw (Math|Interpolation|RInterpTo (Math|Rotator|MakeRotator 0.0 0.0 (@GetFollowYaw)) (Math|Rotator|MakeRotator 0.0 0.0 myaw) DeltaSeconds 2.5))))
+    (bind lrot (select (> back 0.0) (Math|Rotator|MakeRotator 0.0 0.0 (@GetFollowYaw)) (Transformation|GetActorRotation fl)))
+    (bind fv (Math|Vector|GetForwardVector lrot))
     (bind rv (Math|Vector|GetRightVector lrot))
     (bind here (Transformation|GetActorLocation))
-    (bind tgt (Math|Vector|MakeVector (+ (.x ll) (* (.x rv) (@GetFollowSide))) (+ (.y ll) (* (.y rv) (@GetFollowSide))) (.z here)))
+    (bind tgt (Math|Vector|MakeVector (- (+ (.x ll) (* (.x rv) (@GetFollowSide))) (* (.x fv) back)) (- (+ (.y ll) (* (.y rv) (@GetFollowSide))) (* (.y fv) back)) (.z here)))
     (bind gap (Math|Vector|Distance(Vector) here tgt))
-    (bind spd (select (> gap 90.0) (* (@GetMoveSpeed) 1.8) (* (@GetMoveSpeed) 1.15)))
+    (bind spd (select (and (> back 0.0) (> gap 700.0)) (* (@GetMoveSpeed) 3.2) (select (> gap 90.0) (* (@GetMoveSpeed) 1.8) (* (@GetMoveSpeed) 1.15))))
     (bind nxt (Math|Interpolation|VInterptoConstant here tgt DeltaSeconds spd))
     (bind fy (select (> gap 45.0) (.yaw (Math|Rotator|FindLookatRotation here tgt)) (.yaw lrot)))
     (bind cur (Transformation|GetActorRotation))
     (Transformation|SetActorLocationAndRotation :NewLocation nxt :NewRotation (Math|Interpolation|RInterpTo cur (Math|Rotator|MakeRotator 0.0 0.0 fy) DeltaSeconds 8.0))
-    (@SetbStepping (or (> gap 15.0) (> (Math|Vector|Distance(Vector) ll (@GetLastLeaderLoc)) 0.3)))
+    (@SetbStepping (or (> gap 15.0) (> moved 0.3)))
+    (@SetCurSpeed (select (> gap 15.0) spd (@GetMoveSpeed)))
     (@SetLastLeaderLoc ll)))""")
     # Fall: a mannequin plays a death animation (and drops its rifle); a plain cylinder tips over.
     L.write_graph(s, "Fall", """(fn Fall ()
@@ -1981,7 +2150,8 @@ def graphs_phase():
     L.write_graph(s, "AnimTick", f"""(fn AnimTick ()
   (if (and (@GetbUseBody) (not (@GetbDead)))
     (bind mv (select (@GetbFollowLeader) (and (@GetbStepping) (not (@GetbPaused))) (and (@GetbMoving) (not (@GetbPaused)))))
-    (bind want (select mv (select (> (@GetMoveSpeed) (* 250.0 (@GetBodyScale))) 3 2) 1))
+    (bind spdv (select (@GetbFollowLeader) (@GetCurSpeed) (@GetMoveSpeed)))
+    (bind want (select mv (select (> spdv (* 250.0 (@GetBodyScale))) 3 2) 1))
     (if (not (== want (@GetCurAnim)))
       (@SetCurAnim want)
       (bind rifle (== (@GetAnimSet) 1))
@@ -1991,7 +2161,7 @@ def graphs_phase():
           {play(A_WALK, A_RIFLE_WALK)}
           (else {play(A_JOG, A_RIFLE_JOG)}))))
     (bind stride (* (select (== want 3) 380.0 160.0) (@GetBodyScale)))
-    (Components|Animation|SetPlayRate :self (@GetBody) :Rate (select (== want 1) 1.0 (/ (@GetMoveSpeed) stride)))
+    (Components|Animation|SetPlayRate :self (@GetBody) :Rate (select (== want 1) 1.0 (/ spdv stride)))
     (elif (and (@GetbDead) (and (not (@GetbRagdoll)) (> {NOW} (@GetRagdollAt))))
       (@Ragdoll)
       (elif (and (@GetbRagdoll) (and (not (@GetbBloodPlaced)) (> {NOW} (+ (@GetRagdollAt) 2.0))))
@@ -3574,13 +3744,16 @@ def build_director(d):
     (@SetCollected (+ (@GetCollected) 1))
     {talk(PISTOL_GUARD_AFTER)})
 (event Custom|MissionEnd
+  (Grifinik|SetStoryFlag :Flag "phone_answered" :bSet (@GetbAnswered))
+  (Grifinik|SetStoryFlag :Flag "phone_refused" :bSet (not (@GetbAnswered)))
   (Grifinik|MarkMissionComplete :Mission "breakout")
   {wait(1.5)}
   (@Fade 0.0 1.0 2.5)
   {wait(2.5)}
+  (@Objective "")
   (@BigText "END OF MISSION 1 - THE BREAKOUT" 30.0)
-  {say("To be continued...", W, 30.0)}
-  (@Objective ""))""")
+  {wait(6.5)}
+  (Grifinik|OpenWorldMap))""")
     L.compile_bp(d)
 
 

@@ -123,8 +123,16 @@ void AGrifinikMenuPlayerController::BeginPlay()
 	{
 		P->ConsumeFadeIn();   // the menu fades in by itself
 	}
+	const UGrifinikProgressSave* Saved = P ? P->GetProgress() : nullptr;
+	const bool bReveal = P && P->HasGame() && Saved->bPendingReveal && GrifinikWorld::FindLocation(Saved->RevealFrom) &&
+		GrifinikWorld::FindLocation(Saved->RevealTo);
 	Menu->FadeTo(1.0f, 0.0f);
-	if (bReturn)
+	if (bReveal)
+	{
+		// a mission was just finished (or the game was quit before the map showed where the story goes next)
+		StartReveal(Saved->RevealFrom, Saved->RevealTo);
+	}
+	else if (bReturn)
 	{
 		// back from a mission: start right above the place, then pull back to the overview
 		const UGrifinikProgressSave* S = P->GetProgress();
@@ -148,7 +156,7 @@ void AGrifinikMenuPlayerController::BeginPlay()
 	ApplyPose(Current);
 }
 
-void AGrifinikMenuPlayerController::RefreshFromProgress()
+void AGrifinikMenuPlayerController::RefreshFromProgress(bool bMapToo)
 {
 	UGrifinikProgressSubsystem* P = Progress(this);
 	const UGrifinikProgressSave* S = P ? P->GetProgress() : nullptr;
@@ -163,7 +171,7 @@ void AGrifinikMenuPlayerController::RefreshFromProgress()
 	{
 		Menu->SetContinueInfo(bHas, Sub);
 	}
-	if (Map)
+	if (Map && bMapToo)
 	{
 		Map->SetVisited(bHas ? S->VisitedLocations : TArray<FName>());
 		Map->SetLastLocation(bHas ? S->LocationId : NAME_None);
@@ -207,6 +215,20 @@ void AGrifinikMenuPlayerController::OnMenuAction(FName Action)
 	else if (Action == TEXT("Quit"))
 	{
 		UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+	}
+	else if (Action == TEXT("Skip") && Flow == EGrifinikMenuFlow::Reveal)
+	{
+		if (FlowTime > 0.6f)
+		{
+			FinishReveal();
+		}
+	}
+	else if (Action == TEXT("Back") && Flow == EGrifinikMenuFlow::Reveal)
+	{
+		if (FlowTime > 0.6f)
+		{
+			FinishReveal();
+		}
 	}
 	else if (Action == TEXT("Skip"))
 	{
@@ -312,6 +334,83 @@ void AGrifinikMenuPlayerController::EnterOverview()
 	{
 		Map->FadeOutRoute(1.2f);
 	}
+}
+
+void AGrifinikMenuPlayerController::StartReveal(FName InFrom, FName InTo)
+{
+	RevealFrom = InFrom;
+	RevealTo = InTo;
+	TargetLocation = InTo;
+	Purpose = EGrifinikMenuPurpose::None;
+	Flow = EGrifinikMenuFlow::Reveal;
+	FlowTime = 0.0f;
+	bRouteStarted = false;
+	bRevealStarted = false;
+	bCardShown = false;
+	bFromCardHidden = false;
+
+	// the map as it was before the flight: the new place is still under the fog
+	UGrifinikProgressSubsystem* P = Progress(this);
+	TArray<FName> Before = P->GetProgress()->VisitedLocations;
+	Before.Remove(RevealTo);
+	Map->SetVisited(Before);
+	Map->SetLastLocation(RevealFrom);
+	// the menu stays away until the flight has been shown (and says nothing about the new place yet)
+	Menu->SetContinueInfo(true, FString());
+	Menu->SetPanelShown(false, true);
+	Menu->SetInteractive(false);
+	Menu->FadeTo(0.0f, 1.2f);
+
+	// it starts above the place you just left, with the line the mission ended on
+	Current = LocationPose(RevealFrom);
+	const FMapLocation* L = GrifinikWorld::FindLocation(RevealFrom);
+	const TArray<FName>& Done = P->GetProgress()->CompletedMissions;
+	const FGrifinikMission* M = Done.Num() > 0 ? GrifinikWorld::FindMission(Done.Last()) : nullptr;
+	Menu->ShowCard(L->Name, M ? M->EndLine : FString(), FString());
+	Menu->SetSkipHint(true, TEXT("ENTER   skip"));
+}
+
+void AGrifinikMenuPlayerController::FinishReveal()
+{
+	if (Flow != EGrifinikMenuFlow::Reveal)
+	{
+		return;
+	}
+	// skipped early: the rest happens at once
+	if (!bRevealStarted)
+	{
+		bRevealStarted = true;
+		Map->RevealLocation(RevealTo, 0.8f);
+	}
+	Map->SetLastLocation(RevealTo);
+	// (the dotted line stays while the camera pulls back; it fades away over the overview)
+	if (UGrifinikProgressSubsystem* P = Progress(this))
+	{
+		P->ClearPendingReveal();
+	}
+	Menu->SetSkipHint(false);
+	Menu->HideCard(0.7f);
+	RefreshFromProgress(false);   // Continue now says where you are (the map is already right)
+	TargetLocation = RevealTo;
+	StartFlyBack();
+}
+
+FGrifinikCamPose AGrifinikMenuPlayerController::TravelPose(FName A, FName B) const
+{
+	FGrifinikCamPose P;
+	const FMapLocation* LA = GrifinikWorld::FindLocation(A);
+	const FMapLocation* LB = GrifinikWorld::FindLocation(B);
+	if (!Map || !LA || !LB)
+	{
+		return OverviewPose();
+	}
+	const FVector GA = Map->GroundAt(LA->MapPosition), GB = Map->GroundAt(LB->MapPosition);
+	P.Focus = (GA + GB) * 0.5f;
+	P.Distance = FMath::Max(9000.0f, 1.75f * (float)FVector::Dist2D(GA, GB) + 3500.0f);
+	P.Pitch = -60.0f;
+	P.Yaw = 8.0f;
+	P.Fov = 46.0f;
+	return P;
 }
 
 void AGrifinikMenuPlayerController::OpenMission()
@@ -464,8 +563,18 @@ void AGrifinikMenuPlayerController::UpdateCamera(float DeltaSeconds)
 			Menu->SetSkipHint(true);
 			if (Purpose == EGrifinikMenuPurpose::Epilogue)
 			{
-				Map->ShowRoute(TargetLocation, 3.2f);
-				HoldLength = 6.5f;
+				// (a mission that leads somewhere has shown its flight already, when the map opened after it)
+				const UGrifinikProgressSubsystem* PS = Progress(this);
+				const FGrifinikMission* EM = PS && PS->GetProgress() ? GrifinikWorld::FindMission(PS->GetProgress()->MissionId) : nullptr;
+				if (EM && EM->NextLocation.IsNone())
+				{
+					Map->ShowRoute(TargetLocation, 3.2f);
+					HoldLength = 6.5f;
+				}
+				else
+				{
+					HoldLength = 4.5f;
+				}
 			}
 		}
 		break;
@@ -519,6 +628,77 @@ void AGrifinikMenuPlayerController::UpdateCamera(float DeltaSeconds)
 		{
 			Menu->HideCard(0.7f);
 			StartFlyBack();
+		}
+		break;
+	}
+
+	case EGrifinikMenuFlow::Reveal:
+	{
+		// 0 - 1.6 s: above the place you left (its card), then up and over to see both places; the dotted line
+		// runs from there into the fog (2 - 6 s); down to the new place (6 - 8.8 s), the fog clears there, its card
+		const float T = FlowTime;
+		const FGrifinikCamPose A = LocationPose(RevealFrom), Mid = TravelPose(RevealFrom, RevealTo), B = LocationPose(RevealTo);
+		if (T < 1.6f)
+		{
+			Current = A;
+			Current.Distance *= 1.0f - 0.02f * SmootherStep(T / 1.6f);
+		}
+		else if (T < 4.6f)
+		{
+			FGrifinikCamPose A2 = A;
+			A2.Distance *= 0.98f;
+			Current = Blend(A2, Mid, (T - 1.6f) / 3.0f, 0.0f);
+		}
+		else if (T < 6.0f)
+		{
+			Current = Mid;
+		}
+		else
+		{
+			Current = Blend(Mid, B, (T - 6.0f) / 2.8f, 0.0f);
+			if (T > 8.8f)
+			{
+				// a slow push in while the card is up
+				Current.Distance *= 1.0f - 0.04f * SmootherStep((T - 8.8f) / 4.0f);
+			}
+		}
+		if (T > 1.5f && !bFromCardHidden)
+		{
+			bFromCardHidden = true;
+			Menu->HideCard(0.6f);
+		}
+		if (T > 2.0f && !bRouteStarted)
+		{
+			bRouteStarted = true;
+			Map->ShowRouteBetween(RevealFrom, RevealTo, 4.0f);
+		}
+		if (T > 6.2f && !bRevealStarted)
+		{
+			bRevealStarted = true;
+			Map->RevealLocation(RevealTo, 2.4f);
+			Map->SetLastLocation(RevealTo);
+		}
+		if (T > 8.0f && !bCardShown)
+		{
+			bCardShown = true;
+			const FMapLocation* L = GrifinikWorld::FindLocation(RevealTo);
+			const UGrifinikProgressSubsystem* P = Progress(this);
+			const UGrifinikProgressSave* S = P ? P->GetProgress() : nullptr;
+			const FGrifinikMission* M = S ? GrifinikWorld::FindMission(S->MissionId) : nullptr;
+			if (S && !S->bMissionComplete)
+			{
+				// where the next mission starts
+				Menu->ShowCard(L->Name, S->CheckpointTitle, M ? M->Title : FString());
+			}
+			else
+			{
+				// the story so far ends here
+				Menu->ShowCard(L->Name, M ? M->EndLine : FString(), M ? M->EndLine2 : FString());
+			}
+		}
+		if (T >= RevealSeconds)
+		{
+			FinishReveal();
 		}
 		break;
 	}

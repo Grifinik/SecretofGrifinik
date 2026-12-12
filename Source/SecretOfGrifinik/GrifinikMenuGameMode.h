@@ -3,7 +3,9 @@
 // The controller owns the camera above the world map and the menu widget. Continue / New Game fly the camera from
 // the overview down to the place where you are in the story (one smooth move), show the location card, then fade
 // to black and open the mission at the right checkpoint. Coming back from a mission ("Back to the map" in the pause
-// menu) starts at that place and pulls back to the overview.
+// menu) starts at that place and pulls back to the overview. After a finished mission the map first shows the
+// helicopter's flight from that place to where the story goes next: the dotted line runs into the fog, the fog
+// clears there and the new place's card comes up, then the menu comes back.
 
 #pragma once
 
@@ -35,6 +37,7 @@ enum class EGrifinikMenuFlow : uint8
 	FadeOut,        // fading to black before the mission opens
 	FlyBack,        // the camera pulls back to the overview
 	ReturnIntro,    // back from a mission: starting at the place, then pulling back
+	Reveal,         // a mission was just finished: the flight from its place to the new one, the fog clears there
 };
 
 UENUM()
@@ -78,6 +81,13 @@ public:
 	FName GetFlightTarget() const { return TargetLocation; }
 	/** Where a mission would start if it were opened now (debug: what Continue requested). */
 	int32 GetLastRequestedStart() const { return LastRequestedStart; }
+	/** The flight the map is showing after a finished mission (none when it is not showing one). */
+	FName GetRevealFrom() const { return Flow == EGrifinikMenuFlow::Reveal ? RevealFrom : NAME_None; }
+	FName GetRevealTo() const { return Flow == EGrifinikMenuFlow::Reveal ? RevealTo : NAME_None; }
+
+	/** Seconds of the whole flight to a new place after a mission (the card at the new place comes near the end). */
+	UPROPERTY(EditAnywhere, Category = "Menu")
+	float RevealSeconds = 12.5f;
 
 	/** Seconds of the camera's dive to a place (and of the pull back). */
 	UPROPERTY(EditAnywhere, Category = "Menu")
@@ -89,12 +99,16 @@ public:
 
 private:
 	void OnMenuAction(FName Action);
-	void RefreshFromProgress();
+	void RefreshFromProgress(bool bMapToo = true);
 	void StartFlight(EGrifinikMenuPurpose InPurpose, FName Location);
 	void StartFlyBack();
 	void EndHold(bool bBack);
 	void EnterOverview();
 	void OpenMission();
+	void StartReveal(FName InFrom, FName InTo);
+	void FinishReveal();
+	/** The camera high enough above two places to see the flight between them. */
+	FGrifinikCamPose TravelPose(FName A, FName B) const;
 	void UpdateCamera(float DeltaSeconds);
 	void UpdateLabels();
 	void ApplyPose(const FGrifinikCamPose& Pose);
@@ -124,6 +138,10 @@ private:
 	bool bCardShown = false;
 	bool bRevealStarted = false;
 	bool bMenuReturned = false;
+	bool bRouteStarted = false;
+	bool bFromCardHidden = false;
+	FName RevealFrom;
+	FName RevealTo;
 	TArray<FName> VisitedBefore;
 	FName LastBefore;
 	int32 PendingStart = 0;

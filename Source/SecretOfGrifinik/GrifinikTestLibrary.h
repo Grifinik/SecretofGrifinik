@@ -72,6 +72,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Test", meta = (WorldContext = "WorldContextObject"))
 	static bool IsRouteVisible(const UObject* WorldContextObject);
 
+	/** 0..1: how much of the dotted line is drawn (-1 = none). */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Test", meta = (WorldContext = "WorldContextObject"))
+	static float GetRouteProgress(const UObject* WorldContextObject);
+
+	/** The flight the menu is showing after a finished mission ("" when it is not showing one). */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Test", meta = (WorldContext = "WorldContextObject"))
+	static FString GetMenuReveal(const UObject* WorldContextObject);
+
 	/** Where a place is: its map position, the ground under it in the world, and the map height there (0 = sea level). */
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Test", meta = (WorldContext = "WorldContextObject"))
 	static bool GetLocationInfo(const UObject* WorldContextObject, FName Location, FVector2D& MapPosition, FVector& Ground, float& Height);

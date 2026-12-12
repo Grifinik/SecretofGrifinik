@@ -85,6 +85,14 @@ struct FGrifinikMission
 	/** Shown under Continue once the mission is done. */
 	UPROPERTY(BlueprintReadOnly, Category = "Grifinik")
 	FString EndTitle;
+
+	/** Where the story goes next: after the mission the map draws the flight there and clears the fog (none = nowhere). */
+	UPROPERTY(BlueprintReadOnly, Category = "Grifinik")
+	FName NextLocation;
+
+	/** The mission that starts there (none = the story so far ends here: Continue shows "To be continued"). */
+	UPROPERTY(BlueprintReadOnly, Category = "Grifinik")
+	FName NextMission;
 };
 
 namespace GrifinikWorld

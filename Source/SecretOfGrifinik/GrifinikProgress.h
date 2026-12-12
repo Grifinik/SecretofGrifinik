@@ -43,6 +43,25 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Grifinik")
 	FDateTime SavedAt;
+
+	/** Every mission you have finished. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Grifinik")
+	TArray<FName> CompletedMissions;
+
+	/** A mission was just finished: the map still has to show the flight from RevealFrom to RevealTo and clear the
+	    fog there (it plays again if the game is quit before it has been seen). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Grifinik")
+	bool bPendingReveal = false;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Grifinik")
+	FName RevealFrom;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Grifinik")
+	FName RevealTo;
+
+	/** Choices the story remembers across missions, e.g. "phone_answered" / "phone_refused" from Mission 1. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Grifinik")
+	TArray<FName> StoryFlags;
 };
 
 /** Owns the progress save and remembers, between levels, how the next level should start. */
@@ -67,7 +86,16 @@ public:
 	bool HasVisited(FName Location) const { return Progress && Progress->VisitedLocations.Contains(Location); }
 
 	void ReachCheckpoint(FName Mission, FName Checkpoint);
+	/** The mission is done. When the story goes on, the save moves to the next mission's first checkpoint (Continue
+	    starts it); otherwise it stays "complete" at the place the story went to. Either way the map shows the flight
+	    there the next time it opens. */
 	void MarkMissionComplete(FName Mission);
+
+	void SetStoryFlag(FName Flag, bool bSet);
+	bool HasStoryFlag(FName Flag) const { return Progress && Progress->StoryFlags.Contains(Flag); }
+
+	/** The map has shown the flight to the new place. */
+	void ClearPendingReveal();
 
 	/** New Game: forgets everything (deletes Progress.sav). */
 	void ResetProgress();
@@ -87,6 +115,9 @@ public:
 	bool ConsumeFadeIn();
 
 private:
+	/** Moves the save past a finished mission (see MarkMissionComplete); does not write the file. */
+	void AdvancePast(FName Mission);
+
 	UPROPERTY()
 	TObjectPtr<UGrifinikProgressSave> Progress;
 
@@ -130,4 +161,23 @@ public:
 	/** Reads the save file from disk again (the play test uses it after changing the file). */
 	UFUNCTION(BlueprintCallable, Category = "Grifinik", meta = (WorldContext = "WorldContextObject"))
 	static void ReloadProgress(const UObject* WorldContextObject);
+
+	/** Remembers (or forgets) a story choice for later missions, e.g. "phone_refused". Saved at once. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik", meta = (WorldContext = "WorldContextObject"))
+	static void SetStoryFlag(const UObject* WorldContextObject, FName Flag, bool bSet);
+
+	UFUNCTION(BlueprintPure, Category = "Grifinik", meta = (WorldContext = "WorldContextObject"))
+	static bool HasStoryFlag(const UObject* WorldContextObject, FName Flag);
+
+	/** Leaves the mission for the map (after its end card): the map shows where the story goes next. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik", meta = (WorldContext = "WorldContextObject"))
+	static void OpenWorldMap(const UObject* WorldContextObject);
+
+	/** The flight the map still has to show after a finished mission. Returns false when there is none. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik", meta = (WorldContext = "WorldContextObject"))
+	static bool GetPendingReveal(const UObject* WorldContextObject, FName& From, FName& To);
+
+	/** The missions you have finished and the story choices remembered so far (for the play tests). */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik", meta = (WorldContext = "WorldContextObject"))
+	static void GetStoryState(const UObject* WorldContextObject, TArray<FName>& CompletedMissions, TArray<FName>& StoryFlags);
 };

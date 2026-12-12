@@ -168,6 +168,22 @@ bool UGrifinikTestLibrary::IsRouteVisible(const UObject* WorldContextObject)
 	return Map && Map->IsRouteVisible();
 }
 
+float UGrifinikTestLibrary::GetRouteProgress(const UObject* WorldContextObject)
+{
+	AGrifinikWorldMap* Map = MapOf(WorldContextObject);
+	return Map ? Map->GetRouteProgress() : -1.0f;
+}
+
+FString UGrifinikTestLibrary::GetMenuReveal(const UObject* WorldContextObject)
+{
+	AGrifinikMenuPlayerController* PC = MenuPC(WorldContextObject);
+	if (!PC || PC->GetRevealTo().IsNone())
+	{
+		return FString();
+	}
+	return PC->GetRevealFrom().ToString() + TEXT(">") + PC->GetRevealTo().ToString();
+}
+
 bool UGrifinikTestLibrary::GetLocationInfo(const UObject* WorldContextObject, FName Location, FVector2D& MapPosition, FVector& Ground, float& Height)
 {
 	const FMapLocation* L = GrifinikWorld::FindLocation(Location);

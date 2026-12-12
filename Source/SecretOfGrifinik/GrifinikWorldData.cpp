@@ -25,6 +25,20 @@ namespace GrifinikWorld
 			Facility.MapPosition = FVector2D(0.16, 0.30);
 			Facility.RevealRadius = 0.21f;
 			T.Add(Facility);
+			// The faction's platform: alone on the open sea, east of the coast (away from the islands).
+			FMapLocation Offshore;
+			Offshore.Id = TEXT("offshore");
+			Offshore.Name = TEXT("The Offshore Platform");
+			Offshore.MapPosition = FVector2D(0.20, 0.76);
+			Offshore.RevealRadius = 0.13f;
+			T.Add(Offshore);
+			// The abandoned city: on the river bank, where the southern river reaches the coast.
+			FMapLocation City;
+			City.Id = TEXT("city");
+			City.Name = TEXT("The Abandoned City");
+			City.MapPosition = FVector2D(-0.34, 0.31);
+			City.RevealRadius = 0.16f;
+			T.Add(City);
 			return T;
 		}();
 		return Table;
@@ -48,7 +62,20 @@ namespace GrifinikWorld
 			Breakout.EndLine = TEXT("You left in the helicopter...");
 			Breakout.EndLine2 = TEXT("To be continued");
 			Breakout.EndTitle = TEXT("You left in the helicopter");
+			Breakout.NextLocation = TEXT("offshore");
+			Breakout.NextMission = TEXT("offshore");
 			T.Add(Breakout);
+
+			FGrifinikMission Offshore;
+			Offshore.Id = TEXT("offshore");
+			Offshore.Title = TEXT("The Assignment");
+			Offshore.MapPath = TEXT("/Game/Offshore/Maps/L_Offshore");
+			Offshore.EndLocation = TEXT("offshore");
+			Offshore.EndLine = TEXT("You flew out with your new squad...");
+			Offshore.EndLine2 = TEXT("To be continued");
+			Offshore.EndTitle = TEXT("Flying out with your squad");
+			Offshore.NextLocation = TEXT("city");
+			T.Add(Offshore);
 			return T;
 		}();
 		return Table;
@@ -66,19 +93,27 @@ namespace GrifinikWorld
 		static const TArray<FGrifinikCheckpoint> Table = []
 		{
 			TArray<FGrifinikCheckpoint> T;
-			auto Add = [&T](const TCHAR* Id, const TCHAR* Title, int32 Code)
+			auto Add = [&T](const TCHAR* Mission, const TCHAR* Location, const TCHAR* Id, const TCHAR* Title, int32 Code)
 			{
 				FGrifinikCheckpoint C;
-				C.Mission = TEXT("breakout");
+				C.Mission = Mission;
 				C.Id = Id;
 				C.Title = Title;
-				C.Location = TEXT("facility");
+				C.Location = Location;
 				C.StartCode = Code;
 				T.Add(C);
 			};
-			Add(TEXT("night_shift"), TEXT("Night shift"), 0);
-			Add(TEXT("girls_room"), TEXT("Subject G's room"), 2);
-			Add(TEXT("after_chase"), TEXT("The staff lobby"), 1);
+			// Mission 1 (the first one listed is where a New Game starts)
+			Add(TEXT("breakout"), TEXT("facility"), TEXT("night_shift"), TEXT("Night shift"), 0);
+			Add(TEXT("breakout"), TEXT("facility"), TEXT("girls_room"), TEXT("Subject G's room"), 2);
+			Add(TEXT("breakout"), TEXT("facility"), TEXT("after_chase"), TEXT("The staff lobby"), 1);
+			// Mission 2: its Story Director's Debug Start codes are 0 = the helipad, 1 = the command hall,
+			// 2 = the armory, 3 = the hangar (the squad), 4 = walking to the helicopter
+			Add(TEXT("offshore"), TEXT("offshore"), TEXT("arrival"), TEXT("The helipad"), 0);
+			Add(TEXT("offshore"), TEXT("offshore"), TEXT("villain_room"), TEXT("The command hall"), 1);
+			Add(TEXT("offshore"), TEXT("offshore"), TEXT("armory"), TEXT("The armory"), 2);
+			Add(TEXT("offshore"), TEXT("offshore"), TEXT("squad"), TEXT("The hangar"), 3);
+			Add(TEXT("offshore"), TEXT("offshore"), TEXT("helicopter"), TEXT("The flight deck"), 4);
 			return T;
 		}();
 		return Table;
