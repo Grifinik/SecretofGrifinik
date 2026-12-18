@@ -573,33 +573,36 @@ def assets_phase():
     tp_c = bo_class("BP_TalkPoint")
     pl_c = bo_class("BP_BreakoutPlayer")
 
-    # ---- the helicopter: a cabin you can see into (open door on its right side), nose, tail, skids, rotors
+    # ---- the helicopter: the model made in Blender (import_helicopter.py): a cabin you can see into (its door slid
+    # open on the right side), benches, rotors, nav lights in its texture. Without the imported meshes: the gray box
+    # (cabin, nose, tail, skids, rotors), with the same cabin floor, walls and door gap.
     h = L.create_bp("BP_OffshoreHeli", Actor)
     L.add_comp(h, unreal.SceneComponent, "Root")
-    body, glass = "MI_HeliBody", "M_OffGlass"
-    for n, loc, size in (("Floor", (0, 0, 50), (460, 220, 10)), ("Roof", (0, 0, 265), (460, 220, 10)),
-                         ("WallL", (0, -110, 157), (460, 8, 210)), ("WallRFront", (145, 110, 157), (170, 8, 210)),
-                         ("WallRBack", (-170, 110, 157), (120, 8, 210)), ("WallBack", (-230, 0, 157), (8, 220, 210)),
-                         ("Nose", (320, 0, 110), (180, 210, 110)), ("Tail", (-560, 0, 220), (660, 45, 50)),
-                         ("Fin", (-860, 0, 330), (80, 12, 160)), ("Mast", (0, 0, 290), (30, 30, 50)),
-                         ("SkidL", (0, -130, 10), (480, 12, 12)), ("SkidR", (0, 130, 10), (480, 12, 12)),
-                         ("StrutLF", (120, -125, 32), (12, 12, 45)), ("StrutLB", (-120, -125, 32), (12, 12, 45)),
-                         ("StrutRF", (120, 125, 32), (12, 12, 45)), ("StrutRB", (-120, 125, 32), (12, 12, 45)),
-                         ("BenchL", (-20, -78, 90), (360, 44, 10)), ("BenchR", (-170, 78, 90), (110, 44, 10))):
-        cube_comp(h, n, loc, size, "MI_Black" if n.startswith(("Skid", "Strut", "Bench", "Mast")) else body)
-    cube_comp(h, "Windshield", (320, 0, 215), (170, 200, 100), glass, collision="NoCollision")
-    cube_comp(h, "WindowL", (0, -114, 190), (300, 4, 70), glass, collision="NoCollision")
-    rotor = L.add_comp(h, unreal.SceneComponent, "Rotor")
-    L.set_props(rotor, relative_location=vec(0, 0, 320))
-    for n, yaw in (("BladeA", 0.0), ("BladeB", 90.0)):
-        cube_comp(h, n, (0, 0, 0), (1100, 30, 4), "MI_Black", parent=rotor, rot=(0, 0, yaw), collision="NoCollision")
-    tail_rotor = L.add_comp(h, unreal.SceneComponent, "TailRotor")
-    L.set_props(tail_rotor, relative_location=vec(-880, 22, 330))
-    cube_comp(h, "TailBlade", (0, 0, 0), (160, 4, 15), "MI_Black", parent=tail_rotor, collision="NoCollision")
-    for n, loc, m in (("NavRed", (240, -110, 150), "MI_LampRed"), ("NavGreen", (240, 110, 150), "MI_LampGreen")):
-        cube_comp(h, n, loc, (8, 8, 8), m, shape=L.SPHERE, collision="NoCollision")
+    if not L.real_heli_parts(h, door_open=True):
+        body, glass = "MI_HeliBody", "M_OffGlass"
+        for n, loc, size in (("Floor", (0, 0, 50), (460, 220, 10)), ("Roof", (0, 0, 265), (460, 220, 10)),
+                             ("WallL", (0, -110, 157), (460, 8, 210)), ("WallRFront", (145, 110, 157), (170, 8, 210)),
+                             ("WallRBack", (-170, 110, 157), (120, 8, 210)), ("WallBack", (-230, 0, 157), (8, 220, 210)),
+                             ("Nose", (320, 0, 110), (180, 210, 110)), ("Tail", (-560, 0, 220), (660, 45, 50)),
+                             ("Fin", (-860, 0, 330), (80, 12, 160)), ("Mast", (0, 0, 290), (30, 30, 50)),
+                             ("SkidL", (0, -130, 10), (480, 12, 12)), ("SkidR", (0, 130, 10), (480, 12, 12)),
+                             ("StrutLF", (120, -125, 32), (12, 12, 45)), ("StrutLB", (-120, -125, 32), (12, 12, 45)),
+                             ("StrutRF", (120, 125, 32), (12, 12, 45)), ("StrutRB", (-120, 125, 32), (12, 12, 45)),
+                             ("BenchL", (-20, -78, 90), (360, 44, 10)), ("BenchR", (-170, 78, 90), (110, 44, 10))):
+            cube_comp(h, n, loc, size, "MI_Black" if n.startswith(("Skid", "Strut", "Bench", "Mast")) else body)
+        cube_comp(h, "Windshield", (320, 0, 215), (170, 200, 100), glass, collision="NoCollision")
+        cube_comp(h, "WindowL", (0, -114, 190), (300, 4, 70), glass, collision="NoCollision")
+        rotor = L.add_comp(h, unreal.SceneComponent, "Rotor")
+        L.set_props(rotor, relative_location=vec(*L.HELI_ROTOR_AT))
+        for n, yaw in (("BladeA", 0.0), ("BladeB", 90.0)):
+            cube_comp(h, n, (0, 0, 0), (1100, 30, 4), "MI_Black", parent=rotor, rot=(0, 0, yaw), collision="NoCollision")
+        tail_rotor = L.add_comp(h, unreal.SceneComponent, "TailRotor")
+        L.set_props(tail_rotor, relative_location=vec(*L.HELI_TAIL_ROTOR_AT))
+        cube_comp(h, "TailBlade", (0, 0, 0), (160, 4, 15), "MI_Black", parent=tail_rotor, collision="NoCollision")
+        for n, loc, m in (("NavRed", (240, -110, 150), "MI_LampRed"), ("NavGreen", (240, 110, 150), "MI_LampGreen")):
+            cube_comp(h, n, loc, (8, 8, 8), m, shape=L.SPHERE, collision="NoCollision")
     lamp = L.add_comp(h, unreal.SpotLightComponent, "Searchlight")
-    L.set_props(lamp, relative_location=vec(400, 0, 60), relative_rotation=unreal.Rotator(roll=0.0, pitch=-35.0, yaw=0.0),
+    L.set_props(lamp, relative_location=vec(*L.HELI_SEARCHLIGHT_AT), relative_rotation=unreal.Rotator(roll=0.0, pitch=-35.0, yaw=0.0),
                 intensity_units=unreal.LightUnits.LUMENS)
     L.set_props(lamp, intensity=60000.0, attenuation_radius=4000.0, outer_cone_angle=26.0,
                 light_color=unreal.Color(r=255, g=245, b=225, a=255))
@@ -756,10 +759,10 @@ def graphs_phase():
     for b in (heli, tgt, rain, d, tz):
         L.clear_event_graph(b)
 
-    # ---------------- helicopter: the rotors keep turning
+    # ---------------- helicopter: the rotors keep turning (the tail rotor 5x as fast, around its own axis)
     L.write_graph(heli, "EventGraph", """(event EventTick (DeltaSeconds)
   (Transformation|AddLocalRotation (@GetRotor) (Math|Rotator|MakeRotator 0.0 0.0 (* (@GetRotorSpeed) DeltaSeconds)))
-  (Transformation|AddLocalRotation (@GetTailRotor) (Math|Rotator|MakeRotator 0.0 (* (@GetRotorSpeed) (* DeltaSeconds 2.5)) 0.0)))""")
+  (Transformation|AddLocalRotation (@GetTailRotor) (Math|Rotator|MakeRotator 0.0 (* (@GetRotorSpeed) (* DeltaSeconds 5.0)) 0.0)))""")
     L.compile_bp(heli)
 
     # ---------------- range target
@@ -2281,7 +2284,9 @@ def build_people_and_gameplay(targets, shutter):
     P = "People"
     # the helicopter (lands with you, flies off, comes back for the squad) and a second one parked in the hangar
     heli = spawn_own("BP_OffshoreHeli", (HP[0], HP[1], 0), HELI_YAW, "Helicopter", "Gameplay")
-    parked = spawn_own("BP_OffshoreHeli", (-150, 1250, 0), -90.0, "Helicopter_Parked", "Hangar")
+    # (along the hangar's back wall, nose west, its open door toward where your squad stands: the 14.6 m helicopter
+    # does not fit across the hangar, and its rotor (standing still, blades in an X) stays inside the walls)
+    parked = spawn_own("BP_OffshoreHeli", (150, 1650, 0), 180.0, "Helicopter_Parked", "Hangar")
     setp(parked, RotorSpeed=0.0)
     door_point = talk_point("Talk_HeliDoor", (DOOR_IN[0] + 20, DOOR_IN[1], 140), (1.4, 1.9, 2.2), HELI_TOPIC,
                             "[E] Climb into the helicopter")

@@ -1194,28 +1194,32 @@ def assets_phase():
     L.add_fn(mon, "ReturnHome")
     L.set_defaults(mon, {"ChaseSpeed": 430.0, "DisplayName": "SCP-682", "NearMissY": -1000000.0})
 
-    # ---- Helicopter (graybox): a body, a tail and a rotor that keeps turning
+    # ---- Helicopter: the model made in Blender (import_helicopter.py; its door open), the rotors keep turning.
+    # Without the imported meshes: the graybox (a body, a tail and a rotor).
     heli = L.create_bp("BP_Helicopter", Actor)
     L.add_comp(heli, unreal.SceneComponent, "Root")
-    hm = mat("MI_Helmet")
-    for n, loc, sc in (("Cabin", (0, 0, 170), (5.2, 2.4, 2.2)), ("Nose", (300, 0, 150), (1.4, 1.9, 1.5)),
-                       ("Tail", (-520, 0, 230), (6.0, 0.45, 0.5)), ("Fin", (-800, 0, 320), (0.8, 0.12, 1.6)),
-                       ("SkidL", (0, 120, 15), (4.6, 0.12, 0.12)), ("SkidR", (0, -120, 15), (4.6, 0.12, 0.12)),
-                       ("StrutL", (0, 110, 50), (0.15, 0.15, 0.8)), ("StrutR", (0, -110, 50), (0.15, 0.15, 0.8)),
-                       ("Mast", (0, 0, 300), (0.3, 0.3, 0.4))):
-        L.mesh_comp(heli, n, L.CUBE, loc=loc, scale=sc, material=hm)
-    win = L.mesh_comp(heli, "Window", L.CUBE, loc=(330, 0, 190), scale=(1.0, 1.7, 0.7), material=mat("M_Glass"),
-                      collision="NoCollision")
-    rotor = L.add_comp(heli, unreal.SceneComponent, "Rotor")
-    L.set_props(rotor, relative_location=vec(0, 0, 325))
-    for n, yaw in (("BladeA", 0.0), ("BladeB", 90.0)):
-        b = L.add_comp(rotor, unreal.StaticMeshComponent, n)
-        L.set_props(b, static_mesh=unreal.load_asset(L.CUBE), relative_scale3d=vec(11.0, 0.3, 0.04),
-                    relative_rotation=unreal.Rotator(roll=0.0, pitch=0.0, yaw=yaw))
-        b.set_material(0, unreal.load_asset(hm))
-        b.set_collision_profile_name("NoCollision")
+    if not L.real_heli_parts(heli, door_open=True):
+        hm = mat("MI_Helmet")
+        for n, loc, sc in (("Cabin", (0, 0, 170), (5.2, 2.4, 2.2)), ("Nose", (300, 0, 150), (1.4, 1.9, 1.5)),
+                           ("Tail", (-520, 0, 230), (6.0, 0.45, 0.5)), ("Fin", (-800, 0, 320), (0.8, 0.12, 1.6)),
+                           ("SkidL", (0, 120, 15), (4.6, 0.12, 0.12)), ("SkidR", (0, -120, 15), (4.6, 0.12, 0.12)),
+                           ("StrutL", (0, 110, 50), (0.15, 0.15, 0.8)), ("StrutR", (0, -110, 50), (0.15, 0.15, 0.8)),
+                           ("Mast", (0, 0, 300), (0.3, 0.3, 0.4))):
+            L.mesh_comp(heli, n, L.CUBE, loc=loc, scale=sc, material=hm)
+        L.mesh_comp(heli, "Window", L.CUBE, loc=(330, 0, 190), scale=(1.0, 1.7, 0.7), material=mat("M_Glass"),
+                    collision="NoCollision")
+        rotor = L.add_comp(heli, unreal.SceneComponent, "Rotor")
+        L.set_props(rotor, relative_location=vec(0, 0, 325))
+        for n, yaw in (("BladeA", 0.0), ("BladeB", 90.0)):
+            b = L.add_comp(rotor, unreal.StaticMeshComponent, n)
+            L.set_props(b, static_mesh=unreal.load_asset(L.CUBE), relative_scale3d=vec(11.0, 0.3, 0.04),
+                        relative_rotation=unreal.Rotator(roll=0.0, pitch=0.0, yaw=yaw))
+            b.set_material(0, unreal.load_asset(hm))
+            b.set_collision_profile_name("NoCollision")
+        tail_rotor = L.add_comp(heli, unreal.SceneComponent, "TailRotor")   # (empty: the graph turns it too)
+        L.set_props(tail_rotor, relative_location=vec(-800, 0, 320))
     lamp = L.add_comp(heli, unreal.SpotLightComponent, "Searchlight")
-    L.set_props(lamp, relative_location=vec(380, 0, 80), relative_rotation=unreal.Rotator(roll=0.0, pitch=-35.0, yaw=0.0),
+    L.set_props(lamp, relative_location=vec(*L.HELI_SEARCHLIGHT_AT), relative_rotation=unreal.Rotator(roll=0.0, pitch=-35.0, yaw=0.0),
                 intensity=60000.0, attenuation_radius=3500.0, outer_cone_angle=28.0,
                 light_color=unreal.Color(255, 245, 225, 255))
     L.add_var(heli, "RotorSpeed", "float", editable=True)
@@ -1951,10 +1955,11 @@ def graphs_phase():
         (:CastFailed)))))""")
     L.compile_bp(pk)
 
-    # ---------------- Helicopter: the rotor keeps turning
+    # ---------------- Helicopter: the rotors keep turning (the tail rotor 5x as fast, around its own axis)
     hc = bp["BP_Helicopter"]
     L.write_graph(hc, "EventGraph", """(event EventTick (DeltaSeconds)
-  (Transformation|AddLocalRotation (@GetRotor) (Math|Rotator|MakeRotator 0.0 0.0 (* (@GetRotorSpeed) DeltaSeconds))))""")
+  (Transformation|AddLocalRotation (@GetRotor) (Math|Rotator|MakeRotator 0.0 0.0 (* (@GetRotorSpeed) DeltaSeconds)))
+  (Transformation|AddLocalRotation (@GetTailRotor) (Math|Rotator|MakeRotator 0.0 (* (@GetRotorSpeed) (* DeltaSeconds 5.0)) 0.0)))""")
     L.compile_bp(hc)
 
     # ---------------- Door

@@ -33,6 +33,14 @@ CYLINDER = "/Engine/BasicShapes/Cylinder.Cylinder"
 SPHERE = "/Engine/BasicShapes/Sphere.Sphere"
 CONE = "/Engine/BasicShapes/Cone.Cone"
 
+# The helicopter made in Blender (import_helicopter.py, never wiped by the build scripts). Nose +X, open door on its
+# right (+Y), wheels on z 0. Both missions' helicopter Blueprints use it when it is there (else their gray box).
+HELI_DIR = "/Game/Vehicles/Helicopter"
+HELI_ROTOR_AT = (0.0, 0.0, 320.0)          # the main rotor's axis (spins on yaw)
+HELI_TAIL_ROTOR_AT = (-880.0, 22.0, 330.0)  # the tail rotor's axis (spins on pitch, around Y)
+HELI_DOOR_OPEN_X = -172.0                  # the door slides back this far to open
+HELI_SEARCHLIGHT_AT = (395.0, 0.0, 50.0)   # the searchlight under the nose
+
 ERRORS = []
 NOTES = []
 
@@ -194,6 +202,44 @@ def mesh_comp(owner, name, mesh_path, loc=(0, 0, 0), scale=(1, 1, 1), rot=(0, 0,
     if collision:
         c.set_collision_profile_name(collision)
     return c
+
+
+def heli_meshes():
+    """The imported helicopter meshes {part: StaticMesh}, or None if import_helicopter.py has not run."""
+    out = {}
+    for part in ("Body", "Door", "MainRotor", "TailRotor"):
+        path = f"{HELI_DIR}/SM_Heli_{part}"
+        if not EAL.does_asset_exist(path):
+            return None
+        out[part] = unreal.load_asset(path)
+    return out
+
+
+def real_heli_parts(owner, door_open=True):
+    """Adds the Blender helicopter to a Blueprint: Body (hull, cabin, glass; its UCX boxes are the collision), Door
+    (open: slid back), Rotor (scene component on the main rotor's axis) holding MainRotor, TailRotor (scene component
+    on the tail rotor's axis) holding TailRotorMesh. Returns (rotor, tail_rotor), or None when the meshes are missing
+    (the caller builds its gray box then)."""
+    meshes = heli_meshes()
+    if not meshes:
+        log(f"no helicopter meshes in {HELI_DIR} (run import_helicopter): gray box helicopter")
+        return None
+    body = add_comp(owner, unreal.StaticMeshComponent, "Body")
+    set_props(body, static_mesh=meshes["Body"])
+    door = add_comp(owner, unreal.StaticMeshComponent, "Door")
+    set_props(door, static_mesh=meshes["Door"], relative_location=vec(HELI_DOOR_OPEN_X if door_open else 0.0, 0, 0))
+    rotor = add_comp(owner, unreal.SceneComponent, "Rotor")
+    set_props(rotor, relative_location=vec(*HELI_ROTOR_AT))
+    mr = add_comp(rotor, unreal.StaticMeshComponent, "MainRotor")
+    set_props(mr, static_mesh=meshes["MainRotor"])
+    mr.set_collision_profile_name("NoCollision")
+    tail = add_comp(owner, unreal.SceneComponent, "TailRotor")
+    set_props(tail, relative_location=vec(*HELI_TAIL_ROTOR_AT))
+    tr = add_comp(tail, unreal.StaticMeshComponent, "TailRotorMesh")
+    set_props(tr, static_mesh=meshes["TailRotor"])
+    tr.set_collision_profile_name("NoCollision")
+    log(f"{owner.get_name()}: the Blender helicopter ({HELI_DIR}), door {'open' if door_open else 'closed'}")
+    return rotor, tail
 
 
 def compile_bp(bp):

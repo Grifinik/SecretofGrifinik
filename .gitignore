@@ -35,3 +35,6 @@ __pycache__/
 
 # Local MCP / tool configs (per machine)
 .mcp.json
+
+# Blender auto-backups
+*.blend1

@@ -1843,7 +1843,9 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     trigger(4, (cx(8) + 150, cy(19) - 200, 0), (2.0, 2.0, 1.5))        # inside the service elevator
     hx, hy = HELI_SPOT
     heli = spawn_bp("BP_Helicopter", (hx, hy, 0), 180.0, "Helicopter", "Outside")
-    heli_trigger = trigger(6, (hx, hy, 0), (6.0, 5.0, 1.5), "Trigger_Beat6_Helicopter")   # walk up to it: you board
+    # walk up to it: you board. The box sits 1.5 m toward the nose (west, where you come from): the helicopter's
+    # nose reaches 4.9 m in front of its rotor, so the box still reaches 2.5 m past it.
+    heli_trigger = trigger(6, (hx - 150, hy, 0), (6.0, 5.0, 1.5), "Trigger_Beat6_Helicopter")
 
     checkpoint = spawn(unreal.TargetPoint, (cx(23), cy(20), 100), 180.0, "Checkpoint_Chase", "Story")
     lift_bottom = spawn(unreal.TargetPoint, (cx(8) + 200, cy(19) - 200, 100), 0.0, "Elevator_Bottom", "Story")
