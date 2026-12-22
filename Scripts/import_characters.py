@@ -38,6 +38,7 @@ REPORT = os.path.join(PROJ, "Saved", "import_characters_report.txt")
 
 PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | names and T_<Name>_<Texture>, with commas
 NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist")
+TWO_SIDED = ("Scientist",)   # the open lab coat is a single layer of cloth along its front, so it shows from inside too
 FIRST_PERSON = ("Scientist", "Squad")   # these also have a headless SKM_<Name>_v2_FP
 # texture -> kind, largest size used in the game. colour (sRGB), normal (OpenGL normal map from Blender: green
 # flipped), mask (linear, one channel)
@@ -139,6 +140,7 @@ def body_material(name, d, tex):
     MP = unreal.MaterialProperty
     m = material(d, f"M_{name}_v2")
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
+    m.set_editor_property("two_sided", name in TWO_SIDED)
     base = sample(m, tex["BaseColor"], ST.SAMPLERTYPE_COLOR, -500)
     tint = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -800, -250)
     tint.set_editor_property("parameter_name", "Tint")
@@ -376,6 +378,12 @@ def main():
                 # the textures and materials are there already
                 mats = {m: unreal.load_asset(f"{d}/{m}") for m in
                         [f"M_{name}_v2"] + (["M_Scientist_HairEyes"] if name == "Scientist" else [])}
+                body = mats[f"M_{name}_v2"]
+                if body and body.get_editor_property("two_sided") != (name in TWO_SIDED):
+                    body.set_editor_property("two_sided", name in TWO_SIDED)
+                    MEL.recompile_material(body)
+                    EAL.save_loaded_asset(body, only_if_is_dirty=False)
+                    log(f"material M_{name}_v2: two-sided {name in TWO_SIDED}")
                 if "meshes" in PHASE.split(","):
                     import_classic(f"SKM_{name}_v2", d, src, manny, mats)
                 if name in FIRST_PERSON:
