@@ -7,13 +7,14 @@ What it makes (outside /Game/Breakout and /Game/Offshore, so the other build scr
                                                    every mannequin animation plays on it; it uses SKM_Manny_Simple's
                                                    physics asset (ragdolls); 4 levels of detail
   /Game/Characters/People/<Name>/T_<Name>_*        the textures baked in Blender (BaseColor and Normal 4K, the
-                                                   others shown at 2K)
+                                                   others smaller in the game, to save video memory)
   /Game/Characters/People/<Name>/M_<Name>_v2       the material; "Tint" colours it, "EmissiveStrength" is how
                                                    bright its small lights are
   /Game/Characters/People/Scientist/M_Scientist_HairEyes   the scientist's hair, brows and eyes (masked)
   /Game/Characters/People/Squad/MI_Squad_<Name>    one tint of the squad material per squad member
   SKM_Scientist_v2_FP, SKM_Squad_v2_FP             the same bodies without a head: what you see of yourself when
                                                    you look down (the camera sits where the head is)
+Only some of it:  -Phase Guard,Elite  (these characters)   -Phase fp  (only the headless _FP bodies)
 Names: Guard (Foundation guards), Villain (the General's normal soldiers), Elite, Squad, Scientist (you).
 Which group of characters wears what: PEOPLE in bo_lib.py.
 
@@ -23,6 +24,7 @@ Writes Saved/import_characters_report.txt; it should say ERRORS (0).
 """
 
 import os
+import traceback
 
 import unreal
 
@@ -32,12 +34,13 @@ PLAYER_BP = "/Game/Breakout/Blueprints/BP_BreakoutPlayer"
 PROJ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 REPORT = os.path.join(PROJ, "Saved", "import_characters_report.txt")
 
+PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | names with commas
 NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist")
 FIRST_PERSON = ("Scientist", "Squad")   # these also have a headless SKM_<Name>_v2_FP
 # texture -> kind, largest size used in the game. colour (sRGB), normal (OpenGL normal map from Blender: green
 # flipped), mask (linear, one channel)
 TEXTURES = [("BaseColor", "colour", 4096), ("Normal", "normal", 4096), ("Roughness", "mask", 2048),
-            ("Metallic", "mask", 2048), ("AO", "mask", 2048), ("Emissive", "colour", 2048)]
+            ("Metallic", "mask", 1024), ("AO", "mask", 1024), ("Emissive", "colour", 1024)]
 LODS = 4                 # 100 %, 50 %, 25 %, 12.5 % of the triangles
 EMISSIVE_STRENGTH = 4.0
 # small differences between the squad members (multiplied with the texture's colour)
@@ -319,39 +322,59 @@ def note_player():
         log(f"  (player's body not read: {e})")
 
 
+def import_classic(name, d, src, manny, mats):
+    """import_mesh with the classic FBX importer (its options are the FbxImportUI ones); switched back afterwards."""
+    cvar = "Interchange.FeatureFlags.Import.FBX"
+    was = unreal.SystemLibrary.get_console_variable_bool_value(cvar)
+    unreal.SystemLibrary.execute_console_command(None, f"{cvar} 0")
+    try:
+        import_mesh(name, d, os.path.join(src, f"{name}.fbx"), manny, mats)
+    finally:
+        unreal.SystemLibrary.execute_console_command(None, f"{cvar} {1 if was else 0}")
+
+
+def character(name, d, src, manny):
+    """One character: textures, materials, the body and (for you) the headless copy."""
+    tex = {t: import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind, size)
+           for t, kind, size in TEXTURES}
+    if None in tex.values():
+        return
+    mats = {f"M_{name}_v2": body_material(name, d, tex)}
+    if name == "Scientist":
+        hair = import_texture(d, "T_Scientist_HairEyes", os.path.join(src, "Scientist_Hair_Eyes.png"), "colour", 2048)
+        mats["M_Scientist_HairEyes"] = hair_material(d, hair)
+    if name == "Squad":
+        squad_tints(d, mats["M_Squad_v2"])
+    import_classic(f"SKM_{name}_v2", d, src, manny, mats)
+    if name in FIRST_PERSON:
+        import_classic(f"SKM_{name}_v2_FP", d, src, manny, mats)
+
+
+def texture_sizes(name, d):
+    """The largest size each texture has in the game (also for textures imported earlier)."""
+    for t, _kind, size in TEXTURES:
+        path = f"{d}/T_{name}_{t}"
+        tex = unreal.load_asset(path) if EAL.does_asset_exist(path) else None
+        if tex and tex.get_editor_property("max_texture_size") != size:
+            tex.set_editor_property("max_texture_size", size)
+            EAL.save_loaded_asset(tex, only_if_is_dirty=False)
+            log(f"T_{name}_{t}: at most {size} in the game")
+
+
 def main():
     manny = unreal.load_asset(MANNY)
     ensure_dir(PEOPLE_DIR)
-    # the classic FBX importer (its options are the FbxImportUI ones); switched back afterwards
-    cvar = "Interchange.FeatureFlags.Import.FBX"
-    was = None
     for name in NAMES:
         d, src = f"{PEOPLE_DIR}/{name}", os.path.join(PROJ, "ArtSource", name, "v2")
         ensure_dir(d)
         try:
-            tex = {t: import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind, size)
-                   for t, kind, size in TEXTURES}
-            if None in tex.values():
-                continue
-            mats = {f"M_{name}_v2": body_material(name, d, tex)}
-            if name == "Scientist":
-                hair = import_texture(d, "T_Scientist_HairEyes", os.path.join(src, "Scientist_Hair_Eyes.png"), "colour", 2048)
-                mats["M_Scientist_HairEyes"] = hair_material(d, hair)
-            if name == "Squad":
-                squad_tints(d, mats["M_Squad_v2"])
-            if was is None:
-                was = unreal.SystemLibrary.get_console_variable_bool_value(cvar)
-                unreal.SystemLibrary.execute_console_command(None, f"{cvar} 0")
-            try:
-                import_mesh(f"SKM_{name}_v2", d, os.path.join(src, f"SKM_{name}_v2.fbx"), manny, mats)
-                fp = os.path.join(src, f"SKM_{name}_v2_FP.fbx")
-                if name in FIRST_PERSON and os.path.isfile(fp):
-                    import_mesh(f"SKM_{name}_v2_FP", d, fp, manny, mats)
-            finally:
-                unreal.SystemLibrary.execute_console_command(None, f"{cvar} {1 if was else 0}")
-                was = None
+            if PHASE == "all" or name in PHASE.split(","):
+                character(name, d, src, manny)
+            elif PHASE == "fp" and name in FIRST_PERSON:   # the textures and materials are there already
+                import_classic(f"SKM_{name}_v2_FP", d, src, manny,
+                               {f"M_{name}_v2": unreal.load_asset(f"{d}/M_{name}_v2")})
+            texture_sizes(name, d)
         except Exception as e:  # noqa: BLE001
-            import traceback
             err(f"{name}: {e!r}\n{traceback.format_exc()}")
         EAL.save_directory(d, only_if_is_dirty=True, recursive=True)
     note_player()

@@ -862,6 +862,7 @@ def assets_phase():
                  ("RunSpeed", "float"), ("bRunNoCower", "bool")):   # walking out of the elevator: slower, standing
         L.add_var(pl, n, t)
     L.add_fn(pl, "FindCamRig")
+    L.add_fn(pl, "WearBody", [("Vest", "bool")])   # your own body: the lab coat, or the squad's gear
     L.add_fn(pl, "CrouchCameraTick", [("DeltaSeconds", "float")])
     L.add_fn(pl, "AddKeycard", [("Card", "name")])
     L.add_fn(pl, "HasKeycard", [("Card", "name")], [("Has", "bool")])
@@ -964,10 +965,14 @@ def assets_phase():
     except Exception as e:
         err(f"movement setup: {e}")
     L.set_defaults(pl, {"CrouchDrop": CROUCH_CAMERA_DROP, "LieSpeed": 5.0, "RunSpeed": RUN_SPEED})
-    try:   # your own body (only seen by others, e.g. its shadow): a white lab coat
+    try:   # your own body (only seen by others, e.g. its shadow): the scientist in the white lab coat (WearBody)
         pm = BT.get_default_object(pl).get_editor_property("mesh")
-        pm.set_material(0, unreal.load_asset(mat("MI_Body_Scientist_A")))
-        pm.set_material(1, unreal.load_asset(mat("MI_Body_Scientist_B")))
+        me = L.real_body("Scientist")
+        if me:
+            pm.set_skeletal_mesh_asset(me[0])
+        else:
+            pm.set_material(0, unreal.load_asset(mat("MI_Body_Scientist_A")))
+            pm.set_material(1, unreal.load_asset(mat("MI_Body_Scientist_B")))
     except Exception as e:
         err(f"player body materials: {e}")
 
@@ -1647,7 +1652,24 @@ def graphs_phase():
       (Transformation|SetRelativeRotation (@GetRifleMesh) (Math|Rotator|MakeRotator 0.0 0.0 0.0))
       (Transformation|AttachComponentToComponent :self (@GetFlashlight) :Parent camc)
       (Transformation|SetRelativeLocation (@GetFlashlight) (Math|Vector|MakeVector 10.0 -16.0 -12.0))
-      (Transformation|SetRelativeRotation (@GetFlashlight) (Math|Rotator|MakeRotator 0.0 0.0 0.0)))
+      (Transformation|SetRelativeRotation (@GetFlashlight) (Math|Rotator|MakeRotator 0.0 0.0 0.0))
+      (@WearBody (@HasItem %d)))
+    (:CastFailed)))""" % ITEM_ID["vest"])
+    # Your own body, in two copies on the same skeleton: the character's mesh (you don't see it, it casts your shadow)
+    # and the camera's parent, the first-person mesh only you see (it copies the pose; without a head, see
+    # import_characters.py). First the scientist in the lab coat, with the vest on the squad's gear.
+    looks = [(L.real_body(g), L.real_body(g, first_person=True)) for g in ("Kade", "Scientist")]
+    if all(b and f for b, f in looks):
+        def wear(b, f):
+            return (f'(Components|SkeletalMesh|SetSkeletalMeshAsset :self (Variables|Character|GetMesh) :NewMesh "{b[0].get_path_name()}")\n'
+                    f'      (Components|SkeletalMesh|SetSkeletalMeshAsset :self fpm :NewMesh "{f[0].get_path_name()}")')
+        L.write_graph(p, "WearBody", f"""(fn WearBody (Vest)
+  (bind fpm (Utilities|Casting|CastToSkeletalMeshComponent (@GetCamRig))
+    (:then
+      (if Vest
+      {wear(*looks[0])}
+      (else
+      {wear(*looks[1])})))
     (:CastFailed)))""")
     L.write_graph(p, "CrouchCameraTick", """(fn CrouchCameraTick (DeltaSeconds)
   (@SetCrouchOffset (Math|Interpolation|FInterpTo (@GetCrouchOffset) (select (Variables|Character|GetIsCrouched) (- 0.0 (@GetCrouchDrop)) 0.0) DeltaSeconds 10.0))
@@ -1756,7 +1778,8 @@ def graphs_phase():
     (@SetWeapon 1))
   (if (== Id {I['vest']})
     (Utilities|Array|RemoveItem (@GetItems) {I['coat']})
-    (@SetPocketSlots {VEST_POCKETS}))
+    (@SetPocketSlots {VEST_POCKETS})
+    (@WearBody true))
   (if (== Id {I['sidearm']})
     (@SetSideAmmo {SIDEARM_AMMO})
     (if (< (@GetWeapon) 2)
