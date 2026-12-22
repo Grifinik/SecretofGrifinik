@@ -168,6 +168,7 @@ def capture(name):
 
 
 def finish():
+    ctx["done"] = True
     unreal.unregister_slate_post_tick_callback(ctx["handle"])
     with open(REPORT, "w", encoding="utf-8") as f:
         f.write("ERRORS (%d)\n%s\n\nNOTES\n%s\n" % (len(ERRORS), "\n".join(ERRORS), "\n".join(NOTES)))
@@ -176,6 +177,17 @@ def finish():
 
 
 def tick(_dt):
+    # new_blank_map and loading pump Slate, which calls this again before it returns: never run it inside itself
+    if ctx.get("busy") or ctx.get("done"):
+        return
+    ctx["busy"] = True
+    try:
+        step()
+    finally:
+        ctx["busy"] = False
+
+
+def step():
     """One picture: set it up, let the poses and the shaders settle for a moment, take it."""
     try:
         now = time.time()

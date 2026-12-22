@@ -121,8 +121,9 @@ def teaser_steps():
 
 
 def yard_steps():
+    # Debug Start 1: you begin free in the staff lobby (no intro); the yard has no ceiling, so jump out there
     return [
-        (9.0, lambda: describe("Helicopter")),
+        (4.0, lambda: describe("Helicopter")),
         (0.1, lambda: (tp(4750, -8350), look_at(6100, -8800, 200))),
         (3.0, lambda: shot("M1_Yard_Approach")),
         (0.1, lambda: (tp(5300, -9450), look_at(5900, -8800, 160))),
@@ -132,7 +133,7 @@ def yard_steps():
 
 SCENES = [("/Game/Offshore/Maps/L_Offshore", "OffshoreDirector", 4, deck_steps),
           ("/Game/Offshore/Maps/L_CityTeaser", None, 0, teaser_steps),
-          ("/Game/Breakout/Maps/L_Breakout", "StoryDirector", 0, yard_steps)]
+          ("/Game/Breakout/Maps/L_Breakout", "StoryDirector", 1, yard_steps)]
 
 ctx = {"phase": "load", "scene": 0, "i": 0, "t": 0.0, "started": time.time(), "handle": None, "steps": []}
 
@@ -176,8 +177,17 @@ def finish():
 
 
 def tick(dt):
-    if ctx["phase"] == "done":
+    # load_level and starting Play pump Slate, which calls this again before it returns: never run it inside itself
+    if ctx["phase"] == "done" or ctx.get("busy"):
         return
+    ctx["busy"] = True
+    try:
+        step()
+    finally:
+        ctx["busy"] = False
+
+
+def step():
     try:
         now = time.time()
         if now - ctx["started"] > 840:
@@ -192,6 +202,7 @@ def tick(dt):
                 ctx["phase"], ctx["t"] = "wait_files", now
                 return
             mp, dname, ds, steps = SCENES[ctx["scene"]]
+            ctx["phase"] = "loading"
             LES.load_level(mp)
             if dname:
                 d = editor_actor(dname)
