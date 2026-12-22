@@ -10,6 +10,7 @@ param(
     [string]$Phase = "all",
     [int]$TimeoutSec = 1200,
     [switch]$WithRHI,
+    [switch]$Offscreen,          # with -WithRHI: draw without opening any window
     [switch]$NoUnattended,
     [string]$Engine = "C:\Program Files\Epic Games\UE_5.8"
 )
@@ -55,6 +56,7 @@ if ($wrapFwd -match ' ') { throw "Temp path has spaces: $wrapFwd" }
 $argList = @($proj, "-ExecCmds=py $wrapFwd", "-nopause", "-nosplash", "-NoSound", "-stdout", "-FullStdOutLogOutput")
 if (-not $NoUnattended) { $argList += "-unattended" }
 if (-not $WithRHI) { $argList += "-nullrhi" }
+if ($Offscreen) { $argList += "-RenderOffscreen" }
 $quoted = $argList | ForEach-Object { if ($_ -match ' ') { if ($_ -like '-ExecCmds=*') { '-ExecCmds="' + $_.Substring(10) + '"' } else { '"' + $_ + '"' } } else { $_ } }
 
 $sw = [Diagnostics.Stopwatch]::StartNew()
