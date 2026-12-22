@@ -17,6 +17,15 @@ The girl, the player's SCP nature, Grifinik and all other characters are origina
 
 Licensing guide: https://scp-wiki.wikidot.com/licensing-guide
 
+## Scientist's head and hands
+
+The player's scientist model (ArtSource/Scientist/v2) uses the MakeHuman base mesh, skin, eyes, eyebrows, eyelashes and hair for the head and hands. They were released under CC0 1.0 (public domain) by Data Collection AB, Joel Palmius and Jonas Hauquier. No credit is required; this is a thank you.
+
+- Source: http://www.makehumancommunity.org
+- License: https://creativecommons.org/publicdomain/zero/1.0/
+
+The body, clothes, glasses and all other characters are our own models.
+
 ## Unreal Engine
 
 Made with Unreal Engine 5.8. The First Person template content (Content/FirstPerson, Content/Characters, Content/LevelPrototyping, Content/Variant_Horror, Content/Input) comes from Epic Games and is covered by the Unreal Engine EULA.
