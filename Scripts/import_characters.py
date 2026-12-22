@@ -1,0 +1,364 @@
+"""Imports the five realistic characters made in Blender (ArtSource/<Name>/v2) and makes their materials.
+
+Run it BEFORE build_gameplay and build_offshore:  .\\Scripts\\run_build.ps1 import_characters
+
+What it makes (outside /Game/Breakout and /Game/Offshore, so the other build scripts never delete it):
+  /Game/Characters/People/<Name>/SKM_<Name>_v2     the skeletal mesh on the mannequin's skeleton (SK_Mannequin), so
+                                                   every mannequin animation plays on it; it uses SKM_Manny_Simple's
+                                                   physics asset (ragdolls); 4 levels of detail
+  /Game/Characters/People/<Name>/T_<Name>_*        the textures baked in Blender (BaseColor and Normal 4K, the
+                                                   others shown at 2K)
+  /Game/Characters/People/<Name>/M_<Name>_v2       the material; "Tint" colours it, "EmissiveStrength" is how
+                                                   bright its small lights are
+  /Game/Characters/People/Scientist/M_Scientist_HairEyes   the scientist's hair, brows and eyes (masked)
+  /Game/Characters/People/Squad/MI_Squad_<Name>    one tint of the squad material per squad member
+  SKM_Scientist_v2_FP, SKM_Squad_v2_FP             the same bodies without a head: what you see of yourself when
+                                                   you look down (the camera sits where the head is)
+Names: Guard (Foundation guards), Villain (the General's normal soldiers), Elite, Squad, Scientist (you).
+Which group of characters wears what: PEOPLE in bo_lib.py.
+
+Running it again reimports the meshes and textures over the old ones and rebuilds the materials in place (nothing
+that uses them loses its reference). It does not touch anything else.
+Writes Saved/import_characters_report.txt; it should say ERRORS (0).
+"""
+
+import os
+
+import unreal
+
+PEOPLE_DIR = "/Game/Characters/People"
+MANNY = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"
+PLAYER_BP = "/Game/Breakout/Blueprints/BP_BreakoutPlayer"
+PROJ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+REPORT = os.path.join(PROJ, "Saved", "import_characters_report.txt")
+
+NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist")
+FIRST_PERSON = ("Scientist", "Squad")   # these also have a headless SKM_<Name>_v2_FP
+# texture -> kind, largest size used in the game. colour (sRGB), normal (OpenGL normal map from Blender: green
+# flipped), mask (linear, one channel)
+TEXTURES = [("BaseColor", "colour", 4096), ("Normal", "normal", 4096), ("Roughness", "mask", 2048),
+            ("Metallic", "mask", 2048), ("AO", "mask", 2048), ("Emissive", "colour", 2048)]
+LODS = 4                 # 100 %, 50 %, 25 %, 12.5 % of the triangles
+EMISSIVE_STRENGTH = 4.0
+# small differences between the squad members (multiplied with the texture's colour)
+SQUAD_TINTS = {"Kade": (1.0, 0.92, 0.84), "Mira": (0.92, 0.97, 1.0), "Bronn": (0.86, 0.80, 0.72),
+               "Teo": (0.84, 0.92, 1.06), "Ash": (0.88, 1.0, 0.86), "Lukas": (1.10, 1.04, 0.90)}
+
+EAL = unreal.EditorAssetLibrary
+MEL = unreal.MaterialEditingLibrary
+ST = unreal.MaterialSamplerType
+ERRORS, NOTES = [], []
+
+
+def log(msg):
+    unreal.log(f"[Breakout] {msg}")
+    NOTES.append(str(msg))
+
+
+def err(msg):
+    unreal.log_error(f"[Breakout] error: {msg}")
+    ERRORS.append(str(msg))
+
+
+def ensure_dir(path):
+    if not EAL.does_directory_exist(path):
+        EAL.make_directory(path)
+
+
+def run_task(filename, dest, name, options=None):
+    task = unreal.AssetImportTask()
+    for k, v in (("filename", filename), ("destination_path", dest), ("destination_name", name),
+                 ("automated", True), ("replace_existing", True), ("save", True)):
+        task.set_editor_property(k, v)
+    if options is not None:
+        task.set_editor_property("options", options)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+    return [str(p) for p in task.get_editor_property("imported_object_paths")]
+
+
+# --------------------------------------------------------------------------------------------- textures
+def import_texture(d, name, png, kind, size):
+    if not os.path.isfile(png):
+        err(f"no texture file {png}")
+        return None
+    run_task(png, d, name)
+    t = unreal.load_asset(f"{d}/{name}")
+    if not isinstance(t, unreal.Texture2D):
+        err(f"texture import failed: {name} is {t}")
+        return None
+    TC, TG = unreal.TextureCompressionSettings, unreal.TextureGroup
+    if kind == "normal":
+        props = {"compression_settings": TC.TC_NORMALMAP, "srgb": False, "flip_green_channel": True,
+                 "lod_group": TG.TEXTUREGROUP_CHARACTER_NORMAL_MAP}   # Blender bakes OpenGL (+Y), Unreal wants DirectX
+    elif kind == "mask":
+        props = {"compression_settings": TC.TC_MASKS, "srgb": False, "lod_group": TG.TEXTUREGROUP_CHARACTER}
+    else:
+        props = {"compression_settings": TC.TC_DEFAULT, "srgb": True, "lod_group": TG.TEXTUREGROUP_CHARACTER}
+    for k, v in props.items():
+        t.set_editor_property(k, v)
+    t.set_editor_property("max_texture_size", size)
+    EAL.save_loaded_asset(t, only_if_is_dirty=False)
+    log(f"texture {name}: {t.blueprint_get_size_x()} x {t.blueprint_get_size_y()} (at most {size} in the game), {kind}, "
+        f"sRGB {t.get_editor_property('srgb')}")
+    return t
+
+
+# --------------------------------------------------------------------------------------------- materials
+def material(d, name):
+    path = f"{d}/{name}"
+    if EAL.does_asset_exist(path):
+        m = unreal.load_asset(path)
+        MEL.delete_all_material_expressions(m)   # rebuilt in place: whatever uses it keeps its reference
+    else:
+        m = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, d, unreal.Material,
+                                                                   unreal.MaterialFactoryNew())
+    m.set_editor_property("used_with_skeletal_mesh", True)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+    return m
+
+
+def sample(m, tex, sampler, y):
+    s = MEL.create_material_expression(m, unreal.MaterialExpressionTextureSample, -800, y)
+    s.set_editor_property("texture", tex)
+    s.set_editor_property("sampler_type", sampler)
+    return s
+
+
+def constant(m, value, y):
+    c = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -400, y)
+    c.set_editor_property("r", value)
+    return c
+
+
+def body_material(name, d, tex):
+    MP = unreal.MaterialProperty
+    m = material(d, f"M_{name}_v2")
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
+    base = sample(m, tex["BaseColor"], ST.SAMPLERTYPE_COLOR, -500)
+    tint = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -800, -250)
+    tint.set_editor_property("parameter_name", "Tint")
+    tint.set_editor_property("default_value", unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
+    tinted = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -400, -400)
+    MEL.connect_material_expressions(base, "RGB", tinted, "A")
+    MEL.connect_material_expressions(tint, "", tinted, "B")
+    emi = sample(m, tex["Emissive"], ST.SAMPLERTYPE_COLOR, 1000)
+    k = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -800, 1250)
+    k.set_editor_property("parameter_name", "EmissiveStrength")
+    k.set_editor_property("default_value", EMISSIVE_STRENGTH)
+    glow = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -400, 1050)
+    MEL.connect_material_expressions(emi, "RGB", glow, "A")
+    MEL.connect_material_expressions(k, "", glow, "B")
+    MEL.connect_material_property(tinted, "", MP.MP_BASE_COLOR)
+    MEL.connect_material_property(sample(m, tex["Roughness"], ST.SAMPLERTYPE_MASKS, 0), "R", MP.MP_ROUGHNESS)
+    MEL.connect_material_property(sample(m, tex["Metallic"], ST.SAMPLERTYPE_MASKS, 250), "R", MP.MP_METALLIC)
+    MEL.connect_material_property(sample(m, tex["Normal"], ST.SAMPLERTYPE_NORMAL, 500), "RGB", MP.MP_NORMAL)
+    MEL.connect_material_property(sample(m, tex["AO"], ST.SAMPLERTYPE_MASKS, 750), "R", MP.MP_AMBIENT_OCCLUSION)
+    MEL.connect_material_property(glow, "", MP.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m, only_if_is_dirty=False)
+    log(f"material M_{name}_v2")
+    return m
+
+
+def hair_material(d, tex):
+    MP = unreal.MaterialProperty
+    m = material(d, "M_Scientist_HairEyes")
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    m.set_editor_property("opacity_mask_clip_value", 0.4)
+    m.set_editor_property("two_sided", True)
+    s = sample(m, tex, ST.SAMPLERTYPE_COLOR, 0)
+    MEL.connect_material_property(s, "RGB", MP.MP_BASE_COLOR)
+    MEL.connect_material_property(s, "A", MP.MP_OPACITY_MASK)
+    MEL.connect_material_property(constant(m, 0.55, 250), "", MP.MP_ROUGHNESS)
+    MEL.connect_material_property(constant(m, 0.25, 350), "", MP.MP_SPECULAR)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m, only_if_is_dirty=False)
+    log("material M_Scientist_HairEyes: masked, two-sided")
+    return m
+
+
+def squad_tints(d, parent):
+    for who, rgb in SQUAD_TINTS.items():
+        name = f"MI_Squad_{who}"
+        path = f"{d}/{name}"
+        mi = unreal.load_asset(path) if EAL.does_asset_exist(path) else \
+            unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, d, unreal.MaterialInstanceConstant,
+                                                                   unreal.MaterialInstanceConstantFactoryNew())
+        MEL.set_material_instance_parent(mi, parent)
+        MEL.set_material_instance_vector_parameter_value(mi, "Tint", unreal.LinearColor(*rgb, 1.0))
+        MEL.update_material_instance(mi)
+        EAL.save_loaded_asset(mi, only_if_is_dirty=False)
+        got = MEL.get_material_instance_vector_parameter_value(mi, "Tint")
+        if abs(got.r - rgb[0]) > 0.01 or abs(got.b - rgb[2]) > 0.01:
+            err(f"{name}: Tint is {got}, want {rgb}")
+    log(f"squad materials: {', '.join('MI_Squad_' + n for n in SQUAD_TINTS)}")
+
+
+# --------------------------------------------------------------------------------------------- meshes
+def mesh_options(skel, phys):
+    ui = unreal.FbxImportUI()
+    for k, v in (("import_mesh", True), ("import_as_skeletal", True),
+                 ("mesh_type_to_import", unreal.FBXImportType.FBXIT_SKELETAL_MESH), ("skeleton", skel),
+                 ("import_materials", False), ("import_textures", False), ("import_animations", False),
+                 ("create_physics_asset", False), ("physics_asset", phys),
+                 ("automated_import_should_detect_type", False)):
+        ui.set_editor_property(k, v)
+    sd = ui.get_editor_property("skeletal_mesh_import_data")
+    for k, v in (("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS),
+                 ("import_morph_targets", False), ("convert_scene", True), ("use_t0_as_ref_pose", False),
+                 ("update_skeleton_reference_pose", False), ("import_meshes_in_bone_hierarchy", True)):
+        try:
+            sd.set_editor_property(k, v)
+        except Exception as e:  # noqa: BLE001
+            log(f"  (import option {k} not set: {e})")
+    return ui
+
+
+def import_mesh(name, d, fbx, manny, mats):
+    if not os.path.isfile(fbx):
+        err(f"no model file {fbx}")
+        return None
+    skel, phys = manny.get_editor_property("skeleton"), manny.get_editor_property("physics_asset")
+    paths = run_task(fbx, d, name, mesh_options(skel, phys))
+    sk = unreal.load_asset(f"{d}/{name}")
+    if not isinstance(sk, unreal.SkeletalMesh):
+        err(f"import failed: {name} is {sk} (imported {paths})")
+        return None
+    if phys and sk.get_editor_property("physics_asset") != phys:
+        sk.set_editor_property("physics_asset", phys)
+    # materials by slot name
+    slots = []
+    for i, s in enumerate(sk.get_editor_property("materials")):
+        n = str(s.get_editor_property("material_slot_name"))
+        m = mats.get(n)
+        if m is None:
+            err(f"{name}: slot {i} '{n}' has no material of that name")
+        else:
+            s.set_editor_property("material_interface", m)
+        slots.append(s)
+    sk.set_editor_property("materials", slots)
+    # exact UVs (the default 16-bit ones are off by up to two texels of a 4K texture), then the levels of detail
+    sub = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
+    try:
+        bs = sub.get_lod_build_settings(sk, 0)
+        bs.set_editor_property("use_full_precision_u_vs", True)
+        sub.set_lod_build_settings(sk, 0, bs)
+    except Exception as e:  # noqa: BLE001
+        log(f"  ({name}: full precision UVs not set: {e})")
+    try:
+        if not sub.regenerate_lod(sk, LODS, True, False):
+            err(f"{name}: levels of detail not made")
+    except Exception as e:  # noqa: BLE001
+        err(f"{name}: levels of detail: {e}")
+    EAL.save_loaded_asset(sk, only_if_is_dirty=False)
+    check(sk, manny, sub)
+    return sk
+
+
+def bone_names(sk):
+    mod = unreal.SkeletonModifier()   # read only: nothing is committed back
+    mod.set_skeletal_mesh(sk)
+    return [str(b) for b in mod.get_all_bone_names()]
+
+
+def check(sk, manny, sub):
+    name = sk.get_name()
+    if sk.get_editor_property("skeleton") != manny.get_editor_property("skeleton"):
+        err(f"{name}: not on the mannequin's skeleton")
+    if not sk.get_editor_property("physics_asset"):
+        err(f"{name}: no physics asset")
+    try:
+        have, want = bone_names(sk), bone_names(manny)
+        if set(have) != set(want):
+            miss, extra = [b for b in want if b not in have], [b for b in have if b not in want]
+            err(f"{name}: bones differ from SKM_Manny_Simple: missing {miss[:10]}, extra {extra[:10]}")
+    except Exception as e:  # noqa: BLE001
+        err(f"{name}: bone check: {e}")
+    b = sk.get_bounds()
+    lo, hi = b.origin - b.box_extent, b.origin + b.box_extent
+    top = (140.0, 175.0) if name.endswith("_FP") else (175.0, 195.0)
+    if not (top[0] < hi.z < top[1] and -5.0 < lo.z < 5.0):
+        err(f"{name}: does not stand on z 0 at a person's height: z {lo.z:.1f} .. {hi.z:.1f}")
+    if not (90.0 < hi.x - lo.x < 160.0) or not (30.0 < hi.y - lo.y < 90.0):
+        err(f"{name}: turned? x {lo.x:.0f}..{hi.x:.0f}, y {lo.y:.0f}..{hi.y:.0f} (arms along x, facing +y)")
+    n = sub.get_lod_count(sk)
+    verts = [sub.get_num_verts(sk, i) for i in range(n)]
+    if n != LODS or any(b_ >= a for a, b_ in zip(verts, verts[1:])):
+        err(f"{name}: {n} levels of detail with {verts} vertices, want {LODS}, each smaller")
+    slots = [(str(s.get_editor_property("material_slot_name")), s.get_editor_property("material_interface").get_name()
+              if s.get_editor_property("material_interface") else None) for s in sk.get_editor_property("materials")]
+    log(f"{name}: x {lo.x:.0f}..{hi.x:.0f}, y {lo.y:.0f}..{hi.y:.0f}, z {lo.z:.1f}..{hi.z:.1f} cm; vertices per "
+        f"level of detail {verts}; slots {slots}")
+
+
+def note_player():
+    """For the report: how the player's own body is set up (which mesh you see, which one casts the shadow)."""
+    if not EAL.does_asset_exist(PLAYER_BP):
+        return
+    try:
+        sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+        bfl = unreal.SubobjectDataBlueprintFunctionLibrary
+        bp = unreal.load_asset(PLAYER_BP)
+        seen = set()
+        for h in sds.k2_gather_subobject_data_for_blueprint(bp):
+            o = bfl.get_object(bfl.get_data(h))
+            if not isinstance(o, unreal.SkeletalMeshComponent) or o.get_name() in seen:
+                continue
+            seen.add(o.get_name())
+            p = {}
+            for k in ("visible", "hidden_in_game", "owner_no_see", "only_owner_see", "cast_shadow", "cast_hidden_shadow",
+                      "first_person_primitive_type", "relative_location", "relative_rotation", "attach_socket_name",
+                      "anim_class", "skeletal_mesh_asset"):
+                try:
+                    v = o.get_editor_property(k)
+                    p[k] = v.get_name() if hasattr(v, "get_name") else str(v)
+                except Exception as e:  # noqa: BLE001
+                    p[k] = f"? {e}"[:60]
+            log(f"player: {o.get_name()}: {p}")
+    except Exception as e:  # noqa: BLE001
+        log(f"  (player's body not read: {e})")
+
+
+def main():
+    manny = unreal.load_asset(MANNY)
+    ensure_dir(PEOPLE_DIR)
+    # the classic FBX importer (its options are the FbxImportUI ones); switched back afterwards
+    cvar = "Interchange.FeatureFlags.Import.FBX"
+    was = None
+    for name in NAMES:
+        d, src = f"{PEOPLE_DIR}/{name}", os.path.join(PROJ, "ArtSource", name, "v2")
+        ensure_dir(d)
+        try:
+            tex = {t: import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind, size)
+                   for t, kind, size in TEXTURES}
+            if None in tex.values():
+                continue
+            mats = {f"M_{name}_v2": body_material(name, d, tex)}
+            if name == "Scientist":
+                hair = import_texture(d, "T_Scientist_HairEyes", os.path.join(src, "Scientist_Hair_Eyes.png"), "colour", 2048)
+                mats["M_Scientist_HairEyes"] = hair_material(d, hair)
+            if name == "Squad":
+                squad_tints(d, mats["M_Squad_v2"])
+            if was is None:
+                was = unreal.SystemLibrary.get_console_variable_bool_value(cvar)
+                unreal.SystemLibrary.execute_console_command(None, f"{cvar} 0")
+            try:
+                import_mesh(f"SKM_{name}_v2", d, os.path.join(src, f"SKM_{name}_v2.fbx"), manny, mats)
+                fp = os.path.join(src, f"SKM_{name}_v2_FP.fbx")
+                if name in FIRST_PERSON and os.path.isfile(fp):
+                    import_mesh(f"SKM_{name}_v2_FP", d, fp, manny, mats)
+            finally:
+                unreal.SystemLibrary.execute_console_command(None, f"{cvar} {1 if was else 0}")
+                was = None
+        except Exception as e:  # noqa: BLE001
+            import traceback
+            err(f"{name}: {e!r}\n{traceback.format_exc()}")
+        EAL.save_directory(d, only_if_is_dirty=True, recursive=True)
+    note_player()
+    os.makedirs(os.path.dirname(REPORT), exist_ok=True)
+    with open(REPORT, "w", encoding="utf-8") as f:
+        f.write("ERRORS (%d)\n%s\n\nNOTES\n%s\n" % (len(ERRORS), "\n".join(ERRORS), "\n".join(NOTES)))
+    log(f"import_characters finished, errors: {len(ERRORS)}, see {REPORT}")
+
+
+main()
