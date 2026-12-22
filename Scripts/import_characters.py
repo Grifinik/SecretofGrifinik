@@ -192,7 +192,7 @@ def squad_tints(d, parent):
         MEL.update_material_instance(mi)
         EAL.save_loaded_asset(mi, only_if_is_dirty=False)
         got = MEL.get_material_instance_vector_parameter_value(mi, "Tint")
-        if abs(got.r - rgb[0]) > 0.01 or abs(got.b - rgb[2]) > 0.01:
+        if any(abs(g - w) > 0.01 for g, w in zip((got.r, got.g, got.b), rgb)):
             err(f"{name}: Tint is {got}, want {rgb}")
     log(f"squad materials: {', '.join('MI_Squad_' + n for n in SQUAD_TINTS)}")
 

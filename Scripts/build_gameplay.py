@@ -1657,7 +1657,8 @@ def graphs_phase():
     (:CastFailed)))""" % ITEM_ID["vest"])
     # Your own body, in two copies on the same skeleton: the character's mesh (you don't see it, it casts your shadow)
     # and the camera's parent, the first-person mesh only you see (it copies the pose; without a head, see
-    # import_characters.py). First the scientist in the lab coat, with the vest on the squad's gear.
+    # import_characters.py). First the scientist in the lab coat, with the vest on the squad's gear. Without the
+    # imported bodies WearBody stays empty (it does nothing): you keep the mannequin set up in the assets phase.
     looks = [(L.real_body(g), L.real_body(g, first_person=True)) for g in ("Kade", "Scientist")]
     if all(b and f for b, f in looks):
         def wear(b, f):
