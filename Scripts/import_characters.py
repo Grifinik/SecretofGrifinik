@@ -15,6 +15,7 @@ What it makes (outside /Game/Breakout and /Game/Offshore, so the other build scr
   SKM_Scientist_v2_FP, SKM_Squad_v2_FP             the same bodies without a head: what you see of yourself when
                                                    you look down (the camera sits where the head is)
 Only some of it:  -Phase Guard,Elite  (these characters)   -Phase fp  (only the headless _FP bodies)
+                  -Phase meshes  (every body, not the textures: when only the models changed)
 Names: Guard (Foundation guards), Villain (the General's normal soldiers), Elite, Squad, Scientist (you).
 Which group of characters wears what: PEOPLE in bo_lib.py.
 
@@ -370,9 +371,14 @@ def main():
         try:
             if PHASE == "all" or name in PHASE.split(","):
                 character(name, d, src, manny)
-            elif "fp" in PHASE.split(",") and name in FIRST_PERSON:   # the textures and materials are there already
-                import_classic(f"SKM_{name}_v2_FP", d, src, manny,
-                               {f"M_{name}_v2": unreal.load_asset(f"{d}/M_{name}_v2")})
+            elif "meshes" in PHASE.split(",") or ("fp" in PHASE.split(",") and name in FIRST_PERSON):
+                # the textures and materials are there already
+                mats = {m: unreal.load_asset(f"{d}/{m}") for m in
+                        [f"M_{name}_v2"] + (["M_Scientist_HairEyes"] if name == "Scientist" else [])}
+                if "meshes" in PHASE.split(","):
+                    import_classic(f"SKM_{name}_v2", d, src, manny, mats)
+                if name in FIRST_PERSON:
+                    import_classic(f"SKM_{name}_v2_FP", d, src, manny, mats)
             texture_sizes(name, d)
         except Exception as e:  # noqa: BLE001
             err(f"{name}: {e!r}\n{traceback.format_exc()}")
