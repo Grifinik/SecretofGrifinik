@@ -19,7 +19,7 @@ Licensing guide: https://scp-wiki.wikidot.com/licensing-guide
 
 ## Scientist's head and hands
 
-The player's scientist model (ArtSource/Scientist/v2) uses the MakeHuman base mesh, skin, eyes, eyebrows, eyelashes and hair for the head and hands. They were released under CC0 1.0 (public domain) by Data Collection AB, Joel Palmius and Jonas Hauquier. No credit is required; this is a thank you.
+The player's scientist model (ArtSource/Scientist/v2) uses the MakeHuman base mesh, skin, eyes, eyebrows, eyelashes and hair for the head and hands. The gloved hands of the guard, villain, elite and squad models are made from the same hands. They were released under CC0 1.0 (public domain) by Data Collection AB, Joel Palmius and Jonas Hauquier. No credit is required; this is a thank you.
 
 - Source: http://www.makehumancommunity.org
 - License: https://creativecommons.org/publicdomain/zero/1.0/

@@ -16,6 +16,7 @@ What it makes (outside /Game/Breakout and /Game/Offshore, so the other build scr
                                                    you look down (the camera sits where the head is)
 Only some of it:  -Phase Guard,Elite  (these characters)   -Phase fp  (only the headless _FP bodies)
                   -Phase meshes  (every body, not the textures: when only the models changed)
+                  -Phase "meshes,T_Guard_BaseColor"  (T_... = only that one texture; keep the quotes)
 Names: Guard (Foundation guards), Villain (the General's normal soldiers), Elite, Squad, Scientist (you).
 Which group of characters wears what: PEOPLE in bo_lib.py.
 
@@ -35,7 +36,7 @@ PLAYER_BP = "/Game/Breakout/Blueprints/BP_BreakoutPlayer"
 PROJ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 REPORT = os.path.join(PROJ, "Saved", "import_characters_report.txt")
 
-PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | names with commas
+PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | names and T_<Name>_<Texture>, with commas
 NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist")
 FIRST_PERSON = ("Scientist", "Squad")   # these also have a headless SKM_<Name>_v2_FP
 # texture -> kind, largest size used in the game. colour (sRGB), normal (OpenGL normal map from Blender: green
@@ -379,6 +380,9 @@ def main():
                     import_classic(f"SKM_{name}_v2", d, src, manny, mats)
                 if name in FIRST_PERSON:
                     import_classic(f"SKM_{name}_v2_FP", d, src, manny, mats)
+            for t, kind, size in TEXTURES:
+                if f"T_{name}_{t}" in PHASE.split(","):
+                    import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind, size)
             texture_sizes(name, d)
         except Exception as e:  # noqa: BLE001
             err(f"{name}: {e!r}\n{traceback.format_exc()}")
