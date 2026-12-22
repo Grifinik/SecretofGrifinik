@@ -207,6 +207,16 @@ def gun(a):
     return None
 
 
+def in_hands(a):
+    """How far the rifle's grip is from the right fingers and its handguard from the left ones (cm), and the bone it
+    hangs on (build_gameplay.py: RIFLE_PARTS)."""
+    c = {x.get_name().split("_")[0]: x for x in a.get_components_by_class(unreal.StaticMeshComponent)}
+    b = [x for x in a.get_components_by_class(unreal.SkeletalMeshComponent) if x.get_name().startswith("Body")][0]
+    d = [(c[n].get_world_location() - b.get_socket_location(s)).length() if n in c else 999.0
+         for n, s in (("RifleGrip", "middle_02_r"), ("RifleGuard", "middle_01_l"))]
+    return round(d[0], 1), round(d[1], 1), str(gun(a).get_attach_socket_name())
+
+
 def body_mat(a):
     for c in a.get_components_by_class(unreal.SkeletalMeshComponent):
         if c.get_name().startswith("Body"):
@@ -399,6 +409,9 @@ def s_start_checks():
     check("the elite soldiers wear the elite armour", all(body_mat(e) == "M_Elite_v2" for e in elites),
           [body_mat(e) for e in elites][:2])
     check("...and they keep their rifles in their hands", all(prop(e, "AnimSet") == 1 and gun(e).is_visible() for e in elites))
+    hold = [in_hands(e) for e in elites if prop(e, "CurAnim") == 1]   # (the ones who stand still and aim)
+    check("...the grip in the right hand, the handguard in the left (cm to the fingers)",
+          len(hold) > 0 and all(r < 9 and l < 12 and s == "hand_r" for r, l, s in hold), hold[:3])
     check("the General waits at the window", villain() is not None and body_mat(villain()) == "MI_Body_Villain_A")
     check("...his title is General (subtitles, his name)", str(prop(villain(), "DisplayName")) == "General",
           prop(villain(), "DisplayName"))

@@ -88,6 +88,20 @@ A_RIFLE_WALK, A_RIFLE_JOG = anim("Rifle/Walk/MF_Rifle_Walk_Fwd"), anim("Rifle/Jo
 A_DEATH = [anim("Death/MM_Death_Front_01"), anim("Death/MM_Death_Back_01"), anim("Death/MM_Death_Left_01"),
            anim("Death/MM_Death_Right_01")]
 
+# The rifle in their hands: plain black boxes that hang on the right hand (hand_r), so it goes along when they aim,
+# walk and jog. Everything here is in cm in the body's mesh space (+Y forward, +X his left, z up from the feet, not
+# scaled). RIFLE_HAND is hand_r (location, quaternion x y z w) in MF_Rifle_Idle_ADS, read from an elite soldier in the
+# running game; rifle_hold() turns the places below into places on that hand. The places come from the gloves in the
+# same pose: the right fist closes around x -15, y 15 to 20, z 136 to 145, the left hand is a cradle around x -15,
+# y 45 to 55 with its palm at z 142.5, the front of the shoulder is at y 8. He looks straight ahead, so the barrel is
+# level. The first part is the Gun component, the others hang on it.
+RIFLE_HAND = ((-17.71, 8.46, 139.81), (0.0414, -0.1712, 0.6348, -0.7523))
+RIFLE_PARTS = [("Gun", (-15.2, 22.5, 148.3), (31.0, 4.6, 6.5)),          # name, centre, size (length, width, height)
+               ("RifleGuard", (-15.2, 49.0, 145.8), (22.0, 5.0, 6.0)),   # lies in the left hand
+               ("RifleBarrel", (-15.2, 67.0, 147.0), (14.0, 2.4, 2.4)),
+               ("RifleGrip", (-15.2, 17.2, 140.0), (5.2, 3.2, 11.0)),    # in the right fist
+               ("RifleMag", (-15.2, 29.0, 138.5), (6.0, 3.0, 14.0))]
+
 
 def snd(name):
     return f"{L.AUDIO_DIR}/{name}.{name}"
@@ -654,6 +668,15 @@ def part_tools():
     return parts, bone, add, strip, band, on_limb
 
 
+def rifle_hold():
+    """Where the Gun component sits on hand_r (location, rotation), from RIFLE_HAND and RIFLE_PARTS."""
+    loc, q = RIFLE_HAND
+    hand = unreal.Transform(vec(*loc), unreal.Quat(*q).rotator(), vec(1, 1, 1))
+    want = unreal.Transform(vec(*RIFLE_PARTS[0][1]), unreal.Rotator(roll=0.0, pitch=0.0, yaw=90.0), vec(1, 1, 1))
+    rel = unreal.MathLibrary.make_relative_transform(want, hand)
+    return rel.translation, rel.rotation.rotator()
+
+
 def armor_parts():
     """Grifinik's armour (see part_tools)."""
     parts, bone, add, strip, _band, _on_limb = part_tools()
@@ -1150,13 +1173,21 @@ def assets_phase():
                 animation_mode=unreal.AnimationMode.ANIMATION_SINGLE_NODE,
                 visibility_based_anim_tick_option=unreal.VisibilityBasedAnimTickOption.ALWAYS_TICK_POSE_AND_REFRESH_BONES)
     body.set_collision_profile_name("NoCollision")
-    # a plain black rifle held at the right shoulder (mesh space: +Y forward, -X right), for the rifle poses
-    gun = L.add_comp(body, unreal.StaticMeshComponent, "Gun")
-    L.set_props(gun, static_mesh=unreal.load_asset(L.CUBE), relative_location=vec(-12, 32, 146),
-                relative_rotation=unreal.Rotator(roll=0.0, pitch=0.0, yaw=90.0), relative_scale3d=vec(0.75, 0.06, 0.11),
-                visible=False)
-    gun.set_material(0, unreal.load_asset(mat("MI_Helmet")))
-    gun.set_collision_profile_name("NoCollision")
+    # a plain black rifle (RIFLE_PARTS), for the rifle poses. Here it lies where the aiming pose holds it (the editor
+    # view); BeginPlay puts it into the right hand
+    gun, (_n, g0, gs) = body, RIFLE_PARTS[0]
+    for n, at, size in RIFLE_PARTS:
+        c = L.add_comp(gun, unreal.StaticMeshComponent, n)
+        if n == "Gun":
+            gun = c
+            L.set_props(c, relative_location=vec(*at), relative_rotation=unreal.Rotator(roll=0.0, pitch=0.0, yaw=90.0),
+                        relative_scale3d=vec(*(v / 100.0 for v in size)))
+        else:   # (inside the Gun's box, which is not a cube: its scale is taken out again; its X points forward)
+            L.set_props(c, relative_location=vec(*(d * 100.0 / v for d, v in zip((at[1] - g0[1], g0[0] - at[0], at[2] - g0[2]), gs))),
+                        relative_scale3d=vec(*(v / w for v, w in zip(size, gs))))
+        L.set_props(c, static_mesh=unreal.load_asset(L.CUBE), visible=False)
+        c.set_material(0, unreal.load_asset(mat("MI_Helmet")))
+        c.set_collision_profile_name("NoCollision")
     # Grifinik's army: a particle aura (Niagara, colour parameter "AuraColor") and a glow light
     aura = L.add_comp(sa, unreal.NiagaraComponent, "Aura")
     L.set_props(aura, asset=unreal.load_asset(AURA), auto_activate=False, absolute_scale=True)
@@ -2132,7 +2163,7 @@ def graphs_phase():
   (if (@GetbUseBody)
     (@SetbDead true)
     (@SetCurAnim 9)
-    (Rendering|SetVisibility (@GetGun) false)
+    (Rendering|SetVisibility (@GetGun) false true)
     (@PlayDeath false)
     (else
       (Transformation|SetActorLocationAndRotation :NewLocation (Math|Vector|MakeVector (.x l0) (.y l0) (- (.z l0) 50.0)) :NewRotation (Math|Rotator|MakeRotator 85.0 0.0 (.yaw r0))))))""")
@@ -2142,7 +2173,7 @@ def graphs_phase():
   (if (@GetbUseBody)
     (@SetbDead false)
     (@SetCurAnim 0)
-    (Rendering|SetVisibility (@GetGun) (== (@GetAnimSet) 1))
+    (Rendering|SetVisibility (@GetGun) (== (@GetAnimSet) 1) true)
     (else
       (Transformation|SetActorLocationAndRotation :NewLocation (Math|Vector|MakeVector (.x l1) (.y l1) (+ (.z l1) 50.0)) :NewRotation (Math|Rotator|MakeRotator 0.0 0.0 (.yaw r1))))))""")
     # Death animation (DeathAnim picks one of four). Instant: jump to the end (bodies already lying there).
@@ -2301,7 +2332,7 @@ def graphs_phase():
   (if (@GetbRagdoll)
     (Physics|SetSimulatePhysics :self (@GetBody) :bSimulate false))
   (Rendering|SetVisibility (@GetBody) false true)
-  (Rendering|SetVisibility (@GetGun) false)
+  (Rendering|SetVisibility (@GetGun) false true)
   (Rendering|SetVisibility (@GetHead) false))""")
     L.write_graph(s, "Pulse", """(fn Pulse ()
   (@SetPulses (+ (@GetPulses) 1))
@@ -2359,7 +2390,8 @@ def graphs_phase():
     L.write_graph(s, "CustomTick", "(fn CustomTick (DeltaSeconds) (return false))")
     L.write_graph(s, "ExtraSetup", "(fn ExtraSetup () (return false))")
     L.write_graph(s, "SetVisor", "(fn SetVisor (Hostile) (return false))")
-    L.write_graph(s, "EventGraph", """(event EventBeginPlay
+    hl, hr = rifle_hold()
+    L.write_graph(s, "EventGraph", f"""(event EventBeginPlay
   (@SetHomeLocation (Transformation|GetActorLocation))
   (bind bs (@GetBodyScale))
   (Transformation|SetWorldScale3D (@GetBody) (Math|Vector|MakeVector bs bs bs))
@@ -2369,7 +2401,10 @@ def graphs_phase():
     (Rendering|Material|SetMaterial :self (@GetBody) :ElementIndex 1 :Material (@GetBodyMatB))
     (Rendering|SetVisibility (@GetHead) false)
     (Rendering|SetVisibility (@GetBody) true)
-    (Rendering|SetVisibility (@GetGun) (== (@GetAnimSet) 1))
+    (Transformation|AttachComponentToComponent :self (@GetGun) :Parent (@GetBody) :SocketName "hand_r")
+    (Transformation|SetRelativeLocation (@GetGun) (Math|Vector|MakeVector {hl.x:.3f} {hl.y:.3f} {hl.z:.3f}))
+    (Transformation|SetRelativeRotation (@GetGun) (Math|Rotator|MakeRotator {hr.roll:.3f} {hr.pitch:.3f} {hr.yaw:.3f}))
+    (Rendering|SetVisibility (@GetGun) (== (@GetAnimSet) 1) true)
     (if (@GetbStartDead)
       (@SetbDead true)
       (@SetCurAnim 9)

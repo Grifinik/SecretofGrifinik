@@ -1886,14 +1886,17 @@ def sling_rifle(body, label, folder, real=False):
     placed by the body (its mesh space: +Y forward, -X right, z up from the feet; the backpack: y -25 to -14,
     z 120 to 150; the vest's front: y +15) and attached to the soldier's root, so they go where it goes. (Not to the
     body itself: the Blueprint makes the body anew when the level loads, and things attached to it lose their place.)
-    real: a realistic body (no backpack, its back at y -21; no strap over its full chest, the rifle has a stock instead)."""
-    pitch = -38.0
+    real: a realistic body: no backpack, no strap over its full chest, the rifle has a stock instead. It lies on the
+    vest, steeper so that its ends stay near the body (measured on Squad_v2.blend in the squad's idle pose, MM_Idle,
+    from the game: the vest's back is at y -17, the pack on it, z 114 to 132, at y -20; so the rifle's flat side at
+    y -18.5 lies almost on the vest and is pressed a little into the soft pack)."""
+    pitch = -58.0 if real else -38.0
     c, s_ = math.cos(math.radians(pitch)), math.sin(math.radians(pitch))
     root = body.get_owner().root_component
     bw = body.get_world_transform()
     parts = []
     # name, centre (mesh space), offset along the rifle / up from it, size
-    at = (0.0, -25.0 if real else -30.0, 128.0)
+    at = (-6.0, -21.5, 126.0) if real else (0.0, -30.0, 128.0)
     pieces = [("Rifle", at, (0.0, 0.0), (52.0 if real else 74.0, 6.0, 8.0 if real else 11.0)),
               ("Barrel", at, (-36.0 if real else -47.0, 2.0), (22.0, 3.0, 3.0)),
               ("Mag", at, (-4.0 if real else 8.0, -9.0), (6.0, 4.0, 12.0)),

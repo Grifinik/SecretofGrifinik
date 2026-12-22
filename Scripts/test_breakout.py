@@ -433,6 +433,8 @@ def s_start_checks():
     check("the grey soldiers carry rifles (rifle poses), the guards do not",
           all(gun(a).is_visible() and prop(a, "AnimSet") == 1 for a in armed) and not gun(e).is_visible() and
           prop(e, "AnimSet") == 0)
+    check("...the rifles hang on their right hands", all(str(gun(a).get_attach_socket_name()) == "hand_r" for a in armed),
+          str(gun(armed[0]).get_attach_socket_name()))
     dead = actors_like(r"Fallen_\d\d")
     check("the dead guards lie in death poses (template death animations, fallen forward and backward)",
           all(prop(a, "bDead") and prop(a, "CurAnim") == 9 for a in dead) and
