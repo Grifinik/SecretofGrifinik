@@ -1881,21 +1881,25 @@ QUINN = "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"
 _slung = []   # the slung rifles' parts made by person() (the teaser hides them when the squad raises their rifles)
 
 
-def sling_rifle(body, label, folder):
+def sling_rifle(body, label, folder, real=False):
     """A rifle slung across the back (behind the soldier's backpack), and its strap across the chest: plain boxes
     placed by the body (its mesh space: +Y forward, -X right, z up from the feet; the backpack: y -25 to -14,
     z 120 to 150; the vest's front: y +15) and attached to the soldier's root, so they go where it goes. (Not to the
-    body itself: the Blueprint makes the body anew when the level loads, and things attached to it lose their place.)"""
+    body itself: the Blueprint makes the body anew when the level loads, and things attached to it lose their place.)
+    real: a realistic body (no backpack, its back at y -21; no strap over its full chest, the rifle has a stock instead)."""
     pitch = -38.0
     c, s_ = math.cos(math.radians(pitch)), math.sin(math.radians(pitch))
     root = body.get_owner().root_component
     bw = body.get_world_transform()
     parts = []
     # name, centre (mesh space), offset along the rifle / up from it, size
-    for n, centre, (lx, lz), size in (("Rifle", (0.0, -30.0, 128.0), (0.0, 0.0), (74.0, 6.0, 11.0)),
-                                      ("Barrel", (0.0, -30.0, 128.0), (-47.0, 2.0), (22.0, 3.0, 3.0)),
-                                      ("Mag", (0.0, -30.0, 128.0), (8.0, -9.0), (6.0, 4.0, 12.0)),
-                                      ("Strap", (0.0, 16.5, 128.0), (0.0, 0.0), (62.0, 1.5, 4.0))):
+    at = (0.0, -25.0 if real else -30.0, 128.0)
+    pieces = [("Rifle", at, (0.0, 0.0), (52.0 if real else 74.0, 6.0, 8.0 if real else 11.0)),
+              ("Barrel", at, (-36.0 if real else -47.0, 2.0), (22.0, 3.0, 3.0)),
+              ("Mag", at, (-4.0 if real else 8.0, -9.0), (6.0, 4.0, 12.0)),
+              ("Stock", at, (35.0, -1.5), (20.0, 4.0, 11.0)) if real else
+              ("Strap", (0.0, 16.5, 128.0), (0.0, 0.0), (62.0, 1.5, 4.0))]
+    for n, centre, (lx, lz), size in pieces:
         part = box(f"{label}_{n}", (0.0, 0.0, 0.0), size, mat("MI_Black"), f"{folder}/Rifles", collision="NoCollision",
                    solid=False, movable=True)
         want = unreal.Transform(vec(centre[0] + lx * c - lz * s_, centre[1], centre[2] + lx * s_ + lz * c),
@@ -1909,8 +1913,9 @@ def sling_rifle(body, label, folder):
 
 
 def person(label, loc, yaw, group, name, scale=1.0, rifle=True, quinn=False, folder="People", slung=False, **props):
-    """A faction soldier (BP_Soldier: grey kit with red stripes) as a tinted mannequin. rifle: in their hands, ready
-    (the aiming pose); slung: on their back (and they stand and walk relaxed)."""
+    """A faction soldier (BP_Soldier) in the group's realistic body (import_characters.py, bo_lib.PEOPLE), or as a
+    tinted mannequin in the grey kit with red stripes (the General; everyone when the bodies are not imported).
+    rifle: in their hands, ready (the aiming pose); slung: on their back (and they stand and walk relaxed)."""
     a = spawn_bo("BP_Soldier", (loc[0], loc[1], loc[2]), yaw, label, folder)
     a.set_actor_scale3d(vec(0.55, 0.55, 1.8))
     smc = a.static_mesh_component
@@ -1920,10 +1925,15 @@ def person(label, loc, yaw, group, name, scale=1.0, rifle=True, quinn=False, fol
         if c.get_name().startswith("Head"):
             c.set_collision_profile_name("NoCollision")
             c.set_visibility(False)
-    m = mesh(QUINN if quinn else MANNY)
-    ma, mb = mat(f"MI_Body_{group}_A"), mat(f"MI_Body_{group}_B")
+    real = L.real_body(group)
+    if real:
+        m, ma = real
+        mb = ma   # (one material for the whole body)
+    else:
+        m = mesh(QUINN if quinn else MANNY)
+        ma, mb = mat(f"MI_Body_{group}_A"), mat(f"MI_Body_{group}_B")
     setp(a, bUseBody=True, BodyScale=float(scale), AnimSet=1 if rifle else 0, BodyMesh=m, BodyMatA=ma, BodyMatB=mb,
-         DisplayName=name, MoveSpeed=150.0, bSweepRoute=False, **props)
+         bRealBody=bool(real), DisplayName=name, MoveSpeed=150.0, bSweepRoute=False, **props)
     sk = [c for c in a.get_components_by_class(unreal.SkeletalMeshComponent) if c.get_name().startswith("Body")]
     if sk:   # only for the editor view: the Blueprint applies these at BeginPlay
         try:
@@ -1935,7 +1945,7 @@ def person(label, loc, yaw, group, name, scale=1.0, rifle=True, quinn=False, fol
         sk[0].set_relative_scale3d(vec(scale, scale, scale))
         sk[0].set_visibility(True)
         if slung:
-            sling_rifle(sk[0], label, folder)
+            sling_rifle(sk[0], label, folder, real=bool(real))
     smc.set_visibility(False)
     return a
 

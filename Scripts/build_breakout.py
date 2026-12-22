@@ -1151,7 +1151,8 @@ def head_of(a):
     return h[0] if h else None
 
 
-# The characters are the template mannequins (Manny; Quinn for the girl), tinted per group (MI_Body_<Group>_A/B).
+# The guards and the soldiers wear the realistic bodies (import_characters.py, bo_lib.PEOPLE). The girl, Grifinik and
+# everyone else without one: the template mannequins (Quinn for the girl), tinted per group (MI_Body_<Group>_A/B).
 MANNY = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"
 QUINN = "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"
 DEATH_ANIMS = [f"/Game/Characters/Mannequins/Anims/Death/MM_Death_{n}_01.MM_Death_{n}_01"
@@ -1189,18 +1190,24 @@ def chest_spot(x, y, yaw, death, scale=1.0):
 
 
 def give_body(a, group, scale=1.0, quinn=False, rifle=False, dead=False, death=0):
-    """Show the template mannequin in the group's colours instead of the placeholder cylinder (the story
-    actor's Body component, see build_gameplay.py). rifle: rifle poses and a black rifle; dead: lies dead."""
+    """Show the group's realistic body, or the template mannequin in the group's colours, instead of the placeholder
+    cylinder (the story actor's Body component, see build_gameplay.py). rifle: rifle poses and a black rifle; dead: lies dead."""
     sk = [c for c in a.get_components_by_class(unreal.SkeletalMeshComponent) if c.get_name().startswith("Body")]
     if not sk:
         err(f"{a.get_actor_label()}: no Body component")
         return a
     ox, oy = death_offset(death)
-    m = mesh(QUINN if quinn else MANNY)
-    ma, mb = mat(f"MI_Body_{group}_A"), mat(f"MI_Body_{group}_B")
+    real = L.real_body(group)
+    if real:
+        m, ma = real
+        mb = ma   # (one material for the whole body)
+    else:
+        m = mesh(QUINN if quinn else MANNY)
+        ma, mb = mat(f"MI_Body_{group}_A"), mat(f"MI_Body_{group}_B")
     # the Blueprint applies these at BeginPlay; the component edits below are only for the editor view
     setp(a, bUseBody=True, BodyScale=float(scale), AnimSet=1 if rifle else 0, bStartDead=dead, DeathAnim=death,
-         DeathOffset=vec(ox * scale, oy * scale, 0.0), BodyMesh=m, BodyMatA=ma, BodyMatB=mb)
+         DeathOffset=vec(ox * scale, oy * scale, 0.0), BodyMesh=m, BodyMatA=ma, BodyMatB=mb,
+         bRealBody=bool(real))
     b = sk[0]
     try:
         b.set_skeletal_mesh_asset(m)

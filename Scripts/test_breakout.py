@@ -406,15 +406,19 @@ def s_start_checks():
     check("the 4 soldiers wear a different uniform than the Foundation guards",
           sm == "MI_Soldier" and gm == "MI_Guard" and material_name(actors_like(r"Fallen_\d\d")[0]) == "MI_Guard",
           f"soldier={sm} guard={gm}")
-    # the characters are the template mannequins, one colour per group
-    manny = "SKM_Manny_Simple"
+    # the guards and soldiers wear the realistic bodies (import_characters.py); Grifinik and the girl are mannequins
+    manny, guard, sold = "SKM_Manny_Simple", ("SKM_Guard_v2", "M_Guard_v2"), ("SKM_Villain_v2", "M_Villain_v2")
     want = {"Girl_SubjectG": ("SKM_Quinn_Simple", "MI_Body_Girl_A"), "Grifinik": (manny, "MI_Body_Grifinik_A"),
-            "Guard_Escort": (manny, "MI_Body_Guard_A"), "Fallen_01": (manny, "MI_Body_Guard_A"),
-            "Fallen_Escort": (manny, "MI_Body_Guard_A"), "Soldier_1": (manny, "MI_Body_Soldier_A"),
-            "Soldier_Elevator_1": (manny, "MI_Body_Soldier_A"), "Soldier_Outside_1": (manny, "MI_Body_Soldier_A")}
+            "Guard_Escort": guard, "Fallen_01": guard, "Fallen_Escort": guard, "Soldier_1": sold,
+            "Soldier_Elevator_1": sold, "Soldier_Outside_1": sold}
     looks = {n: body_look(actor(n)) for n in want}
     bad = {n: looks[n] for n in want if not looks[n] or looks[n][:2] != want[n]}
-    check("characters are the template mannequins, one colour per group (Quinn for the girl)", not bad, bad)
+    check("guards and soldiers wear their realistic bodies, Grifinik and the girl are mannequins", not bad, bad)
+    worn = [c.get_name() for n in want if bool(prop(actor(n), "bRealBody"))
+            for c in actor(n).get_components_by_class(unreal.StaticMeshComponent)
+            if c.get_name().startswith("Gear") and c.is_visible()]
+    check("...with their own gear: no graybox helmets or vests on top", not worn and
+          bool(prop(actor("Guard_Escort"), "bRealBody")), worn[:5])
     every = actors_like(r"Fallen_\d\d") + actors_like(r"Dead_\d\d") + soldiers() + lift_soldiers() + end_soldiers() + \
         [actor(n) for n in ("Girl_SubjectG", "Grifinik", "Guard_Escort", "Fallen_Escort")]
     shown = [a.get_actor_label() for a in every if not (body_look(a) and body_look(a)[2] and not body_look(a)[3])]
@@ -457,18 +461,19 @@ def s_start_checks():
         if not a or cls not in a.get_class().get_name():
             gear_bad[who] = a.get_class().get_name() if a else None
             continue
+        if prop(a, "bRealBody"):
+            continue   # (its helmet and vest are part of the body)
         for n, b in want.items():
             c = comp(a, n)
             got = (c.get_attach_parent().get_name() if c and c.get_attach_parent() else None,
                    str(c.get_attach_socket_name()) if c else None, c.is_visible() if c else None)
             if not c or not got[0].startswith("Body") or got[1] != b or not got[2]:
                 gear_bad[f"{who}.{n}"] = got
-    check("the guards, the soldiers and the girl wear their gear, fixed to their bones (guards: navy helmet, vest, "
-          "radio, holster; soldiers: helmet with a red stripe, goggles, grey vest, backpack, red armbands; girl: hair, "
-          "hospital band)", not gear_bad, gear_bad)
-    hd = comp(actor("Guard_Escort"), "GearHelmet").get_world_location()
-    hs = body(actor("Guard_Escort")).get_socket_location("head")
-    check("...and the helmets sit on their heads", dist2d(hd, hs) < 8 and 5 < hd.z - hs.z < 20,
+    check("the girl (and everyone still a mannequin) wears the graybox gear, fixed to the bones (girl: hair, hospital "
+          "band)", not gear_bad, gear_bad)
+    hd = comp(actor("Girl_SubjectG"), "GearHair").get_world_location()
+    hs = body(actor("Girl_SubjectG")).get_socket_location("head")
+    check("...and her hair sits on her head", dist2d(hd, hs) < 10 and 0 < hd.z - hs.z < 20,
           (round(dist2d(hd, hs)), round(hd.z - hs.z)))
     names = [c.get_name() for c in gr.get_components_by_class(unreal.SceneComponent)]
     old = [n for n in names if re.match(r"(Visor|Crest|Chevron[LR]|Buckle)(_|$)", n)]

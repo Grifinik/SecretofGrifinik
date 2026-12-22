@@ -1098,6 +1098,8 @@ def assets_phase():
     for n, c in (("BodyMesh", unreal.SkeletalMesh.static_class()), ("BodyMatA", unreal.MaterialInterface.static_class()),
                  ("BodyMatB", unreal.MaterialInterface.static_class())):
         L.add_var(sa, n, c, editable=True)
+    # a realistic body (import_characters.py) wears its own gear: no graybox gear on it (ExtraSetup)
+    L.add_var(sa, "bRealBody", "bool", editable=True)
     L.add_fn(sa, "StartRoute", [("Route", "int"), ("Speed", "float"), ("HideAtEnd", "bool")])
     L.add_fn(sa, "StartFollow", [("Leader", Actor), ("Side", "float"), ("Speed", "float")])
     L.add_fn(sa, "StartFollowBehind", [("Leader", Actor), ("Side", "float"), ("Back", "float"), ("Speed", "float")])
@@ -2467,8 +2469,9 @@ def graphs_phase():
                              for n, _s, _m, b, _r in gp)
         show = "\n  ".join(f"(Rendering|SetVisibility (@Get{n}) true)" for n, _s, _m, _b, _r in gp)
         L.write_graph(bp[bp_name], "ExtraSetup", f"""(fn ExtraSetup ()
+  (if (not (@GetbRealBody))
   {attach}
-  {show}
+  {show})
   (return true))""")
         L.compile_bp(bp[bp_name])
 

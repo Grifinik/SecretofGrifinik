@@ -239,7 +239,7 @@ def villain():
 
 
 def slung(m):
-    """The rifle slung on a squad member's back (its parts: rifle, barrel, magazine, strap)."""
+    """The rifle slung on a squad member's back (its parts: rifle, barrel, magazine, stock or strap)."""
     return [a for a in m.get_attached_actors() if a.get_actor_label().startswith(m.get_actor_label() + "_")]
 
 
@@ -396,7 +396,7 @@ def s_start_checks():
           (prop(ea, "AnimSet"), prop(eb, "AnimSet")))
     elites = [actor(f"Elite_{s}{i}") for s in "NS" for i in range(4)]
     check("eight elite soldiers in the command hall", all(e is not None for e in elites))
-    check("the elite soldiers have their own colours", all(body_mat(e) == "MI_Body_Elite_A" for e in elites),
+    check("the elite soldiers wear the elite armour", all(body_mat(e) == "M_Elite_v2" for e in elites),
           [body_mat(e) for e in elites][:2])
     check("...and they keep their rifles in their hands", all(prop(e, "AnimSet") == 1 and gun(e).is_visible() for e in elites))
     check("the General waits at the window", villain() is not None and body_mat(villain()) == "MI_Body_Villain_A")

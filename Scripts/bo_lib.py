@@ -41,6 +41,16 @@ HELI_TAIL_ROTOR_AT = (-880.0, 22.0, 330.0)  # the tail rotor's axis (spins on pi
 HELI_DOOR_OPEN_X = -172.0                  # the door slides back this far to open
 HELI_SEARCHLIGHT_AT = (395.0, 0.0, 50.0)   # the searchlight under the nose
 
+# The realistic characters made in Blender (import_characters.py): group of characters -> (body, its material).
+# Groups that are not here (the girl, Grifinik, the General = "Villain") stay template mannequins.
+PEOPLE_DIR = "/Game/Characters/People"
+PEOPLE = {"Guard": ("Guard", "M_Guard_v2"),             # the Foundation's guards
+          "Soldier": ("Villain", "M_Villain_v2"),       # the General's soldiers in Mission 1...
+          "Squaddie": ("Villain", "M_Villain_v2"),      # ...and on the platform (Mission 2)
+          "Elite": ("Elite", "M_Elite_v2"),             # the General's elite in the command hall
+          "Scientist": ("Scientist", "M_Scientist_v2"),   # you
+          **{n: ("Squad", f"MI_Squad_{n}") for n in ("Kade", "Mira", "Bronn", "Teo", "Ash", "Lukas")}}   # your squad
+
 ERRORS = []
 NOTES = []
 
@@ -202,6 +212,19 @@ def mesh_comp(owner, name, mesh_path, loc=(0, 0, 0), scale=(1, 1, 1), rot=(0, 0,
     if collision:
         c.set_collision_profile_name(collision)
     return c
+
+
+def real_body(group, first_person=False):
+    """(skeletal mesh, material) of a group's realistic body, or None: the group has none or import_characters.py has
+    not run (the caller shows the tinted mannequin then). first_person: the copy without a head (your own body)."""
+    if group not in PEOPLE:
+        return None
+    who, material = PEOPLE[group]
+    m, mt = f"{PEOPLE_DIR}/{who}/SKM_{who}_v2" + ("_FP" if first_person else ""), f"{PEOPLE_DIR}/{who}/{material}"
+    if not (EAL.does_asset_exist(m) and EAL.does_asset_exist(mt)):
+        log(f"no realistic body for {group} ({m}; run import_characters): mannequin")
+        return None
+    return unreal.load_asset(m), unreal.load_asset(mt)
 
 
 def heli_meshes():
