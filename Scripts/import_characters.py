@@ -370,7 +370,7 @@ def main():
         try:
             if PHASE == "all" or name in PHASE.split(","):
                 character(name, d, src, manny)
-            elif PHASE == "fp" and name in FIRST_PERSON:   # the textures and materials are there already
+            elif "fp" in PHASE.split(",") and name in FIRST_PERSON:   # the textures and materials are there already
                 import_classic(f"SKM_{name}_v2_FP", d, src, manny,
                                {f"M_{name}_v2": unreal.load_asset(f"{d}/M_{name}_v2")})
             texture_sizes(name, d)
