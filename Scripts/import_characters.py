@@ -383,6 +383,8 @@ def main():
             for t, kind, size in TEXTURES:
                 if f"T_{name}_{t}" in PHASE.split(","):
                     import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind, size)
+            if f"T_{name}_HairEyes" in PHASE.split(","):
+                import_texture(d, f"T_{name}_HairEyes", os.path.join(src, f"{name}_Hair_Eyes.png"), "colour", 2048)
             texture_sizes(name, d)
         except Exception as e:  # noqa: BLE001
             err(f"{name}: {e!r}\n{traceback.format_exc()}")

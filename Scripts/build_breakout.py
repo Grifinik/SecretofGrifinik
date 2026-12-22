@@ -1222,7 +1222,7 @@ def give_body(a, group, scale=1.0, quinn=False, rifle=False, dead=False, death=0
     if h:
         h.set_visibility(False)
     for g in a.get_components_by_class(unreal.StaticMeshComponent):
-        if g.get_name().startswith("Gun"):
+        if g.get_name().startswith(("Gun", "Rifle")):   # (all its parts: RIFLE_PARTS in build_gameplay.py)
             g.set_visibility(rifle and not dead)
     return a
 
