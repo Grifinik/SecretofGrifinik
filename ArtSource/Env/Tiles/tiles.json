@@ -1,0 +1,214 @@
+{
+ "FacilityWall": {
+  "size_cm": [
+   400,
+   400
+  ],
+  "use": "Inner walls of the containment facility, Z 0..400: skirting 0-12, painted band to 128, steel trim, yellow line 137-141, upper panels with seams at X 0/200 and Z 300",
+  "slots": [
+   "MI_Wall"
+  ],
+  "offset_z": 0
+ },
+ "FacilityFloor": {
+  "size_cm": [
+   400,
+   400
+  ],
+  "use": "Waxed 100 cm composite tiles, facility floors",
+  "slots": [
+   "MI_Floor"
+  ],
+  "offset_z": 0
+ },
+ "FacilityCeiling": {
+  "size_cm": [
+   400,
+   400
+  ],
+  "use": "Perforated 100 cm metal ceiling panels in a T grid, facility ceilings",
+  "slots": [
+   "MI_Ceiling"
+  ],
+  "offset_z": 0
+ },
+ "DeckPlate": {
+  "size_cm": [
+   200,
+   200
+  ],
+  "use": "Painted tread plate of the platform deck, welded 200 x 100 cm plates; damp areas have low roughness",
+  "slots": [
+   "MI_Deck"
+  ],
+  "offset_z": 0
+ },
+ "SteelPanel": {
+  "size_cm": [
+   400,
+   400
+  ],
+  "use": "Folded steel cassettes 100 x 200 cm with rivets: tower, hangar, crane cabin, elevator cabins",
+  "slots": [
+   "MI_Steel",
+   "MI_Lift",
+   "MI_LiftFloor"
+  ],
+  "offset_z": 0
+ },
+ "InWall": {
+  "size_cm": [
+   400,
+   400
+  ],
+  "use": "Inner walls of the platform, 400 high: coaming, red-brown band to 112, ribs every 100 cm, cable tray at 326-352",
+  "slots": [
+   "MI_InWall"
+  ],
+  "offset_z": -1000
+ },
+ "YardConcrete": {
+  "size_cm": [
+   400,
+   400
+  ],
+  "use": "Outdoor slabs 200 cm with sealed joints; for the actor labelled Outside_Ground (it uses MI_Wall in the gray box, so pick it by label)",
+  "slots": [],
+  "offset_z": 0,
+  "labels": [
+   "Outside_Ground"
+  ]
+ },
+ "Hazard": {
+  "size_cm": [
+   100,
+   100
+  ],
+  "use": "Worn yellow/black warning stripes, 45 degrees; 1024 px",
+  "slots": [
+   "MI_Hazard"
+  ],
+  "offset_z": 0
+ },
+ "HullSteel": {
+  "size_cm": [
+   400,
+   400
+  ],
+  "use": "Outer hull plates 400 x 200 staggered, welds, rust, salt",
+  "slots": [
+   "MI_Hull"
+  ],
+  "offset_z": 0
+ },
+ "InFloor": {
+  "size_cm": [
+   200,
+   200
+  ],
+  "use": "Dark studded rubber, 100 cm sheets, polished where walked on",
+  "slots": [
+   "MI_InFloor"
+  ],
+  "offset_z": 0
+ },
+ "HallWall": {
+  "size_cm": [
+   400,
+   550
+  ],
+  "use": "Command hall wall, 550 high: plinth, fluted dado to 126, steel band, black panels with red inlay",
+  "slots": [
+   "MI_HallWall"
+  ],
+  "offset_z": -1000
+ },
+ "Shutter": {
+  "size_cm": [
+   100,
+   40
+  ],
+  "use": "Roller shutter, slats 10 cm; 1024 px",
+  "slots": [
+   "MI_Shutter"
+  ],
+  "offset_z": 0
+ },
+ "Asphalt": {
+  "size_cm": [
+   400,
+   400
+  ],
+  "use": "Old broken road with patches and dust",
+  "slots": [
+   "MI_Asphalt"
+  ],
+  "offset_z": 0
+ },
+ "CityConcrete": {
+  "size_cm": [
+   400,
+   400
+  ],
+  "use": "Dusty 100 cm slabs with rubble grit and dry weeds in the joints",
+  "slots": [
+   "MI_Concrete"
+  ],
+  "offset_z": 0
+ },
+ "RuinWall": {
+  "size_cm": [
+   400,
+   400
+  ],
+  "use": "Shot-up plaster over brick; MI_RuinDark = same set with a dark tint (about 0.35)",
+  "slots": [
+   "MI_RuinWall",
+   "MI_RuinDark"
+  ],
+  "offset_z": 0
+ },
+ "Rust": {
+  "size_cm": [
+   200,
+   200
+  ],
+  "use": "Burnt, rusted sheet steel; MI_Burnt = same set with a dark tint (about 0.3); 1024 px",
+  "slots": [
+   "MI_Rust",
+   "MI_Burnt"
+  ],
+  "offset_z": 0
+ },
+ "RubbleStone": {
+  "size_cm": [
+   200,
+   200
+  ],
+  "use": "Broken concrete faces with aggregate; 1024 px",
+  "slots": [
+   "MI_Rubble"
+  ],
+  "offset_z": 0
+ },
+ "BareConcrete": {
+  "size_cm": [
+   400,
+   400
+  ],
+  "use": "Cast concrete, shuttering 200 x 100 with tie holes: pillars, debris, broken walls",
+  "slots": [],
+  "offset_z": 0
+ },
+ "Carpet": {
+  "size_cm": [
+   200,
+   200
+  ],
+  "use": "Heavy dark red loop carpet; 1024 px",
+  "slots": [
+   "MI_Carpet"
+  ],
+  "offset_z": 0
+ }
+}

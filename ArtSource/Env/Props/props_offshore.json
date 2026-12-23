@@ -1,0 +1,1807 @@
+[
+ {
+  "name": "Container",
+  "file": "SM_Env_Container.fbx",
+  "atlas": "Deck",
+  "size": [
+   600,
+   240,
+   255
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Cont_[A-Z]\\d+_\\d+$"
+  ],
+  "front": "any",
+  "collision": "box",
+  "hide": [
+   "^Cont_[A-Z]\\d+_\\d+_Rib\\d+$"
+  ],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Doors at -X. BC alpha = paint mask: Tint only where alpha is 1 (lerp(BC, BC*Tint, A)). Suggested tints (linear): red .42,.05,.035; blue .035,.12,.30; green .05,.20,.10; gray .42,.43,.42.",
+  "tris": 5838,
+  "bounds": [
+   [
+    -304.3,
+    -120.0,
+    -127.8
+   ],
+   [
+    300.0,
+    120.0,
+    127.5
+   ]
+  ],
+  "count": 11,
+  "hidden": 55
+ },
+ {
+  "name": "Railing_300",
+  "file": "SM_Env_Railing_300.fbx",
+  "atlas": "Deck",
+  "size": [
+   300,
+   16,
+   112
+  ],
+  "level": "offshore",
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [
+   "^Rail_\\w+_Post\\d+$",
+   "^Rail_\\w+_Rail\\d+$"
+  ],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, middle of the length, on the line of the posts",
+  "note": "One module every 300 cm along each railing line (scale X by length/(300*n), 0.9..1.15 is fine). Posts at x -75 and +75, toe board and base plates on the -Y side (towards the deck).",
+  "tris": 536,
+  "bounds": [
+   [
+    -150.0,
+    -8.5,
+    0.0
+   ],
+   [
+    150.0,
+    6.5,
+    110.8
+   ]
+  ],
+  "count": 0,
+  "hidden": 75
+ },
+ {
+  "name": "Crane",
+  "file": "SM_Env_Crane.fbx",
+  "atlas": "Deck",
+  "size": [
+   300,
+   300,
+   1310
+  ],
+  "level": "offshore",
+  "boxes": [],
+  "front": "any",
+  "collision": "none",
+  "hide": [
+   "^Crane_Base$",
+   "^Crane_Cab$",
+   "^Crane_Boom$"
+  ],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, centre of the base",
+  "note": "Place at Unreal (2250,-400,0) yaw 0: the boom points to -X and rises 20 degrees; tip about 1580 cm out at height 1200, hook hangs 5 m below it. Keep the collision of the three gray boxes (hide only their looks). Yaw it a little (up to 25 degrees) if the silhouette should be seen from the helideck.",
+  "tris": 10778,
+  "bounds": [
+   [
+    -1623.5,
+    -171.4,
+    0.0
+   ],
+   [
+    201.0,
+    150.0,
+    1263.2
+   ]
+  ],
+  "count": 0,
+  "hidden": 3
+ },
+ {
+  "name": "DeckCrate",
+  "file": "SM_Env_DeckCrate.fbx",
+  "atlas": "Deck",
+  "size": [
+   110,
+   110,
+   100
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Deck_Crate\\d+$",
+   "^Hangar_Crate\\d+$"
+  ],
+  "front": "any",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Also fits the hangar crates (stretch up to 2x is fine).",
+  "tris": 2848,
+  "bounds": [
+   [
+    -60.2,
+    -60.7,
+    -50.5
+   ],
+   [
+    60.2,
+    56.5,
+    49.6
+   ]
+  ],
+  "count": 9,
+  "hidden": 0
+ },
+ {
+  "name": "FloodPole_Deck",
+  "file": "SM_Env_FloodPole_Deck.fbx",
+  "atlas": "Deck",
+  "size": [
+   20,
+   20,
+   800
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Flood\\d+_Pole$"
+  ],
+  "front": "any",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Rungs, box and cable are on the -Y side; base plate is 44 wide and sticks out of the box on purpose.",
+  "tris": 950,
+  "bounds": [
+   [
+    -22.0,
+    -22.4,
+    -399.9
+   ],
+   [
+    22.0,
+    22.0,
+    391.0
+   ]
+  ],
+  "count": 6,
+  "hidden": 0
+ },
+ {
+  "name": "FloodHead",
+  "file": "SM_Env_FloodHead.fbx",
+  "atlas": "Deck",
+  "size": [
+   60,
+   60,
+   40
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Flood\\d+_Lamp$"
+  ],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Turn each lamp actor (yaw) so that its front looks at the target of its spot light: the two heads point to -Y and 32 degrees down. The box is square, so any yaw is fine. EmissiveStrength high (20+).",
+  "tris": 882,
+  "bounds": [
+   [
+    -33.0,
+    -16.3,
+    -22.0
+   ],
+   [
+    33.5,
+    21.3,
+    19.8
+   ]
+  ],
+  "count": 6,
+  "hidden": 0
+ },
+ {
+  "name": "HelipadLight",
+  "file": "SM_Env_HelipadLight.fbx",
+  "atlas": "Deck",
+  "size": [
+   14,
+   14,
+   10
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Helipad_Light\\d+$"
+  ],
+  "front": "any",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Green: emissive texture is already green, use a neutral emissive tint.",
+  "tris": 360,
+  "bounds": [
+   [
+    -7.4,
+    -7.4,
+    -5.0
+   ],
+   [
+    7.4,
+    7.4,
+    5.7
+   ]
+  ],
+  "count": 12,
+  "hidden": 0
+ },
+ {
+  "name": "DeckLamp",
+  "file": "SM_Env_DeckLamp.fbx",
+  "atlas": "Deck",
+  "size": [
+   30,
+   30,
+   12
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Light_(TowerDoor|TowerIn|HangarDoor|Hangar\\d|Walk\\d|LiftTop|LiftBottom|Cor\\d|Armory\\d|Range\\d|MapTable)_Fitting$"
+  ],
+  "front": "any",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Hangs from +Z (mounting plate on top), light goes down. Emissive is neutral white: multiply it with the warm or cold colour of the old lamp material. At the doors and on the hangar wall add LampBracket.",
+  "tris": 594,
+  "bounds": [
+   [
+    -14.8,
+    -14.6,
+    -6.4
+   ],
+   [
+    14.8,
+    14.6,
+    6.0
+   ]
+  ],
+  "count": 26,
+  "hidden": 0
+ },
+ {
+  "name": "LampBracket",
+  "file": "SM_Env_LampBracket.fbx",
+  "atlas": "Deck",
+  "size": [
+   20,
+   24,
+   16
+  ],
+  "level": "offshore",
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "top centre of the lamp it carries; the wall plate is 20 cm behind (+Y)",
+  "note": "Extra: at Light_TowerDoor (870,0,336) and Light_HangarDoor (800,670,346), wall plate against the wall.",
+  "tris": 216,
+  "bounds": [
+   [
+    -6.0,
+    -3.8,
+    0.0
+   ],
+   [
+    6.0,
+    20.0,
+    18.0
+   ]
+  ],
+  "count": 0,
+  "hidden": 0
+ },
+ {
+  "name": "Fence_250",
+  "file": "SM_Env_Fence_250.fbx",
+  "atlas": "Deck",
+  "size": [
+   250,
+   12,
+   182
+  ],
+  "level": "offshore",
+  "boxes": [],
+  "front": "any",
+  "collision": "none",
+  "hide": [
+   "^Fence_\\w+_Post\\d+$",
+   "^Fence_\\w+_Rail\\d+$"
+  ],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, middle of the length",
+  "note": "One module every 250 cm (scale X by length/(250*n)). The post stands in the middle of a module.",
+  "tris": 912,
+  "bounds": [
+   [
+    -125.7,
+    -4.6,
+    0.0
+   ],
+   [
+    125.7,
+    11.4,
+    183.4
+   ]
+  ],
+  "count": 0,
+  "hidden": 20
+ },
+ {
+  "name": "DeckPipe_400",
+  "file": "SM_Env_DeckPipe_400.fbx",
+  "atlas": "Deck",
+  "size": [
+   400,
+   40,
+   48
+  ],
+  "level": "offshore",
+  "boxes": [],
+  "front": "any",
+  "collision": "none",
+  "hide": [
+   "^Deck_Pipe\\d+$"
+  ],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, middle of the length, under the pipe axis (axis at height 22)",
+  "note": "One module every 400 cm along the pipe (scale X by length/(400*n)).",
+  "tris": 1564,
+  "bounds": [
+   [
+    -200.0,
+    -17.6,
+    -0.2
+   ],
+   [
+    200.0,
+    21.6,
+    39.6
+   ]
+  ],
+  "count": 0,
+  "hidden": 2
+ },
+ {
+  "name": "Winch",
+  "file": "SM_Env_Winch.fbx",
+  "atlas": "Deck",
+  "size": [
+   160,
+   100,
+   100
+  ],
+  "level": "offshore",
+  "boxes": [],
+  "front": "any",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, centre",
+  "note": "Deck dressing near an edge, e.g. (-2450,-900) or (2450,1000). Rope leaves the drum to -X side.",
+  "tris": 3624,
+  "bounds": [
+   [
+    -106.1,
+    -60.0,
+    0.0
+   ],
+   [
+    75.0,
+    46.5,
+    94.7
+   ]
+  ],
+  "count": 0,
+  "hidden": 0
+ },
+ {
+  "name": "Bollard",
+  "file": "SM_Env_Bollard.fbx",
+  "atlas": "Deck",
+  "size": [
+   90,
+   40,
+   60
+  ],
+  "level": "offshore",
+  "boxes": [],
+  "front": "any",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, centre",
+  "note": "Double bitt with a few turns of rope, along the edges beside the railing.",
+  "tris": 1110,
+  "bounds": [
+   [
+    -46.0,
+    -64.5,
+    0.0
+   ],
+   [
+    58.8,
+    20.0,
+    56.0
+   ]
+  ],
+  "count": 0,
+  "hidden": 0
+ },
+ {
+  "name": "RopeCoil",
+  "file": "SM_Env_RopeCoil.fbx",
+  "atlas": "Deck",
+  "size": [
+   76,
+   76,
+   24
+  ],
+  "level": "offshore",
+  "boxes": [],
+  "front": "any",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, centre",
+  "note": "Small dressing.",
+  "tris": 2660,
+  "bounds": [
+   [
+    -35.5,
+    -37.1,
+    0.1
+   ],
+   [
+    42.9,
+    53.0,
+    23.3
+   ]
+  ],
+  "count": 0,
+  "hidden": 0
+ },
+ {
+  "name": "LifeRing",
+  "file": "SM_Env_LifeRing.fbx",
+  "atlas": "Deck",
+  "size": [
+   80,
+   30,
+   170
+  ],
+  "level": "offshore",
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, centre of the post",
+  "note": "Life ring on a stand: at the railings, front to the deck.",
+  "tris": 1158,
+  "bounds": [
+   [
+    -40.0,
+    -14.9,
+    0.0
+   ],
+   [
+    40.0,
+    14.0,
+    159.4
+   ]
+  ],
+  "count": 0,
+  "hidden": 0
+ },
+ {
+  "name": "VentMushroom",
+  "file": "SM_Env_VentMushroom.fbx",
+  "atlas": "Deck",
+  "size": [
+   84,
+   84,
+   120
+  ],
+  "level": "offshore",
+  "boxes": [],
+  "front": "any",
+  "collision": "round",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, centre",
+  "note": "Deck ventilation head, 1 or 2 near the hangar and the tower.",
+  "tris": 1408,
+  "bounds": [
+   [
+    -42.0,
+    -42.0,
+    0.0
+   ],
+   [
+    42.0,
+    42.0,
+    119.2
+   ]
+  ],
+  "count": 0,
+  "hidden": 0
+ },
+ {
+  "name": "TrainBar",
+  "file": "SM_Env_TrainBar.fbx",
+  "atlas": "Deck",
+  "size": [
+   170,
+   70,
+   240
+  ],
+  "level": "offshore",
+  "boxes": [],
+  "front": "any",
+  "collision": "none",
+  "hide": [
+   "^Train_Bar\\d+_[LRT]$"
+  ],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, middle between the posts",
+  "note": "Pull-up bar: at (x,-1000,0) for x = -400, 0, 400.",
+  "tris": 644,
+  "bounds": [
+   [
+    -87.0,
+    -33.0,
+    0.0
+   ],
+   [
+    87.0,
+    33.0,
+    238.0
+   ]
+  ],
+  "count": 0,
+  "hidden": 9
+ },
+ {
+  "name": "Target",
+  "file": "SM_Env_Target.fbx",
+  "atlas": "Deck",
+  "size": [
+   60,
+   6,
+   90
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Train_Target\\d+$",
+   "^ShootTarget$"
+  ],
+  "front": "-Y",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Legs go down to the floor (box centre at 110).",
+  "tris": 440,
+  "bounds": [
+   [
+    -32.0,
+    -22.2,
+    -110.0
+   ],
+   [
+    32.0,
+    23.8,
+    45.0
+   ]
+  ],
+  "count": 4,
+  "hidden": 0
+ },
+ {
+  "name": "MapTop",
+  "file": "SM_Env_MapTop.fbx",
+  "atlas": "Command",
+  "size": [
+   860,
+   320,
+   2
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Hall_Map$"
+  ],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "The printed sheet with pins and red cord (they stand 5 cm above it). Emissive is dim (the print seems lit from the table): EmissiveStrength about 1.",
+  "tris": 1496,
+  "bounds": [
+   [
+    -430.0,
+    -160.0,
+    -0.9
+   ],
+   [
+    430.0,
+    160.0,
+    6.6
+   ]
+  ],
+  "count": 1,
+  "hidden": 0
+ },
+ {
+  "name": "Banner",
+  "file": "SM_Env_Banner.fbx",
+  "atlas": "Command",
+  "size": [
+   60,
+   6,
+   420
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Hall_Banner[NS]\\d+$"
+  ],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "The builder has to turn the banners of the north wall by 180 (their front looks to the room). Emblem is the Oxwell picture.",
+  "tris": 980,
+  "bounds": [
+   [
+    -38.0,
+    -2.7,
+    -208.6
+   ],
+   [
+    38.0,
+    3.7,
+    210.5
+   ]
+  ],
+  "count": 8,
+  "hidden": 0
+ },
+ {
+  "name": "MapTable",
+  "file": "SM_Env_MapTable.fbx",
+  "atlas": "Command",
+  "size": [
+   900,
+   360,
+   90
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Hall_MapTable$"
+  ],
+  "front": "any",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Drawers on both long sides.",
+  "tris": 3878,
+  "bounds": [
+   [
+    -450.2,
+    -180.8,
+    -45.0
+   ],
+   [
+    450.2,
+    180.9,
+    45.2
+   ]
+  ],
+  "count": 1,
+  "hidden": 0
+ },
+ {
+  "name": "Marker",
+  "file": "SM_Env_Marker.fbx",
+  "atlas": "Command",
+  "size": [
+   10,
+   10,
+   12
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Hall_Marker\\d+$"
+  ],
+  "front": "any",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "BC alpha = paint mask, tint red (.45,.03,.02) or black (.03,.03,.035) like the old materials.",
+  "tris": 340,
+  "bounds": [
+   [
+    -4.9,
+    -4.9,
+    -6.0
+   ],
+   [
+    4.9,
+    4.9,
+    6.0
+   ]
+  ],
+  "count": 5,
+  "hidden": 0
+ },
+ {
+  "name": "WindowMullion",
+  "file": "SM_Env_WindowMullion.fbx",
+  "atlas": "Command",
+  "size": [
+   16,
+   16,
+   440
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Hall_Mullion\\d+$"
+  ],
+  "front": "any",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Looks the same from all sides.",
+  "tris": 1380,
+  "bounds": [
+   [
+    -11.0,
+    -9.2,
+    -220.0
+   ],
+   [
+    11.0,
+    9.2,
+    220.0
+   ]
+  ],
+  "count": 5,
+  "hidden": 0
+ },
+ {
+  "name": "Transom",
+  "file": "SM_Env_Transom.fbx",
+  "atlas": "Command",
+  "size": [
+   16,
+   1700,
+   14
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Hall_Transom$"
+  ],
+  "front": "any",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Long side Y.",
+  "tris": 2112,
+  "bounds": [
+   [
+    -8.0,
+    -850.0,
+    -7.0
+   ],
+   [
+    9.0,
+    850.0,
+    7.0
+   ]
+  ],
+  "count": 1,
+  "hidden": 0
+ },
+ {
+  "name": "Sill",
+  "file": "SM_Env_Sill.fbx",
+  "atlas": "Command",
+  "size": [
+   60,
+   1720,
+   10
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Hall_Sill$"
+  ],
+  "front": "any",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Long side Y, nosing to +X (into the hall).",
+  "tris": 1440,
+  "bounds": [
+   [
+    -30.0,
+    -860.0,
+    -5.0
+   ],
+   [
+    30.0,
+    860.0,
+    6.0
+   ]
+  ],
+  "count": 1,
+  "hidden": 0
+ },
+ {
+  "name": "Counter",
+  "file": "SM_Env_Counter.fbx",
+  "atlas": "Hall",
+  "size": [
+   800,
+   70,
+   95
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Arm_Counter$"
+  ],
+  "front": "-Y",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Front (drawers, doors) to Unreal +Y: the player stands north of it, no turning. Top is kept free for the gear.",
+  "tris": 4048,
+  "bounds": [
+   [
+    -400.0,
+    -38.2,
+    -47.5
+   ],
+   [
+    400.0,
+    35.8,
+    47.5
+   ]
+  ],
+  "count": 1,
+  "hidden": 0
+ },
+ {
+  "name": "RackWall",
+  "file": "SM_Env_RackWall.fbx",
+  "atlas": "Hall",
+  "size": [
+   30,
+   90,
+   220
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Arm_RackE\\d+$"
+  ],
+  "front": "-X",
+  "collision": "box",
+  "hide": [
+   "^Arm_RackGun\\d+$"
+  ],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Long side Y. The front looks to Blender -X = Unreal -X, which is right for the east wall: no turning.",
+  "tris": 3174,
+  "bounds": [
+   [
+    -13.4,
+    -45.0,
+    -110.0
+   ],
+   [
+    14.0,
+    45.0,
+    111.0
+   ]
+  ],
+  "count": 5,
+  "hidden": 5
+ },
+ {
+  "name": "AmmoBox",
+  "file": "SM_Env_AmmoBox.fbx",
+  "atlas": "Hall",
+  "size": [
+   60,
+   90,
+   60
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Arm_Ammo\\d+$"
+  ],
+  "front": "+X",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Long side Y. Labels and latches look to Unreal +X (into the armory, west wall): no turning.",
+  "tris": 3860,
+  "bounds": [
+   [
+    -31.6,
+    -45.1,
+    -29.9
+   ],
+   [
+    28.1,
+    44.9,
+    73.7
+   ]
+  ],
+  "count": 5,
+  "hidden": 0
+ },
+ {
+  "name": "TowerLockers",
+  "file": "SM_Env_TowerLockers.fbx",
+  "atlas": "Hall",
+  "size": [
+   400,
+   60,
+   220
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Tower_Lockers$"
+  ],
+  "front": "-Y",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Row of 8 lockers. The builder turns it by 180 (it stands at the north wall).",
+  "tris": 3590,
+  "bounds": [
+   [
+    -200.0,
+    -49.4,
+    -110.0
+   ],
+   [
+    200.0,
+    30.0,
+    136.0
+   ]
+  ],
+  "count": 1,
+  "hidden": 0
+ },
+ {
+  "name": "TowerDesk",
+  "file": "SM_Env_TowerDesk.fbx",
+  "atlas": "Hall",
+  "size": [
+   250,
+   100,
+   90
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Tower_Desk$"
+  ],
+  "front": "-Y",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Drawers and sitting side to the front.",
+  "tris": 1906,
+  "bounds": [
+   [
+    -125.0,
+    -50.0,
+    -45.0
+   ],
+   [
+    125.0,
+    50.0,
+    86.8
+   ]
+  ],
+  "count": 1,
+  "hidden": 0
+ },
+ {
+  "name": "RangeBench",
+  "file": "SM_Env_RangeBench.fbx",
+  "atlas": "Hall",
+  "size": [
+   50,
+   700,
+   100
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Range_Bench$"
+  ],
+  "front": "+X",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Long side Y. Shooters stand on the +X side (Unreal +X): no turning. The dividers rise 34 cm above the bench, no collision needed.",
+  "tris": 2478,
+  "bounds": [
+   [
+    -25.0,
+    -350.0,
+    -45.0
+   ],
+   [
+    25.0,
+    350.0,
+    84.0
+   ]
+  ],
+  "count": 1,
+  "hidden": 0
+ },
+ {
+  "name": "Backstop",
+  "file": "SM_Env_Backstop.fbx",
+  "atlas": "Hall",
+  "size": [
+   30,
+   800,
+   300
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Range_Backstop$"
+  ],
+  "front": "+X",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Long side Y. The rubber face looks to Unreal +X (to the shooters): no turning.",
+  "tris": 544,
+  "bounds": [
+   [
+    -15.0,
+    -400.0,
+    -150.0
+   ],
+   [
+    41.0,
+    400.0,
+    150.0
+   ]
+  ],
+  "count": 1,
+  "hidden": 0
+ },
+ {
+  "name": "HangarBench",
+  "file": "SM_Env_HangarBench.fbx",
+  "atlas": "Hall",
+  "size": [
+   120,
+   500,
+   100
+  ],
+  "level": "offshore",
+  "boxes": [
+   "^Hangar_Bench$"
+  ],
+  "front": "-X",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Long side Y. The front looks to Unreal -X (it stands at the east wall): no turning. Tools and the tool board stand up to 75 cm above the top.",
+  "tris": 4976,
+  "bounds": [
+   [
+    -75.0,
+    -250.0,
+    -43.0
+   ],
+   [
+    59.8,
+    250.0,
+    122.9
+   ]
+  ],
+  "count": 1,
+  "hidden": 0
+ },
+ {
+  "name": "LiftInterior",
+  "file": "SM_Env_LiftInterior.fbx",
+  "atlas": "Hall",
+  "size": [
+   300,
+   320,
+   100
+  ],
+  "level": "offshore",
+  "boxes": [],
+  "front": "any",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, centre of the cabin",
+  "note": "Optional: place at (1650,0,0) and (1650,0,-1000), yaw 0. Handrails on three walls, kick plates, button panel on the +Y wall in Blender (Unreal -Y wall) near the opening at -X.",
+  "tris": 1858,
+  "bounds": [
+   [
+    -150.0,
+    -159.9,
+    4.0
+   ],
+   [
+    150.0,
+    159.9,
+    154.0
+   ]
+  ],
+  "count": 0,
+  "hidden": 0
+ },
+ {
+  "name": "CarWreck_A",
+  "file": "SM_Env_CarWreck_A.fbx",
+  "atlas": "City",
+  "size": [
+   420,
+   180,
+   156
+  ],
+  "level": "city",
+  "boxes": [],
+  "front": "any",
+  "collision": "none",
+  "hide": [
+   "^Car\\d+_Body$",
+   "^Car\\d+_Cabin$",
+   "^Car\\d+_WheelsF$",
+   "^Car\\d+_WheelsB$"
+  ],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, centre",
+  "note": "Place at the X, Y of Car*_Body, Z 0, same yaw; front of the car is +X. Car0, 2, 4 = A, Car1, 3 = B. Keep the box collisions.",
+  "tris": 5726,
+  "bounds": [
+   [
+    -213.2,
+    -106.0,
+    0.5
+   ],
+   [
+    215.8,
+    106.0,
+    192.3
+   ]
+  ],
+  "count": 0,
+  "hidden": 20
+ },
+ {
+  "name": "CarWreck_B",
+  "file": "SM_Env_CarWreck_B.fbx",
+  "atlas": "City",
+  "size": [
+   420,
+   180,
+   156
+  ],
+  "level": "city",
+  "boxes": [],
+  "front": "any",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, centre",
+  "note": "Place at the X, Y of Car*_Body, Z 0, same yaw; front of the car is +X. Car0, 2, 4 = A, Car1, 3 = B. Keep the box collisions.",
+  "tris": 5342,
+  "bounds": [
+   [
+    -277.4,
+    -140.9,
+    0.0
+   ],
+   [
+    215.8,
+    106.0,
+    149.0
+   ]
+  ],
+  "count": 0,
+  "hidden": 0
+ },
+ {
+  "name": "Rubble_A",
+  "file": "SM_Env_Rubble_A.fbx",
+  "atlas": "City",
+  "size": [
+   110,
+   110,
+   70
+  ],
+  "level": "city",
+  "boxes": [
+   "Rubble\\d+$",
+   "^Pile\\d+_\\d+$",
+   "^Lot_Pile\\d+_\\d+$"
+  ],
+  "front": "any",
+  "collision": "box",
+  "hide": [],
+  "variants": [
+   "Rubble_B",
+   "Rubble_C"
+  ],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Take A, B, C in turn (e.g. index % 3). Made for uneven stretching and any rotation.",
+  "tris": 906,
+  "bounds": [
+   [
+    -58.6,
+    -58.6,
+    -36.9
+   ],
+   [
+    66.3,
+    64.0,
+    38.7
+   ]
+  ],
+  "count": 108,
+  "hidden": 0
+ },
+ {
+  "name": "Rubble_B",
+  "file": "SM_Env_Rubble_B.fbx",
+  "atlas": "City",
+  "size": [
+   110,
+   110,
+   70
+  ],
+  "level": "city",
+  "boxes": [],
+  "front": "any",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Variant of Rubble_A.",
+  "tris": 936,
+  "bounds": [
+   [
+    -62.5,
+    -51.1,
+    -34.8
+   ],
+   [
+    58.1,
+    50.4,
+    36.0
+   ]
+  ],
+  "count": 0,
+  "hidden": 0
+ },
+ {
+  "name": "Rubble_C",
+  "file": "SM_Env_Rubble_C.fbx",
+  "atlas": "City",
+  "size": [
+   110,
+   110,
+   70
+  ],
+  "level": "city",
+  "boxes": [],
+  "front": "any",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Variant of Rubble_A.",
+  "tris": 870,
+  "bounds": [
+   [
+    -60.7,
+    -55.2,
+    -39.6
+   ],
+   [
+    56.1,
+    52.3,
+    30.1
+   ]
+  ],
+  "count": 0,
+  "hidden": 0
+ },
+ {
+  "name": "Facade_Window",
+  "file": "SM_Env_Facade_Window.fbx",
+  "atlas": "City",
+  "size": [
+   380,
+   30,
+   340
+  ],
+  "level": "city",
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "bottom middle, on the street-side face",
+  "note": "Hang between the columns of the ruins, pivot on the street face of the columns, front to the street (Unreal +Y at yaw 0: yaw 0 for the blocks at negative Y, yaw 180 for positive Y). Width 380 at scale 1: scale X to the column distance (0.85..1.1). Use for most upper floors.",
+  "tris": 728,
+  "bounds": [
+   [
+    -190.0,
+    -9.0,
+    -0.0
+   ],
+   [
+    190.0,
+    27.8,
+    340.0
+   ]
+  ],
+  "count": 0,
+  "hidden": 0
+ },
+ {
+  "name": "Facade_Broken",
+  "file": "SM_Env_Facade_Broken.fbx",
+  "atlas": "City",
+  "size": [
+   380,
+   30,
+   340
+  ],
+  "level": "city",
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "bottom middle, on the street-side face",
+  "note": "Hang between the columns of the ruins, pivot on the street face of the columns, front to the street (Unreal +Y at yaw 0: yaw 0 for the blocks at negative Y, yaw 180 for positive Y). Width 380 at scale 1: scale X to the column distance (0.85..1.1). Corner is gone towards +X; for the top floor of a block or beside a cut floor slab.",
+  "tris": 724,
+  "bounds": [
+   [
+    -190.0,
+    -18.5,
+    -0.0
+   ],
+   [
+    190.0,
+    24.0,
+    340.0
+   ]
+  ],
+  "count": 0,
+  "hidden": 0
+ },
+ {
+  "name": "Facade_Balcony",
+  "file": "SM_Env_Facade_Balcony.fbx",
+  "atlas": "City",
+  "size": [
+   380,
+   30,
+   340
+  ],
+  "level": "city",
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "bottom middle, on the street-side face",
+  "note": "Hang between the columns of the ruins, pivot on the street face of the columns, front to the street (Unreal +Y at yaw 0: yaw 0 for the blocks at negative Y, yaw 180 for positive Y). Width 380 at scale 1: scale X to the column distance (0.85..1.1). The balcony reaches 95 cm out and carries its own slab.",
+  "tris": 1000,
+  "bounds": [
+   [
+    -190.0,
+    -115.5,
+    -53.0
+   ],
+   [
+    190.0,
+    48.1,
+    340.0
+   ]
+  ],
+  "count": 0,
+  "hidden": 0
+ },
+ {
+  "name": "Facade_Shop",
+  "file": "SM_Env_Facade_Shop.fbx",
+  "atlas": "City",
+  "size": [
+   380,
+   30,
+   340
+  ],
+  "level": "city",
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "bottom middle, on the street-side face",
+  "note": "Hang between the columns of the ruins, pivot on the street face of the columns, front to the street (Unreal +Y at yaw 0: yaw 0 for the blocks at negative Y, yaw 180 for positive Y). Width 380 at scale 1: scale X to the column distance (0.85..1.1). Ground floor only.",
+  "tris": 1258,
+  "bounds": [
+   [
+    -190.0,
+    -32.0,
+    -0.0
+   ],
+   [
+    190.0,
+    43.5,
+    340.0
+   ]
+  ],
+  "count": 0,
+  "hidden": 0
+ },
+ {
+  "name": "Bus",
+  "file": "SM_Env_Bus.fbx",
+  "atlas": "City",
+  "size": [
+   1100,
+   280,
+   250
+  ],
+  "level": "city",
+  "boxes": [
+   "^Bus$"
+  ],
+  "front": "any",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Front of the bus is +X, doors on the Blender -Y (Unreal +Y) side. Hollow: you can see through the broken windows.",
+  "tris": 5696,
+  "bounds": [
+   [
+    -555.2,
+    -177.0,
+    -124.6
+   ],
+   [
+    555.2,
+    138.0,
+    123.0
+   ]
+  ],
+  "count": 1,
+  "hidden": 0
+ },
+ {
+  "name": "StreetLamp",
+  "file": "SM_Env_StreetLamp.fbx",
+  "atlas": "City",
+  "size": [
+   40,
+   200,
+   660
+  ],
+  "level": "city",
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [
+   "^Lamp\\d+_Pole$",
+   "^Lamp\\d+_Arm$"
+  ],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, pole foot",
+  "note": "At X, Y of Lamp*_Pole, Z 0. The arm goes to Blender -Y = Unreal +Y: yaw 0 where the pole stands at Y -720, yaw 180 at Y +720. Give each one a yaw offset of -12..12 degrees.",
+  "tris": 594,
+  "bounds": [
+   [
+    -19.2,
+    -203.7,
+    0.0
+   ],
+   [
+    31.2,
+    18.0,
+    659.5
+   ]
+  ],
+  "count": 0,
+  "hidden": 12
+ },
+ {
+  "name": "FallenLamp",
+  "file": "SM_Env_FallenLamp.fbx",
+  "atlas": "City",
+  "size": [
+   660,
+   14,
+   14
+  ],
+  "level": "city",
+  "boxes": [
+   "^Lamp_Fallen$"
+  ],
+  "front": "any",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Torn-off foot at -X, lamp head at +X. The box floats at Z 22: the foot plate and head reach down to the road.",
+  "tris": 408,
+  "bounds": [
+   [
+    -356.4,
+    -18.0,
+    -32.9
+   ],
+   [
+    347.1,
+    36.0,
+    19.7
+   ]
+  ],
+  "count": 1,
+  "hidden": 0
+ },
+ {
+  "name": "Barrier",
+  "file": "SM_Env_Barrier.fbx",
+  "atlas": "City",
+  "size": [
+   200,
+   60,
+   80
+  ],
+  "level": "city",
+  "boxes": [
+   "^Barrier-?\\d+$"
+  ],
+  "front": "any",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Broken corner at +X, front side.",
+  "tris": 452,
+  "bounds": [
+   [
+    -100.0,
+    -30.0,
+    -40.0
+   ],
+   [
+    106.3,
+    30.0,
+    46.0
+   ]
+  ],
+  "count": 3,
+  "hidden": 0
+ },
+ {
+  "name": "Slab",
+  "file": "SM_Env_Slab.fbx",
+  "atlas": "City",
+  "size": [
+   800,
+   350,
+   30
+  ],
+  "level": "city",
+  "boxes": [
+   "^Lot_Slab\\d+$"
+  ],
+  "front": "any",
+  "collision": "box",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Broken edges with bent rebar at +X and -Y.",
+  "tris": 1106,
+  "bounds": [
+   [
+    -398.0,
+    -205.1,
+    -17.4
+   ],
+   [
+    406.1,
+    174.0,
+    31.4
+   ]
+  ],
+  "count": 6,
+  "hidden": 0
+ },
+ {
+  "name": "SkylineTower",
+  "file": "SM_Env_SkylineTower.fbx",
+  "atlas": "City",
+  "size": [
+   1500,
+   1500,
+   4600
+  ],
+  "level": "city",
+  "boxes": [
+   "^Tower\\d+$",
+   "^TowerSide\\d+$"
+  ],
+  "front": "any",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": false,
+  "pivot": "centre of the box",
+  "note": "Only for silhouettes far away. Turn every second one by 90 degrees (swap the scale axes), or mirror X, so they differ.",
+  "tris": 366,
+  "bounds": [
+   [
+    -750.0,
+    -750.0,
+    -2300.0
+   ],
+   [
+    750.0,
+    750.0,
+    2900.0
+   ]
+  ],
+  "count": 20,
+  "hidden": 0
+ }
+]
