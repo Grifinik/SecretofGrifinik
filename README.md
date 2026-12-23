@@ -12,6 +12,8 @@ Grifinik and the girl stay mysterious: the game never explains who they are. The
 
 ### How to open and play
 
+On a new PC, set it up first: [Docs/NEW_PC.md](Docs/NEW_PC.md).
+
 1. Double-click **`SecretOfGrifinik.uproject`**. The editor opens the main menu level **`Content/Menu/Maps/L_MainMenu`** (the map) by itself.
 2. Press **Play** (the green ▶ button, or Alt+P). The map fades in. Click **New Game** (or **Continue** once you have played).
 

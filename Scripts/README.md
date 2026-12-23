@@ -17,15 +17,27 @@ The game itself is plain Blueprints and C++ plus the levels, so you don't need t
 | `build_menu.py` | The main menu: the materials of the map in `Content/Menu/Materials` (land with contour lines and a grid, sea, fog, markers, the dotted line) and the level `Content/Menu/Maps/L_MainMenu` (the map actor, a low evening sun, the post process look, the menu's game mode). It also adds the mouse sensitivity / invert Y modifier to the look actions in `Content/Input/Actions`. The map itself (its shape, the fog, the camera flights, the menu) is C++, see `Source/SecretOfGrifinik` |
 | `test_menu.py` | Automatic play test of the menu: starts Play-In-Editor in a big window (1920 x 1080 asked) and plays a first start, New Game, Settings, the pause menu and Back to the map, Continue from each checkpoint (Esc and skipping the card), the end of Mission 1 (the map shows the flight to the offshore platform, Continue opens Mission 2, Back to the map from Mission 2, Continue from its armory), the end of Mission 2 (the flight to the abandoned city, the dive into the teaser there and everything in it, back to the map with To be continued, Continue plays it again) and New Game over a save, and checks that places you have not been to never show on the map. Writes PASS/FAIL to `Saved/test_menu_report.txt` and screenshots to `Saved/Screenshots/Menu`. Your own save files are put aside while it runs and brought back afterwards. Leave the PC alone while it runs (about 18 minutes): the game window takes the keyboard and mouse |
 | `bo_lib.py` | Shared helpers |
+| `fbx_info.py` | Used by `import_env`: reads from an FBX file how big its mesh really is (some of them carry an extra scale of 100, which the import takes out again) |
+| `rebuild_all.ps1` | Builds everything below in the right order, checks each step's report and stops at the first problem (`-From <step>` goes on from there, `-Tests` adds the play tests, `-List` shows the steps) |
+| `find_engine.ps1` | Finds Unreal Engine 5.8 on this PC, for the two scripts that start it (or give them the folder with `-Engine`) |
 | `run_build.ps1` | Starts the editor without a window, runs one script, then closes the editor (`-WithRHI` lets it draw: the menu test needs that for its window and screenshots) |
 
 ## How to rebuild
 
 **Close the Unreal Editor first.** The scripts delete the old assets and make them again.
 
+Everything at once (on a new PC, or after bigger changes; see also [Docs/NEW_PC.md](../Docs/NEW_PC.md)):
+
 ```powershell
 cd "$HOME\Documents\Unreal Projects\SecretOfGrifinik"
+.\Scripts\rebuild_all.ps1
+```
+
+Or step by step:
+
+```powershell
 .\Scripts\run_build.ps1 build_fx
+.\Scripts\run_build.ps1 import_env -TimeoutSec 3600          # only when the art of the levels changed
 .\Scripts\run_build.ps1 import_characters -TimeoutSec 1500   # only when the character models changed
 .\Scripts\run_build.ps1 build_gameplay -Phase assets
 .\Scripts\run_build.ps1 build_gameplay -Phase graphs

@@ -1,0 +1,114 @@
+# Builds the whole game from what is in Git: the C++ part, the art, both missions, the teaser and the main menu.
+# Use it on a new PC, or whenever art or build scripts changed. Close the Unreal Editor first.
+#
+#   .\Scripts\rebuild_all.ps1                    # everything
+#   .\Scripts\rebuild_all.ps1 -Tests             # everything, then the three play tests
+#   .\Scripts\rebuild_all.ps1 -From level1       # go on from a step (after an error was fixed)
+#   .\Scripts\rebuild_all.ps1 -Only menu,test3   # just these steps
+#   .\Scripts\rebuild_all.ps1 -List              # only show the steps
+#
+# It stops at the first step that does not end with "ERRORS (0)" (or "PASSED n / n") and says how to go on.
+param(
+    [string]$From = "",
+    [string[]]$Only = @(),
+    [switch]$Tests,
+    [switch]$KeepGoing,          # do not stop at a step with errors
+    [switch]$List,
+    [string]$Engine = ""
+)
+
+$ErrorActionPreference = "Stop"
+$scripts = $PSScriptRoot
+$projDir = Split-Path $scripts -Parent
+$proj = Join-Path $projDir "SecretOfGrifinik.uproject"
+
+# id, script, phase, timeout in seconds, needs the graphics card
+$steps = @(
+    @("compile",     "",                  "",       0,    $false),
+    @("fx",          "build_fx",          "all",    3600, $false),
+    @("art",         "import_env",        "all",    5400, $false),
+    @("people",      "import_characters", "all",    5400, $false),
+    @("blueprints1", "build_gameplay",    "assets", 3600, $false),
+    @("blueprints2", "build_gameplay",    "graphs", 3600, $false),
+    @("level1",      "build_breakout",    "all",    3600, $false),
+    @("offshore1",   "build_offshore",    "assets", 3600, $false),
+    @("offshore2",   "build_offshore",    "graphs", 3600, $false),
+    @("level2",      "build_offshore",    "level",  3600, $false),
+    @("teaser",      "build_offshore",    "teaser", 3600, $false),
+    @("menu",        "build_menu",        "all",    3600, $true),
+    @("test1",       "test_breakout",     "all",    2400, $false),
+    @("test2",       "test_offshore",     "all",    2400, $true),
+    @("test3",       "test_menu",         "all",    2400, $true)
+)
+$ids = $steps | ForEach-Object { $_[0] }
+$Only = @($Only | ForEach-Object { $_ -split "," } | Where-Object { $_ })   # "powershell -File" passes a,b as one word
+foreach ($id in (@($From) + $Only)) {
+    if ($id -and ($ids -notcontains $id)) { throw "No step '$id'. The steps are: $($ids -join ', ')" }
+}
+$go = $steps
+if ($Only.Count) { $go = @($steps | Where-Object { $Only -contains $_[0] }) }
+else {
+    if ($From) { $go = @($steps | Select-Object -Skip ([array]::IndexOf($ids, $From))) }
+    if (-not $Tests -and $From -notlike "test*") { $go = @($go | Where-Object { $_[0] -notlike "test*" }) }
+}
+if ($List) { $go | ForEach-Object { "{0,-12} {1} {2}" -f $_[0], $_[1], $_[2] }; return }
+
+# ---- is everything there?
+if (-not $Engine) { $Engine = & (Join-Path $scripts "find_engine.ps1") }
+if (Get-Process -Name "UnrealEditor*" -ErrorAction SilentlyContinue) {
+    throw "The Unreal Editor is open. Save your work, close it, and start this again."
+}
+$lfs = @("ArtSource\Env\Props\SM_Env_Crane.fbx", "Content\Breakout\Maps\L_Breakout.umap")
+foreach ($f in $lfs) {
+    $p = Join-Path $projDir $f
+    if (-not (Test-Path $p)) { throw "Missing: $f. Is the project downloaded completely?" }
+    if ((Get-Item $p).Length -lt 1000) { throw "$f is only a placeholder. Run 'git lfs pull' in the project folder first." }
+}
+
+# ---- go
+$total = [Diagnostics.Stopwatch]::StartNew()
+$bad = @()
+$i = 0
+foreach ($s in $go) {
+    $i++
+    $id, $script, $phase, $timeout, $gpu = $s
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    Write-Host ""
+    Write-Host "[$i/$($go.Count)] $id  $script $phase" -ForegroundColor Cyan
+    if ($id -eq "compile") {
+        $bat = Join-Path $Engine "Engine\Build\BatchFiles\Build.bat"
+        & $bat SecretOfGrifinikEditor Win64 Development "-Project=$proj" -WaitMutex | Out-Host
+        $ok = $LASTEXITCODE -eq 0
+        $why = "the C++ part did not compile (see the lines above; is Visual Studio 2022 with 'Game development with C++' installed?)"
+    }
+    else {
+        $report = Join-Path $projDir "Saved\${script}_report.txt"
+        if (Test-Path $report) { Remove-Item $report }     # so that an old report is never taken for a new one
+        $opt = @{ Script = $script; Phase = $phase; TimeoutSec = $timeout; Engine = $Engine }
+        if ($gpu) { $opt.WithRHI = $true; $opt.Offscreen = $true }
+        & (Join-Path $scripts "run_build.ps1") @opt | Out-Host
+        $text = ""
+        if (Test-Path $report) { $text = Get-Content $report -Raw }
+        if ($text -match "PASSED (\d+) / (\d+)") {
+            $ok = $Matches[1] -eq $Matches[2]
+            $why = "$($Matches[0]), see $report"
+        }
+        else {
+            $ok = $text -match "ERRORS \(0\)"
+            $why = "it has errors, see $report"
+            if (-not $text) { $why = "it did not finish, see Saved\${script}_log.txt" }
+        }
+    }
+    $min = [math]::Round($sw.Elapsed.TotalMinutes, 1)
+    if ($ok) { Write-Host "    fine ($min min)" -ForegroundColor Green; continue }
+    Write-Host "    NOT FINE ($min min): $why" -ForegroundColor Red
+    $bad += $id
+    if (-not $KeepGoing) {
+        Write-Host "Stopped. When it is fixed: .\Scripts\rebuild_all.ps1 -From $id" -ForegroundColor Yellow
+        exit 1
+    }
+}
+Write-Host ""
+$min = [math]::Round($total.Elapsed.TotalMinutes)
+if ($bad.Count) { Write-Host "Done in $min min, but look at: $($bad -join ', ')" -ForegroundColor Yellow; exit 1 }
+Write-Host "Everything is built ($min min). Open SecretOfGrifinik.uproject and press Play." -ForegroundColor Green

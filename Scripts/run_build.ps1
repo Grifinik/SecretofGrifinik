@@ -12,13 +12,14 @@ param(
     [switch]$WithRHI,
     [switch]$Offscreen,          # with -WithRHI: draw without opening any window
     [switch]$NoUnattended,
-    [string]$Engine = "C:\Program Files\Epic Games\UE_5.8"
+    [string]$Engine = ""         # empty: find_engine.ps1 looks for it
 )
 
 $ErrorActionPreference = "Stop"
 $scripts = $PSScriptRoot
 $projDir = Split-Path $scripts -Parent
 $proj = Join-Path $projDir "SecretOfGrifinik.uproject"
+if (-not $Engine) { $Engine = & (Join-Path $scripts "find_engine.ps1") }
 $ue = Join-Path $Engine "Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
 if (-not $Script.EndsWith(".py")) { $Script += ".py" }
 $target = Join-Path $scripts $Script

@@ -470,14 +470,22 @@ def build_materials():
     mel.connect_material_property(sr, "", unreal.MaterialProperty.MP_ROUGHNESS)
     mel.connect_material_property(ss, "", unreal.MaterialProperty.MP_SPECULAR)
     mel.recompile_material(s)
-    # rain streaks: unlit, faint
+    # rain streaks: unlit, faint; the material leaves out every streak under a roof, wherever you stand
     r = new_material("M_Rain")
     r.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     r.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     rc = mel.create_material_expression(r, unreal.MaterialExpressionConstant3Vector, -400, 0)
     rc.set_editor_property("constant", unreal.LinearColor(0.5, 0.56, 0.65, 1.0))
-    ro = mel.create_material_expression(r, unreal.MaterialExpressionConstant, -400, 200)
-    ro.set_editor_property("r", 0.3)
+    rp = mel.create_material_expression(r, unreal.MaterialExpressionWorldPosition, -700, 200)
+    ro = mel.create_material_expression(r, unreal.MaterialExpressionCustom, -400, 200)
+    dry = "".join(f"wet *= 1.0 - step({x0 - 10.0}, P.x) * step(P.x, {x1 + 10.0}) * step({y0 - 10.0}, P.y) * step(P.y, {y1 + 10.0}) "
+                  f"* step(P.z, {top});\n" for (x0, y0, x1, y1), top in ((TOWER, 520.0), (HANGAR, 620.0)))
+    pin = unreal.CustomInput()
+    pin.set_editor_property("input_name", "P")
+    for k, v in (("code", f"float wet = 1.0;\n{dry}return 0.3 * wet;"), ("description", "Dry under the roofs"),
+                 ("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1), ("inputs", [pin])):
+        ro.set_editor_property(k, v)
+    mel.connect_material_expressions(rp, "", ro, "P")
     mel.connect_material_property(rc, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.connect_material_property(ro, "", unreal.MaterialProperty.MP_OPACITY)
     mel.recompile_material(r)
@@ -2377,9 +2385,9 @@ def build_people_and_gameplay(targets, shutter):
                 setp(im[0], relative_location=vec(0, 0, size[2] / 2),
                      relative_scale3d=vec(size[0] / 100, size[1] / 100, size[2] / 100))
         items.append(it)
-    rain = spawn_own("BP_Rain", (0, 0, 0), 0.0, "Rain", "Gameplay")
-    setp(rain, DryMin=[V(TOWER[0], TOWER[1], -400), V(HANGAR[0], HANGAR[1], -400)],
-         DryMax=[V(TOWER[2], TOWER[3], 1000), V(HANGAR[2], HANGAR[3], 1000)])
+    # no DryMin / DryMax boxes: M_Rain is dry under the tower's and the hangar's roof by itself, so from inside you
+    # still see the rain through an open door
+    spawn_own("BP_Rain", (0, 0, 0), 0.0, "Rain", "Gameplay")
     sea = find_actor("Sea")
 
     # the routes
