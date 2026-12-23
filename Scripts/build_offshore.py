@@ -38,6 +38,7 @@ import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bo_lib as L  # noqa: E402
+import env_art  # noqa: E402
 from bo_lib import BT, color, vec, log, err  # noqa: E402
 
 PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | assets | graphs | level | teaser
@@ -276,6 +277,10 @@ HELI_TOPIC = 30
 QM_TOPIC = 40
 
 # armory items (build_gameplay.py ITEMS ids) and what you think when you take them
+GEAR_MESHES = {   # ArtSource/Items: mesh, place, rotation (roll, pitch, yaw); the guns lie on their side
+    "vest": ("SM_Vest", (0, 0, -0.5)), "earpiece": ("SM_Earpiece", (0, 0, -0.5)),
+    "flashlight": ("SM_Flashlight", (0, 0, -0.5)), "magazines": ("SM_Magazine_Pistol", (0, 0, -0.5)),
+    "sidearm": ("SM_Pistol_Faction", (0, 0, 1.2), (90, 0, 0)), "rifle": ("SM_Rifle_Compact", (0, 0, 1.6), (90, 0, 0))}
 GEAR = [
     (13, "vest", "You: A field vest, grey with a red stripe. Your lab coat goes on a hook. So many pockets.",
      (52, 36, 8), "MI_GearKit", "cube"),
@@ -1868,7 +1873,7 @@ def sign(text, loc, yaw, size=40.0, rgb=(255, 220, 120)):
 def door(label, loc, yaw, material, **props):
     dr = spawn_bo("BP_Door", loc, yaw, label, "Gameplay/Doors")
     m = [c for c in dr.get_components_by_class(unreal.StaticMeshComponent) if c.get_name().startswith("DoorMesh")]
-    if m:
+    if m and not env_art.door_look(m[0], material):
         m[0].set_material(0, material)
     setp(dr, **props)
     return dr
@@ -1895,6 +1900,19 @@ def sling_rifle(body, label, folder, real=False):
     root = body.get_owner().root_component
     bw = body.get_world_transform()
     parts = []
+    if real and env_art.art_mesh("SM_Rifle_Slung"):
+        # the real rifle and its strap (fitted on the squad's idle pose), both at the same place in the mesh space
+        want = unreal.Transform(vec(-0.7, -24.0, 117.5), rot(180.0, 58.0, 0.0), vec(1, 1, 1))
+        for n, m in (("Rifle", "SM_Rifle_Slung"), ("Strap", "SM_Rifle_Sling")):
+            part = box(f"{label}_{n}", (0.0, 0.0, 0.0), (100.0, 100.0, 100.0), None, f"{folder}/Rifles",
+                       collision="NoCollision", solid=False, movable=True)
+            env_art.wear(part.static_mesh_component, env_art.art_mesh(m))
+            part.set_actor_transform(unreal.MathLibrary.compose_transforms(want, bw), False, True)
+            part.attach_to_component(root, "", unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD,
+                                     unreal.AttachmentRule.KEEP_WORLD, False)
+            parts.append(part)
+        _slung.extend(parts)
+        return parts
     # name, centre (mesh space), offset along the rifle / up from it, size
     at = (-6.0, -21.5, 126.0) if real else (0.0, -30.0, 128.0)
     pieces = [("Rifle", at, (0.0, 0.0), (52.0 if real else 74.0, 6.0, 8.0 if real else 11.0)),
@@ -1931,7 +1949,7 @@ def person(label, loc, yaw, group, name, scale=1.0, rifle=True, quinn=False, fol
     real = L.real_body(group)
     if real:
         m, ma = real
-        mb = ma   # (one material for the whole body)
+        mb = L.second_material(group)
     else:
         m = mesh(QUINN if quinn else MANNY)
         ma, mb = mat(f"MI_Body_{group}_A"), mat(f"MI_Body_{group}_B")
@@ -2349,7 +2367,7 @@ def build_people_and_gameplay(targets, shutter):
         it = spawn_bo("BP_Pickup", (x, -655, DZ + 95), 20.0 if k % 2 else -15.0, f"Gear_{key}", "Gameplay/Gear")
         setp(it, ItemId=iid, ExamineText=text, Prompt=f"[E] Take the {key}" if key != "magazines" else "[E] Take the magazines")
         im = [c for c in it.get_components_by_class(unreal.StaticMeshComponent) if c.get_name().startswith("ItemMesh")]
-        if im:
+        if im and not env_art.item_look(im[0], *GEAR_MESHES[key]):
             im[0].set_static_mesh(mesh({"cube": L.CUBE, "sphere": L.SPHERE, "cylinder": L.CYLINDER}[shape]))
             im[0].set_material(0, mat(m))
             if shape == "cylinder":   # lying on its side along x
@@ -2439,6 +2457,7 @@ def level_phase():
     build_lights()
     spawn(unreal.PlayerStart, (-1450, 40, 160), 0.0, "PlayerStart", "Gameplay")
     build_people_and_gameplay(targets, shutter)
+    env_art.dress("offshore")
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     setp(world.get_world_settings(), default_game_mode=bo_class("BP_BreakoutGameMode"))
     if not LES.save_current_level():
@@ -2640,6 +2659,7 @@ def teaser_phase():
     d = spawn_own("BP_CityTeaser", (0, 0, 400), 0.0, "CityTeaser", "Teaser")
     setp(d, Squad=squad, Slung=list(_slung), Heli=heli, Threat=threat, BlastSpot=blast)
     spawn(unreal.PlayerStart, (TEASER_PLAYER[0], TEASER_PLAYER[1], 100), TEASER_LOOK_YAW, "PlayerStart", "Teaser")
+    env_art.dress("city")
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     setp(world.get_world_settings(), default_game_mode=bo_class("BP_BreakoutGameMode"))
     if not LES.save_current_level():

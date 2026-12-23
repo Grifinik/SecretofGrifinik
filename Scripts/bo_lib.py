@@ -42,14 +42,20 @@ HELI_DOOR_OPEN_X = -172.0                  # the door slides back this far to op
 HELI_SEARCHLIGHT_AT = (395.0, 0.0, 50.0)   # the searchlight under the nose
 
 # The realistic characters made in Blender (import_characters.py): group of characters -> (body, its material).
-# Groups that are not here (the girl, Grifinik, the General = "Villain") stay template mannequins.
+# A group that is not here, or not imported yet, stays a template mannequin.
 PEOPLE_DIR = "/Game/Characters/People"
 PEOPLE = {"Guard": ("Guard", "M_Guard_v2"),             # the Foundation's guards
           "Soldier": ("Villain", "M_Villain_v2"),       # the General's soldiers in Mission 1...
           "Squaddie": ("Villain", "M_Villain_v2"),      # ...and on the platform (Mission 2)
           "Elite": ("Elite", "M_Elite_v2"),             # the General's elite in the command hall
+          "Villain": ("General", "M_General_v2"),       # the General himself
+          "Grifinik": ("Grifinik", "M_Grifinik_v2"),
+          "Girl": ("Girl", "M_Girl_v2"),
           "Scientist": ("Scientist", "M_Scientist_v2"),   # you
           **{n: ("Squad", f"MI_Squad_{n}") for n in ("Kade", "Mira", "Bronn", "Teo", "Ash", "Lukas")}}   # your squad
+
+# bodies with a second material slot (the others: one material for the whole body)
+SECOND_SLOT = {"Grifinik": "M_Grifinik_Mood", "Girl": "M_Girl_HairEyes", "General": "M_General_HairEyes"}
 
 ERRORS = []
 NOTES = []
@@ -225,6 +231,13 @@ def real_body(group, first_person=False):
         log(f"no realistic body for {group} ({m}; run import_characters): mannequin")
         return None
     return unreal.load_asset(m), unreal.load_asset(mt)
+
+
+def second_material(group):
+    """The material of slot 1 of a group's realistic body (hair and eyes; Grifinik: his visor and chest line)."""
+    who, material = PEOPLE[group]
+    path = f"{PEOPLE_DIR}/{who}/{SECOND_SLOT[who]}" if who in SECOND_SLOT else ""
+    return unreal.load_asset(path if path and EAL.does_asset_exist(path) else f"{PEOPLE_DIR}/{who}/{material}")
 
 
 def heli_meshes():

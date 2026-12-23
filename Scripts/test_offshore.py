@@ -260,7 +260,8 @@ def on_back(m):
         return None
     d = r[0].get_actor_location() - m.get_actor_location()
     f = m.get_actor_forward_vector()
-    return (round(-(d.x * f.x + d.y * f.y)), round(d.z), round(r[0].get_actor_scale3d().x * 100.0))
+    box = r[0].static_mesh_component.get_editor_property("static_mesh").get_bounding_box()   # (a cube or the real rifle)
+    return (round(-(d.x * f.x + d.y * f.y)), round(d.z), round(r[0].get_actor_scale3d().x * (box.max.x - box.min.x)))
 
 
 def rifles_on_backs(ms):
@@ -412,7 +413,8 @@ def s_start_checks():
     hold = [in_hands(e) for e in elites if prop(e, "CurAnim") == 1]   # (the ones who stand still and aim)
     check("...the grip in the right hand, the handguard in the left (cm to the fingers)",
           len(hold) > 0 and all(r < 9 and l < 12 and s == "hand_r" for r, l, s in hold), hold[:3])
-    check("the General waits at the window", villain() is not None and body_mat(villain()) == "MI_Body_Villain_A")
+    check("the General waits at the window", villain() is not None and body_mat(villain()) == "M_General_v2",
+          body_mat(villain()) if villain() else None)
     check("...his title is General (subtitles, his name)", str(prop(villain(), "DisplayName")) == "General",
           prop(villain(), "DisplayName"))
     mats = [body_mat(m) for m in squad()]

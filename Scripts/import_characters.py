@@ -1,4 +1,4 @@
-"""Imports the five realistic characters made in Blender (ArtSource/<Name>/v2) and makes their materials.
+"""Imports the realistic characters and SCP-682 made in Blender (ArtSource/<Name>/v2) and makes their materials.
 
 Run it BEFORE build_gameplay and build_offshore:  .\\Scripts\\run_build.ps1 import_characters
 
@@ -10,14 +10,20 @@ What it makes (outside /Game/Breakout and /Game/Offshore, so the other build scr
                                                    others smaller in the game, to save video memory)
   /Game/Characters/People/<Name>/M_<Name>_v2       the material; "Tint" colours it, "EmissiveStrength" is how
                                                    bright its small lights are
-  /Game/Characters/People/Scientist/M_Scientist_HairEyes   the scientist's hair, brows and eyes (masked)
+  /Game/Characters/People/<Name>/M_<Name>_HairEyes   hair, brows and eyes (masked): Scientist, General, Girl
+  /Game/Characters/People/Grifinik/M_Grifinik_Mood   his visor and chest line: glow in "MoodColor" (green calm, red
+                                                   hostile; BP_Grifinik.SetVisor changes it while playing)
   /Game/Characters/People/Squad/MI_Squad_<Name>    one tint of the squad material per squad member
   SKM_Scientist_v2_FP, SKM_Squad_v2_FP             the same bodies without a head: what you see of yourself when
                                                    you look down (the camera sits where the head is)
+  /Game/Characters/SCP682/...                      SCP-682: SKM_SCP682 on a skeleton of its own, its material and
+                                                   nine animations A_SCP682_* (ArtSource/SCP682)
 Only some of it:  -Phase Guard,Elite  (these characters)   -Phase fp  (only the headless _FP bodies)
+                  -Phase SCP682  (only the monster)
                   -Phase meshes  (every body, not the textures: when only the models changed)
                   -Phase "meshes,T_Guard_BaseColor"  (T_... = only that one texture; keep the quotes)
-Names: Guard (Foundation guards), Villain (the General's normal soldiers), Elite, Squad, Scientist (you).
+Names: Guard (Foundation guards), Villain (the General's normal soldiers), Elite, Squad, Scientist (you), Grifinik,
+General, Girl.
 Which group of characters wears what: PEOPLE in bo_lib.py.
 
 Running it again reimports the meshes and textures over the old ones and rebuilds the materials in place (nothing
@@ -25,6 +31,7 @@ that uses them loses its reference). It does not touch anything else.
 Writes Saved/import_characters_report.txt; it should say ERRORS (0).
 """
 
+import json
 import os
 import traceback
 
@@ -32,13 +39,17 @@ import unreal
 
 PEOPLE_DIR = "/Game/Characters/People"
 MANNY = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"
+BEAST_DIR = "/Game/Characters/SCP682"
 PLAYER_BP = "/Game/Breakout/Blueprints/BP_BreakoutPlayer"
 PROJ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 REPORT = os.path.join(PROJ, "Saved", "import_characters_report.txt")
 
 PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | names and T_<Name>_<Texture>, with commas
-NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist")
-TWO_SIDED = ("Scientist",)   # the open lab coat is a single layer of cloth along its front, so it shows from inside too
+NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist", "Grifinik", "General", "Girl")
+TWO_SIDED = NAMES   # single layers of cloth (coat fronts, loose flaps, collars) show from inside too
+HAIR = ("Scientist", "General", "Girl")   # these have a second slot M_<Name>_HairEyes and <Name>_Hair_Eyes.png
+MOOD_COLOR, MOOD_STRENGTH = (0.05, 1.0, 0.25), 8.0   # Grifinik's visor and chest line (calm)
+TOP = {"Grifinik": (180.0, 205.0), "General": (175.0, 200.0), "Girl": (165.0, 200.0)}   # how high the top may be (cm)
 FIRST_PERSON = ("Scientist", "Squad")   # these also have a headless SKM_<Name>_v2_FP
 # texture -> kind, largest size used in the game. colour (sRGB), normal (OpenGL normal map from Blender: green
 # flipped), mask (linear, one channel)
@@ -136,9 +147,10 @@ def constant(m, value, y):
     return c
 
 
-def body_material(name, d, tex):
+def body_material(name, d, tex, called=None):
     MP = unreal.MaterialProperty
-    m = material(d, f"M_{name}_v2")
+    called = called or f"M_{name}_v2"
+    m = material(d, called)
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
     m.set_editor_property("two_sided", name in TWO_SIDED)
     base = sample(m, tex["BaseColor"], ST.SAMPLERTYPE_COLOR, -500)
@@ -163,13 +175,13 @@ def body_material(name, d, tex):
     MEL.connect_material_property(glow, "", MP.MP_EMISSIVE_COLOR)
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m, only_if_is_dirty=False)
-    log(f"material M_{name}_v2")
+    log(f"material {called}")
     return m
 
 
-def hair_material(d, tex):
+def hair_material(d, tex, name):
     MP = unreal.MaterialProperty
-    m = material(d, "M_Scientist_HairEyes")
+    m = material(d, f"M_{name}_HairEyes")
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
     m.set_editor_property("opacity_mask_clip_value", 0.4)
     m.set_editor_property("two_sided", True)
@@ -180,7 +192,31 @@ def hair_material(d, tex):
     MEL.connect_material_property(constant(m, 0.25, 350), "", MP.MP_SPECULAR)
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m, only_if_is_dirty=False)
-    log("material M_Scientist_HairEyes: masked, two-sided")
+    log(f"material M_{name}_HairEyes: masked, two-sided")
+    return m
+
+
+def mood_material(d):
+    """Grifinik's visor and chest line: black, glowing in MoodColor."""
+    MP = unreal.MaterialProperty
+    m = material(d, "M_Grifinik_Mood")
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
+    m.set_editor_property("two_sided", True)
+    c = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -800, 0)
+    c.set_editor_property("parameter_name", "MoodColor")
+    c.set_editor_property("default_value", unreal.LinearColor(*MOOD_COLOR, 1.0))
+    k = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -800, 250)
+    k.set_editor_property("parameter_name", "MoodStrength")
+    k.set_editor_property("default_value", MOOD_STRENGTH)
+    glow = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -400, 100)
+    MEL.connect_material_expressions(c, "", glow, "A")
+    MEL.connect_material_expressions(k, "", glow, "B")
+    MEL.connect_material_property(glow, "", MP.MP_EMISSIVE_COLOR)
+    MEL.connect_material_property(constant(m, 0.02, 350), "", MP.MP_BASE_COLOR)
+    MEL.connect_material_property(constant(m, 0.25, 450), "", MP.MP_ROUGHNESS)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m, only_if_is_dirty=False)
+    log("material M_Grifinik_Mood")
     return m
 
 
@@ -283,7 +319,7 @@ def check(sk, manny, sub):
         err(f"{name}: bone check: {e}")
     b = sk.get_bounds()
     lo, hi = b.origin - b.box_extent, b.origin + b.box_extent
-    top = (140.0, 175.0) if name.endswith("_FP") else (175.0, 195.0)
+    top = (140.0, 175.0) if name.endswith("_FP") else TOP.get(name.split("_")[1], (175.0, 195.0))
     if not (top[0] < hi.z < top[1] and -5.0 < lo.z < 5.0):
         err(f"{name}: does not stand on z 0 at a person's height: z {lo.z:.1f} .. {hi.z:.1f}")
     if not (90.0 < hi.x - lo.x < 160.0) or not (30.0 < hi.y - lo.y < 90.0):
@@ -344,14 +380,98 @@ def character(name, d, src, manny):
     if None in tex.values():
         return
     mats = {f"M_{name}_v2": body_material(name, d, tex)}
-    if name == "Scientist":
-        hair = import_texture(d, "T_Scientist_HairEyes", os.path.join(src, "Scientist_Hair_Eyes.png"), "colour", 2048)
-        mats["M_Scientist_HairEyes"] = hair_material(d, hair)
+    if name in HAIR:
+        hair = import_texture(d, f"T_{name}_HairEyes", os.path.join(src, f"{name}_Hair_Eyes.png"), "colour", 2048)
+        mats[f"M_{name}_HairEyes"] = hair_material(d, hair, name)
+    if name == "Grifinik":
+        mats["M_Grifinik_Mood"] = mood_material(d)
     if name == "Squad":
         squad_tints(d, mats["M_Squad_v2"])
     import_classic(f"SKM_{name}_v2", d, src, manny, mats)
     if name in FIRST_PERSON:
         import_classic(f"SKM_{name}_v2_FP", d, src, manny, mats)
+
+
+def beast_options(skel=None):
+    """skel None: the mesh, with a new skeleton. Otherwise: one animation on that skeleton."""
+    ui = unreal.FbxImportUI()
+    kind = unreal.FBXImportType.FBXIT_ANIMATION if skel else unreal.FBXImportType.FBXIT_SKELETAL_MESH
+    for k, v in (("automated_import_should_detect_type", False), ("mesh_type_to_import", kind),
+                 ("import_as_skeletal", True), ("import_mesh", skel is None), ("import_animations", skel is not None),
+                 ("skeleton", skel), ("import_materials", False), ("import_textures", False),
+                 ("create_physics_asset", False)):
+        ui.set_editor_property(k, v)
+    data = ui.get_editor_property("anim_sequence_import_data" if skel else "skeletal_mesh_import_data")
+    more = (("animation_length", unreal.FBXAnimationLengthImportType.FBXALIT_EXPORTED_TIME),
+            ("import_bone_tracks", True), ("import_custom_attribute", False), ("convert_scene", True)) if skel else \
+        (("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS), ("import_morph_targets", False),
+         ("convert_scene", True), ("use_t0_as_ref_pose", False), ("import_meshes_in_bone_hierarchy", True))
+    for k, v in more:
+        try:
+            data.set_editor_property(k, v)
+        except Exception as e:  # noqa: BLE001
+            log(f"  (import option {k} not set: {e})")
+    return ui
+
+
+def beast():
+    """SCP-682: textures, material, the mesh with its own skeleton, the animations of anims.json."""
+    d, src = BEAST_DIR, os.path.join(PROJ, "ArtSource", "SCP682")
+    ensure_dir(d)
+    tex = {t: import_texture(d, f"T_SCP682_{t}", os.path.join(src, f"SCP682_{t}.png"), kind, size)
+           for t, kind, size in TEXTURES}
+    if None in tex.values():
+        return
+    m = body_material("SCP682", d, tex, called="M_SCP682")
+    cvar = "Interchange.FeatureFlags.Import.FBX"   # the classic importer, like import_classic
+    was = unreal.SystemLibrary.get_console_variable_bool_value(cvar)
+    unreal.SystemLibrary.execute_console_command(None, f"{cvar} 0")
+    try:
+        old = unreal.load_asset(f"{d}/SKM_SCP682") if EAL.does_asset_exist(f"{d}/SKM_SCP682") else None
+        ui = beast_options()
+        if old:   # again over the old one: keep its skeleton (the animations hang on it)
+            ui.set_editor_property("skeleton", old.get_editor_property("skeleton"))
+        run_task(os.path.join(src, "SKM_SCP682.fbx"), d, "SKM_SCP682", ui)
+        sk = unreal.load_asset(f"{d}/SKM_SCP682")
+        if not isinstance(sk, unreal.SkeletalMesh):
+            err(f"import failed: SKM_SCP682 is {sk}")
+            return
+        slots = list(sk.get_editor_property("materials"))
+        for s in slots:
+            s.set_editor_property("material_interface", m)
+        sk.set_editor_property("materials", slots)
+        sub = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
+        try:
+            if not sub.regenerate_lod(sk, LODS, True, False):
+                err("SKM_SCP682: levels of detail not made")
+        except Exception as e:  # noqa: BLE001
+            err(f"SKM_SCP682: levels of detail: {e}")
+        EAL.save_loaded_asset(sk, only_if_is_dirty=False)
+        skel = sk.get_editor_property("skeleton")
+        EAL.save_loaded_asset(skel, only_if_is_dirty=False)
+        b = sk.get_bounds()
+        lo, hi = b.origin - b.box_extent, b.origin + b.box_extent
+        log(f"SKM_SCP682: x {lo.x:.0f}..{hi.x:.0f}, y {lo.y:.0f}..{hi.y:.0f}, z {lo.z:.1f}..{hi.z:.1f} cm; "
+            f"{len(bone_names(sk))} bones; {len(slots)} slot(s)")
+        if not (450.0 < hi.y - lo.y < 700.0 and 120.0 < hi.x - lo.x < 260.0 and hi.z < 230.0):
+            err("SKM_SCP682: wrong size, or turned (it is about 577 long along y, 185 wide, 160 high)")
+        with open(os.path.join(src, "anims.json"), encoding="utf-8") as f:
+            anims = json.load(f)["animations"]
+        for a in anims:
+            name = a["file"].rsplit(".", 1)[0]
+            run_task(os.path.join(src, a["file"]), d, name, beast_options(skel))
+            seq = unreal.load_asset(f"{d}/{name}")
+            if not isinstance(seq, unreal.AnimSequence):
+                err(f"import failed: {name} is {seq}")
+                continue
+            if seq.get_editor_property("skeleton") != skel:
+                err(f"{name}: on another skeleton")
+            if abs(seq.get_play_length() - a["seconds"]) > 0.1:
+                err(f"{name}: {seq.get_play_length():.2f} s long, want {a['seconds']:.2f}")
+            EAL.save_loaded_asset(seq, only_if_is_dirty=False)
+            log(f"{name}: {seq.get_play_length():.2f} s")
+    finally:
+        unreal.SystemLibrary.execute_console_command(None, f"{cvar} {1 if was else 0}")
 
 
 def texture_sizes(name, d):
@@ -370,6 +490,9 @@ def main():
     ensure_dir(PEOPLE_DIR)
     for name in NAMES:
         d, src = f"{PEOPLE_DIR}/{name}", os.path.join(PROJ, "ArtSource", name, "v2")
+        if not os.path.isdir(src):
+            err(f"{name}: no folder {src}")
+            continue
         ensure_dir(d)
         try:
             if PHASE == "all" or name in PHASE.split(","):
@@ -377,7 +500,8 @@ def main():
             elif "meshes" in PHASE.split(",") or ("fp" in PHASE.split(",") and name in FIRST_PERSON):
                 # the textures and materials are there already
                 mats = {m: unreal.load_asset(f"{d}/{m}") for m in
-                        [f"M_{name}_v2"] + (["M_Scientist_HairEyes"] if name == "Scientist" else [])}
+                        [f"M_{name}_v2"] + ([f"M_{name}_HairEyes"] if name in HAIR else []) +
+                        (["M_Grifinik_Mood"] if name == "Grifinik" else [])}
                 body = mats[f"M_{name}_v2"]
                 if body and body.get_editor_property("two_sided") != (name in TWO_SIDED):
                     body.set_editor_property("two_sided", name in TWO_SIDED)
@@ -397,6 +521,12 @@ def main():
         except Exception as e:  # noqa: BLE001
             err(f"{name}: {e!r}\n{traceback.format_exc()}")
         EAL.save_directory(d, only_if_is_dirty=True, recursive=True)
+    if PHASE == "all" or "SCP682" in PHASE.split(","):
+        try:
+            beast()
+        except Exception as e:  # noqa: BLE001
+            err(f"SCP682: {e!r}\n{traceback.format_exc()}")
+        EAL.save_directory(BEAST_DIR, only_if_is_dirty=True, recursive=True)
     note_player()
     os.makedirs(os.path.dirname(REPORT), exist_ok=True)
     with open(REPORT, "w", encoding="utf-8") as f:

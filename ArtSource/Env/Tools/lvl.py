@@ -6,7 +6,7 @@ S='/tmp/claude-0/-home-user/8501019e-77f1-59ec-bf2f-265bf95338eb/scratchpad/env/
 H=S+'lvl/'
 LV,VW,OUT=sys.argv[1:4]; SPP=int(sys.argv[4]) if len(sys.argv)>4 else 24
 ACT=json.load(open(S+LV+'.json')); PL=json.load(open(H+'place.json')); VIEWS=json.load(open(H+'views.json'))[LV]
-PM_=json.load(open(H+'placement.json'))[LV]; BX=PM_['boxes']; HID=set(PM_['hide'])
+PM_=json.load(open(H+'placement.json'))[LV]; BX=PM_['boxes']; HID=set(PM_['hide'])|set(PM_.get('actor_decals',{})); PM_['decals']+=[{**d,'face':'floor','loc':a['loc']} for a in ACT for d in [PM_.get('actor_decals',{}).get(a['label'])] if d]
 TM=PM_['tiles']; TBL=PM_['tile_by_label']
 AD=[S+'furn/final/',S+'arch/final/',S+'offshore/final/',S+'weapons/final/']
 def fnd(pat):

@@ -4,6 +4,11 @@
 from the levels themselves (`Tools/`), with the same actor labels the build scripts use. No regular expressions, no facing
 rules needed any more. `props_*.json` keep the background data (atlas, size, collision, glass, notes).
 
+**The scripts are written:** `Scripts/import_env.py` imports everything (run it first, once), `Scripts/env_art.py` dresses a
+finished level (`build_breakout.py` and `build_offshore.py` call it before saving) and puts the real weapons and items on
+their components (`build_gameplay.py`). They were only tried on a stand-in editor in the cloud, never in Unreal: read the
+reports, look at the pictures, fix there what is wrong. Without the imported art everything stays the gray box.
+
 One block per level: `breakout` (Mission 1), `offshore` (Mission 2), `city` (its teaser).
 
 | key | meaning |
@@ -15,6 +20,10 @@ One block per level: `breakout` (Mission 1), `offshore` (Mission 2), `city` (its
 | `extras` | new pieces without collision: `{"m","loc","rot":[roll,pitch,yaw],"scale","group"}`. Real size in cm. Many are repeats: use one actor per mesh and group with a (hierarchical) instanced static mesh component |
 | `decals` | `{"t": T_Decal_ name, "face": floor/wall/ceiling, "loc", "yaw", "size":[w,h]}`: decal projected onto that face; at `wall`, yaw 0 = the wall is on the -Y side and the decal is seen from +Y. Use a fade-out screen size |
 
+- `actor_decals`: actor label -> `{"t","yaw","size"}`: the flat blood boxes become floor decals on the SAME actor, because the
+  game moves them under the body and shows them later.
+- Decals are drawn as instanced thin quads (`SM_DecalQuad`) with a decal material (mesh decals). If they do not show up
+  that way, use decal actors instead.
 - Groups `LampsGlow` (goes off with the main lights: add the actor to the director's MainLights) and `AlarmLampsGlow`
   (shown with the alarm: add it to AlarmLights).
 - Door panels: `SM_Env_DoorPanel` replaces the cube of BP_Door's DoorMesh (same scale 2.0, 0.1, 3.0).
@@ -46,3 +55,13 @@ and rotation. Short version:
   ends in the first Idle frame. Sniff: the snout is 278 cm in front, so stop that far from the player.
 - Near miss: put it about 70 cm closer than now, so that the jaws close about 45 cm in front of the camera.
 - Hide or darken with the material tint if the hide looks too bright in a lamp.
+- Written ahead (never run in Unreal): `import_characters.py -Phase SCP682` imports it to `/Game/Characters/SCP682`;
+  `BP_SCP682` then gets the component Beast, `BeastTick` (idle, walk or run by its real speed, turns smoothly) and
+  `PlayOnce` (Sniff, Lunge, Roar, Smash, TailSwing, Hurt). The director plays them in the escape scene and the near miss.
+  Smash is not used yet. Without the import the gray box stays.
+
+# People: `ArtSource/<Name>/v2`
+
+- `import_characters.py` also knows Grifinik (slot 1 `M_Grifinik_Mood`: visor and chest line, parameter MoodColor), the
+  General and the Girl (slot 1 = hair and eyes). `PEOPLE` and `SECOND_SLOT` in `bo_lib.py`. All materials are two-sided.
+- Glow strengths (`EmissiveStrength` 4, `MoodStrength` 8) are guesses: check them in the dark corridors.
