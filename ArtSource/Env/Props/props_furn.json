@@ -1,0 +1,1386 @@
+[
+ {
+  "name": "Shelf",
+  "file": "SM_Env_Shelf_A.fbx",
+  "atlas": "Furniture",
+  "size": [
+   180,
+   50,
+   220
+  ],
+  "boxes": [
+   "^.*_Shelf_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 2100,
+  "variants": [
+   {
+    "name": "Shelf_A",
+    "file": "SM_Env_Shelf_A.fbx",
+    "atlas": "Furniture",
+    "tris": 2100,
+    "glass": false
+   },
+   {
+    "name": "Shelf_B",
+    "file": "SM_Env_Shelf_B.fbx",
+    "atlas": "Furniture",
+    "tris": 2712,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "ShelfRow",
+  "file": "SM_Env_ShelfRow.fbx",
+  "atlas": "Furniture",
+  "size": [
+   300,
+   60,
+   220
+  ],
+  "boxes": [
+   "^.*_ShelfRow_\\d+$"
+  ],
+  "front": "any",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 7052,
+  "variants": [
+   {
+    "name": "ShelfRow",
+    "file": "SM_Env_ShelfRow.fbx",
+    "atlas": "Furniture",
+    "tris": 7052,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "Cabinet",
+  "file": "SM_Env_Cabinet_A.fbx",
+  "atlas": "Furniture",
+  "size": [
+   100,
+   60,
+   180
+  ],
+  "boxes": [
+   "^(?!Nook_).*_Cabinet_\\d+$",
+   "^Nook_.*_Cabinet_[AB]$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": true,
+  "tris": 488,
+  "variants": [
+   {
+    "name": "Cabinet_A",
+    "file": "SM_Env_Cabinet_A.fbx",
+    "atlas": "Furniture",
+    "tris": 488,
+    "glass": false
+   },
+   {
+    "name": "Cabinet_B",
+    "file": "SM_Env_Cabinet_B.fbx",
+    "atlas": "Furniture",
+    "tris": 1326,
+    "glass": false,
+    "only_for": "^(OBS_N|SURGERY|IMAGING)_|^Nook_.*_Cabinet_B$"
+   },
+   {
+    "name": "Cabinet_C",
+    "file": "SM_Env_Cabinet_C.fbx",
+    "atlas": "Furniture",
+    "tris": 3374,
+    "glass": true,
+    "only_for": "^(CLEAN_ROOM|LAB_B|SURGERY|IMAGING|ISOLATION)_"
+   }
+  ],
+  "note": "Cabinet_A everywhere; Cabinet_B (filing cabinets) for offices and every second corridor nook; Cabinet_C (medicine, glass doors, needs M_Env_Glass) for medical rooms and labs."
+ },
+ {
+  "name": "Lockers",
+  "file": "SM_Env_Lockers.fbx",
+  "atlas": "Furniture",
+  "size": [
+   200,
+   60,
+   200
+  ],
+  "boxes": [
+   "^.*_Lockers_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 1062,
+  "variants": [
+   {
+    "name": "Lockers",
+    "file": "SM_Env_Lockers.fbx",
+    "atlas": "Furniture",
+    "tris": 1062,
+    "glass": false
+   },
+   {
+    "name": "Lockers_B",
+    "file": "SM_Env_Lockers_B.fbx",
+    "atlas": "Furniture",
+    "tris": 1060,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "Drawers",
+  "file": "SM_Env_Drawers.fbx",
+  "atlas": "Furniture",
+  "size": [
+   200,
+   80,
+   220
+  ],
+  "boxes": [
+   "^.*_Drawers_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 2898,
+  "variants": [
+   {
+    "name": "Drawers",
+    "file": "SM_Env_Drawers.fbx",
+    "atlas": "Furniture",
+    "tris": 2898,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "Bunk",
+  "file": "SM_Env_Bunk.fbx",
+  "atlas": "Beds",
+  "size": [
+   200,
+   90,
+   90
+  ],
+  "boxes": [
+   "^.*_Bunk_\\d+$",
+   "^DormBunk_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 2508,
+  "variants": [
+   {
+    "name": "Bunk",
+    "file": "SM_Env_Bunk.fbx",
+    "atlas": "Beds",
+    "tris": 2508,
+    "glass": false
+   }
+  ],
+  "note": "Belongs to BunkTop: turn both the same way."
+ },
+ {
+  "name": "BunkTop",
+  "file": "SM_Env_BunkTop.fbx",
+  "atlas": "Beds",
+  "size": [
+   200,
+   90,
+   15
+  ],
+  "boxes": [
+   "^.*_BunkTop_\\d+$",
+   "^DormBunkTop_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 3498,
+  "variants": [
+   {
+    "name": "BunkTop",
+    "file": "SM_Env_BunkTop.fbx",
+    "atlas": "Beds",
+    "tris": 3498,
+    "glass": false
+   }
+  ],
+  "note": "Posts and ladder reach down to the floor (142.5 cm below the box). Turn it the same way as its Bunk."
+ },
+ {
+  "name": "Bed",
+  "file": "SM_Env_Bed.fbx",
+  "atlas": "Beds",
+  "size": [
+   200,
+   90,
+   80
+  ],
+  "boxes": [
+   "^CELL_.*_Bed_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 3226,
+  "variants": [
+   {
+    "name": "Bed",
+    "file": "SM_Env_Bed.fbx",
+    "atlas": "Beds",
+    "tris": 3226,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "MedBed",
+  "file": "SM_Env_MedBed.fbx",
+  "atlas": "Beds",
+  "size": [
+   200,
+   90,
+   80
+  ],
+  "boxes": [
+   "^(SURGERY|IMAGING|ISOLATION)_Bed_\\d+$",
+   "^MedicalBed_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 4268,
+  "variants": [
+   {
+    "name": "MedBed",
+    "file": "SM_Env_MedBed.fbx",
+    "atlas": "Beds",
+    "tris": 4268,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "Bench",
+  "file": "SM_Env_Bench.fbx",
+  "atlas": "Beds",
+  "size": [
+   200,
+   60,
+   45
+  ],
+  "boxes": [
+   "^QUIET_RM_Bench_(?!468$)\\d+$"
+  ],
+  "front": "any",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 998,
+  "variants": [
+   {
+    "name": "Bench",
+    "file": "SM_Env_Bench.fbx",
+    "atlas": "Beds",
+    "tris": 998,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "Bench_240",
+  "file": "SM_Env_Bench_240.fbx",
+  "atlas": "Beds",
+  "size": [
+   240,
+   60,
+   45
+  ],
+  "boxes": [
+   "^SHOWERS_Bench_\\d+$",
+   "^QUIET_RM_Bench_468$",
+   "^LobbyBench_\\d+$"
+  ],
+  "front": "any",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 998,
+  "variants": [
+   {
+    "name": "Bench_240",
+    "file": "SM_Env_Bench_240.fbx",
+    "atlas": "Beds",
+    "tris": 998,
+    "glass": false
+   }
+  ],
+  "note": "240 cm benches."
+ },
+ {
+  "name": "Stall",
+  "file": "SM_Env_Stall.fbx",
+  "atlas": "Beds",
+  "size": [
+   8,
+   120,
+   210
+  ],
+  "boxes": [
+   "^.*_Stall_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 980,
+  "variants": [
+   {
+    "name": "Stall",
+    "file": "SM_Env_Stall.fbx",
+    "atlas": "Beds",
+    "tris": 980,
+    "glass": false
+   }
+  ],
+  "note": "Front (open end of the partition) to -Y, pipe at the wall end."
+ },
+ {
+  "name": "GirlBed",
+  "file": "SM_Env_GirlBed.fbx",
+  "atlas": "Beds",
+  "size": [
+   180,
+   100,
+   50
+  ],
+  "boxes": [
+   "^GirlBed$"
+  ],
+  "front": "any",
+  "turn": 0,
+  "auto_turn": false,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 3408,
+  "variants": [
+   {
+    "name": "GirlBed",
+    "file": "SM_Env_GirlBed.fbx",
+    "atlas": "Beds",
+    "tris": 3408,
+    "glass": false
+   }
+  ],
+  "note": "Never turn it: the pillow end is +X (where GirlPillow is), the blanket hangs down on the room side."
+ },
+ {
+  "name": "GirlPillow",
+  "file": "SM_Env_GirlPillow.fbx",
+  "atlas": "Beds",
+  "size": [
+   40,
+   70,
+   12
+  ],
+  "boxes": [
+   "^GirlPillow$"
+  ],
+  "front": "any",
+  "turn": 0,
+  "auto_turn": false,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 680,
+  "variants": [
+   {
+    "name": "GirlPillow",
+    "file": "SM_Env_GirlPillow.fbx",
+    "atlas": "Beds",
+    "tris": 680,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "GirlChair",
+  "file": "SM_Env_GirlChair.fbx",
+  "atlas": "Beds",
+  "size": [
+   50,
+   50,
+   45
+  ],
+  "boxes": [
+   "^GirlChair$"
+  ],
+  "front": "-Y",
+  "turn": 270,
+  "auto_turn": false,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 448,
+  "variants": [
+   {
+    "name": "GirlChair",
+    "file": "SM_Env_GirlChair.fbx",
+    "atlas": "Beds",
+    "tris": 448,
+    "glass": false
+   }
+  ],
+  "note": "Faces +X, into the room. The back rises 40 cm above the box."
+ },
+ {
+  "name": "Desk",
+  "file": "SM_Env_Desk_A.fbx",
+  "atlas": "Desks",
+  "size": [
+   180,
+   80,
+   75
+  ],
+  "boxes": [
+   "^(OBS_N|SECURITY_[NWE])_Desk_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 2004,
+  "variants": [
+   {
+    "name": "Desk_A",
+    "file": "SM_Env_Desk_A.fbx",
+    "atlas": "Desks",
+    "tris": 2004,
+    "glass": false
+   },
+   {
+    "name": "Desk_B",
+    "file": "SM_Env_Desk_B.fbx",
+    "atlas": "Desks",
+    "tris": 1906,
+    "glass": false
+   }
+  ],
+  "note": "The back middle is free for the Monitor box."
+ },
+ {
+  "name": "OfficeDesk",
+  "file": "SM_Env_Desk_B.fbx",
+  "atlas": "Desks",
+  "size": [
+   180,
+   80,
+   75
+  ],
+  "boxes": [
+   "^OfficeDesk_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 180,
+  "auto_turn": false,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 1906,
+  "variants": [
+   {
+    "name": "Desk_B",
+    "file": "SM_Env_Desk_B.fbx",
+    "atlas": "Desks",
+    "tris": 1906,
+    "glass": false
+   },
+   {
+    "name": "Desk_A",
+    "file": "SM_Env_Desk_A.fbx",
+    "atlas": "Desks",
+    "tris": 2004,
+    "glass": false
+   }
+  ],
+  "note": "The person sits on the south side (-Y in Unreal)."
+ },
+ {
+  "name": "NookDesk",
+  "file": "SM_Env_NookDesk.fbx",
+  "atlas": "Desks",
+  "size": [
+   110,
+   80,
+   78
+  ],
+  "boxes": [
+   "^Nook_.*_Desk_[AB]$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 1388,
+  "variants": [
+   {
+    "name": "NookDesk",
+    "file": "SM_Env_NookDesk.fbx",
+    "atlas": "Desks",
+    "tris": 1388,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "SecurityDesk",
+  "file": "SM_Env_SecurityDesk.fbx",
+  "atlas": "Desks",
+  "size": [
+   220,
+   80,
+   75
+  ],
+  "boxes": [
+   "^SecurityDesk$"
+  ],
+  "front": "-Y",
+  "turn": 180,
+  "auto_turn": false,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 2028,
+  "variants": [
+   {
+    "name": "SecurityDesk",
+    "file": "SM_Env_SecurityDesk.fbx",
+    "atlas": "Desks",
+    "tris": 2028,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "ObservationDesk",
+  "file": "SM_Env_ObservationDesk.fbx",
+  "atlas": "Desks",
+  "size": [
+   320,
+   80,
+   75
+  ],
+  "boxes": [
+   "^ObservationDesk$"
+  ],
+  "front": "-Y",
+  "turn": 90,
+  "auto_turn": false,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 2198,
+  "variants": [
+   {
+    "name": "ObservationDesk",
+    "file": "SM_Env_ObservationDesk.fbx",
+    "atlas": "Desks",
+    "tris": 2198,
+    "glass": false
+   }
+  ],
+  "note": "turn 90: add 90 to the yaw and swap the X and Y scale; the front then looks to -X (west)."
+ },
+ {
+  "name": "ItemTable",
+  "file": "SM_Env_ItemTable.fbx",
+  "atlas": "Desks",
+  "size": [
+   70,
+   70,
+   80
+  ],
+  "boxes": [
+   "^ItemTable_.*$"
+  ],
+  "front": "any",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 560,
+  "variants": [
+   {
+    "name": "ItemTable",
+    "file": "SM_Env_ItemTable.fbx",
+    "atlas": "Desks",
+    "tris": 560,
+    "glass": false
+   }
+  ],
+  "note": "Extra: the small tables with gameplay items on them. The top is empty."
+ },
+ {
+  "name": "Monitor",
+  "file": "SM_Env_Monitor_A.fbx",
+  "atlas": "Desks",
+  "size": [
+   60,
+   8,
+   45
+  ],
+  "boxes": [
+   "^.*_Monitor_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 282,
+  "variants": [
+   {
+    "name": "Monitor_A",
+    "file": "SM_Env_Monitor_A.fbx",
+    "atlas": "Desks",
+    "tris": 282,
+    "glass": false
+   },
+   {
+    "name": "Monitor_B",
+    "file": "SM_Env_Monitor_B.fbx",
+    "atlas": "Desks",
+    "tris": 282,
+    "glass": false
+   }
+  ],
+  "note": "Turn it the same way as its Desk. The thick back sticks out about 20 cm behind the box."
+ },
+ {
+  "name": "OfficeMonitor",
+  "file": "SM_Env_Monitor_A.fbx",
+  "atlas": "Desks",
+  "size": [
+   60,
+   8,
+   45
+  ],
+  "boxes": [
+   "^OfficeMonitor_\\d+$",
+   "^SecurityMonitor$"
+  ],
+  "front": "-Y",
+  "turn": 180,
+  "auto_turn": false,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 282,
+  "variants": [
+   {
+    "name": "Monitor_A",
+    "file": "SM_Env_Monitor_A.fbx",
+    "atlas": "Desks",
+    "tris": 282,
+    "glass": false
+   },
+   {
+    "name": "Monitor_B",
+    "file": "SM_Env_Monitor_B.fbx",
+    "atlas": "Desks",
+    "tris": 282,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "ObservationMonitor",
+  "file": "SM_Env_Monitor_B.fbx",
+  "atlas": "Desks",
+  "size": [
+   60,
+   8,
+   45
+  ],
+  "boxes": [
+   "^ObservationMonitor\\d$"
+  ],
+  "front": "-Y",
+  "turn": 90,
+  "auto_turn": false,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 282,
+  "variants": [
+   {
+    "name": "Monitor_B",
+    "file": "SM_Env_Monitor_B.fbx",
+    "atlas": "Desks",
+    "tris": 282,
+    "glass": false
+   },
+   {
+    "name": "Monitor_A",
+    "file": "SM_Env_Monitor_A.fbx",
+    "atlas": "Desks",
+    "tris": 282,
+    "glass": false
+   }
+  ],
+  "note": "Screen looks to -X."
+ },
+ {
+  "name": "NookMonitor",
+  "file": "SM_Env_NookMonitor.fbx",
+  "atlas": "Desks",
+  "size": [
+   50,
+   10,
+   40
+  ],
+  "boxes": [
+   "^Nook_.*_DeskMonitor_[AB]$"
+  ],
+  "front": "-Y",
+  "turn": 90,
+  "auto_turn": false,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 282,
+  "variants": [
+   {
+    "name": "NookMonitor",
+    "file": "SM_Env_NookMonitor.fbx",
+    "atlas": "Desks",
+    "tris": 282,
+    "glass": false
+   }
+  ],
+  "note": "turn 90: the long side is along the box Y."
+ },
+ {
+  "name": "Cup",
+  "file": "SM_Env_Cup.fbx",
+  "atlas": "Desks",
+  "size": [
+   9,
+   9,
+   12
+  ],
+  "boxes": [
+   "^ObservationCoffee$"
+  ],
+  "front": "any",
+  "turn": 0,
+  "auto_turn": false,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 224,
+  "variants": [
+   {
+    "name": "Cup",
+    "file": "SM_Env_Cup.fbx",
+    "atlas": "Desks",
+    "tris": 224,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "Console",
+  "file": "SM_Env_Console_A.fbx",
+  "atlas": "Desks",
+  "size": [
+   200,
+   90,
+   110
+  ],
+  "boxes": [
+   "^.*_Console_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 902,
+  "variants": [
+   {
+    "name": "Console_A",
+    "file": "SM_Env_Console_A.fbx",
+    "atlas": "Desks",
+    "tris": 902,
+    "glass": false
+   },
+   {
+    "name": "Console_B",
+    "file": "SM_Env_Console_B.fbx",
+    "atlas": "Desks",
+    "tris": 1098,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "Screen",
+  "file": "SM_Env_Screen_A.fbx",
+  "atlas": "Desks",
+  "size": [
+   160,
+   8,
+   80
+  ],
+  "boxes": [
+   "^.*_Screen_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 218,
+  "variants": [
+   {
+    "name": "Screen_A",
+    "file": "SM_Env_Screen_A.fbx",
+    "atlas": "Desks",
+    "tris": 218,
+    "glass": false
+   },
+   {
+    "name": "Screen_B",
+    "file": "SM_Env_Screen_B.fbx",
+    "atlas": "Desks",
+    "tris": 218,
+    "glass": false
+   },
+   {
+    "name": "Screen_C",
+    "file": "SM_Env_Screen_C.fbx",
+    "atlas": "Desks",
+    "tris": 218,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "ServerRack",
+  "file": "SM_Env_ServerRack.fbx",
+  "atlas": "Desks",
+  "size": [
+   160,
+   80,
+   220
+  ],
+  "boxes": [
+   "^ServerRack_\\d+_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 90,
+  "auto_turn": false,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 1692,
+  "variants": [
+   {
+    "name": "ServerRack",
+    "file": "SM_Env_ServerRack.fbx",
+    "atlas": "Desks",
+    "tris": 1692,
+    "glass": false
+   }
+  ],
+  "note": "turn 90: the long side of these boxes is Y."
+ },
+ {
+  "name": "Rack",
+  "file": "SM_Env_ServerRack.fbx",
+  "atlas": "Desks",
+  "size": [
+   160,
+   80,
+   220
+  ],
+  "boxes": [
+   "^.*_Rack_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 1692,
+  "variants": [
+   {
+    "name": "ServerRack",
+    "file": "SM_Env_ServerRack.fbx",
+    "atlas": "Desks",
+    "tris": 1692,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "Counter",
+  "file": "SM_Env_Counter_A.fbx",
+  "atlas": "Lab",
+  "size": [
+   200,
+   70,
+   95
+  ],
+  "boxes": [
+   "^.*_Counter_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 2288,
+  "variants": [
+   {
+    "name": "Counter_A",
+    "file": "SM_Env_Counter_A.fbx",
+    "atlas": "Lab",
+    "tris": 2288,
+    "glass": false,
+    "only_for": "^(CLEAN_ROOM|LAB_B)_"
+   },
+   {
+    "name": "Counter_B",
+    "file": "SM_Env_Counter_B.fbx",
+    "atlas": "Lab",
+    "tris": 2998,
+    "glass": false,
+    "only_for": "^BREAK_"
+   }
+  ]
+ },
+ {
+  "name": "CafeCounter",
+  "file": "SM_Env_CafeCounter.fbx",
+  "atlas": "Lab",
+  "size": [
+   380,
+   120,
+   110
+  ],
+  "boxes": [
+   "^CafeCounter$"
+  ],
+  "front": "-Y",
+  "turn": 90,
+  "auto_turn": false,
+  "collision": "box",
+  "hide": [],
+  "glass": true,
+  "tris": 4156,
+  "variants": [
+   {
+    "name": "CafeCounter",
+    "file": "SM_Env_CafeCounter.fbx",
+    "atlas": "Lab",
+    "tris": 4156,
+    "glass": true
+   }
+  ],
+  "note": "Front (tray rail) looks to -X."
+ },
+ {
+  "name": "CafeTable",
+  "file": "SM_Env_CafeTable.fbx",
+  "atlas": "Lab",
+  "size": [
+   160,
+   100,
+   76
+  ],
+  "boxes": [
+   "^CafeTable_\\d+$",
+   "^BREAK_[WS]_Table_\\d+$"
+  ],
+  "front": "any",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 2488,
+  "variants": [
+   {
+    "name": "CafeTable",
+    "file": "SM_Env_CafeTable.fbx",
+    "atlas": "Lab",
+    "tris": 2488,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "Fridge",
+  "file": "SM_Env_Fridge.fbx",
+  "atlas": "Lab",
+  "size": [
+   90,
+   80,
+   200
+  ],
+  "boxes": [
+   "^.*_Fridge_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 840,
+  "variants": [
+   {
+    "name": "Fridge",
+    "file": "SM_Env_Fridge.fbx",
+    "atlas": "Lab",
+    "tris": 840,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "Workbench",
+  "file": "SM_Env_Workbench.fbx",
+  "atlas": "Lab",
+  "size": [
+   200,
+   80,
+   90
+  ],
+  "boxes": [
+   "^.*_Workbench_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 3192,
+  "variants": [
+   {
+    "name": "Workbench",
+    "file": "SM_Env_Workbench.fbx",
+    "atlas": "Lab",
+    "tris": 3192,
+    "glass": false
+   }
+  ],
+  "note": "A tool board rises 65 cm above the box at the back (wall side)."
+ },
+ {
+  "name": "Vice",
+  "file": "SM_Env_Vice.fbx",
+  "atlas": "Lab",
+  "size": [
+   30,
+   20,
+   20
+  ],
+  "boxes": [
+   "^.*_Vice_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 558,
+  "variants": [
+   {
+    "name": "Vice",
+    "file": "SM_Env_Vice.fbx",
+    "atlas": "Lab",
+    "tris": 558,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "LabTable",
+  "file": "SM_Env_LabTable.fbx",
+  "atlas": "Lab",
+  "size": [
+   300,
+   120,
+   90
+  ],
+  "boxes": [
+   "^LabTable_\\d+$",
+   "^LAB_B_Table_\\d+$"
+  ],
+  "front": "any",
+  "turn": 0,
+  "auto_turn": false,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 5104,
+  "variants": [
+   {
+    "name": "LabTable",
+    "file": "SM_Env_LabTable.fbx",
+    "atlas": "Lab",
+    "tris": 5104,
+    "glass": false
+   }
+  ],
+  "note": "Do not turn: the glassware is at -X, the place for the Equipment box at +X."
+ },
+ {
+  "name": "Equipment",
+  "file": "SM_Env_Equipment_A.fbx",
+  "atlas": "Lab",
+  "size": [
+   60,
+   50,
+   60
+  ],
+  "boxes": [
+   "^LabEquipment_\\d+$",
+   "^.*_Equipment_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": false,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 1200,
+  "variants": [
+   {
+    "name": "Equipment_A",
+    "file": "SM_Env_Equipment_A.fbx",
+    "atlas": "Lab",
+    "tris": 1200,
+    "glass": false
+   },
+   {
+    "name": "Equipment_B",
+    "file": "SM_Env_Equipment_B.fbx",
+    "atlas": "Lab",
+    "tris": 700,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "Autopsy",
+  "file": "SM_Env_Autopsy.fbx",
+  "atlas": "Lab",
+  "size": [
+   200,
+   90,
+   85
+  ],
+  "boxes": [
+   "^MORGUE_Table_\\d+$"
+  ],
+  "front": "any",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [
+   "^.*_Drain_\\d+$"
+  ],
+  "glass": false,
+  "tris": 1470,
+  "variants": [
+   {
+    "name": "Autopsy",
+    "file": "SM_Env_Autopsy.fbx",
+    "atlas": "Lab",
+    "tris": 1470,
+    "glass": false
+   }
+  ],
+  "note": "Has its own drain; hide the Drain discs."
+ },
+ {
+  "name": "Drip",
+  "file": "SM_Env_Drip.fbx",
+  "atlas": "Lab",
+  "size": [
+   10,
+   10,
+   180
+  ],
+  "boxes": [
+   "^.*_Drip_\\d+$"
+  ],
+  "front": "any",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 1479,
+  "variants": [
+   {
+    "name": "Drip",
+    "file": "SM_Env_Drip.fbx",
+    "atlas": "Lab",
+    "tris": 1479,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "Cart",
+  "file": "SM_Env_Cart.fbx",
+  "atlas": "Lab",
+  "size": [
+   110,
+   70,
+   55
+  ],
+  "boxes": [
+   "^Nook_.*_Cart_[AB]$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [
+   "^Nook_.*_CartBase_[AB]$",
+   "^Nook_.*_CartTray_[AB]$"
+  ],
+  "glass": false,
+  "tris": 2486,
+  "variants": [
+   {
+    "name": "Cart",
+    "file": "SM_Env_Cart.fbx",
+    "atlas": "Lab",
+    "tris": 2486,
+    "glass": false
+   }
+  ],
+  "note": "Closed drawer cart from the floor to 98 cm, still blocks the view like the box; hide the base and tray boxes."
+ },
+ {
+  "name": "ArmoryRack",
+  "file": "SM_Env_ArmoryRack.fbx",
+  "atlas": "Lab",
+  "size": [
+   300,
+   60,
+   200
+  ],
+  "boxes": [
+   "^ArmoryRack_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 13410,
+  "variants": [
+   {
+    "name": "ArmoryRack",
+    "file": "SM_Env_ArmoryRack.fbx",
+    "atlas": "Lab",
+    "tris": 13410,
+    "glass": false
+   }
+  ]
+ },
+ {
+  "name": "Cage",
+  "file": "SM_Env_Cage.fbx",
+  "atlas": "Lab",
+  "size": [
+   180,
+   120,
+   150
+  ],
+  "boxes": [
+   "^.*_Cage_\\d+$"
+  ],
+  "front": "-Y",
+  "turn": 0,
+  "auto_turn": true,
+  "collision": "box",
+  "hide": [],
+  "glass": false,
+  "tris": 1800,
+  "variants": [
+   {
+    "name": "Cage",
+    "file": "SM_Env_Cage.fbx",
+    "atlas": "Lab",
+    "tris": 1800,
+    "glass": false
+   }
+  ]
+ }
+]

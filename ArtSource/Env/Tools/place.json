@@ -1,0 +1,218 @@
+{
+ "light": 0.02,
+ "props": [],
+ "tiles": {
+  "breakout": {
+   "MI_Wall": {
+    "tile": "FacilityWall"
+   },
+   "MI_Floor": {
+    "tile": "FacilityFloor"
+   },
+   "MI_Ceiling": {
+    "tile": "FacilityCeiling"
+   },
+   "MI_Lift": {
+    "tile": "SteelPanel"
+   },
+   "MI_LiftFloor": {
+    "tile": "SteelPanel"
+   }
+  },
+  "offshore": {
+   "MI_Deck": {
+    "tile": "DeckPlate"
+   },
+   "MI_Steel": {
+    "tile": "SteelPanel"
+   },
+   "MI_InWall": {
+    "tile": "InWall"
+   },
+   "MI_InFloor": {
+    "tile": "InFloor"
+   },
+   "MI_Hull": {
+    "tile": "Hull"
+   },
+   "MI_HallWall": {
+    "tile": "HallWall"
+   },
+   "MI_Pad": {
+    "tile": "Helipad"
+   },
+   "MI_Carpet": {
+    "tile": "Carpet"
+   },
+   "MI_LiftFloor": {
+    "tile": "SteelPanel"
+   },
+   "MI_Ceil": {
+    "tile": "InCeiling"
+   }
+  },
+  "city": {
+   "MI_Asphalt": {
+    "tile": "Asphalt"
+   },
+   "MI_Concrete": {
+    "tile": "Concrete"
+   },
+   "MI_RuinWall": {
+    "tile": "RuinWall"
+   },
+   "MI_RuinDark": {
+    "tile": "RuinDark"
+   },
+   "MI_Rubble": {
+    "tile": "Rubble"
+   }
+  }
+ },
+ "flat": {
+  "MI_Locker": [
+   0.18,
+   0.22,
+   0.22,
+   0.5
+  ],
+  "MI_Phone": [
+   0.05,
+   0.055,
+   0.06,
+   0.4
+  ],
+  "MI_Desk": [
+   0.25,
+   0.2,
+   0.14,
+   0.6
+  ],
+  "MI_Paper": [
+   0.6,
+   0.58,
+   0.52,
+   0.8
+  ],
+  "MI_Blood": [
+   0.12,
+   0.005,
+   0.005,
+   0.15
+  ],
+  "MI_Hazard": [
+   0.6,
+   0.4,
+   0.03,
+   0.6
+  ],
+  "MI_Door": [
+   0.35,
+   0.36,
+   0.36,
+   0.5,
+   0.6
+  ],
+  "MI_Black": [
+   0.02,
+   0.02,
+   0.02,
+   0.5
+  ],
+  "MI_LampCold": [
+   0.8,
+   0.9,
+   1,
+   0.5
+  ],
+  "MI_LampWarm": [
+   1,
+   0.8,
+   0.5,
+   0.5
+  ],
+  "MI_LampGreen": [
+   0.1,
+   1,
+   0.2,
+   0.5
+  ],
+  "MI_Rail": [
+   0.55,
+   0.38,
+   0.04,
+   0.5
+  ],
+  "MI_ContRed": [
+   0.3,
+   0.04,
+   0.03,
+   0.6
+  ],
+  "MI_ContBlue": [
+   0.03,
+   0.09,
+   0.22,
+   0.6
+  ],
+  "MI_ContGreen": [
+   0.05,
+   0.14,
+   0.08,
+   0.6
+  ],
+  "MI_ContGrey": [
+   0.25,
+   0.26,
+   0.27,
+   0.6
+  ],
+  "MI_White": [
+   0.7,
+   0.7,
+   0.68,
+   0.6
+  ],
+  "MI_Crate": [
+   0.12,
+   0.13,
+   0.08,
+   0.7
+  ],
+  "MI_Carpet": [
+   0.15,
+   0.01,
+   0.012,
+   0.9
+  ],
+  "M_Sea": [
+   0.01,
+   0.02,
+   0.03,
+   0.08
+  ],
+  "MI_Paint": [
+   0.6,
+   0.6,
+   0.55,
+   0.7
+  ],
+  "MI_Rust": [
+   0.2,
+   0.08,
+   0.04,
+   0.8
+  ],
+  "MI_Burnt": [
+   0.03,
+   0.028,
+   0.026,
+   0.8
+  ]
+ },
+ "emit": {
+  "MI_LampCold": 6,
+  "MI_LampWarm": 6,
+  "MI_LampGreen": 6
+ }
+}
