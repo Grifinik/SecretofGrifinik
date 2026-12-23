@@ -77,7 +77,7 @@ def dec(t,face,x,y,z,yaw,w,hh=0): D.append({'t':t,'face':face,'loc':[round(x,1),
 for a in A:
     l=a['label']
     if a.get('mat')=='MI_Blood':
-        HI.append(l); k=h(l)%5; w=a['scale'][0]*100*1.75; dec('BloodPool_A' if k<2 else 'BloodPool_B' if k<4 else 'BloodSmear','floor',a['loc'][0],a['loc'][1],0,h(l,1)%360,w*(1.35 if k==4 else 1))
+        k=h(l)%5; w=a['scale'][0]*100*1.75*(1.35 if k==4 else 1); AD[l]={'t':'BloodPool_A' if k<2 else 'BloodPool_B' if k<4 else 'BloodSmear','yaw':h(l,1)%360,'size':[round(w)]*2}   # stays on its actor: the game moves and shows it
 KD={z[0]:z[2] for z in Z['rooms']}; RND=lambda *k: (h(*k)%1000)/1000
 for (c,r),z in sorted(G.items()):
     x,y=cx(c)+(RND('dx',c,r)-.5)*260,cy(r)+(RND('dy',c,r)-.5)*260; q=h('dec',c,r)%100; kd=KD.get(z,'cor' if z=='COR' else 'x')

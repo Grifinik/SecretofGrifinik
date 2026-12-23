@@ -5082,64 +5082,6 @@
 "Nook_25_CartTray_A",
 "Nook_25_CartBase_B",
 "Nook_25_CartTray_B",
-"Fallen_Escort_Blood",
-"BloodPool_1",
-"BloodPool_2",
-"BloodPool_3",
-"BloodPool_4",
-"Fallen_01_Blood",
-"Fallen_02_Blood",
-"Fallen_03_Blood",
-"Fallen_04_Blood",
-"Fallen_05_Blood",
-"Fallen_06_Blood",
-"Fallen_07_Blood",
-"Fallen_08_Blood",
-"Fallen_09_Blood",
-"Fallen_10_Blood",
-"Fallen_11_Blood",
-"Fallen_12_Blood",
-"Fallen_13_Blood",
-"Fallen_14_Blood",
-"Fallen_15_Blood",
-"Fallen_16_Blood",
-"Fallen_17_Blood",
-"Fallen_18_Blood",
-"Fallen_19_Blood",
-"Fallen_20_Blood",
-"Fallen_21_Blood",
-"Fallen_22_Blood",
-"Fallen_23_Blood",
-"Fallen_24_Blood",
-"Fallen_25_Blood",
-"Fallen_26_Blood",
-"Fallen_27_Blood",
-"Fallen_28_Blood",
-"Fallen_29_Blood",
-"Fallen_30_Blood",
-"Fallen_31_Blood",
-"Fallen_32_Blood",
-"Fallen_33_Blood",
-"Fallen_34_Blood",
-"Fallen_35_Blood",
-"Dead_01_Blood",
-"Dead_02_Blood",
-"Dead_03_Blood",
-"Dead_04_Blood",
-"Dead_05_Blood",
-"Dead_06_Blood",
-"Dead_07_Blood",
-"Dead_08_Blood",
-"Dead_09_Blood",
-"Dead_10_Blood",
-"Dead_11_Blood",
-"Dead_12_Blood",
-"Dead_13_Blood",
-"Dead_14_Blood",
-"Dead_15_Blood",
-"Dead_16_Blood",
-"Dead_17_Blood",
-"Guard_Slumped_Pistol_Blood",
 "Drawing_0",
 "Drawing_0_Figure",
 "Drawing_0_Dot0",
@@ -47388,818 +47330,6 @@
 ],
 "decals": [
 {
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-2450.0,
--110.0,
-0
-],
-"yaw": 100,
-"size": [
-262,
-262
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-2130.0,
-310.0,
-0
-],
-"yaw": 71,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-2250.0,
-350.0,
-0
-],
-"yaw": 281,
-"size": [
-262,
-262
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-2370.0,
-350.0,
-0
-],
-"yaw": 164,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-2490.0,
-320.0,
-0
-],
-"yaw": 92,
-"size": [
-262,
-262
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-3500.0,
-99.2,
-0
-],
-"yaw": 349,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-4600.0,
--88.3,
-0
-],
-"yaw": 165,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-5700.0,
-102.1,
-0
-],
-"yaw": 234,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodSmear",
-"face": "floor",
-"loc": [
-6793.2,
-600.0,
-0
-],
-"yaw": 157,
-"size": [
-307,
-307
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-6992.7,
-1700.0,
-0
-],
-"yaw": 114,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-6813.4,
-2800.0,
-0
-],
-"yaw": 274,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodSmear",
-"face": "floor",
-"loc": [
-7500.0,
-3280.8,
-0
-],
-"yaw": 109,
-"size": [
-307,
-307
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-8600.0,
-3100.5,
-0
-],
-"yaw": 260,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodSmear",
-"face": "floor",
-"loc": [
-9700.0,
-3286.6,
-0
-],
-"yaw": 27,
-"size": [
-307,
-307
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-10800.0,
-3095.7,
-0
-],
-"yaw": 7,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-11900.0,
-3304.2,
-0
-],
-"yaw": 24,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-12590.2,
-2600.0,
-0
-],
-"yaw": 72,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-12391.3,
-1500.0,
-0
-],
-"yaw": 183,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-12582.8,
-400.0,
-0
-],
-"yaw": 264,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-13100.0,
--694.6,
-0
-],
-"yaw": 103,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-14200.0,
--904.2,
-0
-],
-"yaw": 103,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-15300.0,
--703.9,
-0
-],
-"yaw": 128,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-15791.4,
--1400.0,
-0
-],
-"yaw": 305,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-15100.0,
--2904.9,
-0
-],
-"yaw": 198,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-14000.0,
--2694.1,
-0
-],
-"yaw": 105,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodSmear",
-"face": "floor",
-"loc": [
-12900.0,
--2901.1,
-0
-],
-"yaw": 350,
-"size": [
-307,
-307
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-11800.0,
--2713.2,
-0
-],
-"yaw": 182,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-10700.0,
--2882.4,
-0
-],
-"yaw": 153,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodSmear",
-"face": "floor",
-"loc": [
-9600.0,
--2717.0,
-0
-],
-"yaw": 286,
-"size": [
-307,
-307
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-8999.1,
--3400.0,
-0
-],
-"yaw": 9,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-4330.0,
-520.0,
-0
-],
-"yaw": 1,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-5470.0,
--520.0,
-0
-],
-"yaw": 70,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-13020.0,
-1770.0,
-0
-],
-"yaw": 95,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-10730.0,
--2280.0,
-0
-],
-"yaw": 120,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-14270.0,
--3320.0,
-0
-],
-"yaw": 140,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-4460.0,
-600.0,
-0
-],
-"yaw": 155,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-5340.0,
--600.0,
-0
-],
-"yaw": 267,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-13100.0,
-1640.0,
-0
-],
-"yaw": 172,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodSmear",
-"face": "floor",
-"loc": [
-10860.0,
--2200.0,
-0
-],
-"yaw": 35,
-"size": [
-307,
-307
-]
-},
-{
-"t": "BloodSmear",
-"face": "floor",
-"loc": [
-14140.0,
--3400.0,
-0
-],
-"yaw": 100,
-"size": [
-307,
-307
-]
-},
-{
-"t": "BloodSmear",
-"face": "floor",
-"loc": [
-4900.0,
-5260.0,
-0
-],
-"yaw": 242,
-"size": [
-307,
-307
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-13700.0,
-5150.0,
-0
-],
-"yaw": 306,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-18150.0,
-800.0,
-0
-],
-"yaw": 333,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-18060.0,
--4000.0,
-0
-],
-"yaw": 154,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-10900.0,
--6350.0,
-0
-],
-"yaw": 189,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-16100.0,
--6440.0,
-0
-],
-"yaw": 277,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-3340.0,
--2400.0,
-0
-],
-"yaw": 34,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-10500.0,
-1150.0,
-0
-],
-"yaw": 3,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodSmear",
-"face": "floor",
-"loc": [
-12500.0,
-6000.0,
-0
-],
-"yaw": 188,
-"size": [
-307,
-307
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-4100.0,
-6000.0,
-0
-],
-"yaw": 200,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-16900.0,
--3200.0,
-0
-],
-"yaw": 271,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-16900.0,
--4800.0,
-0
-],
-"yaw": 239,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-18900.0,
-4000.0,
-0
-],
-"yaw": 296,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-10900.0,
--800.0,
-0
-],
-"yaw": 247,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodSmear",
-"face": "floor",
-"loc": [
-4500.0,
-4400.0,
-0
-],
-"yaw": 152,
-"size": [
-307,
-307
-]
-},
-{
-"t": "BloodPool_B",
-"face": "floor",
-"loc": [
-14900.0,
--7600.0,
-0
-],
-"yaw": 112,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodPool_A",
-"face": "floor",
-"loc": [
-19300.0,
--5200.0,
-0
-],
-"yaw": 87,
-"size": [
-228,
-228
-]
-},
-{
-"t": "BloodSmear",
-"face": "floor",
-"loc": [
-12610.0,
--430.4,
-0
-],
-"yaw": 132,
-"size": [
-260,
-260
-]
-},
-{
 "t": "WaterStain",
 "face": "floor",
 "loc": [
@@ -60491,7 +59621,473 @@
 55
 ]
 }
+],
+"actor_decals": {
+"Fallen_Escort_Blood": {
+"t": "BloodPool_B",
+"yaw": 100,
+"size": [
+262,
+262
 ]
+},
+"BloodPool_1": {
+"t": "BloodPool_B",
+"yaw": 71,
+"size": [
+228,
+228
+]
+},
+"BloodPool_2": {
+"t": "BloodPool_B",
+"yaw": 281,
+"size": [
+262,
+262
+]
+},
+"BloodPool_3": {
+"t": "BloodPool_B",
+"yaw": 164,
+"size": [
+228,
+228
+]
+},
+"BloodPool_4": {
+"t": "BloodPool_A",
+"yaw": 92,
+"size": [
+262,
+262
+]
+},
+"Fallen_01_Blood": {
+"t": "BloodPool_B",
+"yaw": 349,
+"size": [
+228,
+228
+]
+},
+"Fallen_02_Blood": {
+"t": "BloodPool_A",
+"yaw": 165,
+"size": [
+228,
+228
+]
+},
+"Fallen_03_Blood": {
+"t": "BloodPool_A",
+"yaw": 234,
+"size": [
+228,
+228
+]
+},
+"Fallen_04_Blood": {
+"t": "BloodSmear",
+"yaw": 157,
+"size": [
+307,
+307
+]
+},
+"Fallen_05_Blood": {
+"t": "BloodPool_A",
+"yaw": 114,
+"size": [
+228,
+228
+]
+},
+"Fallen_06_Blood": {
+"t": "BloodPool_B",
+"yaw": 274,
+"size": [
+228,
+228
+]
+},
+"Fallen_07_Blood": {
+"t": "BloodSmear",
+"yaw": 109,
+"size": [
+307,
+307
+]
+},
+"Fallen_08_Blood": {
+"t": "BloodPool_A",
+"yaw": 260,
+"size": [
+228,
+228
+]
+},
+"Fallen_09_Blood": {
+"t": "BloodSmear",
+"yaw": 27,
+"size": [
+307,
+307
+]
+},
+"Fallen_10_Blood": {
+"t": "BloodPool_B",
+"yaw": 7,
+"size": [
+228,
+228
+]
+},
+"Fallen_11_Blood": {
+"t": "BloodPool_B",
+"yaw": 24,
+"size": [
+228,
+228
+]
+},
+"Fallen_12_Blood": {
+"t": "BloodPool_B",
+"yaw": 72,
+"size": [
+228,
+228
+]
+},
+"Fallen_13_Blood": {
+"t": "BloodPool_A",
+"yaw": 183,
+"size": [
+228,
+228
+]
+},
+"Fallen_14_Blood": {
+"t": "BloodPool_A",
+"yaw": 264,
+"size": [
+228,
+228
+]
+},
+"Fallen_15_Blood": {
+"t": "BloodPool_A",
+"yaw": 103,
+"size": [
+228,
+228
+]
+},
+"Fallen_16_Blood": {
+"t": "BloodPool_B",
+"yaw": 103,
+"size": [
+228,
+228
+]
+},
+"Fallen_17_Blood": {
+"t": "BloodPool_A",
+"yaw": 128,
+"size": [
+228,
+228
+]
+},
+"Fallen_18_Blood": {
+"t": "BloodPool_A",
+"yaw": 305,
+"size": [
+228,
+228
+]
+},
+"Fallen_19_Blood": {
+"t": "BloodPool_A",
+"yaw": 198,
+"size": [
+228,
+228
+]
+},
+"Fallen_20_Blood": {
+"t": "BloodPool_B",
+"yaw": 105,
+"size": [
+228,
+228
+]
+},
+"Fallen_21_Blood": {
+"t": "BloodSmear",
+"yaw": 350,
+"size": [
+307,
+307
+]
+},
+"Fallen_22_Blood": {
+"t": "BloodPool_A",
+"yaw": 182,
+"size": [
+228,
+228
+]
+},
+"Fallen_23_Blood": {
+"t": "BloodPool_A",
+"yaw": 153,
+"size": [
+228,
+228
+]
+},
+"Fallen_24_Blood": {
+"t": "BloodSmear",
+"yaw": 286,
+"size": [
+307,
+307
+]
+},
+"Fallen_25_Blood": {
+"t": "BloodPool_A",
+"yaw": 9,
+"size": [
+228,
+228
+]
+},
+"Fallen_26_Blood": {
+"t": "BloodPool_B",
+"yaw": 1,
+"size": [
+228,
+228
+]
+},
+"Fallen_27_Blood": {
+"t": "BloodPool_B",
+"yaw": 70,
+"size": [
+228,
+228
+]
+},
+"Fallen_28_Blood": {
+"t": "BloodPool_B",
+"yaw": 95,
+"size": [
+228,
+228
+]
+},
+"Fallen_29_Blood": {
+"t": "BloodPool_A",
+"yaw": 120,
+"size": [
+228,
+228
+]
+},
+"Fallen_30_Blood": {
+"t": "BloodPool_A",
+"yaw": 140,
+"size": [
+228,
+228
+]
+},
+"Fallen_31_Blood": {
+"t": "BloodPool_B",
+"yaw": 155,
+"size": [
+228,
+228
+]
+},
+"Fallen_32_Blood": {
+"t": "BloodPool_A",
+"yaw": 267,
+"size": [
+228,
+228
+]
+},
+"Fallen_33_Blood": {
+"t": "BloodPool_A",
+"yaw": 172,
+"size": [
+228,
+228
+]
+},
+"Fallen_34_Blood": {
+"t": "BloodSmear",
+"yaw": 35,
+"size": [
+307,
+307
+]
+},
+"Fallen_35_Blood": {
+"t": "BloodSmear",
+"yaw": 100,
+"size": [
+307,
+307
+]
+},
+"Dead_01_Blood": {
+"t": "BloodSmear",
+"yaw": 242,
+"size": [
+307,
+307
+]
+},
+"Dead_02_Blood": {
+"t": "BloodPool_A",
+"yaw": 306,
+"size": [
+228,
+228
+]
+},
+"Dead_03_Blood": {
+"t": "BloodPool_A",
+"yaw": 333,
+"size": [
+228,
+228
+]
+},
+"Dead_04_Blood": {
+"t": "BloodPool_B",
+"yaw": 154,
+"size": [
+228,
+228
+]
+},
+"Dead_05_Blood": {
+"t": "BloodPool_A",
+"yaw": 189,
+"size": [
+228,
+228
+]
+},
+"Dead_06_Blood": {
+"t": "BloodPool_B",
+"yaw": 277,
+"size": [
+228,
+228
+]
+},
+"Dead_07_Blood": {
+"t": "BloodPool_B",
+"yaw": 34,
+"size": [
+228,
+228
+]
+},
+"Dead_08_Blood": {
+"t": "BloodPool_A",
+"yaw": 3,
+"size": [
+228,
+228
+]
+},
+"Dead_09_Blood": {
+"t": "BloodSmear",
+"yaw": 188,
+"size": [
+307,
+307
+]
+},
+"Dead_10_Blood": {
+"t": "BloodPool_A",
+"yaw": 200,
+"size": [
+228,
+228
+]
+},
+"Dead_11_Blood": {
+"t": "BloodPool_A",
+"yaw": 271,
+"size": [
+228,
+228
+]
+},
+"Dead_12_Blood": {
+"t": "BloodPool_A",
+"yaw": 239,
+"size": [
+228,
+228
+]
+},
+"Dead_13_Blood": {
+"t": "BloodPool_A",
+"yaw": 296,
+"size": [
+228,
+228
+]
+},
+"Dead_14_Blood": {
+"t": "BloodPool_A",
+"yaw": 247,
+"size": [
+228,
+228
+]
+},
+"Dead_15_Blood": {
+"t": "BloodSmear",
+"yaw": 152,
+"size": [
+307,
+307
+]
+},
+"Dead_16_Blood": {
+"t": "BloodPool_B",
+"yaw": 112,
+"size": [
+228,
+228
+]
+},
+"Dead_17_Blood": {
+"t": "BloodPool_A",
+"yaw": 87,
+"size": [
+228,
+228
+]
+},
+"Guard_Slumped_Pistol_Blood": {
+"t": "BloodSmear",
+"yaw": 132,
+"size": [
+260,
+260
+]
+}
+}
 },
 "offshore": {
 "tiles": {
@@ -63646,7 +63242,8 @@
 "group": "Clutter"
 }
 ],
-"decals": []
+"decals": [],
+"actor_decals": {}
 },
 "city": {
 "tiles": {
@@ -68525,6 +68122,7 @@
 600
 ]
 }
-]
+],
+"actor_decals": {}
 }
 }

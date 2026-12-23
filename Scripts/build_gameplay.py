@@ -42,6 +42,7 @@ import unreal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bo_lib as L  # noqa: E402
 from bo_lib import BT, AT, OT, color, vec, log, err  # noqa: E402
+import env_art  # noqa: E402
 
 PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | assets | graphs
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "build_gameplay_report.txt")
@@ -101,6 +102,11 @@ RIFLE_PARTS = [("Gun", (-15.2, 22.5, 148.3), (31.0, 4.6, 6.5)),          # name,
                ("RifleBarrel", (-15.2, 67.0, 147.0), (14.0, 2.4, 2.4)),
                ("RifleGrip", (-15.2, 17.2, 140.0), (5.2, 3.2, 11.0)),    # in the right fist
                ("RifleMag", (-15.2, 29.0, 138.5), (6.0, 3.0, 14.0))]
+# With the imported weapons (import_env.py) the Gun component is the whole rifle and the other parts are only marks
+# without a mesh (the tests measure the hands with them). Your own weapons sit a bit closer to the camera then.
+REAL_GUNS = env_art.art_mesh("SM_Rifle_Faction") is not None
+PISTOL_AT = (34.0, 8.0, -9.0) if REAL_GUNS else (38.0, 14.0, -14.0)
+RIFLE_AT = (34.0, 8.0, -10.0) if REAL_GUNS else (46.0, 15.0, -19.0)
 
 
 def snd(name):
@@ -952,6 +958,8 @@ def assets_phase():
                 relative_scale3d=vec(0.3, 1.0, 1.6), visible=False, cast_shadow=False)
     grip.set_material(0, unreal.load_asset(mat("MI_Helmet")))
     grip.set_collision_profile_name("NoCollision")
+    if env_art.item_look(pistol, "SM_Pistol_Guard"):
+        grip.set_static_mesh(None)
     # the compact rifle (Mission 2): a longer black box with a magazine and a stock, held lower and further out
     rifle = L.mesh_comp(pl, "RifleMesh", L.CUBE, loc=(0, 0, 0), scale=(0.62, 0.06, 0.08), material=mat("MI_Helmet"),
                         collision="NoCollision")
@@ -962,6 +970,9 @@ def assets_phase():
                     visible=False, cast_shadow=False)
         c.set_material(0, unreal.load_asset(mat("MI_Helmet")))
         c.set_collision_profile_name("NoCollision")
+        if REAL_GUNS:
+            c.set_static_mesh(None)
+    env_art.item_look(rifle, "SM_Rifle_Compact")
     # the flashlight: a spot light on the camera (attached in FindCamRig), off until you have one and press F
     fl = L.add_comp(pl, unreal.SpotLightComponent, "Flashlight")
     L.set_props(fl, intensity=9000.0, attenuation_radius=2600.0, outer_cone_angle=22.0, inner_cone_angle=12.0,
@@ -1004,7 +1015,8 @@ def assets_phase():
     L.add_var(key, "CardName", "name", editable=True)
     L.add_var(key, "CardLabel", "string", editable=True)
     L.add_fn(key, "Interact")  # override
-    L.mesh_comp(key, "CardMesh", L.CUBE, loc=(0, 0, 1), scale=(0.3, 0.2, 0.02), material=mat("MI_Keycard"))
+    card = L.mesh_comp(key, "CardMesh", L.CUBE, loc=(0, 0, 1), scale=(0.3, 0.2, 0.02), material=mat("MI_Keycard"))
+    env_art.item_look(card, "SM_Keycard", (0, 0, -1), scale=0.7)    # (the placed cards are scaled by 1.8)
     glow = L.add_comp(key, unreal.PointLightComponent, "Glow")
     L.set_props(glow, intensity=60.0, attenuation_radius=120.0, light_color=unreal.Color(80, 200, 255, 255),
                 relative_location=vec(0, 0, 20))
@@ -1176,7 +1188,10 @@ def assets_phase():
     # a plain black rifle (RIFLE_PARTS), for the rifle poses. Here it lies where the aiming pose holds it (the editor
     # view); BeginPlay puts it into the right hand
     gun, (_n, g0, gs) = body, RIFLE_PARTS[0]
+    if REAL_GUNS:
+        gs = (100.0, 100.0, 100.0)
     for n, at, size in RIFLE_PARTS:
+        size = gs if REAL_GUNS else size
         c = L.add_comp(gun, unreal.StaticMeshComponent, n)
         if n == "Gun":
             gun = c
@@ -1185,8 +1200,12 @@ def assets_phase():
         else:   # (inside the Gun's box, which is not a cube: its scale is taken out again; its X points forward)
             L.set_props(c, relative_location=vec(*(d * 100.0 / v for d, v in zip((at[1] - g0[1], g0[0] - at[0], at[2] - g0[2]), gs))),
                         relative_scale3d=vec(*(v / w for v, w in zip(size, gs))))
-        L.set_props(c, static_mesh=unreal.load_asset(L.CUBE), visible=False)
-        c.set_material(0, unreal.load_asset(mat("MI_Helmet")))
+        if not REAL_GUNS:
+            L.set_props(c, static_mesh=unreal.load_asset(L.CUBE))
+            c.set_material(0, unreal.load_asset(mat("MI_Helmet")))
+        elif n == "Gun":
+            env_art.wear(c, env_art.art_mesh("SM_Rifle_Faction"))
+        L.set_props(c, visible=False)
         c.set_collision_profile_name("NoCollision")
     # Grifinik's army: a particle aura (Niagara, colour parameter "AuraColor") and a glow light
     aura = L.add_comp(sa, unreal.NiagaraComponent, "Aura")
@@ -1670,16 +1689,16 @@ def graphs_phase():
     L.write_graph(p, "StopCrouch", "(fn StopCrouch () (Character|UnCrouch))")
     # The template's camera sits on the arms mesh, which Unreal keeps at standing height while crouched,
     # so we lower that mesh (and with it the camera) ourselves, smoothly. The same offset lays you on the floor.
-    L.write_graph(p, "FindCamRig", """(fn FindCamRig ()
+    L.write_graph(p, "FindCamRig", f"""(fn FindCamRig ()
   (bind camc (Utilities|Casting|CastToCameraComponent (Actor|GetComponentbyClass self "/Script/Engine.CameraComponent"))
     (:then
       (@SetCamRig (Transformation|GetAttachParent camc))
       (@SetCamComp camc)
       (Transformation|AttachComponentToComponent :self (@GetPistolMesh) :Parent camc)
-      (Transformation|SetRelativeLocation (@GetPistolMesh) (Math|Vector|MakeVector 38.0 14.0 -14.0))
+      (Transformation|SetRelativeLocation (@GetPistolMesh) (Math|Vector|MakeVector {PISTOL_AT[0]} {PISTOL_AT[1]} {PISTOL_AT[2]}))
       (Transformation|SetRelativeRotation (@GetPistolMesh) (Math|Rotator|MakeRotator 0.0 0.0 0.0))
       (Transformation|AttachComponentToComponent :self (@GetRifleMesh) :Parent camc)
-      (Transformation|SetRelativeLocation (@GetRifleMesh) (Math|Vector|MakeVector 46.0 15.0 -19.0))
+      (Transformation|SetRelativeLocation (@GetRifleMesh) (Math|Vector|MakeVector {RIFLE_AT[0]} {RIFLE_AT[1]} {RIFLE_AT[2]}))
       (Transformation|SetRelativeRotation (@GetRifleMesh) (Math|Rotator|MakeRotator 0.0 0.0 0.0))
       (Transformation|AttachComponentToComponent :self (@GetFlashlight) :Parent camc)
       (Transformation|SetRelativeLocation (@GetFlashlight) (Math|Vector|MakeVector 10.0 -16.0 -12.0))
@@ -1906,7 +1925,7 @@ def graphs_phase():
         (bind ad {DIRECTOR}
           (:then
             (@SetbNoShoot (or (@AimedAt ace acf (Transformation|GetActorLocation (@BP_StoryDirector.GetGirl :self ad))) (@AimedAt ace acf (Transformation|GetActorLocation (@BP_StoryDirector.GetGrifinik :self ad)))))
-            (Transformation|SetRelativeLocation (@GetPistolMesh) (Math|Vector|MakeVector 38.0 14.0 (select (@GetbNoShoot) -45.0 -14.0))))
+            (Transformation|SetRelativeLocation (@GetPistolMesh) (Math|Vector|MakeVector {PISTOL_AT[0]} {PISTOL_AT[1]} (select (@GetbNoShoot) -45.0 {PISTOL_AT[2]}))))
           (:CastFailed))))))""")
     L.write_graph(p, "Fire", f"""(fn Fire ()
   (if (and (@GetbAiming) (not (@GetbFrozen)))

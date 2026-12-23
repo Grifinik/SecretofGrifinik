@@ -840,7 +840,8 @@ def on_back(m):
         return None
     d = r[0].get_actor_location() - m.get_actor_location()
     f = m.get_actor_forward_vector()
-    return (round(-(d.x * f.x + d.y * f.y)), round(d.z), round(r[0].get_actor_scale3d().x * 100.0))
+    box = r[0].static_mesh_component.get_editor_property("static_mesh").get_bounding_box()   # (a cube or the real rifle)
+    return (round(-(d.x * f.x + d.y * f.y)), round(d.z), round(r[0].get_actor_scale3d().x * (box.max.x - box.min.x)))
 
 
 def rifles_on_backs(ms):

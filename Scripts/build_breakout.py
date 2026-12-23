@@ -72,6 +72,7 @@ import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bo_lib as L  # noqa: E402
+import env_art  # noqa: E402
 from bo_lib import vec, log, err  # noqa: E402
 
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "build_breakout_report.txt")
@@ -1140,7 +1141,7 @@ def build_signs():
 def door(label, loc, yaw, material, **props):
     d = spawn_bp("BP_Door", loc, yaw, label, "Gameplay/Doors")
     m = [c for c in d.get_components_by_class(unreal.StaticMeshComponent) if c.get_name().startswith("DoorMesh")]
-    if m:
+    if m and not env_art.door_look(m[0], material):
         m[0].set_material(0, material)
     setp(d, **props)
     return d
@@ -1687,6 +1688,8 @@ ROOM_ITEMS = [
     ("WORKSHOP", "key", "A small key with a tag: LOCKER 9. Might be useful."),
     ("LIBRARY", "memo", "A torn memo about Subject G. My hands go cold reading it."),
 ]
+ITEM_MESHES = {"badge": "SM_IDBadge", "photo": "SM_Photograph", "lighter": "SM_Lighter", "tape": "SM_Cassette",
+               "key": "SM_SmallKey", "memo": "SM_TornMemo"}   # ArtSource/Items
 ROOM_LOOKS = [   # too big to carry: [E] only looks at them
     ("MAINT_W", "Extinguisher", "A fire extinguisher. Too heavy to run with.", (30, 30, 70), "HAZARD", L.CYLINDER),
     ("WORKSHOP", "Toolbox", "A toolbox. Everything in it is too big for my pockets.", (60, 30, 30), "DARK", L.CUBE),
@@ -1712,13 +1715,16 @@ def build_room_items():
         box(f"ItemTable_{zn}", (x, y, 40), (70, 70, 80), DESK, "Gameplay/Items")
         it = spawn_bp("BP_Pickup", (x, y, 82), 30.0, f"Item_{key}", "Gameplay/Items")
         setp(it, ItemId=ITEM_IDS[key], ExamineText="You: " + text, Prompt="[E] Take it")
+        im = [c for c in it.get_components_by_class(unreal.StaticMeshComponent) if c.get_name().startswith("ItemMesh")]
+        if im:
+            env_art.item_look(im[0], ITEM_MESHES[key], (0, 0, -2))
         out.append(it)
     for zn, name, text, size, m, shape in ROOM_LOOKS:
         x, y = room_table_spot(zn, -1)
         lk = spawn_bp("BP_Pickup", (x, y, size[2] / 2), 0.0, f"Look_{name}", "Gameplay/Items")
         setp(lk, ItemId=-1, ExamineText=text, Prompt="[E] Look at it")
         im = [c for c in lk.get_components_by_class(unreal.StaticMeshComponent) if c.get_name().startswith("ItemMesh")]
-        if im:
+        if im and not env_art.item_look(im[0], "SM_" + name, (0, 0, -size[2] / 2)):
             im[0].set_static_mesh(mesh(shape))
             im[0].set_material(0, keys[m])
             im[0].set_relative_scale3d(vec(size[0] / 100, size[1] / 100, size[2] / 100))
@@ -1982,6 +1988,8 @@ def main():
         main_l, alarm_l = build_lights()
         build_signs()
         build_gameplay_actors(chamber_glass, main_l, alarm_l)
+
+        env_art.dress("breakout", next(a for a in EAS.get_all_level_actors() if a.get_actor_label() == "StoryDirector"))
 
         world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
         ws = world.get_world_settings()

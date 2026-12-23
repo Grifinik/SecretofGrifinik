@@ -2,6 +2,7 @@
 #  <level>.boxes  {actor label: {"m": mesh name without SM_Env_, "yaw": final yaw, "swap": swap the X and Y scale, "tint": [r,g,b]}}
 #  <level>.hide   [actor labels whose mesh is hidden (collision stays)]
 #  <level>.extras [{"m","loc","rot":[roll,pitch,yaw],"scale","group"}]  extra pieces, no collision
+#  <level>.actor_decals {actor label: {"t","yaw","size"}}  a flat box that becomes a floor decal but stays the same actor (blood the game moves)
 #  <level>.tiles  {material slot: tiling texture}; <level>.tile_by_label {actor label: tiling texture}
 import json,re,zlib,math,os,sys
 S='/tmp/claude-0/-home-user/8501019e-77f1-59ec-bf2f-265bf95338eb/scratchpad/env/'; H=S+'lvl/'
@@ -18,7 +19,7 @@ TT={'MI_RuinDark':[.35]*3,'MI_Burnt':[.3]*3}
 TBL={'breakout':[('^Gate_','Shutter'),('^Outside_Ground$','YardConcrete'),('^(Helipad|Outside_)','YardConcrete')],'offshore':[('^Helipad$','DeckPlate'),('^Train_Mat$','InFloor')],'city':[('^RuinEnd|^EndWall','RuinWall')]}
 OUT={}
 for lv in ('breakout','offshore','city'):
-    A=json.load(open(S+lv+'.json')); by={a['label']:a for a in A}; B={};HI=[];X=[];D=[]
+    A=json.load(open(S+lv+'.json')); by={a['label']:a for a in A}; B={};HI=[];X=[];D=[];AD={}
     RU=[(re.compile(b),x) for x in P if x['level']==lv for b in x.get('boxes') or [] if not b.startswith('<')]
     RH=[re.compile(b) for x in P if x['level']==lv for b in x.get('hide') or []]
     SOL=[]
@@ -129,7 +130,7 @@ for lv in ('breakout','offshore','city'):
     left={}
     for a in A:
         if a.get('mesh') in('Cube','Cylinder','Sphere') and a['label'] not in B and a['label'] not in HI and a['label'] not in TL and a.get('mat') not in T: left.setdefault((a['mat'],re.sub(r'\d+','#',a['label'])),0); left[(a['mat'],re.sub(r'\d+','#',a['label']))]+=1
-    OUT[lv]={'tiles':T,'tile_by_label':TL,'boxes':B,'hide':HI,'extras':X,'decals':D}
+    OUT[lv]={'tiles':T,'tile_by_label':TL,'boxes':B,'hide':HI,'extras':X,'decals':D,'actor_decals':AD}
     from collections import Counter
     print(lv,'boxes',len(B),'hide',len(HI),'decals',len(D),'extras',len(X),dict(Counter(e['m'] for e in X)),'\n   still plain:',left)
 json.dump(OUT,open(H+'placement.json','w'),indent=0)
