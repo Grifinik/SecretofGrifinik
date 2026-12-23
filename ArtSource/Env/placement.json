@@ -852,7 +852,7 @@
 },
 "GENERATOR_Machine_084": {
 "m": "Machine",
-"yaw": 0.0
+"yaw": 180.0
 },
 "GENERATOR_MachineTop_084": {
 "m": "MachineTop",
@@ -860,19 +860,15 @@
 },
 "GENERATOR_Machine_085": {
 "m": "Machine",
-"yaw": 180.0
+"yaw": 0.0
 },
 "GENERATOR_MachineTop_085": {
 "m": "MachineTop",
 "yaw": 0.0
 },
-"GENERATOR_Machine_086": {
-"m": "Machine",
-"yaw": 0.0
-},
-"GENERATOR_MachineTop_086": {
-"m": "MachineTop",
-"yaw": 0.0
+"PUMPS_N_Pump_086": {
+"m": "Pump",
+"yaw": 180.0
 },
 "PUMPS_N_Pump_087": {
 "m": "Pump",
@@ -888,7 +884,7 @@
 },
 "PUMPS_N_Pump_090": {
 "m": "Pump",
-"yaw": 180.0
+"yaw": 270.0
 },
 "PUMPS_N_Pump_091": {
 "m": "Pump",
@@ -904,7 +900,7 @@
 },
 "PUMPS_N_Pump_094": {
 "m": "Pump",
-"yaw": 270.0
+"yaw": 90.0
 },
 "PUMPS_N_Pump_095": {
 "m": "Pump",
@@ -914,8 +910,12 @@
 "m": "Pump",
 "yaw": 90.0
 },
-"PUMPS_N_Pump_097": {
-"m": "Pump",
+"PUMPS_N_Tank_097": {
+"m": "Tank",
+"yaw": 90.0
+},
+"PUMPS_N_TankBase_097": {
+"m": "TankBase",
 "yaw": 90.0
 },
 "PUMPS_N_Tank_098": {
@@ -926,24 +926,20 @@
 "m": "TankBase",
 "yaw": 90.0
 },
-"PUMPS_N_Tank_099": {
-"m": "Tank",
-"yaw": 90.0
-},
-"PUMPS_N_TankBase_099": {
-"m": "TankBase",
-"yaw": 90.0
-},
-"QUARTERS_A_Lockers_100": {
-"m": "Lockers",
+"QUARTERS_A_Lockers_099": {
+"m": "Lockers_B",
 "yaw": 180.0
 },
-"QUARTERS_A_Bunk_101": {
+"QUARTERS_A_Bunk_100": {
 "m": "Bunk",
 "yaw": 180.0
 },
-"QUARTERS_A_BunkTop_101": {
+"QUARTERS_A_BunkTop_100": {
 "m": "BunkTop",
+"yaw": 180.0
+},
+"QUARTERS_A_Lockers_101": {
+"m": "Lockers",
 "yaw": 180.0
 },
 "QUARTERS_A_Lockers_102": {
@@ -952,10 +948,14 @@
 },
 "QUARTERS_A_Lockers_103": {
 "m": "Lockers_B",
-"yaw": 180.0
+"yaw": 0.0
 },
-"QUARTERS_A_Lockers_104": {
-"m": "Lockers",
+"QUARTERS_A_Bunk_104": {
+"m": "Bunk",
+"yaw": 0.0
+},
+"QUARTERS_A_BunkTop_104": {
+"m": "BunkTop",
 "yaw": 0.0
 },
 "QUARTERS_A_Bunk_105": {
@@ -966,33 +966,33 @@
 "m": "BunkTop",
 "yaw": 0.0
 },
-"QUARTERS_A_Bunk_106": {
-"m": "Bunk",
-"yaw": 0.0
-},
-"QUARTERS_A_BunkTop_106": {
-"m": "BunkTop",
-"yaw": 0.0
-},
-"QUARTERS_A_Lockers_107": {
+"QUARTERS_A_Lockers_106": {
 "m": "Lockers_B",
 "yaw": 270.0
 },
-"QUARTERS_A_Bunk_108": {
+"QUARTERS_A_Bunk_107": {
 "m": "Bunk",
 "yaw": 270.0
 },
-"QUARTERS_A_BunkTop_108": {
+"QUARTERS_A_BunkTop_107": {
 "m": "BunkTop",
+"yaw": 270.0
+},
+"QUARTERS_A_Lockers_108": {
+"m": "Lockers_B",
 "yaw": 270.0
 },
 "QUARTERS_A_Lockers_109": {
 "m": "Lockers_B",
 "yaw": 270.0
 },
-"QUARTERS_A_Lockers_110": {
-"m": "Lockers",
-"yaw": 270.0
+"QUARTERS_A_Bunk_110": {
+"m": "Bunk",
+"yaw": 90.0
+},
+"QUARTERS_A_BunkTop_110": {
+"m": "BunkTop",
+"yaw": 90.0
 },
 "QUARTERS_A_Bunk_111": {
 "m": "Bunk",
@@ -1026,21 +1026,21 @@
 "m": "BunkTop",
 "yaw": 90.0
 },
-"QUARTERS_A_Bunk_115": {
-"m": "Bunk",
-"yaw": 90.0
-},
-"QUARTERS_A_BunkTop_115": {
-"m": "BunkTop",
-"yaw": 90.0
+"QUARTERS_B_Lockers_115": {
+"m": "Lockers",
+"yaw": 180.0
 },
 "QUARTERS_B_Lockers_116": {
 "m": "Lockers_B",
 "yaw": 180.0
 },
-"QUARTERS_B_Lockers_117": {
-"m": "Lockers_B",
-"yaw": 180.0
+"QUARTERS_B_Bunk_117": {
+"m": "Bunk",
+"yaw": 0.0
+},
+"QUARTERS_B_BunkTop_117": {
+"m": "BunkTop",
+"yaw": 0.0
 },
 "QUARTERS_B_Bunk_118": {
 "m": "Bunk",
@@ -1058,13 +1058,9 @@
 "m": "BunkTop",
 "yaw": 0.0
 },
-"QUARTERS_B_Bunk_120": {
-"m": "Bunk",
-"yaw": 0.0
-},
-"QUARTERS_B_BunkTop_120": {
-"m": "BunkTop",
-"yaw": 0.0
+"QUARTERS_B_Lockers_120": {
+"m": "Lockers",
+"yaw": 270.0
 },
 "QUARTERS_B_Lockers_121": {
 "m": "Lockers",
@@ -1082,9 +1078,13 @@
 "m": "Lockers",
 "yaw": 270.0
 },
-"QUARTERS_B_Lockers_125": {
-"m": "Lockers",
-"yaw": 270.0
+"QUARTERS_B_Bunk_125": {
+"m": "Bunk",
+"yaw": 90.0
+},
+"QUARTERS_B_BunkTop_125": {
+"m": "BunkTop",
+"yaw": 90.0
 },
 "QUARTERS_B_Bunk_126": {
 "m": "Bunk",
@@ -1094,29 +1094,29 @@
 "m": "BunkTop",
 "yaw": 90.0
 },
-"QUARTERS_B_Bunk_127": {
-"m": "Bunk",
-"yaw": 90.0
-},
-"QUARTERS_B_BunkTop_127": {
-"m": "BunkTop",
-"yaw": 90.0
-},
-"QUARTERS_B_Lockers_128": {
+"QUARTERS_B_Lockers_127": {
 "m": "Lockers_B",
 "yaw": 90.0
 },
-"QUARTERS_B_Bunk_129": {
+"QUARTERS_B_Bunk_128": {
 "m": "Bunk",
 "yaw": 90.0
 },
-"QUARTERS_B_BunkTop_129": {
+"QUARTERS_B_BunkTop_128": {
 "m": "BunkTop",
 "yaw": 90.0
 },
-"QUARTERS_B_Lockers_130": {
-"m": "Lockers",
+"QUARTERS_B_Lockers_129": {
+"m": "Lockers_B",
 "yaw": 90.0
+},
+"SECURITY_N_Desk_130": {
+"m": "Desk_A",
+"yaw": 180.0
+},
+"SECURITY_N_Monitor_130": {
+"m": "Monitor_A",
+"yaw": 180.0
 },
 "SECURITY_N_Desk_131": {
 "m": "Desk_A",
@@ -1128,35 +1128,35 @@
 },
 "SECURITY_N_Desk_132": {
 "m": "Desk_B",
-"yaw": 180.0
+"yaw": 0.0
 },
 "SECURITY_N_Monitor_132": {
 "m": "Monitor_B",
-"yaw": 180.0
-},
-"SECURITY_N_Desk_133": {
-"m": "Desk_B",
 "yaw": 0.0
 },
-"SECURITY_N_Monitor_133": {
-"m": "Monitor_B",
-"yaw": 0.0
-},
-"SECURITY_N_Lockers_134": {
-"m": "Lockers",
+"SECURITY_N_Lockers_133": {
+"m": "Lockers_B",
 "yaw": 270.0
 },
-"SECURITY_N_Console_135": {
+"SECURITY_N_Console_134": {
 "m": "Console_A",
 "yaw": 270.0
 },
-"SECURITY_N_Screen_135": {
-"m": "Screen_A",
+"SECURITY_N_Screen_134": {
+"m": "Screen_C",
 "yaw": 270.0
 },
-"SECURITY_N_Lockers_136": {
-"m": "Lockers_B",
+"SECURITY_N_Lockers_135": {
+"m": "Lockers",
 "yaw": 270.0
+},
+"SECURITY_N_Desk_136": {
+"m": "Desk_B",
+"yaw": 90.0
+},
+"SECURITY_N_Monitor_136": {
+"m": "Monitor_B",
+"yaw": 90.0
 },
 "SECURITY_N_Desk_137": {
 "m": "Desk_B",
@@ -1166,25 +1166,21 @@
 "m": "Monitor_B",
 "yaw": 90.0
 },
-"SECURITY_N_Desk_138": {
-"m": "Desk_B",
-"yaw": 90.0
-},
-"SECURITY_N_Monitor_138": {
-"m": "Monitor_B",
-"yaw": 90.0
-},
-"SECURITY_N_Lockers_139": {
+"SECURITY_N_Lockers_138": {
 "m": "Lockers_B",
 "yaw": 90.0
 },
-"SECURITY_N_Console_140": {
-"m": "Console_A",
+"SECURITY_N_Console_139": {
+"m": "Console_B",
 "yaw": 90.0
 },
-"SECURITY_N_Screen_140": {
-"m": "Screen_B",
+"SECURITY_N_Screen_139": {
+"m": "Screen_A",
 "yaw": 90.0
+},
+"LAB_STORE_Shelf_140": {
+"m": "Shelf_A",
+"yaw": 180.0
 },
 "LAB_STORE_Shelf_141": {
 "m": "Shelf_A",
@@ -1192,7 +1188,7 @@
 },
 "LAB_STORE_Shelf_142": {
 "m": "Shelf_B",
-"yaw": 180.0
+"yaw": 0.0
 },
 "LAB_STORE_Shelf_143": {
 "m": "Shelf_B",
@@ -1204,7 +1200,7 @@
 },
 "LAB_STORE_Shelf_145": {
 "m": "Shelf_A",
-"yaw": 0.0
+"yaw": 270.0
 },
 "LAB_STORE_Shelf_146": {
 "m": "Shelf_B",
@@ -1212,19 +1208,19 @@
 },
 "LAB_STORE_Shelf_147": {
 "m": "Shelf_B",
-"yaw": 270.0
+"yaw": 90.0
 },
 "LAB_STORE_Shelf_148": {
 "m": "Shelf_B",
 "yaw": 90.0
 },
-"LAB_STORE_Shelf_149": {
-"m": "Shelf_B",
-"yaw": 90.0
-},
-"CLEAN_ROOM_Cabinet_150": {
+"CLEAN_ROOM_Cabinet_149": {
 "m": "Cabinet_C",
 "yaw": 180.0
+},
+"CLEAN_ROOM_Counter_150": {
+"m": "Counter_A",
+"yaw": 0.0
 },
 "CLEAN_ROOM_Counter_151": {
 "m": "Counter_A",
@@ -1232,19 +1228,19 @@
 },
 "CLEAN_ROOM_Counter_152": {
 "m": "Counter_A",
-"yaw": 0.0
+"yaw": 270.0
 },
-"CLEAN_ROOM_Counter_153": {
-"m": "Counter_A",
+"CLEAN_ROOM_Cabinet_153": {
+"m": "Cabinet_C",
 "yaw": 270.0
 },
 "CLEAN_ROOM_Cabinet_154": {
 "m": "Cabinet_C",
-"yaw": 270.0
-},
-"CLEAN_ROOM_Cabinet_155": {
-"m": "Cabinet_C",
 "yaw": 90.0
+},
+"DECON_Stall_155": {
+"m": "Stall",
+"yaw": 180.0
 },
 "DECON_Stall_156": {
 "m": "Stall",
@@ -1252,7 +1248,7 @@
 },
 "DECON_Stall_157": {
 "m": "Stall",
-"yaw": 180.0
+"yaw": 0.0
 },
 "DECON_Stall_158": {
 "m": "Stall",
@@ -1272,7 +1268,7 @@
 },
 "DECON_Stall_162": {
 "m": "Stall",
-"yaw": 0.0
+"yaw": 270.0
 },
 "DECON_Stall_163": {
 "m": "Stall",
@@ -1312,7 +1308,7 @@
 },
 "DECON_Stall_172": {
 "m": "Stall",
-"yaw": 270.0
+"yaw": 90.0
 },
 "DECON_Stall_173": {
 "m": "Stall",
@@ -1354,9 +1350,9 @@
 "m": "Stall",
 "yaw": 90.0
 },
-"DECON_Stall_183": {
-"m": "Stall",
-"yaw": 90.0
+"SPECIMENS_Shelf_183": {
+"m": "Shelf_B",
+"yaw": 180.0
 },
 "SPECIMENS_Shelf_184": {
 "m": "Shelf_A",
@@ -1372,7 +1368,7 @@
 },
 "SPECIMENS_Shelf_187": {
 "m": "Shelf_B",
-"yaw": 180.0
+"yaw": 0.0
 },
 "SPECIMENS_Shelf_188": {
 "m": "Shelf_B",
@@ -1388,7 +1384,7 @@
 },
 "SPECIMENS_Shelf_191": {
 "m": "Shelf_A",
-"yaw": 0.0
+"yaw": 270.0
 },
 "SPECIMENS_Shelf_192": {
 "m": "Shelf_B",
@@ -1408,7 +1404,7 @@
 },
 "SPECIMENS_Shelf_196": {
 "m": "Shelf_B",
-"yaw": 270.0
+"yaw": 90.0
 },
 "SPECIMENS_Shelf_197": {
 "m": "Shelf_B",
@@ -1418,17 +1414,17 @@
 "m": "Shelf_B",
 "yaw": 90.0
 },
-"SPECIMENS_Shelf_199": {
-"m": "Shelf_B",
+"SPECIMENS_ShelfRow_199": {
+"m": "ShelfRow",
 "yaw": 90.0
 },
 "SPECIMENS_ShelfRow_200": {
 "m": "ShelfRow",
 "yaw": 90.0
 },
-"SPECIMENS_ShelfRow_201": {
-"m": "ShelfRow",
-"yaw": 90.0
+"COLD_STORE_Shelf_201": {
+"m": "Shelf_B",
+"yaw": 180.0
 },
 "COLD_STORE_Shelf_202": {
 "m": "Shelf_A",
@@ -1444,7 +1440,7 @@
 },
 "COLD_STORE_Shelf_205": {
 "m": "Shelf_B",
-"yaw": 180.0
+"yaw": 0.0
 },
 "COLD_STORE_Shelf_206": {
 "m": "Shelf_A",
@@ -1472,7 +1468,7 @@
 },
 "COLD_STORE_Shelf_212": {
 "m": "Shelf_A",
-"yaw": 0.0
+"yaw": 270.0
 },
 "COLD_STORE_Shelf_213": {
 "m": "Shelf_A",
@@ -1480,7 +1476,7 @@
 },
 "COLD_STORE_Shelf_214": {
 "m": "Shelf_B",
-"yaw": 270.0
+"yaw": 90.0
 },
 "COLD_STORE_Shelf_215": {
 "m": "Shelf_B",
@@ -1494,9 +1490,9 @@
 "m": "Shelf_A",
 "yaw": 90.0
 },
-"COLD_STORE_Shelf_218": {
-"m": "Shelf_A",
-"yaw": 90.0
+"COLD_STORE_ShelfRow_218": {
+"m": "ShelfRow",
+"yaw": 0.0
 },
 "COLD_STORE_ShelfRow_219": {
 "m": "ShelfRow",
@@ -1518,9 +1514,9 @@
 "m": "ShelfRow",
 "yaw": 0.0
 },
-"COLD_STORE_ShelfRow_224": {
-"m": "ShelfRow",
-"yaw": 0.0
+"RECEIVING_Shelf_224": {
+"m": "Shelf_B",
+"yaw": 180.0
 },
 "RECEIVING_Shelf_225": {
 "m": "Shelf_B",
@@ -1532,14 +1528,14 @@
 },
 "RECEIVING_Shelf_227": {
 "m": "Shelf_A",
-"yaw": 180.0
-},
-"RECEIVING_Shelf_228": {
-"m": "Shelf_A",
 "yaw": 0.0
 },
-"RECEIVING_Crate_229": {
-"m": "Crate_A",
+"RECEIVING_Crate_228": {
+"m": "Crate_C",
+"yaw": 0.0
+},
+"RECEIVING_Shelf_229": {
+"m": "Shelf_A",
 "yaw": 0.0
 },
 "RECEIVING_Shelf_230": {
@@ -1552,50 +1548,54 @@
 },
 "RECEIVING_Shelf_232": {
 "m": "Shelf_A",
-"yaw": 0.0
+"yaw": 270.0
 },
 "RECEIVING_Shelf_233": {
 "m": "Shelf_A",
-"yaw": 270.0
+"yaw": 90.0
 },
 "RECEIVING_Shelf_234": {
 "m": "Shelf_B",
 "yaw": 90.0
 },
-"RECEIVING_Shelf_235": {
-"m": "Shelf_B",
-"yaw": 90.0
+"RECEIVING_Crate0_235": {
+"m": "Crate_C",
+"yaw": 0.0
+},
+"RECEIVING_Crate0Top_235": {
+"m": "Crate_C",
+"yaw": 0.0
 },
 "RECEIVING_Crate0_236": {
 "m": "Crate_A",
 "yaw": 0.0
 },
-"RECEIVING_Crate0Top_236": {
+"RECEIVING_Crate1_236": {
+"m": "Crate_A",
+"yaw": 0.0
+},
+"RECEIVING_Crate1Top_236": {
+"m": "Crate_A",
+"yaw": 0.0
+},
+"RECEIVING_Crate2_236": {
+"m": "Crate_A",
+"yaw": 0.0
+},
+"RECEIVING_Crate2Top_236": {
 "m": "Crate_A",
 "yaw": 0.0
 },
 "RECEIVING_Crate0_237": {
 "m": "Crate_B",
-"yaw": 0.0
-},
-"RECEIVING_Crate1_237": {
-"m": "Crate_B",
 "yaw": 180.0
 },
-"RECEIVING_Crate1Top_237": {
-"m": "Crate_B",
+"COMMS_Console_238": {
+"m": "Console_B",
 "yaw": 180.0
 },
-"RECEIVING_Crate2_237": {
-"m": "Crate_B",
-"yaw": 0.0
-},
-"RECEIVING_Crate2Top_237": {
-"m": "Crate_B",
-"yaw": 0.0
-},
-"RECEIVING_Crate0_238": {
-"m": "Crate_C",
+"COMMS_Screen_238": {
+"m": "Screen_B",
 "yaw": 180.0
 },
 "COMMS_Console_239": {
@@ -1616,11 +1616,11 @@
 },
 "COMMS_Console_241": {
 "m": "Console_A",
-"yaw": 180.0
+"yaw": 0.0
 },
 "COMMS_Screen_241": {
 "m": "Screen_B",
-"yaw": 180.0
+"yaw": 0.0
 },
 "COMMS_Console_242": {
 "m": "Console_B",
@@ -1632,11 +1632,11 @@
 },
 "COMMS_Console_243": {
 "m": "Console_B",
-"yaw": 0.0
+"yaw": 270.0
 },
 "COMMS_Screen_243": {
 "m": "Screen_C",
-"yaw": 0.0
+"yaw": 270.0
 },
 "COMMS_Console_244": {
 "m": "Console_A",
@@ -1672,11 +1672,11 @@
 },
 "COMMS_Console_248": {
 "m": "Console_B",
-"yaw": 270.0
+"yaw": 90.0
 },
 "COMMS_Screen_248": {
 "m": "Screen_A",
-"yaw": 270.0
+"yaw": 90.0
 },
 "COMMS_Console_249": {
 "m": "Console_B",
@@ -1726,13 +1726,9 @@
 "m": "Screen_A",
 "yaw": 90.0
 },
-"COMMS_Console_255": {
-"m": "Console_A",
-"yaw": 90.0
-},
-"COMMS_Screen_255": {
-"m": "Screen_A",
-"yaw": 90.0
+"COMMS_Rack_255": {
+"m": "ServerRack",
+"yaw": 270.0
 },
 "COMMS_Rack_256": {
 "m": "ServerRack",
@@ -1752,7 +1748,7 @@
 },
 "COMMS_Rack_260": {
 "m": "ServerRack",
-"yaw": 270.0
+"yaw": 90.0
 },
 "COMMS_Rack_261": {
 "m": "ServerRack",
@@ -1770,9 +1766,9 @@
 "m": "ServerRack",
 "yaw": 90.0
 },
-"COMMS_Rack_265": {
-"m": "ServerRack",
-"yaw": 90.0
+"ARCHIVE_E_Shelf_265": {
+"m": "Shelf_A",
+"yaw": 180.0
 },
 "ARCHIVE_E_Shelf_266": {
 "m": "Shelf_B",
@@ -1788,11 +1784,11 @@
 },
 "ARCHIVE_E_Shelf_269": {
 "m": "Shelf_B",
-"yaw": 180.0
+"yaw": 0.0
 },
 "ARCHIVE_E_Shelf_270": {
 "m": "Shelf_A",
-"yaw": 0.0
+"yaw": 270.0
 },
 "ARCHIVE_E_Shelf_271": {
 "m": "Shelf_A",
@@ -1828,7 +1824,7 @@
 },
 "ARCHIVE_E_Shelf_279": {
 "m": "Shelf_B",
-"yaw": 270.0
+"yaw": 90.0
 },
 "ARCHIVE_E_Shelf_280": {
 "m": "Shelf_A",
@@ -1858,8 +1854,8 @@
 "m": "Shelf_B",
 "yaw": 90.0
 },
-"ARCHIVE_E_Shelf_287": {
-"m": "Shelf_B",
+"ARCHIVE_E_ShelfRow_287": {
+"m": "ShelfRow",
 "yaw": 90.0
 },
 "ARCHIVE_E_ShelfRow_288": {
@@ -1878,9 +1874,9 @@
 "m": "ShelfRow",
 "yaw": 90.0
 },
-"ARCHIVE_E_ShelfRow_292": {
-"m": "ShelfRow",
-"yaw": 90.0
+"SHOWERS_Stall_292": {
+"m": "Stall",
+"yaw": 180.0
 },
 "SHOWERS_Stall_293": {
 "m": "Stall",
@@ -1896,7 +1892,7 @@
 },
 "SHOWERS_Stall_296": {
 "m": "Stall",
-"yaw": 180.0
+"yaw": 0.0
 },
 "SHOWERS_Stall_297": {
 "m": "Stall",
@@ -1928,7 +1924,7 @@
 },
 "SHOWERS_Stall_304": {
 "m": "Stall",
-"yaw": 0.0
+"yaw": 270.0
 },
 "SHOWERS_Stall_305": {
 "m": "Stall",
@@ -1960,7 +1956,7 @@
 },
 "SHOWERS_Stall_312": {
 "m": "Stall",
-"yaw": 270.0
+"yaw": 90.0
 },
 "SHOWERS_Stall_313": {
 "m": "Stall",
@@ -1990,12 +1986,12 @@
 "m": "Stall",
 "yaw": 90.0
 },
-"SHOWERS_Stall_320": {
-"m": "Stall",
-"yaw": 90.0
-},
-"SHOWERS_Bench_321": {
+"SHOWERS_Bench_320": {
 "m": "Bench_240",
+"yaw": 0.0
+},
+"LOCKER_RM_Lockers_321": {
+"m": "Lockers",
 "yaw": 0.0
 },
 "LOCKER_RM_Lockers_322": {
@@ -2004,7 +2000,7 @@
 },
 "LOCKER_RM_Lockers_323": {
 "m": "Lockers_B",
-"yaw": 0.0
+"yaw": 270.0
 },
 "LOCKER_RM_Lockers_324": {
 "m": "Lockers",
@@ -2020,7 +2016,7 @@
 },
 "LOCKER_RM_Lockers_327": {
 "m": "Lockers_B",
-"yaw": 270.0
+"yaw": 90.0
 },
 "LOCKER_RM_Lockers_328": {
 "m": "Lockers_B",
@@ -2034,9 +2030,9 @@
 "m": "Lockers",
 "yaw": 90.0
 },
-"LOCKER_RM_Lockers_331": {
-"m": "Lockers",
-"yaw": 90.0
+"BREAK_W_Counter_331": {
+"m": "Counter_B",
+"yaw": 180.0
 },
 "BREAK_W_Counter_332": {
 "m": "Counter_B",
@@ -2044,26 +2040,26 @@
 },
 "BREAK_W_Counter_333": {
 "m": "Counter_B",
-"yaw": 180.0
-},
-"BREAK_W_Counter_334": {
-"m": "Counter_B",
 "yaw": 0.0
 },
-"BREAK_W_Fridge_335": {
+"BREAK_W_Fridge_334": {
 "m": "Fridge",
 "yaw": 0.0
 },
-"BREAK_W_Counter_336": {
+"BREAK_W_Counter_335": {
 "m": "Counter_B",
 "yaw": 0.0
 },
-"BREAK_W_Fridge_337": {
+"BREAK_W_Fridge_336": {
 "m": "Fridge",
 "yaw": 270.0
 },
-"BREAK_W_Counter_338": {
+"BREAK_W_Counter_337": {
 "m": "Counter_B",
+"yaw": 270.0
+},
+"BREAK_W_Fridge_338": {
+"m": "Fridge",
 "yaw": 270.0
 },
 "BREAK_W_Fridge_339": {
@@ -2078,25 +2074,25 @@
 "m": "Fridge",
 "yaw": 270.0
 },
-"BREAK_W_Fridge_342": {
-"m": "Fridge",
-"yaw": 270.0
+"BREAK_W_Counter_342": {
+"m": "Counter_B",
+"yaw": 90.0
 },
 "BREAK_W_Counter_343": {
 "m": "Counter_B",
 "yaw": 90.0
 },
-"BREAK_W_Counter_344": {
-"m": "Counter_B",
+"BREAK_W_Table_344": {
+"m": "CafeTable",
 "yaw": 90.0
 },
 "BREAK_W_Table_345": {
 "m": "CafeTable",
 "yaw": 90.0
 },
-"BREAK_W_Table_346": {
-"m": "CafeTable",
-"yaw": 90.0
+"JANITOR_Shelf_346": {
+"m": "Shelf_A",
+"yaw": 270.0
 },
 "JANITOR_Shelf_347": {
 "m": "Shelf_A",
@@ -2108,7 +2104,7 @@
 },
 "JANITOR_Shelf_349": {
 "m": "Shelf_A",
-"yaw": 270.0
+"yaw": 90.0
 },
 "JANITOR_Shelf_350": {
 "m": "Shelf_B",
@@ -2118,9 +2114,9 @@
 "m": "Shelf_B",
 "yaw": 90.0
 },
-"JANITOR_Shelf_352": {
-"m": "Shelf_A",
-"yaw": 90.0
+"CONT_LOW_Lockers_352": {
+"m": "Lockers",
+"yaw": 180.0
 },
 "CONT_LOW_Lockers_353": {
 "m": "Lockers",
@@ -2144,7 +2140,7 @@
 },
 "CONT_LOW_Lockers_358": {
 "m": "Lockers",
-"yaw": 180.0
+"yaw": 0.0
 },
 "CONT_LOW_Lockers_359": {
 "m": "Lockers",
@@ -2152,7 +2148,7 @@
 },
 "CONT_LOW_Lockers_360": {
 "m": "Lockers_B",
-"yaw": 0.0
+"yaw": 270.0
 },
 "CONT_LOW_Lockers_361": {
 "m": "Lockers_B",
@@ -2160,15 +2156,15 @@
 },
 "CONT_LOW_Lockers_362": {
 "m": "Lockers",
-"yaw": 270.0
+"yaw": 90.0
 },
 "CONT_LOW_Lockers_363": {
 "m": "Lockers",
 "yaw": 90.0
 },
-"CONT_LOW_Lockers_364": {
-"m": "Lockers_B",
-"yaw": 90.0
+"LAB_B_Counter_364": {
+"m": "Counter_A",
+"yaw": 180.0
 },
 "LAB_B_Counter_365": {
 "m": "Counter_A",
@@ -2186,25 +2182,25 @@
 "m": "Counter_A",
 "yaw": 180.0
 },
-"LAB_B_Counter_369": {
-"m": "Counter_A",
-"yaw": 180.0
+"LAB_B_Cabinet_369": {
+"m": "Cabinet_C",
+"yaw": 0.0
 },
 "LAB_B_Cabinet_370": {
 "m": "Cabinet_C",
 "yaw": 0.0
 },
-"LAB_B_Cabinet_371": {
-"m": "Cabinet_C",
+"LAB_B_Counter_371": {
+"m": "Counter_A",
 "yaw": 0.0
 },
 "LAB_B_Counter_372": {
 "m": "Counter_A",
 "yaw": 0.0
 },
-"LAB_B_Counter_373": {
-"m": "Counter_A",
-"yaw": 0.0
+"LAB_B_Cabinet_373": {
+"m": "Cabinet_C",
+"yaw": 270.0
 },
 "LAB_B_Cabinet_374": {
 "m": "Cabinet_C",
@@ -2214,21 +2210,25 @@
 "m": "Cabinet_C",
 "yaw": 270.0
 },
-"LAB_B_Cabinet_376": {
-"m": "Cabinet_C",
-"yaw": 270.0
-},
-"LAB_B_Counter_377": {
+"LAB_B_Counter_376": {
 "m": "Counter_A",
 "yaw": 270.0
 },
-"LAB_B_Cabinet_378": {
+"LAB_B_Cabinet_377": {
 "m": "Cabinet_C",
 "yaw": 90.0
 },
-"LAB_B_Counter_379": {
+"LAB_B_Counter_378": {
 "m": "Counter_A",
 "yaw": 90.0
+},
+"LAB_B_Table_379": {
+"m": "LabTable",
+"yaw": 0.0
+},
+"LAB_B_Equipment_379": {
+"m": "Equipment_A",
+"yaw": 0.0
 },
 "LAB_B_Table_380": {
 "m": "LabTable",
@@ -2270,28 +2270,24 @@
 "m": "Equipment_B",
 "yaw": 0.0
 },
-"LAB_B_Table_385": {
-"m": "LabTable",
-"yaw": 0.0
-},
-"LAB_B_Equipment_385": {
-"m": "Equipment_B",
+"CELL_M1_Bed_385": {
+"m": "Bed",
 "yaw": 0.0
 },
 "CELL_M1_Bed_386": {
 "m": "Bed",
-"yaw": 0.0
+"yaw": 270.0
 },
 "CELL_M1_Bed_387": {
 "m": "Bed",
-"yaw": 270.0
-},
-"CELL_M1_Bed_388": {
-"m": "Bed",
 "yaw": 90.0
 },
-"CELL_M3_Bed_389": {
+"CELL_M3_Bed_388": {
 "m": "Bed",
+"yaw": 0.0
+},
+"SURGERY_Cabinet_389": {
+"m": "Cabinet_B",
 "yaw": 0.0
 },
 "SURGERY_Cabinet_390": {
@@ -2302,40 +2298,40 @@
 "m": "Cabinet_C",
 "yaw": 0.0
 },
-"SURGERY_Cabinet_392": {
-"m": "Cabinet_B",
-"yaw": 0.0
-},
-"SURGERY_Bed_393": {
+"SURGERY_Bed_392": {
 "m": "MedBed",
 "yaw": 0.0
 },
-"SURGERY_Cabinet_394": {
-"m": "Cabinet_C",
+"SURGERY_Cabinet_393": {
+"m": "Cabinet_B",
+"yaw": 90.0
+},
+"SURGERY_Bed_394": {
+"m": "MedBed",
 "yaw": 90.0
 },
 "SURGERY_Bed_395": {
 "m": "MedBed",
-"yaw": 90.0
-},
-"SURGERY_Bed_396": {
-"m": "MedBed",
 "yaw": 0.0
 },
-"SURGERY_Drip_396": {
+"SURGERY_Drip_395": {
 "m": "Drip",
 "yaw": 0.0
+},
+"IMAGING_Cabinet_396": {
+"m": "Cabinet_B",
+"yaw": 180.0
 },
 "IMAGING_Cabinet_397": {
 "m": "Cabinet_B",
 "yaw": 180.0
 },
-"IMAGING_Cabinet_398": {
-"m": "Cabinet_B",
-"yaw": 180.0
-},
-"IMAGING_Bed_399": {
+"IMAGING_Bed_398": {
 "m": "MedBed",
+"yaw": 0.0
+},
+"IMAGING_Cabinet_399": {
+"m": "Cabinet_B",
 "yaw": 0.0
 },
 "IMAGING_Cabinet_400": {
@@ -2344,11 +2340,11 @@
 },
 "IMAGING_Cabinet_401": {
 "m": "Cabinet_B",
-"yaw": 0.0
-},
-"IMAGING_Cabinet_402": {
-"m": "Cabinet_C",
 "yaw": 270.0
+},
+"IMAGING_Bed_402": {
+"m": "MedBed",
+"yaw": 90.0
 },
 "IMAGING_Bed_403": {
 "m": "MedBed",
@@ -2356,15 +2352,15 @@
 },
 "IMAGING_Bed_404": {
 "m": "MedBed",
-"yaw": 90.0
-},
-"IMAGING_Bed_405": {
-"m": "MedBed",
 "yaw": 0.0
 },
-"IMAGING_Drip_405": {
+"IMAGING_Drip_404": {
 "m": "Drip",
 "yaw": 0.0
+},
+"STORAGE_B_Crate_405": {
+"m": "Crate_C",
+"yaw": 180.0
 },
 "STORAGE_B_Crate_406": {
 "m": "Crate_A",
@@ -2374,8 +2370,8 @@
 "m": "Crate_B",
 "yaw": 180.0
 },
-"STORAGE_B_Crate_408": {
-"m": "Crate_C",
+"STORAGE_B_Shelf_408": {
+"m": "Shelf_A",
 "yaw": 180.0
 },
 "STORAGE_B_Shelf_409": {
@@ -2388,7 +2384,7 @@
 },
 "STORAGE_B_Shelf_411": {
 "m": "Shelf_B",
-"yaw": 180.0
+"yaw": 0.0
 },
 "STORAGE_B_Shelf_412": {
 "m": "Shelf_A",
@@ -2398,8 +2394,8 @@
 "m": "Shelf_A",
 "yaw": 0.0
 },
-"STORAGE_B_Shelf_414": {
-"m": "Shelf_B",
+"STORAGE_B_Crate_414": {
+"m": "Crate_B",
 "yaw": 0.0
 },
 "STORAGE_B_Crate_415": {
@@ -2422,9 +2418,9 @@
 "m": "Crate_A",
 "yaw": 0.0
 },
-"STORAGE_B_Crate_420": {
-"m": "Crate_A",
-"yaw": 0.0
+"STORAGE_B_Shelf_420": {
+"m": "Shelf_B",
+"yaw": 270.0
 },
 "STORAGE_B_Shelf_421": {
 "m": "Shelf_B",
@@ -2432,11 +2428,15 @@
 },
 "STORAGE_B_Shelf_422": {
 "m": "Shelf_A",
-"yaw": 270.0
-},
-"STORAGE_B_Shelf_423": {
-"m": "Shelf_A",
 "yaw": 90.0
+},
+"STORAGE_B_Crate0_423": {
+"m": "Crate_A",
+"yaw": 0.0
+},
+"STORAGE_B_Crate1_423": {
+"m": "Crate_A",
+"yaw": 0.0
 },
 "STORAGE_B_Crate0_424": {
 "m": "Crate_B",
@@ -2444,23 +2444,23 @@
 },
 "STORAGE_B_Crate1_424": {
 "m": "Crate_B",
+"yaw": 0.0
+},
+"STORAGE_B_Crate2_424": {
+"m": "Crate_B",
+"yaw": 180.0
+},
+"STORAGE_B_Crate2Top_424": {
+"m": "Crate_B",
 "yaw": 180.0
 },
 "STORAGE_B_Crate0_425": {
 "m": "Crate_C",
 "yaw": 0.0
 },
-"STORAGE_B_Crate1_425": {
+"STORAGE_B_Crate0Top_425": {
 "m": "Crate_C",
 "yaw": 0.0
-},
-"STORAGE_B_Crate2_425": {
-"m": "Crate_C",
-"yaw": 180.0
-},
-"STORAGE_B_Crate2Top_425": {
-"m": "Crate_C",
-"yaw": 180.0
 },
 "STORAGE_B_Crate0_426": {
 "m": "Crate_A",
@@ -2470,13 +2470,9 @@
 "m": "Crate_A",
 "yaw": 0.0
 },
-"STORAGE_B_Crate0_427": {
-"m": "Crate_B",
-"yaw": 0.0
-},
-"STORAGE_B_Crate0Top_427": {
-"m": "Crate_B",
-"yaw": 0.0
+"KENNELS_Cage_427": {
+"m": "Cage",
+"yaw": 180.0
 },
 "KENNELS_Cage_428": {
 "m": "Cage",
@@ -2508,7 +2504,7 @@
 },
 "KENNELS_Cage_435": {
 "m": "Cage",
-"yaw": 180.0
+"yaw": 0.0
 },
 "KENNELS_Cage_436": {
 "m": "Cage",
@@ -2544,11 +2540,11 @@
 },
 "KENNELS_Cage_444": {
 "m": "Cage",
-"yaw": 0.0
+"yaw": 270.0
 },
 "KENNELS_Cage_445": {
 "m": "Cage",
-"yaw": 270.0
+"yaw": 90.0
 },
 "KENNELS_Cage_446": {
 "m": "Cage",
@@ -2558,13 +2554,13 @@
 "m": "Cage",
 "yaw": 90.0
 },
-"KENNELS_Cage_448": {
-"m": "Cage",
-"yaw": 90.0
+"LIBRARY_Shelf_448": {
+"m": "Shelf_A",
+"yaw": 180.0
 },
 "LIBRARY_Shelf_449": {
 "m": "Shelf_A",
-"yaw": 180.0
+"yaw": 0.0
 },
 "LIBRARY_Shelf_450": {
 "m": "Shelf_B",
@@ -2580,7 +2576,7 @@
 },
 "LIBRARY_Shelf_453": {
 "m": "Shelf_A",
-"yaw": 0.0
+"yaw": 270.0
 },
 "LIBRARY_Shelf_454": {
 "m": "Shelf_B",
@@ -2592,7 +2588,7 @@
 },
 "LIBRARY_Shelf_456": {
 "m": "Shelf_A",
-"yaw": 270.0
+"yaw": 90.0
 },
 "LIBRARY_Shelf_457": {
 "m": "Shelf_A",
@@ -2606,12 +2602,12 @@
 "m": "Shelf_A",
 "yaw": 90.0
 },
-"LIBRARY_Shelf_460": {
-"m": "Shelf_B",
-"yaw": 90.0
-},
-"LIBRARY_ShelfRow_461": {
+"LIBRARY_ShelfRow_460": {
 "m": "ShelfRow",
+"yaw": 0.0
+},
+"QUIET_RM_Bench_461": {
+"m": "Bench",
 "yaw": 0.0
 },
 "QUIET_RM_Bench_462": {
@@ -2624,7 +2620,7 @@
 },
 "QUIET_RM_Bench_464": {
 "m": "Bench",
-"yaw": 0.0
+"yaw": 90.0
 },
 "QUIET_RM_Bench_465": {
 "m": "Bench",
@@ -2636,22 +2632,22 @@
 },
 "QUIET_RM_Bench_467": {
 "m": "Bench",
-"yaw": 90.0
-},
-"QUIET_RM_Bench_468": {
-"m": "Bench_240",
 "yaw": 0.0
 },
-"MAINT_W_Cabinet_469": {
+"MAINT_W_Cabinet_468": {
 "m": "Cabinet_A",
 "yaw": 180.0
 },
-"MAINT_W_Pipes_470": {
+"MAINT_W_Pipes_469": {
 "m": "Pipes",
 "yaw": 0.0
 },
-"MAINT_W_Cabinet_471": {
+"MAINT_W_Cabinet_470": {
 "m": "Cabinet_A",
+"yaw": 270.0
+},
+"MAINT_W_Pipes_471": {
+"m": "Pipes",
 "yaw": 270.0
 },
 "MAINT_W_Pipes_472": {
@@ -2660,7 +2656,7 @@
 },
 "MAINT_W_Pipes_473": {
 "m": "Pipes",
-"yaw": 270.0
+"yaw": 90.0
 },
 "MAINT_W_Pipes_474": {
 "m": "Pipes",
@@ -2670,12 +2666,16 @@
 "m": "Pipes",
 "yaw": 90.0
 },
-"MAINT_W_Pipes_476": {
-"m": "Pipes",
+"MAINT_W_Cabinet_476": {
+"m": "Cabinet_A",
 "yaw": 90.0
 },
-"MAINT_W_Cabinet_477": {
-"m": "Cabinet_A",
+"MAINT_W_Machine_477": {
+"m": "Machine",
+"yaw": 90.0
+},
+"MAINT_W_MachineTop_477": {
+"m": "MachineTop",
 "yaw": 90.0
 },
 "MAINT_W_Machine_478": {
@@ -2686,88 +2686,88 @@
 "m": "MachineTop",
 "yaw": 90.0
 },
-"MAINT_W_Machine_479": {
-"m": "Machine",
-"yaw": 90.0
-},
-"MAINT_W_MachineTop_479": {
-"m": "MachineTop",
-"yaw": 90.0
-},
-"WORKSHOP_Workbench_480": {
+"WORKSHOP_Workbench_479": {
 "m": "Workbench",
 "yaw": 180.0
 },
-"WORKSHOP_Vice_480": {
+"WORKSHOP_Vice_479": {
 "m": "Vice",
+"yaw": 180.0
+},
+"WORKSHOP_Cabinet_480": {
+"m": "Cabinet_A",
 "yaw": 180.0
 },
 "WORKSHOP_Cabinet_481": {
 "m": "Cabinet_A",
-"yaw": 180.0
-},
-"WORKSHOP_Cabinet_482": {
-"m": "Cabinet_A",
 "yaw": 0.0
 },
-"WORKSHOP_Workbench_483": {
+"WORKSHOP_Workbench_482": {
 "m": "Workbench",
 "yaw": 270.0
 },
-"WORKSHOP_Vice_483": {
+"WORKSHOP_Vice_482": {
 "m": "Vice",
+"yaw": 270.0
+},
+"WORKSHOP_Cabinet_483": {
+"m": "Cabinet_A",
 "yaw": 270.0
 },
 "WORKSHOP_Cabinet_484": {
 "m": "Cabinet_A",
-"yaw": 270.0
-},
-"WORKSHOP_Cabinet_485": {
-"m": "Cabinet_A",
 "yaw": 90.0
 },
-"BOILER_Cabinet_486": {
+"BOILER_Cabinet_485": {
 "m": "Cabinet_A",
 "yaw": 180.0
+},
+"BOILER_Pipes_486": {
+"m": "Pipes",
+"yaw": 0.0
 },
 "BOILER_Pipes_487": {
 "m": "Pipes",
 "yaw": 0.0
 },
-"BOILER_Pipes_488": {
-"m": "Pipes",
-"yaw": 0.0
-},
-"BOILER_Cabinet_489": {
+"BOILER_Cabinet_488": {
 "m": "Cabinet_A",
+"yaw": 270.0
+},
+"BOILER_Pipes_489": {
+"m": "Pipes",
 "yaw": 270.0
 },
 "BOILER_Pipes_490": {
 "m": "Pipes",
 "yaw": 270.0
 },
-"BOILER_Pipes_491": {
-"m": "Pipes",
-"yaw": 270.0
+"BOILER_Cabinet_491": {
+"m": "Cabinet_A",
+"yaw": 90.0
 },
 "BOILER_Cabinet_492": {
 "m": "Cabinet_A",
 "yaw": 90.0
 },
-"BOILER_Cabinet_493": {
-"m": "Cabinet_A",
-"yaw": 90.0
-},
-"BOILER_Pipes_494": {
+"BOILER_Pipes_493": {
 "m": "Pipes",
 "yaw": 90.0
 },
-"BOILER_Cabinet_495": {
+"BOILER_Cabinet_494": {
 "m": "Cabinet_A",
 "yaw": 90.0
 },
-"BOILER_Pipes_496": {
+"BOILER_Pipes_495": {
 "m": "Pipes",
+"yaw": 90.0
+},
+"BOILER_Machine_496": {
+"m": "Machine",
+"yaw": 90.0
+},
+"BOILER_MachineTop_496": {
+"m": "MachineTop",
 "yaw": 90.0
 },
 "BOILER_Machine_497": {
@@ -2778,17 +2778,13 @@
 "m": "MachineTop",
 "yaw": 90.0
 },
-"BOILER_Machine_498": {
-"m": "Machine",
-"yaw": 90.0
-},
-"BOILER_MachineTop_498": {
-"m": "MachineTop",
-"yaw": 90.0
+"WATER_Pump_498": {
+"m": "Pump",
+"yaw": 180.0
 },
 "WATER_Pump_499": {
 "m": "Pump",
-"yaw": 180.0
+"yaw": 0.0
 },
 "WATER_Pump_500": {
 "m": "Pump",
@@ -2796,7 +2792,7 @@
 },
 "WATER_Pump_501": {
 "m": "Pump",
-"yaw": 0.0
+"yaw": 270.0
 },
 "WATER_Pump_502": {
 "m": "Pump",
@@ -2808,27 +2804,27 @@
 },
 "WATER_Pump_504": {
 "m": "Pump",
-"yaw": 270.0
-},
-"WATER_Pump_505": {
-"m": "Pump",
 "yaw": 90.0
 },
-"WATER_Tank_506": {
+"WATER_Tank_505": {
 "m": "Tank",
 "yaw": 0.0
 },
-"WATER_TankBase_506": {
+"WATER_TankBase_505": {
 "m": "TankBase",
 "yaw": 0.0
 },
-"SUPPLY_Shelf_507": {
+"SUPPLY_Shelf_506": {
 "m": "Shelf_A",
+"yaw": 180.0
+},
+"SUPPLY_Crate_507": {
+"m": "Crate_B",
 "yaw": 180.0
 },
 "SUPPLY_Crate_508": {
 "m": "Crate_C",
-"yaw": 180.0
+"yaw": 0.0
 },
 "SUPPLY_Crate_509": {
 "m": "Crate_A",
@@ -2840,22 +2836,22 @@
 },
 "SUPPLY_Crate_511": {
 "m": "Crate_B",
-"yaw": 0.0
-},
-"SUPPLY_Crate_512": {
-"m": "Crate_C",
 "yaw": 270.0
 },
-"SUPPLY_Shelf_513": {
+"SUPPLY_Shelf_512": {
 "m": "Shelf_A",
 "yaw": 270.0
 },
-"SUPPLY_Crate_514": {
-"m": "Crate_B",
+"SUPPLY_Crate_513": {
+"m": "Crate_A",
+"yaw": 90.0
+},
+"SUPPLY_Shelf_514": {
+"m": "Shelf_B",
 "yaw": 270.0
 },
-"SUPPLY_Shelf_515": {
-"m": "Shelf_B",
+"SUPPLY_Crate_515": {
+"m": "Crate_C",
 "yaw": 270.0
 },
 "SUPPLY_Crate_516": {
@@ -2874,8 +2870,8 @@
 "m": "Crate_A",
 "yaw": 90.0
 },
-"SUPPLY_Crate_520": {
-"m": "Crate_A",
+"SUPPLY_Shelf_520": {
+"m": "Shelf_B",
 "yaw": 90.0
 },
 "SUPPLY_Shelf_521": {
@@ -2886,16 +2882,20 @@
 "m": "Shelf_A",
 "yaw": 90.0
 },
-"SUPPLY_Shelf_523": {
-"m": "Shelf_A",
+"SUPPLY_Crate_523": {
+"m": "Crate_A",
 "yaw": 90.0
 },
-"SUPPLY_Crate_524": {
-"m": "Crate_B",
-"yaw": 90.0
-},
-"SECURITY_W_Lockers_525": {
+"SECURITY_W_Lockers_524": {
 "m": "Lockers",
+"yaw": 180.0
+},
+"SECURITY_W_Console_525": {
+"m": "Console_A",
+"yaw": 180.0
+},
+"SECURITY_W_Screen_525": {
+"m": "Screen_C",
 "yaw": 180.0
 },
 "SECURITY_W_Console_526": {
@@ -2906,44 +2906,44 @@
 "m": "Screen_C",
 "yaw": 180.0
 },
-"SECURITY_W_Console_527": {
-"m": "Console_B",
-"yaw": 180.0
-},
-"SECURITY_W_Screen_527": {
-"m": "Screen_C",
-"yaw": 180.0
-},
-"SECURITY_W_Desk_528": {
+"SECURITY_W_Desk_527": {
 "m": "Desk_B",
 "yaw": 180.0
 },
-"SECURITY_W_Monitor_528": {
+"SECURITY_W_Monitor_527": {
 "m": "Monitor_B",
+"yaw": 180.0
+},
+"SECURITY_W_Lockers_528": {
+"m": "Lockers_B",
 "yaw": 180.0
 },
 "SECURITY_W_Lockers_529": {
 "m": "Lockers_B",
-"yaw": 180.0
+"yaw": 0.0
 },
 "SECURITY_W_Lockers_530": {
 "m": "Lockers",
 "yaw": 0.0
 },
-"SECURITY_W_Lockers_531": {
-"m": "Lockers",
+"SECURITY_W_Console_531": {
+"m": "Console_A",
 "yaw": 0.0
 },
-"SECURITY_W_Console_532": {
-"m": "Console_B",
+"SECURITY_W_Screen_531": {
+"m": "Screen_A",
 "yaw": 0.0
 },
-"SECURITY_W_Screen_532": {
-"m": "Screen_C",
-"yaw": 0.0
-},
-"SECURITY_W_Lockers_533": {
+"SECURITY_W_Lockers_532": {
 "m": "Lockers_B",
+"yaw": 0.0
+},
+"SECURITY_W_Desk_533": {
+"m": "Desk_B",
+"yaw": 0.0
+},
+"SECURITY_W_Monitor_533": {
+"m": "Monitor_B",
 "yaw": 0.0
 },
 "SECURITY_W_Desk_534": {
@@ -2962,41 +2962,37 @@
 "m": "Monitor_A",
 "yaw": 0.0
 },
-"SECURITY_W_Desk_536": {
-"m": "Desk_B",
-"yaw": 0.0
-},
-"SECURITY_W_Monitor_536": {
-"m": "Monitor_B",
-"yaw": 0.0
-},
-"SECURITY_W_Console_537": {
+"SECURITY_W_Console_536": {
 "m": "Console_B",
 "yaw": 270.0
 },
-"SECURITY_W_Screen_537": {
-"m": "Screen_A",
+"SECURITY_W_Screen_536": {
+"m": "Screen_B",
 "yaw": 270.0
 },
-"SECURITY_W_Desk_538": {
+"SECURITY_W_Desk_537": {
 "m": "Desk_B",
 "yaw": 270.0
 },
-"SECURITY_W_Monitor_538": {
+"SECURITY_W_Monitor_537": {
 "m": "Monitor_B",
 "yaw": 270.0
 },
-"SECURITY_W_Lockers_539": {
+"SECURITY_W_Lockers_538": {
 "m": "Lockers_B",
 "yaw": 90.0
 },
-"SECURITY_W_Desk_540": {
-"m": "Desk_A",
+"SECURITY_W_Desk_539": {
+"m": "Desk_B",
 "yaw": 90.0
 },
-"SECURITY_W_Monitor_540": {
-"m": "Monitor_A",
+"SECURITY_W_Monitor_539": {
+"m": "Monitor_B",
 "yaw": 90.0
+},
+"ISOLATION_Cabinet_540": {
+"m": "Cabinet_C",
+"yaw": 180.0
 },
 "ISOLATION_Cabinet_541": {
 "m": "Cabinet_C",
@@ -3006,41 +3002,41 @@
 "m": "Cabinet_C",
 "yaw": 180.0
 },
-"ISOLATION_Cabinet_543": {
-"m": "Cabinet_C",
-"yaw": 180.0
-},
-"ISOLATION_Bed_544": {
+"ISOLATION_Bed_543": {
 "m": "MedBed",
 "yaw": 180.0
 },
-"ISOLATION_Cabinet_545": {
+"ISOLATION_Cabinet_544": {
 "m": "Cabinet_C",
+"yaw": 0.0
+},
+"ISOLATION_Bed_545": {
+"m": "MedBed",
 "yaw": 0.0
 },
 "ISOLATION_Bed_546": {
 "m": "MedBed",
 "yaw": 0.0
 },
-"ISOLATION_Bed_547": {
-"m": "MedBed",
-"yaw": 0.0
-},
-"ISOLATION_Cabinet_548": {
+"ISOLATION_Cabinet_547": {
 "m": "Cabinet_C",
 "yaw": 270.0
 },
-"ISOLATION_Bed_549": {
+"ISOLATION_Bed_548": {
 "m": "MedBed",
 "yaw": 270.0
 },
-"ISOLATION_Cabinet_550": {
+"ISOLATION_Cabinet_549": {
 "m": "Cabinet_C",
+"yaw": 270.0
+},
+"ISOLATION_Bed_550": {
+"m": "MedBed",
 "yaw": 270.0
 },
 "ISOLATION_Bed_551": {
 "m": "MedBed",
-"yaw": 270.0
+"yaw": 90.0
 },
 "ISOLATION_Bed_552": {
 "m": "MedBed",
@@ -3056,7 +3052,11 @@
 },
 "ISOLATION_Bed_555": {
 "m": "MedBed",
-"yaw": 90.0
+"yaw": 0.0
+},
+"ISOLATION_Drip_555": {
+"m": "Drip",
+"yaw": 0.0
 },
 "ISOLATION_Bed_556": {
 "m": "MedBed",
@@ -3068,7 +3068,7 @@
 },
 "ISOLATION_Bed_557": {
 "m": "MedBed",
-"yaw": 0.0
+"yaw": 180.0
 },
 "ISOLATION_Drip_557": {
 "m": "Drip",
@@ -3076,7 +3076,7 @@
 },
 "ISOLATION_Bed_558": {
 "m": "MedBed",
-"yaw": 180.0
+"yaw": 0.0
 },
 "ISOLATION_Drip_558": {
 "m": "Drip",
@@ -3084,7 +3084,7 @@
 },
 "ISOLATION_Bed_559": {
 "m": "MedBed",
-"yaw": 0.0
+"yaw": 180.0
 },
 "ISOLATION_Drip_559": {
 "m": "Drip",
@@ -3092,19 +3092,15 @@
 },
 "ISOLATION_Bed_560": {
 "m": "MedBed",
-"yaw": 180.0
+"yaw": 0.0
 },
 "ISOLATION_Drip_560": {
 "m": "Drip",
 "yaw": 0.0
 },
-"ISOLATION_Bed_561": {
-"m": "MedBed",
-"yaw": 0.0
-},
-"ISOLATION_Drip_561": {
-"m": "Drip",
-"yaw": 0.0
+"MORGUE_Drawers_561": {
+"m": "Drawers",
+"yaw": 180.0
 },
 "MORGUE_Drawers_562": {
 "m": "Drawers",
@@ -3128,7 +3124,7 @@
 },
 "MORGUE_Drawers_567": {
 "m": "Drawers",
-"yaw": 180.0
+"yaw": 0.0
 },
 "MORGUE_Drawers_568": {
 "m": "Drawers",
@@ -3160,7 +3156,7 @@
 },
 "MORGUE_Drawers_575": {
 "m": "Drawers",
-"yaw": 0.0
+"yaw": 270.0
 },
 "MORGUE_Drawers_576": {
 "m": "Drawers",
@@ -3184,7 +3180,7 @@
 },
 "MORGUE_Drawers_581": {
 "m": "Drawers",
-"yaw": 270.0
+"yaw": 90.0
 },
 "MORGUE_Drawers_582": {
 "m": "Drawers",
@@ -3206,9 +3202,9 @@
 "m": "Drawers",
 "yaw": 90.0
 },
-"MORGUE_Drawers_587": {
-"m": "Drawers",
-"yaw": 90.0
+"MORGUE_Table_587": {
+"m": "Autopsy",
+"yaw": 0.0
 },
 "MORGUE_Table_588": {
 "m": "Autopsy",
@@ -3222,20 +3218,28 @@
 "m": "Autopsy",
 "yaw": 0.0
 },
-"MORGUE_Table_591": {
-"m": "Autopsy",
-"yaw": 0.0
-},
-"MORGUE_Table_592": {
-"m": "Autopsy",
-"yaw": 0.0
-},
-"SECURITY_E_Desk_593": {
-"m": "Desk_B",
+"SECURITY_E_Desk_591": {
+"m": "Desk_A",
 "yaw": 180.0
 },
-"SECURITY_E_Monitor_593": {
-"m": "Monitor_A",
+"SECURITY_E_Monitor_591": {
+"m": "Monitor_B",
+"yaw": 180.0
+},
+"SECURITY_E_Console_592": {
+"m": "Console_A",
+"yaw": 180.0
+},
+"SECURITY_E_Screen_592": {
+"m": "Screen_B",
+"yaw": 180.0
+},
+"SECURITY_E_Console_593": {
+"m": "Console_A",
+"yaw": 180.0
+},
+"SECURITY_E_Screen_593": {
+"m": "Screen_B",
 "yaw": 180.0
 },
 "SECURITY_E_Console_594": {
@@ -3256,30 +3260,30 @@
 },
 "SECURITY_E_Console_596": {
 "m": "Console_A",
-"yaw": 180.0
+"yaw": 0.0
 },
 "SECURITY_E_Screen_596": {
 "m": "Screen_B",
-"yaw": 180.0
-},
-"SECURITY_E_Console_597": {
-"m": "Console_A",
-"yaw": 180.0
-},
-"SECURITY_E_Screen_597": {
-"m": "Screen_B",
-"yaw": 180.0
-},
-"SECURITY_E_Console_598": {
-"m": "Console_A",
 "yaw": 0.0
 },
-"SECURITY_E_Screen_598": {
-"m": "Screen_A",
-"yaw": 0.0
-},
-"SECURITY_E_Lockers_599": {
+"SECURITY_E_Lockers_597": {
 "m": "Lockers",
+"yaw": 0.0
+},
+"SECURITY_E_Desk_598": {
+"m": "Desk_B",
+"yaw": 0.0
+},
+"SECURITY_E_Monitor_598": {
+"m": "Monitor_A",
+"yaw": 0.0
+},
+"SECURITY_E_Console_599": {
+"m": "Console_A",
+"yaw": 0.0
+},
+"SECURITY_E_Screen_599": {
+"m": "Screen_B",
 "yaw": 0.0
 },
 "SECURITY_E_Desk_600": {
@@ -3290,45 +3294,45 @@
 "m": "Monitor_A",
 "yaw": 0.0
 },
-"SECURITY_E_Console_601": {
-"m": "Console_A",
-"yaw": 0.0
-},
-"SECURITY_E_Screen_601": {
-"m": "Screen_B",
-"yaw": 0.0
-},
-"SECURITY_E_Desk_602": {
-"m": "Desk_A",
-"yaw": 0.0
-},
-"SECURITY_E_Monitor_602": {
-"m": "Monitor_B",
-"yaw": 0.0
-},
-"SECURITY_E_Lockers_603": {
-"m": "Lockers_B",
-"yaw": 270.0
-},
-"SECURITY_E_Lockers_604": {
+"SECURITY_E_Lockers_601": {
 "m": "Lockers",
 "yaw": 270.0
 },
-"SECURITY_E_Desk_605": {
-"m": "Desk_B",
+"SECURITY_E_Lockers_602": {
+"m": "Lockers_B",
 "yaw": 270.0
 },
-"SECURITY_E_Monitor_605": {
-"m": "Monitor_A",
-"yaw": 270.0
-},
-"SECURITY_E_Desk_606": {
+"SECURITY_E_Desk_603": {
 "m": "Desk_A",
+"yaw": 270.0
+},
+"SECURITY_E_Monitor_603": {
+"m": "Monitor_B",
+"yaw": 270.0
+},
+"SECURITY_E_Desk_604": {
+"m": "Desk_B",
 "yaw": 90.0
 },
-"SECURITY_E_Monitor_606": {
-"m": "Monitor_B",
+"SECURITY_E_Monitor_604": {
+"m": "Monitor_A",
 "yaw": 90.0
+},
+"REACTOR_Console_605": {
+"m": "Console_B",
+"yaw": 180.0
+},
+"REACTOR_Screen_605": {
+"m": "Screen_B",
+"yaw": 180.0
+},
+"REACTOR_Console_606": {
+"m": "Console_A",
+"yaw": 180.0
+},
+"REACTOR_Screen_606": {
+"m": "Screen_C",
+"yaw": 180.0
 },
 "REACTOR_Console_607": {
 "m": "Console_A",
@@ -3364,19 +3368,19 @@
 },
 "REACTOR_Console_611": {
 "m": "Console_B",
-"yaw": 180.0
+"yaw": 0.0
 },
 "REACTOR_Screen_611": {
 "m": "Screen_A",
-"yaw": 180.0
+"yaw": 0.0
 },
 "REACTOR_Console_612": {
 "m": "Console_A",
-"yaw": 180.0
+"yaw": 0.0
 },
 "REACTOR_Screen_612": {
 "m": "Screen_C",
-"yaw": 180.0
+"yaw": 0.0
 },
 "REACTOR_Console_613": {
 "m": "Console_A",
@@ -3412,19 +3416,19 @@
 },
 "REACTOR_Console_617": {
 "m": "Console_A",
-"yaw": 0.0
+"yaw": 270.0
 },
 "REACTOR_Screen_617": {
 "m": "Screen_C",
-"yaw": 0.0
+"yaw": 270.0
 },
 "REACTOR_Console_618": {
 "m": "Console_A",
-"yaw": 0.0
+"yaw": 270.0
 },
 "REACTOR_Screen_618": {
 "m": "Screen_B",
-"yaw": 0.0
+"yaw": 270.0
 },
 "REACTOR_Console_619": {
 "m": "Console_A",
@@ -3444,19 +3448,19 @@
 },
 "REACTOR_Console_621": {
 "m": "Console_B",
-"yaw": 270.0
+"yaw": 90.0
 },
 "REACTOR_Screen_621": {
 "m": "Screen_A",
-"yaw": 270.0
+"yaw": 90.0
 },
 "REACTOR_Console_622": {
 "m": "Console_A",
-"yaw": 270.0
+"yaw": 90.0
 },
 "REACTOR_Screen_622": {
 "m": "Screen_B",
-"yaw": 270.0
+"yaw": 90.0
 },
 "REACTOR_Console_623": {
 "m": "Console_A",
@@ -3506,22 +3510,6 @@
 "m": "Screen_C",
 "yaw": 90.0
 },
-"REACTOR_Console_629": {
-"m": "Console_A",
-"yaw": 90.0
-},
-"REACTOR_Screen_629": {
-"m": "Screen_B",
-"yaw": 90.0
-},
-"REACTOR_Console_630": {
-"m": "Console_B",
-"yaw": 90.0
-},
-"REACTOR_Screen_630": {
-"m": "Screen_B",
-"yaw": 90.0
-},
 "REACTOR_Core": {
 "m": "ReactorCore",
 "yaw": 0.0
@@ -3530,29 +3518,37 @@
 "m": "CoreBand",
 "yaw": 0.0
 },
-"CELL_E2_Bed_632": {
+"CELL_E2_Bed_630": {
 "m": "Bed",
 "yaw": 180.0
+},
+"CELL_E2_Bed_631": {
+"m": "Bed",
+"yaw": 0.0
+},
+"CELL_E2_Bed_632": {
+"m": "Bed",
+"yaw": 0.0
 },
 "CELL_E2_Bed_633": {
 "m": "Bed",
-"yaw": 0.0
+"yaw": 270.0
 },
 "CELL_E2_Bed_634": {
 "m": "Bed",
-"yaw": 0.0
-},
-"CELL_E2_Bed_635": {
-"m": "Bed",
-"yaw": 270.0
-},
-"CELL_E2_Bed_636": {
-"m": "Bed",
 "yaw": 90.0
+},
+"INCINERATOR_Cabinet_635": {
+"m": "Cabinet_A",
+"yaw": 180.0
+},
+"INCINERATOR_Pipes_636": {
+"m": "Pipes",
+"yaw": 0.0
 },
 "INCINERATOR_Cabinet_637": {
 "m": "Cabinet_A",
-"yaw": 180.0
+"yaw": 0.0
 },
 "INCINERATOR_Pipes_638": {
 "m": "Pipes",
@@ -3564,23 +3560,31 @@
 },
 "INCINERATOR_Pipes_640": {
 "m": "Pipes",
-"yaw": 0.0
+"yaw": 270.0
 },
-"INCINERATOR_Cabinet_641": {
-"m": "Cabinet_A",
-"yaw": 0.0
+"INCINERATOR_Pipes_641": {
+"m": "Pipes",
+"yaw": 90.0
 },
 "INCINERATOR_Pipes_642": {
 "m": "Pipes",
-"yaw": 270.0
-},
-"INCINERATOR_Pipes_643": {
-"m": "Pipes",
 "yaw": 90.0
 },
-"INCINERATOR_Pipes_644": {
-"m": "Pipes",
-"yaw": 90.0
+"INCINERATOR_Machine_643": {
+"m": "Machine",
+"yaw": 180.0
+},
+"INCINERATOR_MachineTop_643": {
+"m": "MachineTop",
+"yaw": 0.0
+},
+"INCINERATOR_Machine_644": {
+"m": "Machine",
+"yaw": 0.0
+},
+"INCINERATOR_MachineTop_644": {
+"m": "MachineTop",
+"yaw": 0.0
 },
 "INCINERATOR_Machine_645": {
 "m": "Machine",
@@ -3614,20 +3618,12 @@
 "m": "MachineTop",
 "yaw": 0.0
 },
-"INCINERATOR_Machine_649": {
-"m": "Machine",
-"yaw": 180.0
-},
-"INCINERATOR_MachineTop_649": {
-"m": "MachineTop",
+"MOTOR_POOL_Crate_649": {
+"m": "Crate_A",
 "yaw": 0.0
 },
-"INCINERATOR_Machine_650": {
-"m": "Machine",
-"yaw": 0.0
-},
-"INCINERATOR_MachineTop_650": {
-"m": "MachineTop",
+"MOTOR_POOL_Crate_650": {
+"m": "Crate_A",
 "yaw": 0.0
 },
 "MOTOR_POOL_Crate_651": {
@@ -3636,31 +3632,31 @@
 },
 "MOTOR_POOL_Crate_652": {
 "m": "Crate_C",
-"yaw": 180.0
+"yaw": 0.0
 },
 "MOTOR_POOL_Crate_653": {
 "m": "Crate_A",
 "yaw": 0.0
 },
-"MOTOR_POOL_Crate_654": {
-"m": "Crate_B",
+"MOTOR_POOL_Shelf_654": {
+"m": "Shelf_B",
 "yaw": 0.0
 },
-"MOTOR_POOL_Crate_655": {
-"m": "Crate_C",
+"MOTOR_POOL_Shelf_655": {
+"m": "Shelf_B",
 "yaw": 0.0
 },
-"MOTOR_POOL_Shelf_656": {
-"m": "Shelf_A",
+"MOTOR_POOL_Crate_656": {
+"m": "Crate_A",
 "yaw": 0.0
 },
 "MOTOR_POOL_Shelf_657": {
 "m": "Shelf_A",
-"yaw": 0.0
+"yaw": 270.0
 },
-"MOTOR_POOL_Crate_658": {
-"m": "Crate_C",
-"yaw": 0.0
+"MOTOR_POOL_Shelf_658": {
+"m": "Shelf_A",
+"yaw": 270.0
 },
 "MOTOR_POOL_Shelf_659": {
 "m": "Shelf_A",
@@ -3668,23 +3664,23 @@
 },
 "MOTOR_POOL_Shelf_660": {
 "m": "Shelf_B",
-"yaw": 270.0
+"yaw": 90.0
 },
 "MOTOR_POOL_Shelf_661": {
 "m": "Shelf_B",
-"yaw": 270.0
+"yaw": 90.0
 },
 "MOTOR_POOL_Shelf_662": {
 "m": "Shelf_A",
 "yaw": 90.0
 },
-"MOTOR_POOL_Shelf_663": {
-"m": "Shelf_A",
-"yaw": 90.0
+"MOTOR_POOL_Vehicle_663": {
+"m": "Van",
+"yaw": 0.0
 },
-"MOTOR_POOL_Shelf_664": {
-"m": "Shelf_B",
-"yaw": 90.0
+"MOTOR_POOL_Vehicle_664": {
+"m": "Van",
+"yaw": 0.0
 },
 "MOTOR_POOL_Vehicle_665": {
 "m": "Van",
@@ -3694,13 +3690,13 @@
 "m": "Van",
 "yaw": 0.0
 },
-"MOTOR_POOL_Vehicle_667": {
-"m": "Van",
-"yaw": 0.0
+"CHANGING_Lockers_667": {
+"m": "Lockers",
+"yaw": 180.0
 },
-"MOTOR_POOL_Vehicle_668": {
-"m": "Van",
-"yaw": 0.0
+"CHANGING_Lockers_668": {
+"m": "Lockers",
+"yaw": 180.0
 },
 "CHANGING_Lockers_669": {
 "m": "Lockers",
@@ -3712,11 +3708,11 @@
 },
 "CHANGING_Lockers_671": {
 "m": "Lockers_B",
-"yaw": 180.0
+"yaw": 0.0
 },
 "CHANGING_Lockers_672": {
 "m": "Lockers",
-"yaw": 180.0
+"yaw": 0.0
 },
 "CHANGING_Lockers_673": {
 "m": "Lockers",
@@ -3726,13 +3722,13 @@
 "m": "Lockers_B",
 "yaw": 0.0
 },
-"CHANGING_Lockers_675": {
-"m": "Lockers_B",
-"yaw": 0.0
+"MAINT_S_Cabinet_675": {
+"m": "Cabinet_A",
+"yaw": 180.0
 },
-"CHANGING_Lockers_676": {
-"m": "Lockers",
-"yaw": 0.0
+"MAINT_S_Pipes_676": {
+"m": "Pipes",
+"yaw": 180.0
 },
 "MAINT_S_Cabinet_677": {
 "m": "Cabinet_A",
@@ -3742,45 +3738,45 @@
 "m": "Pipes",
 "yaw": 180.0
 },
-"MAINT_S_Cabinet_679": {
-"m": "Cabinet_A",
-"yaw": 180.0
-},
-"MAINT_S_Pipes_680": {
+"MAINT_S_Pipes_679": {
 "m": "Pipes",
 "yaw": 180.0
+},
+"MAINT_S_Cabinet_680": {
+"m": "Cabinet_A",
+"yaw": 0.0
 },
 "MAINT_S_Pipes_681": {
 "m": "Pipes",
-"yaw": 180.0
+"yaw": 0.0
 },
 "MAINT_S_Cabinet_682": {
 "m": "Cabinet_A",
 "yaw": 0.0
 },
-"MAINT_S_Pipes_683": {
-"m": "Pipes",
+"MAINT_S_Cabinet_683": {
+"m": "Cabinet_A",
 "yaw": 0.0
 },
 "MAINT_S_Cabinet_684": {
 "m": "Cabinet_A",
 "yaw": 0.0
 },
-"MAINT_S_Cabinet_685": {
-"m": "Cabinet_A",
-"yaw": 0.0
-},
-"MAINT_S_Cabinet_686": {
-"m": "Cabinet_A",
-"yaw": 0.0
-},
-"MAINT_S_Pipes_687": {
+"MAINT_S_Pipes_685": {
 "m": "Pipes",
 "yaw": 270.0
 },
-"MAINT_S_Cabinet_688": {
+"MAINT_S_Cabinet_686": {
 "m": "Cabinet_A",
 "yaw": 270.0
+},
+"CHAMBER_SVC_Cabinet_687": {
+"m": "Cabinet_A",
+"yaw": 180.0
+},
+"CHAMBER_SVC_Cabinet_688": {
+"m": "Cabinet_A",
+"yaw": 180.0
 },
 "CHAMBER_SVC_Cabinet_689": {
 "m": "Cabinet_A",
@@ -3790,109 +3786,109 @@
 "m": "Cabinet_A",
 "yaw": 180.0
 },
-"CHAMBER_SVC_Cabinet_691": {
-"m": "Cabinet_A",
-"yaw": 180.0
-},
-"CHAMBER_SVC_Cabinet_692": {
-"m": "Cabinet_A",
-"yaw": 180.0
-},
-"CHAMBER_SVC_Pipes_693": {
+"CHAMBER_SVC_Pipes_691": {
 "m": "Pipes",
 "yaw": 180.0
 },
-"CHAMBER_SVC_Pipes_694": {
+"CHAMBER_SVC_Pipes_692": {
 "m": "Pipes",
+"yaw": 0.0
+},
+"CHAMBER_SVC_Cabinet_693": {
+"m": "Cabinet_A",
+"yaw": 0.0
+},
+"CHAMBER_SVC_Cabinet_694": {
+"m": "Cabinet_A",
 "yaw": 0.0
 },
 "CHAMBER_SVC_Cabinet_695": {
 "m": "Cabinet_A",
 "yaw": 0.0
 },
-"CHAMBER_SVC_Cabinet_696": {
-"m": "Cabinet_A",
+"CHAMBER_SVC_Pipes_696": {
+"m": "Pipes",
 "yaw": 0.0
 },
 "CHAMBER_SVC_Cabinet_697": {
 "m": "Cabinet_A",
-"yaw": 0.0
+"yaw": 270.0
 },
 "CHAMBER_SVC_Pipes_698": {
 "m": "Pipes",
-"yaw": 0.0
+"yaw": 270.0
 },
 "CHAMBER_SVC_Cabinet_699": {
 "m": "Cabinet_A",
-"yaw": 270.0
-},
-"CHAMBER_SVC_Pipes_700": {
-"m": "Pipes",
-"yaw": 270.0
-},
-"CHAMBER_SVC_Cabinet_701": {
-"m": "Cabinet_A",
 "yaw": 90.0
 },
-"STORE_D_Crate_702": {
-"m": "Crate_C",
-"yaw": 180.0
-},
-"STORE_D_Crate_703": {
+"STORE_D_Crate_700": {
 "m": "Crate_A",
 "yaw": 0.0
+},
+"STORE_D_Crate_701": {
+"m": "Crate_B",
+"yaw": 180.0
+},
+"STORE_D_Shelf_702": {
+"m": "Shelf_B",
+"yaw": 180.0
+},
+"STORE_D_Shelf_703": {
+"m": "Shelf_B",
+"yaw": 180.0
 },
 "STORE_D_Shelf_704": {
 "m": "Shelf_A",
 "yaw": 180.0
 },
-"STORE_D_Shelf_705": {
-"m": "Shelf_A",
-"yaw": 180.0
-},
-"STORE_D_Shelf_706": {
-"m": "Shelf_B",
-"yaw": 180.0
-},
-"STORE_D_Crate_707": {
-"m": "Crate_B",
-"yaw": 180.0
-},
-"STORE_D_Crate_708": {
+"STORE_D_Crate_705": {
 "m": "Crate_C",
 "yaw": 180.0
 },
-"STORE_D_Shelf_709": {
+"STORE_D_Crate_706": {
+"m": "Crate_A",
+"yaw": 0.0
+},
+"STORE_D_Shelf_707": {
 "m": "Shelf_B",
 "yaw": 180.0
+},
+"STORE_D_Shelf_708": {
+"m": "Shelf_B",
+"yaw": 0.0
+},
+"STORE_D_Crate_709": {
+"m": "Crate_A",
+"yaw": 0.0
 },
 "STORE_D_Shelf_710": {
 "m": "Shelf_A",
 "yaw": 0.0
 },
-"STORE_D_Crate_711": {
-"m": "Crate_B",
-"yaw": 0.0
-},
-"STORE_D_Shelf_712": {
-"m": "Shelf_B",
-"yaw": 0.0
-},
-"STORE_D_Shelf_713": {
-"m": "Shelf_B",
-"yaw": 270.0
-},
-"STORE_D_Shelf_714": {
+"STORE_D_Shelf_711": {
 "m": "Shelf_A",
 "yaw": 270.0
 },
-"STORE_D_Crate_715": {
-"m": "Crate_C",
-"yaw": 90.0
+"STORE_D_Shelf_712": {
+"m": "Shelf_B",
+"yaw": 270.0
 },
-"STORE_D_Crate_716": {
+"STORE_D_Crate_713": {
 "m": "Crate_A",
 "yaw": 90.0
+},
+"STORE_D_Crate_714": {
+"m": "Crate_B",
+"yaw": 90.0
+},
+"BREAK_S_Fridge_715": {
+"m": "Fridge",
+"yaw": 180.0
+},
+"BREAK_S_Counter_716": {
+"m": "Counter_B",
+"yaw": 180.0
 },
 "BREAK_S_Fridge_717": {
 "m": "Fridge",
@@ -3902,135 +3898,135 @@
 "m": "Counter_B",
 "yaw": 180.0
 },
-"BREAK_S_Fridge_719": {
-"m": "Fridge",
-"yaw": 180.0
-},
-"BREAK_S_Counter_720": {
+"BREAK_S_Counter_719": {
 "m": "Counter_B",
 "yaw": 180.0
 },
-"BREAK_S_Counter_721": {
-"m": "Counter_B",
-"yaw": 180.0
-},
-"BREAK_S_Fridge_722": {
+"BREAK_S_Fridge_720": {
 "m": "Fridge",
 "yaw": 0.0
 },
-"BREAK_S_Fridge_723": {
+"BREAK_S_Fridge_721": {
 "m": "Fridge",
+"yaw": 0.0
+},
+"BREAK_S_Counter_722": {
+"m": "Counter_B",
+"yaw": 0.0
+},
+"BREAK_S_Counter_723": {
+"m": "Counter_B",
 "yaw": 0.0
 },
 "BREAK_S_Counter_724": {
 "m": "Counter_B",
-"yaw": 0.0
+"yaw": 270.0
 },
-"BREAK_S_Counter_725": {
-"m": "Counter_B",
-"yaw": 0.0
+"BREAK_S_Fridge_725": {
+"m": "Fridge",
+"yaw": 270.0
 },
-"BREAK_S_Counter_726": {
-"m": "Counter_B",
+"BREAK_S_Fridge_726": {
+"m": "Fridge",
 "yaw": 270.0
 },
 "BREAK_S_Fridge_727": {
 "m": "Fridge",
-"yaw": 270.0
-},
-"BREAK_S_Fridge_728": {
-"m": "Fridge",
-"yaw": 270.0
-},
-"BREAK_S_Fridge_729": {
-"m": "Fridge",
 "yaw": 90.0
 },
-"BREAK_S_Counter_730": {
+"BREAK_S_Counter_728": {
 "m": "Counter_B",
 "yaw": 90.0
 },
-"STORAGE_C_Crate_731": {
-"m": "Crate_B",
+"STORAGE_C_Crate_729": {
+"m": "Crate_A",
+"yaw": 0.0
+},
+"STORAGE_C_Crate_730": {
+"m": "Crate_A",
+"yaw": 0.0
+},
+"STORAGE_C_Shelf_731": {
+"m": "Shelf_A",
 "yaw": 180.0
 },
 "STORAGE_C_Crate_732": {
 "m": "Crate_C",
 "yaw": 180.0
 },
-"STORAGE_C_Shelf_733": {
-"m": "Shelf_B",
-"yaw": 180.0
+"STORAGE_C_Crate_733": {
+"m": "Crate_A",
+"yaw": 0.0
 },
-"STORAGE_C_Crate_734": {
-"m": "Crate_B",
-"yaw": 180.0
+"STORAGE_C_Shelf_734": {
+"m": "Shelf_A",
+"yaw": 0.0
 },
 "STORAGE_C_Crate_735": {
 "m": "Crate_C",
 "yaw": 0.0
 },
-"STORAGE_C_Shelf_736": {
+"STORAGE_C_Crate_736": {
+"m": "Crate_A",
+"yaw": 0.0
+},
+"STORAGE_C_Shelf_737": {
 "m": "Shelf_B",
 "yaw": 0.0
 },
-"STORAGE_C_Crate_737": {
-"m": "Crate_B",
-"yaw": 0.0
-},
-"STORAGE_C_Crate_738": {
-"m": "Crate_C",
-"yaw": 0.0
-},
-"STORAGE_C_Shelf_739": {
+"STORAGE_C_Shelf_738": {
 "m": "Shelf_B",
 "yaw": 0.0
+},
+"STORAGE_C_Crate_739": {
+"m": "Crate_A",
+"yaw": 90.0
 },
 "STORAGE_C_Shelf_740": {
 "m": "Shelf_A",
-"yaw": 0.0
+"yaw": 270.0
 },
-"STORAGE_C_Crate_741": {
-"m": "Crate_B",
+"STORAGE_C_Shelf_741": {
+"m": "Shelf_A",
 "yaw": 270.0
 },
 "STORAGE_C_Shelf_742": {
 "m": "Shelf_B",
-"yaw": 270.0
+"yaw": 90.0
 },
 "STORAGE_C_Shelf_743": {
 "m": "Shelf_B",
-"yaw": 270.0
+"yaw": 90.0
 },
 "STORAGE_C_Shelf_744": {
 "m": "Shelf_A",
 "yaw": 90.0
 },
-"STORAGE_C_Shelf_745": {
-"m": "Shelf_A",
-"yaw": 90.0
+"STORAGE_C_Crate0_745": {
+"m": "Crate_C",
+"yaw": 180.0
 },
-"STORAGE_C_Shelf_746": {
-"m": "Shelf_B",
-"yaw": 90.0
+"STORAGE_C_Crate1_745": {
+"m": "Crate_C",
+"yaw": 180.0
+},
+"STORAGE_C_Crate0_746": {
+"m": "Crate_A",
+"yaw": 0.0
+},
+"STORAGE_C_Crate1_746": {
+"m": "Crate_A",
+"yaw": 0.0
+},
+"STORAGE_C_Crate2_746": {
+"m": "Crate_A",
+"yaw": 0.0
 },
 "STORAGE_C_Crate0_747": {
 "m": "Crate_B",
 "yaw": 180.0
 },
-"STORAGE_C_Crate1_747": {
-"m": "Crate_B",
-"yaw": 180.0
-},
 "STORAGE_C_Crate0_748": {
-"m": "Crate_C",
-"yaw": 0.0
-},
-"STORAGE_C_Crate1_748": {
-"m": "Crate_C",
-"yaw": 0.0
-},
-"STORAGE_C_Crate2_748": {
 "m": "Crate_C",
 "yaw": 0.0
 },
@@ -4042,17 +4038,17 @@
 "m": "Crate_A",
 "yaw": 0.0
 },
-"STORAGE_C_Crate0_751": {
-"m": "Crate_B",
+"PUMPS_S_Pump_751": {
+"m": "Pump",
 "yaw": 180.0
 },
-"STORAGE_C_Crate0_752": {
-"m": "Crate_C",
+"PUMPS_S_Pump_752": {
+"m": "Pump",
 "yaw": 0.0
 },
 "PUMPS_S_Pump_753": {
 "m": "Pump",
-"yaw": 180.0
+"yaw": 0.0
 },
 "PUMPS_S_Pump_754": {
 "m": "Pump",
@@ -4064,11 +4060,11 @@
 },
 "PUMPS_S_Pump_756": {
 "m": "Pump",
-"yaw": 0.0
+"yaw": 270.0
 },
 "PUMPS_S_Pump_757": {
 "m": "Pump",
-"yaw": 0.0
+"yaw": 270.0
 },
 "PUMPS_S_Pump_758": {
 "m": "Pump",
@@ -4080,11 +4076,11 @@
 },
 "PUMPS_S_Pump_760": {
 "m": "Pump",
-"yaw": 270.0
+"yaw": 90.0
 },
 "PUMPS_S_Pump_761": {
 "m": "Pump",
-"yaw": 270.0
+"yaw": 90.0
 },
 "PUMPS_S_Pump_762": {
 "m": "Pump",
@@ -4098,17 +4094,25 @@
 "m": "Pump",
 "yaw": 90.0
 },
-"PUMPS_S_Pump_765": {
-"m": "Pump",
-"yaw": 90.0
+"PUMPS_S_Tank_765": {
+"m": "Tank",
+"yaw": 0.0
 },
-"PUMPS_S_Pump_766": {
-"m": "Pump",
-"yaw": 90.0
+"PUMPS_S_TankBase_765": {
+"m": "TankBase",
+"yaw": 0.0
+},
+"PUMPS_S_Tank_766": {
+"m": "Tank",
+"yaw": 0.0
+},
+"PUMPS_S_TankBase_766": {
+"m": "TankBase",
+"yaw": 0.0
 },
 "PUMPS_S_Tank_767": {
 "m": "Tank",
-"yaw": 0.0
+"yaw": 180.0
 },
 "PUMPS_S_TankBase_767": {
 "m": "TankBase",
@@ -4122,48 +4126,40 @@
 "m": "TankBase",
 "yaw": 0.0
 },
-"PUMPS_S_Tank_769": {
-"m": "Tank",
-"yaw": 180.0
+"CELL_S1_Bed_769": {
+"m": "Bed",
+"yaw": 270.0
 },
-"PUMPS_S_TankBase_769": {
-"m": "TankBase",
+"CELL_S3_Bed_770": {
+"m": "Bed",
 "yaw": 0.0
 },
-"PUMPS_S_Tank_770": {
-"m": "Tank",
-"yaw": 0.0
-},
-"PUMPS_S_TankBase_770": {
-"m": "TankBase",
-"yaw": 0.0
-},
-"CELL_S1_Bed_771": {
+"CELL_S3_Bed_771": {
 "m": "Bed",
 "yaw": 270.0
 },
 "CELL_S3_Bed_772": {
 "m": "Bed",
-"yaw": 0.0
-},
-"CELL_S3_Bed_773": {
-"m": "Bed",
-"yaw": 270.0
-},
-"CELL_S3_Bed_774": {
-"m": "Bed",
 "yaw": 90.0
 },
-"DEEP_STORE_Shelf_775": {
-"m": "Shelf_A",
+"DEEP_STORE_Shelf_773": {
+"m": "Shelf_B",
 "yaw": 180.0
 },
-"DEEP_STORE_Crate_776": {
-"m": "Crate_A",
+"DEEP_STORE_Crate_774": {
+"m": "Crate_B",
+"yaw": 180.0
+},
+"DEEP_STORE_Crate_775": {
+"m": "Crate_C",
 "yaw": 0.0
 },
-"DEEP_STORE_Crate_777": {
-"m": "Crate_B",
+"DEEP_STORE_Shelf_776": {
+"m": "Shelf_B",
+"yaw": 0.0
+},
+"DEEP_STORE_Shelf_777": {
+"m": "Shelf_B",
 "yaw": 0.0
 },
 "DEEP_STORE_Shelf_778": {
@@ -4174,8 +4170,8 @@
 "m": "Shelf_B",
 "yaw": 0.0
 },
-"DEEP_STORE_Shelf_780": {
-"m": "Shelf_A",
+"DEEP_STORE_Crate_780": {
+"m": "Crate_A",
 "yaw": 0.0
 },
 "DEEP_STORE_Shelf_781": {
@@ -4186,21 +4182,21 @@
 "m": "Crate_C",
 "yaw": 0.0
 },
-"DEEP_STORE_Shelf_783": {
-"m": "Shelf_B",
+"DEEP_STORE_Crate_783": {
+"m": "Crate_A",
 "yaw": 0.0
 },
-"DEEP_STORE_Crate_784": {
-"m": "Crate_B",
-"yaw": 0.0
+"DEEP_STORE_Shelf_784": {
+"m": "Shelf_A",
+"yaw": 270.0
 },
 "DEEP_STORE_Crate_785": {
 "m": "Crate_C",
-"yaw": 0.0
-},
-"DEEP_STORE_Shelf_786": {
-"m": "Shelf_B",
 "yaw": 270.0
+},
+"DEEP_STORE_Crate_786": {
+"m": "Crate_A",
+"yaw": 90.0
 },
 "DEEP_STORE_Crate_787": {
 "m": "Crate_B",
@@ -4210,45 +4206,49 @@
 "m": "Crate_C",
 "yaw": 270.0
 },
-"DEEP_STORE_Crate_789": {
-"m": "Crate_A",
-"yaw": 90.0
+"DEEP_STORE_Shelf_789": {
+"m": "Shelf_B",
+"yaw": 270.0
 },
 "DEEP_STORE_Crate_790": {
 "m": "Crate_A",
 "yaw": 90.0
 },
-"DEEP_STORE_Shelf_791": {
-"m": "Shelf_A",
+"DEEP_STORE_Crate_791": {
+"m": "Crate_B",
 "yaw": 270.0
 },
-"DEEP_STORE_Crate_792": {
-"m": "Crate_C",
+"DEEP_STORE_Shelf_792": {
+"m": "Shelf_B",
 "yaw": 270.0
 },
-"DEEP_STORE_Crate_793": {
-"m": "Crate_A",
+"DEEP_STORE_Shelf_793": {
+"m": "Shelf_B",
 "yaw": 90.0
 },
-"DEEP_STORE_Shelf_794": {
-"m": "Shelf_A",
-"yaw": 270.0
+"DEEP_STORE_Crate_794": {
+"m": "Crate_B",
+"yaw": 90.0
 },
-"DEEP_STORE_Shelf_795": {
-"m": "Shelf_A",
+"DEEP_STORE_Crate_795": {
+"m": "Crate_C",
 "yaw": 90.0
 },
 "DEEP_STORE_Crate_796": {
 "m": "Crate_A",
 "yaw": 90.0
 },
-"DEEP_STORE_Crate_797": {
+"DEEP_STORE_Crate0_797": {
 "m": "Crate_B",
-"yaw": 90.0
+"yaw": 180.0
 },
-"DEEP_STORE_Crate_798": {
+"DEEP_STORE_Crate0Top_797": {
+"m": "Crate_B",
+"yaw": 180.0
+},
+"DEEP_STORE_Crate0_798": {
 "m": "Crate_C",
-"yaw": 90.0
+"yaw": 0.0
 },
 "DEEP_STORE_Crate0_799": {
 "m": "Crate_A",
@@ -4262,13 +4262,13 @@
 "m": "Crate_A",
 "yaw": 0.0
 },
-"DEEP_STORE_Crate0_801": {
-"m": "Crate_B",
+"DEEP_STORE_Crate1_800": {
+"m": "Crate_A",
 "yaw": 0.0
 },
-"DEEP_STORE_Crate0Top_801": {
+"DEEP_STORE_Crate0_801": {
 "m": "Crate_B",
-"yaw": 0.0
+"yaw": 180.0
 },
 "DEEP_STORE_Crate0_802": {
 "m": "Crate_C",
@@ -4276,7 +4276,7 @@
 },
 "DEEP_STORE_Crate1_802": {
 "m": "Crate_C",
-"yaw": 0.0
+"yaw": 180.0
 },
 "DEEP_STORE_Crate0_803": {
 "m": "Crate_A",
@@ -4286,123 +4286,103 @@
 "m": "Crate_B",
 "yaw": 180.0
 },
-"DEEP_STORE_Crate1_804": {
-"m": "Crate_B",
-"yaw": 180.0
-},
 "DEEP_STORE_Crate0_805": {
 "m": "Crate_C",
-"yaw": 0.0
+"yaw": 180.0
+},
+"DEEP_STORE_Crate0Top_805": {
+"m": "Crate_C",
+"yaw": 180.0
 },
 "DEEP_STORE_Crate0_806": {
 "m": "Crate_A",
 "yaw": 0.0
 },
-"DEEP_STORE_Crate0_807": {
-"m": "Crate_B",
-"yaw": 180.0
-},
-"DEEP_STORE_Crate0Top_807": {
-"m": "Crate_B",
-"yaw": 180.0
-},
-"DEEP_STORE_Crate0_808": {
-"m": "Crate_C",
-"yaw": 180.0
-},
-"DEEP_STORE_Crate1_808": {
-"m": "Crate_C",
-"yaw": 0.0
-},
-"DEEP_STORE_Crate0_809": {
+"DEEP_STORE_Crate1_806": {
 "m": "Crate_A",
 "yaw": 0.0
 },
-"DEEP_STORE_Crate0Top_809": {
-"m": "Crate_A",
+"TRANSFORMER_Cabinet_807": {
+"m": "Cabinet_A",
+"yaw": 180.0
+},
+"TRANSFORMER_Cabinet_808": {
+"m": "Cabinet_A",
+"yaw": 180.0
+},
+"TRANSFORMER_Pipes_809": {
+"m": "Pipes",
 "yaw": 0.0
 },
 "TRANSFORMER_Cabinet_810": {
 "m": "Cabinet_A",
-"yaw": 180.0
+"yaw": 0.0
 },
 "TRANSFORMER_Cabinet_811": {
 "m": "Cabinet_A",
-"yaw": 180.0
+"yaw": 270.0
 },
 "TRANSFORMER_Pipes_812": {
 "m": "Pipes",
-"yaw": 0.0
+"yaw": 270.0
 },
 "TRANSFORMER_Cabinet_813": {
 "m": "Cabinet_A",
-"yaw": 0.0
+"yaw": 270.0
 },
 "TRANSFORMER_Cabinet_814": {
 "m": "Cabinet_A",
-"yaw": 270.0
+"yaw": 90.0
 },
 "TRANSFORMER_Pipes_815": {
 "m": "Pipes",
-"yaw": 270.0
+"yaw": 90.0
 },
-"TRANSFORMER_Cabinet_816": {
-"m": "Cabinet_A",
-"yaw": 270.0
+"TRANSFORMER_Pipes_816": {
+"m": "Pipes",
+"yaw": 90.0
 },
 "TRANSFORMER_Cabinet_817": {
 "m": "Cabinet_A",
 "yaw": 90.0
 },
-"TRANSFORMER_Pipes_818": {
-"m": "Pipes",
+"TRANSFORMER_Cabinet_818": {
+"m": "Cabinet_A",
 "yaw": 90.0
 },
 "TRANSFORMER_Pipes_819": {
 "m": "Pipes",
 "yaw": 90.0
 },
-"TRANSFORMER_Cabinet_820": {
-"m": "Cabinet_A",
-"yaw": 90.0
+"TRANSFORMER_Machine_820": {
+"m": "Machine",
+"yaw": 0.0
 },
-"TRANSFORMER_Cabinet_821": {
-"m": "Cabinet_A",
-"yaw": 90.0
+"TRANSFORMER_MachineTop_820": {
+"m": "MachineTop",
+"yaw": 0.0
 },
-"TRANSFORMER_Pipes_822": {
-"m": "Pipes",
-"yaw": 90.0
+"TRANSFORMER_Machine_821": {
+"m": "Machine",
+"yaw": 0.0
+},
+"TRANSFORMER_MachineTop_821": {
+"m": "MachineTop",
+"yaw": 0.0
+},
+"TRANSFORMER_Machine_822": {
+"m": "Machine",
+"yaw": 180.0
+},
+"TRANSFORMER_MachineTop_822": {
+"m": "MachineTop",
+"yaw": 0.0
 },
 "TRANSFORMER_Machine_823": {
 "m": "Machine",
 "yaw": 0.0
 },
 "TRANSFORMER_MachineTop_823": {
-"m": "MachineTop",
-"yaw": 0.0
-},
-"TRANSFORMER_Machine_824": {
-"m": "Machine",
-"yaw": 0.0
-},
-"TRANSFORMER_MachineTop_824": {
-"m": "MachineTop",
-"yaw": 0.0
-},
-"TRANSFORMER_Machine_825": {
-"m": "Machine",
-"yaw": 180.0
-},
-"TRANSFORMER_MachineTop_825": {
-"m": "MachineTop",
-"yaw": 0.0
-},
-"TRANSFORMER_Machine_826": {
-"m": "Machine",
-"yaw": 0.0
-},
-"TRANSFORMER_MachineTop_826": {
 "m": "MachineTop",
 "yaw": 0.0
 },
@@ -4611,7 +4591,7 @@
 },
 "Nook_00_CrateTop_A": {
 "m": "Crate_B",
-"yaw": 0.0
+"yaw": 180.0
 },
 "Nook_00_Crate_B": {
 "m": "Crate_A",
@@ -4619,15 +4599,15 @@
 },
 "Nook_00_CrateTop_B": {
 "m": "Crate_B",
-"yaw": 0.0
+"yaw": 180.0
 },
 "Nook_01_Cart_A": {
 "m": "Cart",
-"yaw": 180.0
+"yaw": 0.0
 },
 "Nook_01_Cart_B": {
 "m": "Cart",
-"yaw": 180.0
+"yaw": 0.0
 },
 "Nook_02_Desk_A": {
 "m": "NookDesk",
@@ -4749,11 +4729,11 @@
 },
 "Nook_11_Cabinet_A": {
 "m": "Cabinet_A",
-"yaw": 0.0
+"yaw": 270.0
 },
 "Nook_11_Cabinet_B": {
 "m": "Cabinet_B",
-"yaw": 0.0
+"yaw": 270.0
 },
 "Nook_12_Crate_A": {
 "m": "Crate_A",
@@ -4761,7 +4741,7 @@
 },
 "Nook_12_CrateTop_A": {
 "m": "Crate_B",
-"yaw": 270.0
+"yaw": 90.0
 },
 "Nook_12_Crate_B": {
 "m": "Crate_A",
@@ -4769,7 +4749,7 @@
 },
 "Nook_12_CrateTop_B": {
 "m": "Crate_B",
-"yaw": 270.0
+"yaw": 90.0
 },
 "Nook_13_Cart_A": {
 "m": "Cart",
@@ -4781,7 +4761,7 @@
 },
 "Nook_14_Desk_A": {
 "m": "NookDesk",
-"yaw": 90.0
+"yaw": 270.0
 },
 "Nook_14_DeskMonitor_A": {
 "m": "NookMonitor",
@@ -4790,7 +4770,7 @@
 },
 "Nook_14_Desk_B": {
 "m": "NookDesk",
-"yaw": 90.0
+"yaw": 270.0
 },
 "Nook_14_DeskMonitor_B": {
 "m": "NookMonitor",
@@ -4799,11 +4779,11 @@
 },
 "Nook_15_Cabinet_A": {
 "m": "Cabinet_A",
-"yaw": 270.0
+"yaw": 0.0
 },
 "Nook_15_Cabinet_B": {
 "m": "Cabinet_B",
-"yaw": 270.0
+"yaw": 0.0
 },
 "Nook_16_Crate_A": {
 "m": "Crate_A",
@@ -4823,37 +4803,37 @@
 },
 "Nook_17_Cart_A": {
 "m": "Cart",
-"yaw": 0.0
+"yaw": 270.0
 },
 "Nook_17_Cart_B": {
 "m": "Cart",
-"yaw": 0.0
+"yaw": 270.0
 },
 "Nook_18_Desk_A": {
 "m": "NookDesk",
-"yaw": 270.0
+"yaw": 180.0
 },
 "Nook_18_DeskMonitor_A": {
 "m": "NookMonitor",
-"yaw": 0.0,
+"yaw": 270.0,
 "swap": true
 },
 "Nook_18_Desk_B": {
 "m": "NookDesk",
-"yaw": 270.0
+"yaw": 180.0
 },
 "Nook_18_DeskMonitor_B": {
 "m": "NookMonitor",
-"yaw": 0.0,
+"yaw": 270.0,
 "swap": true
 },
 "Nook_19_Cabinet_A": {
 "m": "Cabinet_A",
-"yaw": 270.0
+"yaw": 0.0
 },
 "Nook_19_Cabinet_B": {
 "m": "Cabinet_B",
-"yaw": 270.0
+"yaw": 0.0
 },
 "Nook_20_Crate_A": {
 "m": "Crate_A",
@@ -4861,7 +4841,7 @@
 },
 "Nook_20_CrateTop_A": {
 "m": "Crate_B",
-"yaw": 180.0
+"yaw": 0.0
 },
 "Nook_20_Crate_B": {
 "m": "Crate_A",
@@ -4869,15 +4849,15 @@
 },
 "Nook_20_CrateTop_B": {
 "m": "Crate_B",
-"yaw": 180.0
+"yaw": 0.0
 },
 "Nook_21_Cart_A": {
 "m": "Cart",
-"yaw": 0.0
+"yaw": 180.0
 },
 "Nook_21_Cart_B": {
 "m": "Cart",
-"yaw": 0.0
+"yaw": 180.0
 },
 "Nook_22_Desk_A": {
 "m": "NookDesk",
@@ -4931,45 +4911,21 @@
 },
 "Nook_26_Desk_A": {
 "m": "NookDesk",
-"yaw": 180.0
+"yaw": 270.0
 },
 "Nook_26_DeskMonitor_A": {
 "m": "NookMonitor",
-"yaw": 270.0,
+"yaw": 0.0,
 "swap": true
 },
 "Nook_26_Desk_B": {
 "m": "NookDesk",
-"yaw": 180.0
+"yaw": 270.0
 },
 "Nook_26_DeskMonitor_B": {
 "m": "NookMonitor",
-"yaw": 270.0,
+"yaw": 0.0,
 "swap": true
-},
-"Nook_27_Cabinet_A": {
-"m": "Cabinet_A",
-"yaw": 0.0
-},
-"Nook_27_Cabinet_B": {
-"m": "Cabinet_B",
-"yaw": 0.0
-},
-"Nook_28_Crate_A": {
-"m": "Crate_A",
-"yaw": 270.0
-},
-"Nook_28_CrateTop_A": {
-"m": "Crate_B",
-"yaw": 270.0
-},
-"Nook_28_Crate_B": {
-"m": "Crate_A",
-"yaw": 270.0
-},
-"Nook_28_CrateTop_B": {
-"m": "Crate_B",
-"yaw": 270.0
 },
 "Nook_West_Crate_A": {
 "m": "Crate_A",
@@ -5045,15 +5001,14 @@
 }
 },
 "hide": [
+"MORGUE_Drain_587",
 "MORGUE_Drain_588",
 "MORGUE_Drain_589",
 "MORGUE_Drain_590",
-"MORGUE_Drain_591",
-"MORGUE_Drain_592",
+"MOTOR_POOL_Cab_663",
+"MOTOR_POOL_Cab_664",
 "MOTOR_POOL_Cab_665",
 "MOTOR_POOL_Cab_666",
-"MOTOR_POOL_Cab_667",
-"MOTOR_POOL_Cab_668",
 "Nook_01_CartBase_A",
 "Nook_01_CartTray_A",
 "Nook_01_CartBase_B",
@@ -44412,6 +44367,25 @@
 0,
 0,
 0
+],
+"scale": [
+1,
+1,
+1
+],
+"group": "WallBits"
+},
+{
+"m": "ElectricBox",
+"loc": [
+12290.0,
+-400.0,
+150
+],
+"rot": [
+0,
+0,
+90
 ],
 "scale": [
 1,
