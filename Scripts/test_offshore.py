@@ -413,7 +413,8 @@ def s_start_checks():
     hold = [in_hands(e) for e in elites if prop(e, "CurAnim") == 1]   # (the ones who stand still and aim)
     check("...the grip in the right hand, the handguard in the left (cm to the fingers)",
           len(hold) > 0 and all(r < 9 and l < 12 and s == "hand_r" for r, l, s in hold), hold[:3])
-    check("the General waits at the window", villain() is not None and body_mat(villain()) == "MI_Body_Villain_A")
+    check("the General waits at the window", villain() is not None and body_mat(villain()) == "M_General_v2",
+          body_mat(villain()) if villain() else None)
     check("...his title is General (subtitles, his name)", str(prop(villain(), "DisplayName")) == "General",
           prop(villain(), "DisplayName"))
     mats = [body_mat(m) for m in squad()]

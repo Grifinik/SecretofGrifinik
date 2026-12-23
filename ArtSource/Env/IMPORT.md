@@ -55,3 +55,13 @@ and rotation. Short version:
   ends in the first Idle frame. Sniff: the snout is 278 cm in front, so stop that far from the player.
 - Near miss: put it about 70 cm closer than now, so that the jaws close about 45 cm in front of the camera.
 - Hide or darken with the material tint if the hide looks too bright in a lamp.
+- Written ahead (never run in Unreal): `import_characters.py -Phase SCP682` imports it to `/Game/Characters/SCP682`;
+  `BP_SCP682` then gets the component Beast, `BeastTick` (idle, walk or run by its real speed, turns smoothly) and
+  `PlayOnce` (Sniff, Lunge, Roar, Smash, TailSwing, Hurt). The director plays them in the escape scene and the near miss.
+  Smash is not used yet. Without the import the gray box stays.
+
+# People: `ArtSource/<Name>/v2`
+
+- `import_characters.py` also knows Grifinik (slot 1 `M_Grifinik_Mood`: visor and chest line, parameter MoodColor), the
+  General and the Girl (slot 1 = hair and eyes). `PEOPLE` and `SECOND_SLOT` in `bo_lib.py`. All materials are two-sided.
+- Glow strengths (`EmissiveStrength` 4, `MoodStrength` 8) are guesses: check them in the dark corridors.

@@ -2,8 +2,8 @@
 
 Run it after import_characters:  .\\Scripts\\run_build.ps1 preview_characters -WithRHI -Offscreen
 
-An empty level with three lamps (it is never saved), the five characters standing, walking, aiming and lying dead, and
-your own body from your own eyes (looking ahead, a bit down, straight down). The pictures go to
+An empty level with three lamps (it is never saved), the characters standing, walking, aiming and lying dead, your
+own body from your own eyes (looking ahead, a bit down, straight down), and SCP-682 in some of its animations. The pictures go to
 Saved/Screenshots/Characters. Writes Saved/preview_characters_report.txt; it should say ERRORS (0).
 """
 
@@ -17,10 +17,11 @@ PROJ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 OUT = os.path.join(PROJ, "Saved", "Screenshots", "Characters")
 REPORT = os.path.join(PROJ, "Saved", "preview_characters_report.txt")
 PEOPLE_DIR = "/Game/Characters/People"
+BEAST_DIR = "/Game/Characters/SCP682"
 ANIMS = "/Game/Characters/Mannequins/Anims"
 IDLE, WALK = f"{ANIMS}/Unarmed/MM_Idle", f"{ANIMS}/Unarmed/Walk/MF_Unarmed_Walk_Fwd"
 AIM, DEAD = f"{ANIMS}/Rifle/MF_Rifle_Idle_ADS", f"{ANIMS}/Death/MM_Death_Back_01"
-NAMES = ("Scientist", "Guard", "Squad", "Villain", "Elite")
+NAMES = ("Scientist", "Guard", "Squad", "Villain", "Elite", "Grifinik", "General", "Girl")
 SIZE = (1600, 900)
 HEAD_OFFSET = (5.9, 2.8)   # the player's camera: this far in front of and above the head bone (the template's)
 
@@ -112,8 +113,8 @@ def line_up(anim, at):
     def fn():
         clear()
         for i, n in enumerate(NAMES):
-            body(n, 0, (i - 2) * 105.0, 0.0, anim, at)
-        look(560, 0, 105, -2, 180, 56)
+            body(n, 0, (i - (len(NAMES) - 1) / 2) * 105.0, 0.0, anim, at)
+        look(870, 0, 105, -1, 180, 56)
     return fn
 
 
@@ -122,6 +123,20 @@ def close_up(name, anim=IDLE, at=0.2):
         clear()
         body(name, 0, 0, 0.0, anim, at)
         look(150, 45, 150, -5, 197, 50)
+    return fn
+
+
+def beast(anim, at):
+    def fn():
+        clear()
+        a = EAS.spawn_actor_from_class(unreal.SkeletalMeshActor, vec(0, 0, 0), rot(0, -90))
+        c = a.skeletal_mesh_component
+        c.set_skeletal_mesh_asset(unreal.load_asset(f"{BEAST_DIR}/SKM_SCP682"))
+        c.set_update_animation_in_editor(True)
+        an = unreal.load_asset(f"{BEAST_DIR}/A_SCP682_{anim}")
+        c.override_animation_data(an, True, False, float(at) * an.get_play_length(), 1.0)
+        ctx["actors"].append(a)
+        look(650, 420, 190, -9, 213, 50)
     return fn
 
 
@@ -145,7 +160,10 @@ SHOTS = [("01_standing", line_up(IDLE, 0.2)), ("02_walking", line_up(WALK, 0.15)
         [(f"1{i}_{n.lower()}", close_up(n)) for i, n in enumerate(NAMES)] + \
         [(f"2{i}_eyes_{n.lower()}_{p}", own_eyes(n, WALK, 0.3, -p)) for i, (n, p) in enumerate(
             (n, p) for n in ("Scientist", "Squad") if unreal.EditorAssetLibrary.does_asset_exist(
-                f"{PEOPLE_DIR}/{n}/SKM_{n}_v2_FP") for p in (0, 35, 75))]
+                f"{PEOPLE_DIR}/{n}/SKM_{n}_v2_FP") for p in (0, 35, 75))] + \
+        [(f"3{i}_682_{a.lower()}", beast(a, at)) for i, (a, at) in enumerate(
+            (("Idle", 0.2), ("Walk", 0.3), ("Run", 0.4), ("Sniff", 0.4), ("Lunge", 0.36), ("Roar", 0.5), ("TailSwing", 0.5)))
+         if unreal.EditorAssetLibrary.does_asset_exist(f"{BEAST_DIR}/A_SCP682_{a}")]
 
 
 def capture(name):

@@ -104,6 +104,13 @@ RIFLE_PARTS = [("Gun", (-15.2, 22.5, 148.3), (31.0, 4.6, 6.5)),          # name,
                ("RifleMag", (-15.2, 29.0, 138.5), (6.0, 3.0, 14.0))]
 # With the imported weapons (import_env.py) the Gun component is the whole rifle and the other parts are only marks
 # without a mesh (the tests measure the hands with them). Your own weapons sit a bit closer to the camera then.
+# SCP-682's model and animations (import_characters.py -Phase SCP682), else None: the gray box
+BEAST_DIR = "/Game/Characters/SCP682"
+BEAST_ONCE = {"Sniff": (1, 3.0), "Lunge": (2, 1.2), "Roar": (3, 2.5), "Smash": (4, 1.0), "TailSwing": (5, 1.5),
+              "Hurt": (6, 0.6)}   # PlayOnce's number and the length in seconds (ArtSource/SCP682/anims.json)
+BEAST = env_art.asset(f"{BEAST_DIR}/SKM_SCP682")
+if BEAST and not all(env_art.asset(f"{BEAST_DIR}/A_SCP682_{a}") for a in ("Idle", "Walk", "Run", *BEAST_ONCE)):
+    BEAST = None
 REAL_GUNS = env_art.art_mesh("SM_Rifle_Faction") is not None
 PISTOL_AT = (34.0, 8.0, -9.0) if REAL_GUNS else (38.0, 14.0, -14.0)
 RIFLE_AT = (34.0, 8.0, -10.0) if REAL_GUNS else (46.0, 15.0, -19.0)
@@ -478,6 +485,11 @@ def say(text, col, secs):
 
 def wait(secs):
     return f"(Utilities|FlowControl|Delay {secs})"
+
+
+def beast(anim):
+    """In the director's scenes: SCP-682 plays one of BEAST_ONCE's animations."""
+    return f"(@BP_SCP682.PlayOnce :self (@GetMonster) :Which {BEAST_ONCE[anim][0]})"
 
 
 def sfx(name, volume=1.0):
@@ -1249,6 +1261,20 @@ def assets_phase():
     L.add_fn(mon, "NearMiss")
     L.add_fn(mon, "CatchPlayer")
     L.add_fn(mon, "ReturnHome")
+    # the model (Beast), shown instead of the box: BeastTick picks idle, walk or run from how fast it really moves,
+    # turns it smoothly and leaves PlayOnce's animations alone until they are over
+    for n, t in (("BeastAnim", "int"), ("BeastSpeed", "float"), ("BeastLast", "Vector"), ("BeastYaw", "float"),
+                 ("BeastUntil", "float")):
+        L.add_var(mon, n, t)
+    L.add_fn(mon, "BeastTick", [("DeltaSeconds", "float")])
+    L.add_fn(mon, "PlayOnce", [("Which", "int")])   # BEAST_ONCE
+    if BEAST:   # (its pivot is on the floor under the body's middle, the box is 120 high; the box's scale is 1.2)
+        c = L.add_comp(mon, unreal.SkeletalMeshComponent, "Beast")
+        L.set_props(c, skeletal_mesh_asset=BEAST, relative_location=vec(0, 0, -50), absolute_scale=True,
+                    relative_rotation=unreal.Rotator(roll=0.0, pitch=0.0, yaw=-90.0), bounds_scale=1.6,
+                    animation_mode=unreal.AnimationMode.ANIMATION_SINGLE_NODE,
+                    visibility_based_anim_tick_option=unreal.VisibilityBasedAnimTickOption.ALWAYS_TICK_POSE_AND_REFRESH_BONES)
+        c.set_collision_profile_name("NoCollision")   # (the box still stops your bullets)
     L.set_defaults(mon, {"ChaseSpeed": 430.0, "DisplayName": "SCP-682", "NearMissY": -1000000.0})
 
     # ---- Helicopter: the model made in Blender (import_helicopter.py; its door open), the rotors keep turning.
@@ -2444,6 +2470,7 @@ def graphs_phase():
   (@SetbExiting (and Exit (> (Utilities|Array|Length (@GetRouteB)) 0)))
   (@SetbChasing true)
   (@SetbCameThrough false)
+  (@SetBeastUntil 0.0)
   (@SetChaseIndex 0)
   (@SetChaseEnd (+ (Utilities|Time|GetGameTimeinSeconds) Duration))
   (@Appear))""")
@@ -2454,6 +2481,7 @@ def graphs_phase():
     (:CastFailed)))""")
     L.write_graph(m, "CatchPlayer", f"""(fn CatchPlayer ()
   (@SetbChasing false)
+  (@PlayOnce {BEAST_ONCE["Lunge"][0]})
   (bind dir5 {DIRECTOR}
     (:then (@BP_StoryDirector.OnPlayerCaught :self dir5))
     (:CastFailed)))""")
@@ -2461,6 +2489,40 @@ def graphs_phase():
   (@SetbChasing false)
   (@SetbMoving false)
   (Transformation|SetActorLocation :NewLocation (@GetHomeLocation) :bTeleport true))""")
+    if BEAST:
+        def beast_play(a, loop):
+            return (f'(Components|Animation|PlayAnimation :self (@GetBeast) '
+                    f':NewAnimToPlay "{env_art.asset(f"{BEAST_DIR}/A_SCP682_{a}").get_path_name()}" :bLooping {loop})')
+        L.write_graph(m, "BeastTick", f"""(fn BeastTick (DeltaSeconds)
+  (bind bdt (select (> DeltaSeconds 0.001) DeltaSeconds 0.001))
+  (bind raw (/ (Math|Vector|Distance(Vector) (Transformation|GetActorLocation) (@GetBeastLast)) bdt))
+  (@SetBeastSpeed (Math|Interpolation|FInterpTo (@GetBeastSpeed) (select (> raw 900.0) 900.0 raw) DeltaSeconds 8.0))
+  (@SetBeastLast (Transformation|GetActorLocation))
+  (@SetBeastYaw (.yaw (Math|Interpolation|RInterpTo (Math|Rotator|MakeRotator 0.0 0.0 (@GetBeastYaw)) (Math|Rotator|MakeRotator 0.0 0.0 (.yaw (Transformation|GetActorRotation))) DeltaSeconds 5.0)))
+  (Transformation|SetRelativeRotation (@GetBeast) (Math|Rotator|MakeRotator 0.0 0.0 (- (- (@GetBeastYaw) (.yaw (Transformation|GetActorRotation))) 90.0)))
+  (if (>= {NOW} (@GetBeastUntil))
+    (bind bs (@GetBeastSpeed))
+    (bind want (select (< bs 25.0) 1 (select (< bs 230.0) 2 3)))
+    (if (not (== want (@GetBeastAnim)))
+      (@SetBeastAnim want)
+      (if (== want 1)
+        {beast_play("Idle", "true")}
+        (elif (== want 2)
+          {beast_play("Walk", "true")}
+          (else {beast_play("Run", "true")}))))
+    (bind pace (/ bs (select (== want 2) 120.0 430.0)))
+    (Components|Animation|SetPlayRate :self (@GetBeast) :Rate (select (== want 1) 1.0 (select (< pace 0.5) 0.5 (select (> pace 1.9) 1.9 pace))))))""")
+        once = "\n    (el".join(f"""if (== Which {i})
+      {beast_play(a, "false")}
+      (@SetBeastUntil (+ {NOW} {t}))""" for a, (i, t) in BEAST_ONCE.items())
+        L.write_graph(m, "PlayOnce", f"""(fn PlayOnce (Which)
+  (@SetBeastYaw (.yaw (Transformation|GetActorRotation)))
+  (@SetBeastAnim (+ 10 Which))
+  ({once}{")" * len(BEAST_ONCE)}
+  (Components|Animation|SetPlayRate :self (@GetBeast) :Rate 1.0))""")
+    else:
+        L.write_graph(m, "BeastTick", "(fn BeastTick (DeltaSeconds) (@SetBeastUntil 0.0))")
+        L.write_graph(m, "PlayOnce", "(fn PlayOnce (Which) (@SetBeastAnim (+ 10 Which)))")
     # The chase: it never falls far behind you (it speeds up when you get away). Caught before you reach the
     # staff lobby: you come to at the checkpoint. Reach it: it nearly gets you, then stops (the director's NearMiss).
     # The chase through the cells: it follows ChasePath (straight through the SmashWalls, which burst as it
@@ -2468,6 +2530,7 @@ def graphs_phase():
     # than your sprint when right behind you. Caught: you come to at the checkpoint. Reach the staff lobby
     # (west of NearMissX, north of NearMissY): it nearly gets you, then stops (the director's NearMiss).
     L.write_graph(m, "CustomTick", f"""(fn CustomTick (DeltaSeconds)
+  (@BeastTick DeltaSeconds)
   (if (@GetbChasing)
     (if (@GetbExiting)
       (bind out (@StepTo (Utilities|Array|Get(acopy) (@GetRouteB) 0) DeltaSeconds (@GetChaseSpeed) false))
@@ -2513,6 +2576,7 @@ def graphs_phase():
       (Camera|PlayWorldCameraShake :Shake "{SHAKE_C}" :Epicenter swl :InnerRadius 400.0 :OuterRadius 3000.0))))""")
     L.write_graph(m, "Hurt", f"""(fn Hurt ()
   (@SetHits (+ (@GetHits) 1))
+  (@PlayOnce {BEAST_ONCE["Hurt"][0]})
   (@SetStumbleUntil (+ {NOW} {HIT_682_SLOW}))
   (Audio|PlaySoundatLocation :Sound "{snd('S_Roar')}" :Location (Transformation|GetActorLocation) :VolumeMultiplier 0.45))""")
     L.compile_bp(m)
@@ -2523,14 +2587,17 @@ def graphs_phase():
                          for n, _s, _m, b, _r in parts)
     show = "\n  ".join(f"(Rendering|SetVisibility (@Get{n}) true)" for n, _s, _m, _b, _r in parts)
     L.write_graph(gb, "ExtraSetup", f"""(fn ExtraSetup ()
+  (if (not (@GetbRealBody))
   {attach}
-  {show}
+  {show})
   (@SetVisor false)
   (return true))""")
     greens = [n for n, _s, m_, _b, _r in parts if m_ == mat("M_Glow")]
 
-    def paint(rgb):
-        return "\n      ".join(f'(Rendering|Material|SetVectorParameterValueonMaterials :self (@Get{n}) :ParameterName "Color" '
+    def paint(rgb):   # his real body: the visor and the chest line are one material, with the parameter MoodColor
+        mood = f"""(Rendering|Material|SetVectorParameterValueonMaterials :self (@GetBody) :ParameterName "MoodColor" :ParameterValue (Math|Vector|MakeVector {rgb}))
+      """
+        return mood + "\n      ".join(f'(Rendering|Material|SetVectorParameterValueonMaterials :self (@Get{n}) :ParameterName "Color" '
                                  f':ParameterValue (Math|Vector|MakeVector {rgb}))' for n in greens)
     L.write_graph(gb, "SetVisor", f"""(fn SetVisor (Hostile)
   (@SetbHostile Hostile)
@@ -3589,6 +3656,7 @@ def build_director(d):
   {say("Grifinik watches them. For a moment he looks almost... fond.", GRIF, 4.0)}
   {wait(4.3)}
   {sfx("S_Sniff", 0.9)}
+  {beast("Sniff")}
   {say("Then SCP-682 lifts its head. Its nostrils flare. It sniffs the air...", W, 4.5)}
   {wait(4.8)}
   (@BP_StoryActor.FaceActor :self (@GetMonster) :Target {PLAYER})
@@ -3605,11 +3673,14 @@ def build_director(d):
   {say("Grifinik lifts a hand toward it - a warning. SCP-682 doesn't even look back.", GRIF, 4.5)}
   {wait(4.7)}
   {sfx("S_Sniff", 1.0)}
+  {beast("Sniff")}
   (@Scare 1.0)
   {say("It comes closer. Your legs won't move. It sniffs you. Hot breath. It smells of rust and old blood.", W, 5.0)}
   {wait(5.3)}
   {say("Its lips slide back from rows of teeth.", W, 3.0)}
-  {wait(3.0)}
+  {wait(2.4)}
+  {beast("Roar")}
+  {wait(0.6)}
   (@Startle)
   {sfx("S_Roar", 1.0)}
   (@Cinematic false)
@@ -3640,26 +3711,32 @@ def build_director(d):
   (bind ny0 (@BP_SCP682.GetNearMissY :self (@GetMonster)))
   (bind pl (Math|Vector|MakeVector (.x pl0) (+ ny0 260.0) (.z pl0)))
   (Transformation|SetActorLocation :self {PLAYER} :NewLocation pl :bTeleport true)
-  (bind mloc (Math|Vector|MakeVector (.x pl) (- ny0 230.0) mz))
+  (bind mloc (Math|Vector|MakeVector (.x pl) (- ny0 {160.0 if BEAST else 230.0}) mz))
   (Transformation|SetActorLocation :self (@GetMonster) :NewLocation mloc :bTeleport true)
   (@BP_StoryActor.FaceActor :self (@GetMonster) :Target {PLAYER})
+  {beast("Lunge")}
   (Pawn|SetControlRotation (Game|GetPlayerController 0) (Math|Rotator|FindLookatRotation (Math|Vector|MakeVector (.x pl) (.y pl) (+ (.z pl) 60.0)) (Math|Vector|MakeVector (.x mloc) (.y mloc) (+ mz 30.0))))
   (@Startle)
   {sfx("S_Roar", 1.0)}
   (@Scare 1.0)
   {say("It lunges. Its jaws snap shut right in front of your face.", ALARM, 3.5)}
   {wait(3.7)}
+  {beast("Sniff")}
   {say("Teeth. Hot breath. You can't even scream.", W, 3.0)}
   {wait(3.2)}
   {say("...Then it stops. It lifts its head, as if someone far behind it had called.", W, 4.0)}
   {wait(4.2)}
   (@BP_StoryActor.StartRoute :self (@GetMonster) :Route 1 :Speed 260.0 :HideAtEnd true)
   {say("SCP-682 turns away from you and lumbers back toward Grifinik and the girl.", W, 3.5)}
-  {wait(2.2)}
+  {wait(1.5)}
+  (@BP_StoryActor.SetbPaused :self (@GetMonster) :bPaused true)
+  {beast("TailSwing")}
+  {wait(0.7)}
   (@Startle)
   {sfx("S_Thud", 1.0)}
   {say("Its tail swings around and smashes into the wall. *CRACK*", ALARM, 2.5)}
   {wait(0.8)}
+  (@BP_StoryActor.SetbPaused :self (@GetMonster) :bPaused false)
   (for rb (@GetRubble)
     (Rendering|SetActorHiddenInGame rb false)
     (Collision|SetActorEnableCollision rb true))

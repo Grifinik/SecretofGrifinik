@@ -1,7 +1,7 @@
 # does build_gameplay.py still run through (fake editor), with and without art
 import sys; src=open('/home/user/SecretofGrifinik/ArtSource/Env/Tools/mock.py').read(); pre,_=src.split("src=open(sys.argv[0]).read()"); exec(pre)
 ART=sys.argv[0] and os.environ.get('ART')=='1'
-bo_lib.EAL.does_asset_exist=lambda p: ART or '/Art/' not in str(p)
+bo_lib.EAL.does_asset_exist=lambda p: ART or not ('/Art/' in str(p) or '/SCP682/' in str(p))
 import unreal as U
 U.Class=type('Class',(),{}); U.Transform=lambda *a: Any_('T')
 class Q:
@@ -18,3 +18,8 @@ os.environ['BREAKOUT_PHASE']='all'; f=R+'build_gameplay.py'; g={'__name__':'__ma
 import re
 t=open(f).read(); t=re.sub(r'def (\w+_parts)\(([^)]*)\):',r'def \1(*a):\n    return []\ndef _\1(\2):',t); exec(compile(t,f,'exec'),g)
 print(len(G),'graphs'); print([l for l in G['FindCamRig'].splitlines() if 'MakeVector' in l])
+def bal(c):   # brackets outside of quotes
+    c=re.sub(r'"[^"]*"','',c); return c.count('(')-c.count(')')
+print('unbalanced graphs:',[(k,bal(c)) for k,c in G.items() if bal(c)])
+for k in os.environ.get('SHOW','').split(','):
+    if k in G: print('---',k); print(G[k])

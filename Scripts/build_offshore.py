@@ -1949,7 +1949,7 @@ def person(label, loc, yaw, group, name, scale=1.0, rifle=True, quinn=False, fol
     real = L.real_body(group)
     if real:
         m, ma = real
-        mb = ma   # (one material for the whole body)
+        mb = L.second_material(group)
     else:
         m = mesh(QUINN if quinn else MANNY)
         ma, mb = mat(f"MI_Body_{group}_A"), mat(f"MI_Body_{group}_B")

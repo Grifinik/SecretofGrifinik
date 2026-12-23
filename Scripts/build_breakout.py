@@ -1152,8 +1152,8 @@ def head_of(a):
     return h[0] if h else None
 
 
-# The guards and the soldiers wear the realistic bodies (import_characters.py, bo_lib.PEOPLE). The girl, Grifinik and
-# everyone else without one: the template mannequins (Quinn for the girl), tinted per group (MI_Body_<Group>_A/B).
+# Everyone wears a realistic body (import_characters.py, bo_lib.PEOPLE). Whoever has none imported: the template
+# mannequins (Quinn for the girl), tinted per group (MI_Body_<Group>_A/B).
 MANNY = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"
 QUINN = "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"
 DEATH_ANIMS = [f"/Game/Characters/Mannequins/Anims/Death/MM_Death_{n}_01.MM_Death_{n}_01"
@@ -1201,7 +1201,7 @@ def give_body(a, group, scale=1.0, quinn=False, rifle=False, dead=False, death=0
     real = L.real_body(group)
     if real:
         m, ma = real
-        mb = ma   # (one material for the whole body)
+        mb = L.second_material(group)
     else:
         m = mesh(QUINN if quinn else MANNY)
         ma, mb = mat(f"MI_Body_{group}_A"), mat(f"MI_Body_{group}_B")
@@ -1828,9 +1828,13 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     sniff = (cx(19) + 330, cy(20), 60)
     monster = story_actor("BP_SCP682", "SCP-682", home, (4.0, 1.6, 1.2), mat("MI_Monster"), 90.0,
                           shape=L.CUBE, DisplayName="SCP-682", bSweepRoute=False, ChaseSpeed=430.0,
-                          RouteA=[V(cx(25), cy(20) - 380, 60)],
+                          RouteA=[V(cx(25) - 75, cy(20) - 351, 60)],   # (its snout at the girl's face)
                           RouteB=[V(cx(25), cy(20), 60), V(*home)],
                           RouteC=[V(cx(24), cy(20), 60), V(*sniff)])
+    if any(c.get_name().startswith("Beast") for c in monster.get_components_by_class(unreal.SkeletalMeshComponent)):
+        monster.static_mesh_component.set_visibility(False)   # its model is there: no gray box, no head
+        if head_of(monster):
+            head_of(monster).set_visibility(False)
     # the pistol's shots (a Visibility trace) hit it
     monster.static_mesh_component.set_collision_response_to_channel(unreal.CollisionChannel.ECC_VISIBILITY,
                                                                     unreal.CollisionResponseType.ECR_BLOCK)

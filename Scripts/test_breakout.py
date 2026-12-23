@@ -236,14 +236,15 @@ def comp(a, name):
 
 def glow_color(a, name):
     """The colour of one of Grifinik's glowing armour parts, read from its material (r, g, b)."""
-    c0 = comp(a, name)
-    m = c0.get_material(0) if c0 else None
+    real = bool(prop(a, "bRealBody"))   # (his realistic body: the visor and the chest line are material slot 1)
+    c0 = body(a) if real else comp(a, name)
+    m = c0.get_material(1 if real else 0) if c0 else None
     if m is None:
         return None
     for fn in ("k2_get_vector_parameter_value", "get_vector_parameter_value"):
         if hasattr(m, fn):
             try:
-                c = getattr(m, fn)("Color")
+                c = getattr(m, fn)("MoodColor" if real else "Color")
                 return (round(c.r, 2), round(c.g, 2), round(c.b, 2))
             except Exception:
                 pass
@@ -406,18 +407,18 @@ def s_start_checks():
     check("the 4 soldiers wear a different uniform than the Foundation guards",
           sm == "MI_Soldier" and gm == "MI_Guard" and material_name(actors_like(r"Fallen_\d\d")[0]) == "MI_Guard",
           f"soldier={sm} guard={gm}")
-    # the guards and soldiers wear the realistic bodies (import_characters.py); Grifinik and the girl are mannequins
-    manny, guard, sold = "SKM_Manny_Simple", ("SKM_Guard_v2", "M_Guard_v2"), ("SKM_Villain_v2", "M_Villain_v2")
-    want = {"Girl_SubjectG": ("SKM_Quinn_Simple", "MI_Body_Girl_A"), "Grifinik": (manny, "MI_Body_Grifinik_A"),
+    # everyone wears their realistic body (import_characters.py)
+    guard, sold = ("SKM_Guard_v2", "M_Guard_v2"), ("SKM_Villain_v2", "M_Villain_v2")
+    want = {"Girl_SubjectG": ("SKM_Girl_v2", "M_Girl_v2"), "Grifinik": ("SKM_Grifinik_v2", "M_Grifinik_v2"),
             "Guard_Escort": guard, "Fallen_01": guard, "Fallen_Escort": guard, "Soldier_1": sold,
             "Soldier_Elevator_1": sold, "Soldier_Outside_1": sold}
     looks = {n: body_look(actor(n)) for n in want}
     bad = {n: looks[n] for n in want if not looks[n] or looks[n][:2] != want[n]}
-    check("guards and soldiers wear their realistic bodies, Grifinik and the girl are mannequins", not bad, bad)
+    check("guards, soldiers, Grifinik and the girl wear their realistic bodies", not bad, bad)
     worn = [c.get_name() for n in want if bool(prop(actor(n), "bRealBody"))
             for c in actor(n).get_components_by_class(unreal.StaticMeshComponent)
-            if c.get_name().startswith("Gear") and c.is_visible()]
-    check("...with their own gear: no graybox helmets or vests on top", not worn and
+            if c.get_name().startswith(("Gear", "Helmet", "Visor", "ChestPlate")) and c.is_visible()]
+    check("...with their own gear: no graybox helmets, vests or armour on top", not worn and
           bool(prop(actor("Guard_Escort"), "bRealBody")), worn[:5])
     every = actors_like(r"Fallen_\d\d") + actors_like(r"Dead_\d\d") + soldiers() + lift_soldiers() + end_soldiers() + \
         [actor(n) for n in ("Girl_SubjectG", "Grifinik", "Guard_Escort", "Fallen_Escort")]
@@ -440,23 +441,30 @@ def s_start_checks():
           all(prop(a, "bDead") and prop(a, "CurAnim") == 9 for a in dead) and
           len({prop(a, "DeathAnim") for a in dead}) == 2, sorted({prop(a, "DeathAnim") for a in dead}))
     gr = actor("Grifinik")
-    bones = {"Helmet": "head", "VisorArc1": "head", "VisorArc6": "head", "ChestPlate": "spine_05",
-             "ChestArc1": "spine_05", "ChestArc6": "spine_05", "FlankL1": "spine_05", "FlankLowL3": "spine_03",
-             "FlankR1": "spine_05", "FlankLowR3": "spine_03", "ArmUL1": "upperarm_l", "ArmFL6": "lowerarm_l",
-             "ArmUR1": "upperarm_r", "ArmFR6": "lowerarm_r", "OrbShoulderL": "clavicle_l", "SpeckL": "clavicle_l",
-             "OrbShoulderR": "clavicle_r", "SpeckR": "clavicle_r", "OrbKneeL": "calf_l", "OrbKneeR": "calf_r",
-             "ShoulderL": "clavicle_l", "ShoulderR": "clavicle_r", "Belt": "pelvis",
-             "BracerL": "lowerarm_l", "BracerR": "lowerarm_r"}
-    bad = {}
-    for n, b in bones.items():
-        c = comp(gr, n)
-        got = (c.get_attach_parent().get_name() if c and c.get_attach_parent() else None,
-               str(c.get_attach_socket_name()) if c else None, c.is_visible() if c else None)
-        if not c or not got[0].startswith("Body") or got[1] != b or not got[2]:
-            bad[n] = got
-    check("Grifinik wears the armour from the sketch: helmet with a curved visor, chest plate with a curved line, "
-          "brackets down his sides, lightning down his arms, orbs on his shoulders and knees, belt, bracers "
-          "(fixed to his bones)", not bad and "BP_Grifinik" in gr.get_class().get_name(), bad)
+    real = bool(prop(gr, "bRealBody"))
+    if real:   # his armour is one model with the body
+        c1 = body(gr).get_material(1)
+        worn = [c.get_name() for c in gr.get_components_by_class(unreal.StaticMeshComponent) if c.is_visible()]
+        check("Grifinik wears his real armour (nothing of the graybox one on top)", not worn and c1 is not None and
+              "BP_Grifinik" in gr.get_class().get_name(), (worn[:5], c1.get_name() if c1 else None))
+    else:
+        bones = {"Helmet": "head", "VisorArc1": "head", "VisorArc6": "head", "ChestPlate": "spine_05",
+                 "ChestArc1": "spine_05", "ChestArc6": "spine_05", "FlankL1": "spine_05", "FlankLowL3": "spine_03",
+                 "FlankR1": "spine_05", "FlankLowR3": "spine_03", "ArmUL1": "upperarm_l", "ArmFL6": "lowerarm_l",
+                 "ArmUR1": "upperarm_r", "ArmFR6": "lowerarm_r", "OrbShoulderL": "clavicle_l", "SpeckL": "clavicle_l",
+                 "OrbShoulderR": "clavicle_r", "SpeckR": "clavicle_r", "OrbKneeL": "calf_l", "OrbKneeR": "calf_r",
+                 "ShoulderL": "clavicle_l", "ShoulderR": "clavicle_r", "Belt": "pelvis",
+                 "BracerL": "lowerarm_l", "BracerR": "lowerarm_r"}
+        bad = {}
+        for n, b in bones.items():
+            c = comp(gr, n)
+            got = (c.get_attach_parent().get_name() if c and c.get_attach_parent() else None,
+                   str(c.get_attach_socket_name()) if c else None, c.is_visible() if c else None)
+            if not c or not got[0].startswith("Body") or got[1] != b or not got[2]:
+                bad[n] = got
+        check("Grifinik wears the armour from the sketch: helmet with a curved visor, chest plate with a curved line, "
+              "brackets down his sides, lightning down his arms, orbs on his shoulders and knees, belt, bracers "
+              "(fixed to his bones)", not bad and "BP_Grifinik" in gr.get_class().get_name(), bad)
     gear_bad = {}
     for who, cls, want in GEAR_CHECK:
         a = actor(who)
@@ -473,28 +481,30 @@ def s_start_checks():
                 gear_bad[f"{who}.{n}"] = got
     check("the girl (and everyone still a mannequin) wears the graybox gear, fixed to the bones (girl: hair, hospital "
           "band)", not gear_bad, gear_bad)
-    hd = comp(actor("Girl_SubjectG"), "GearHair").get_world_location()
-    hs = body(actor("Girl_SubjectG")).get_socket_location("head")
-    check("...and her hair sits on her head", dist2d(hd, hs) < 10 and 0 < hd.z - hs.z < 20,
-          (round(dist2d(hd, hs)), round(hd.z - hs.z)))
+    if not prop(actor("Girl_SubjectG"), "bRealBody"):
+        hd = comp(actor("Girl_SubjectG"), "GearHair").get_world_location()
+        hs = body(actor("Girl_SubjectG")).get_socket_location("head")
+        check("...and her hair sits on her head", dist2d(hd, hs) < 10 and 0 < hd.z - hs.z < 20,
+              (round(dist2d(hd, hs)), round(hd.z - hs.z)))
     names = [c.get_name() for c in gr.get_components_by_class(unreal.SceneComponent)]
     old = [n for n in names if re.match(r"(Visor|Crest|Chevron[LR]|Buckle)(_|$)", n)]
     check("the old orange V stripe on his chest (and the old visor slit) are gone", not old, old)
-    off = {n: glow_color(gr, n) for n in GREEN_PARTS if not green(glow_color(gr, n))}
-    off.update({n: mat_of(gr, n) for n in ORANGE_PARTS if mat_of(gr, n) != "MI_GrifTrim"})
-    check("green: the visor, the line across his chest and the specks in his shoulder orbs; orange: everything else",
-          not off, off)
-    fw = gr.get_actor_forward_vector()
+    if not real:
+        off = {n: glow_color(gr, n) for n in GREEN_PARTS if not green(glow_color(gr, n))}
+        off.update({n: mat_of(gr, n) for n in ORANGE_PARTS if mat_of(gr, n) != "MI_GrifTrim"})
+        check("green: the visor, the line across his chest and the specks in his shoulder orbs; orange: everything else",
+              not off, off)
+        fw = gr.get_actor_forward_vector()
 
-    def ahead(a, b):
-        la, lb = comp(gr, a).get_world_location(), comp(gr, b).get_world_location()
-        return (la.x - lb.x) * fw.x + (la.y - lb.y) * fw.y + (la.z - lb.z) * fw.z
-    va, ca = ahead("VisorArc3", "Helmet"), ahead("ChestArc4", "ChestPlate")
-    check("the visor curves across the front of his helmet, the green line across the front of his chest",
-          va > 8 and ca > 0, f"visor {va:.0f} cm, chest line {ca:.1f} cm in front")
-    hd = dist2d(comp(gr, "Helmet").get_world_location(), body(gr).get_socket_location("head")) + \
-        abs(comp(gr, "Helmet").get_world_location().z - body(gr).get_socket_location("head").z - 10)
-    check("his helmet sits on his head", hd < 15, round(hd))
+        def ahead(a, b):
+            la, lb = comp(gr, a).get_world_location(), comp(gr, b).get_world_location()
+            return (la.x - lb.x) * fw.x + (la.y - lb.y) * fw.y + (la.z - lb.z) * fw.z
+        va, ca = ahead("VisorArc3", "Helmet"), ahead("ChestArc4", "ChestPlate")
+        check("the visor curves across the front of his helmet, the green line across the front of his chest",
+              va > 8 and ca > 0, f"visor {va:.0f} cm, chest line {ca:.1f} cm in front")
+        hd = dist2d(comp(gr, "Helmet").get_world_location(), body(gr).get_socket_location("head")) + \
+            abs(comp(gr, "Helmet").get_world_location().z - body(gr).get_socket_location("head").z - 10)
+        check("his helmet sits on his head", hd < 15, round(hd))
     vc = visor_color(gr)
     check("instead of eyes, a glowing curved visor across his helmet: green (calm) to begin with",
           green(vc) and prop(gr, "bHostile") is False, vc)
