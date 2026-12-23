@@ -93,3 +93,7 @@ for (c,r),z in sorted(G.items()):
         dec('Cracks' if h('w2',c,r)%3 else 'Dirt','wall',cx(c)+dx*PW,cy(r)+dy*PW,180+q,yaw,230)
 for l,a in by.items():
     if re.match(r'SmashWall_\d$|ChamberDebris\d$',l): dec('Dirt','floor',a['loc'][0],a['loc'][1],0,h(l)%360,620); dec('Cracks','floor',a['loc'][0],a['loc'][1],0,h(l,2)%360,430)
+for l,a in by.items():   # the child's crayon drawings
+    if l.startswith('Drawing_'):
+        HI.append(l); m=re.match(r'Drawing_(\d)$',l)
+        if m: dec('Drawing_'+m[1],'wall',2590,a['loc'][1],a['loc'][2],90,45,55)

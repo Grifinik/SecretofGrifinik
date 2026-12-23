@@ -4555,12 +4555,12 @@
 "yaw": 0.0
 },
 "Rubble_Heap_East": {
-"m": "RubbleHeap_East",
+"m": "RubbleHeap",
 "yaw": 90.0,
 "swap": true
 },
 "Rubble_Heap_East_Top": {
-"m": "RubbleTop_East",
+"m": "RubbleTop",
 "yaw": 80.0,
 "swap": true
 },
@@ -4577,7 +4577,7 @@
 "yaw": 60.0
 },
 "Rubble_Hole_East": {
-"m": "HoleInCeiling_East",
+"m": "HoleInCeiling",
 "yaw": 90.0,
 "swap": true
 },
@@ -5139,7 +5139,32 @@
 "Dead_15_Blood",
 "Dead_16_Blood",
 "Dead_17_Blood",
-"Guard_Slumped_Pistol_Blood"
+"Guard_Slumped_Pistol_Blood",
+"Drawing_0",
+"Drawing_0_Figure",
+"Drawing_0_Dot0",
+"Drawing_0_Dot1",
+"Drawing_0_Dot2",
+"Drawing_1",
+"Drawing_1_Figure",
+"Drawing_1_Dot0",
+"Drawing_1_Dot1",
+"Drawing_1_Dot2",
+"Drawing_2",
+"Drawing_2_Figure",
+"Drawing_2_Dot0",
+"Drawing_2_Dot1",
+"Drawing_2_Dot2",
+"Drawing_3",
+"Drawing_3_Figure",
+"Drawing_3_Dot0",
+"Drawing_3_Dot1",
+"Drawing_3_Dot2",
+"Drawing_4",
+"Drawing_4_Figure",
+"Drawing_4_Dot0",
+"Drawing_4_Dot1",
+"Drawing_4_Dot2"
 ],
 "extras": [
 {
@@ -60394,6 +60419,76 @@
 "size": [
 430,
 430
+]
+},
+{
+"t": "Drawing_0",
+"face": "wall",
+"loc": [
+2590,
+400.0,
+170.0
+],
+"yaw": 90,
+"size": [
+45,
+55
+]
+},
+{
+"t": "Drawing_1",
+"face": "wall",
+"loc": [
+2590,
+480.0,
+120.0
+],
+"yaw": 90,
+"size": [
+45,
+55
+]
+},
+{
+"t": "Drawing_2",
+"face": "wall",
+"loc": [
+2590,
+560.0,
+175.0
+],
+"yaw": 90,
+"size": [
+45,
+55
+]
+},
+{
+"t": "Drawing_3",
+"face": "wall",
+"loc": [
+2590,
+620.0,
+115.0
+],
+"yaw": 90,
+"size": [
+45,
+55
+]
+},
+{
+"t": "Drawing_4",
+"face": "wall",
+"loc": [
+2590,
+430.0,
+95.0
+],
+"yaw": 90,
+"size": [
+45,
+55
 ]
 }
 ]

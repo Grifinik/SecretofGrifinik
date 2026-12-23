@@ -40,8 +40,8 @@ for lv in ('breakout','offshore','city'):
         if any(r.search(l) for r in RH): HI.append(l); continue
         for r,x in RU:
             if not r.search(l): continue
-            V=x.get('variants') or [x['name']]; V=[{'name':v} if isinstance(v,str) else v for v in V]
-            if all(isinstance(v,str) for v in x.get('variants') or []): V=[{'name':x['name']}]+V if x.get('variants') else V
+            V=x.get('variants') or [x['file'][7:-4] if x.get('file') else x['name']]; V=[{'name':v} if isinstance(v,str) else v for v in V]
+            if all(isinstance(v,str) for v in x.get('variants') or []): V=[{'name':x['file'][7:-4]}]+V if x.get('variants') else V
             sp=[v for v in V if v.get('only_for') and re.search(v['only_for'],l)]; V=sp or [v for v in V if not v.get('only_for')] or V
             n=int(re.findall(r'\d+',l)[-1]) if re.findall(r'\d+',l) else 0
             v=V[(h(l)>>3)%len(V)]; t=x.get('turn') or 0; yaw=a['rot'][2]+t; hy=a['scale'][1]*50

@@ -72,7 +72,7 @@ def prop(name,tint=None):
     out=[]
     for o in ms:
         me=o.data; me.transform(o.matrix_world)
-        co=np.empty(len(me.vertices)*3); me.vertices.foreach_get('co',co); ext=np.abs(co).max()
+        co=np.empty(len(me.vertices)*3); me.vertices.foreach_get('co',co); ext=np.abs(co.reshape(-1,3)[:,0]).max()
         if ext<8: me.transform(Matrix.Scale(100,4))
         for i,s in enumerate(o.material_slots):
             nm=(s.material.name if s.material else 'x').split('.')[0]; at=nm.replace('M_Env_','')
@@ -91,7 +91,7 @@ def build(cam,rad):
         if a.get('mesh') not in('Cube','Cylinder','Sphere'): continue
         l=a['label']; c=a['loc']; hs=[s*50 for s in a['scale']]
         if max(abs(c[0]-cam[0])-max(hs[:2]),abs(c[1]-cam[1])-max(hs[:2]))>rad: continue
-        if l in HID: continue
+        if l in HID or re.search(r'_Block$|^Block_',l): continue
         d=BX.get(l)
         if d:
             ms=prop(d['m'],d.get('tint'))
