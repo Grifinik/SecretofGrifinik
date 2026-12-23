@@ -1773,7 +1773,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     girl = story_actor("BP_Girl", "Girl_SubjectG", (2200, 500, 75), (0.45, 0.45, 1.5), mat("MI_Girl"), 180.0,
                        head=skin, DisplayName="Girl", MoveSpeed=230.0, bSweepRoute=False,
                        RouteA=leader_route(), RouteB=[V(2235, 610, 75)])
-    give_body(girl, "Girl", 0.83, quinn=True)
+    give_body(girl, "Girl", 0.74, quinn=True)   # 137 cm, about nine years old
     # Grifinik waits invisible just inside the door, behind where the soldiers will stand
     grif = story_actor("BP_Grifinik", "Grifinik", (2300, 250, 110), (0.6, 0.6, 2.2), mat("MI_Grifinik"), 90.0,
                        head=mat("MI_Grifinik"), DisplayName="Grifinik", MoveSpeed=230.0, bSweepRoute=False,
