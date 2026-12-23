@@ -65,7 +65,7 @@ def prop(name,tint=None):
             mx=[n for n in mt.node_tree.nodes if n.type=='MIX'][0]; mx.inputs[7].default_value=(*tint,1); c=[n for n in mt.node_tree.nodes if n.type=='TEX_IMAGE'][0]; mt.node_tree.links.new(c.outputs[1],mx.inputs[0])
         PM[k]=o; return o
     if name in PM: return PM[name]
-    f=fnd('SM_Env_%s.fbx'%name)
+    f=fnd((name if name.startswith('SM_') else 'SM_Env_'+name)+'.fbx')
     if not f: PM[name]=None; return None
     before=set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f,use_custom_normals=True)
     new=[o for o in bpy.data.objects if o not in before]; ms=[o for o in new if o.type=='MESH' and not o.name.startswith('UCX')]
@@ -73,7 +73,7 @@ def prop(name,tint=None):
     for o in ms:
         me=o.data; me.transform(o.matrix_world)
         co=np.empty(len(me.vertices)*3); me.vertices.foreach_get('co',co); ext=np.abs(co.reshape(-1,3)[:,0]).max()
-        if ext<8: me.transform(Matrix.Scale(100,4))
+        if ext<8 and not name.startswith('SM_'): me.transform(Matrix.Scale(100,4))
         for i,s in enumerate(o.material_slots):
             nm=(s.material.name if s.material else 'x').split('.')[0]; at=nm.replace('M_Env_','')
             d=os.path.dirname(f)
@@ -172,5 +172,10 @@ for vn in (VIEWS if VW=='all' else VW.split(',')):
     C=bpy.data.cameras.new('c'); C.angle=math.radians(v.get('fov',90)); o=bpy.data.objects.new('c',C); col.objects.link(o); sc.camera=o; C.clip_end=2000
     y,p=math.radians(v['yaw']),math.radians(v.get('pitch',-3)); d=Vector((math.cos(p)*math.cos(y),-math.cos(p)*math.sin(y),math.sin(p)))
     o.location=Vector((cam[0],-cam[1],cam[2]))*.01; o.rotation_euler=d.to_track_quat('-Z','Y').to_euler()
+    if os.environ.get('RAY'):   # RAY="px,py px,py" : names what is at those pixels
+        bpy.context.view_layer.update(); dg=bpy.context.evaluated_depsgraph_get(); rx,ry=v.get('res',[960,540]); tw=math.tan(C.angle/2); R=o.matrix_world.to_3x3()
+        for q in os.environ['RAY'].split():
+            px,py=map(float,q.split(',')); dd=(R@Vector(((px/rx*2-1)*tw,-(py/ry*2-1)*tw*ry/rx,-1))).normalized(); h=sc.ray_cast(dg,o.matrix_world.translation,dd); print('RAY',q,h[0],[round(c*100) for c in h[1]],h[4] and (h[4].name,[round(x,2) for x in h[4].dimensions],[m.name for m in h[4].data.materials][:3]),flush=True)
+        continue
     sc.view_settings.exposure=v.get('exp',0); sc.render.resolution_x,sc.render.resolution_y=v.get('res',[960,540]); sc.render.filepath=OUT+vn+'.jpg'; bpy.ops.render.render(write_still=True)
     print('VIEW',vn,'props',n,'missing',sorted(miss),flush=True)

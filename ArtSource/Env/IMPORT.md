@@ -22,3 +22,27 @@ One block per level: `breakout` (Mission 1), `offshore` (Mission 2), `city` (its
 - Meshes with collision `round`: simple cylinder collision like before; everything else a plain box, never complex.
 - A label that is missing in the level: skip it silently. A box that is not in the list keeps its old look.
 - After a change in a level script: run `Tools/mock.py` + `Tools/mockz.py`, then `Tools/placement.py` again.
+- An `m` that starts with `SM_` (such as `SM_Mug`) is a full mesh name from `ArtSource/Items`, already real size.
+- The base colour textures use alpha as a mask, never as transparency: keep every prop material opaque (glass slots aside).
+
+# Weapons and small items: `ArtSource/Items`
+
+Real size in cm, component scale 1. `Items/props.json` says for every mesh which box component it replaces, with location
+and rotation. Short version:
+
+- `SM_Rifle_Faction` = the `Gun` part in the hands of Elites and Villains (hide RifleGuard/Barrel/Grip/Mag).
+- `SM_Rifle_Slung` + `SM_Rifle_Sling` = the slung rifle of the squad: location (-0.7, -24, 117.5), pitch 58, yaw 180, on the
+  spine like the boxes before. Hide the strap while a soldier runs or sits.
+- First person: `SM_Rifle_Compact` at (34, 8, -10), `SM_Pistol_Guard` (Weapon 1) and `SM_Pistol_Faction` (Weapon 2) at (34, 8, -9).
+- Pick-ups: the item meshes by name (keycard, magazines, flashlight, earpiece, vest, phone, notebook, badge, photograph,
+  lighter, cassette, key, memo, extinguisher, toolbox). Placed keycards: scale 1.0 to 1.3 instead of 1.8.
+- Weapons atlas: cap ORM and E at 2048 on a 4 GB card.
+
+# SCP-682: `ArtSource/SCP682`
+
+- `SKM_SCP682.fbx` with its own skeleton, one slot `M_SCP682`; nine `A_SCP682_*.fbx` (30 fps, in place, `anims.json`).
+- Faces Unreal +Y in the file: mesh component yaw -90, Z -60 (the actor's box is centred at Z 60).
+- Play rate: Walk = speed / 120, Run = speed / 430 (cap about 1.9). Idle, Walk and Run loop; every other one starts and
+  ends in the first Idle frame. Sniff: the snout is 278 cm in front, so stop that far from the player.
+- Near miss: put it about 70 cm closer than now, so that the jaws close about 45 cm in front of the camera.
+- Hide or darken with the material tint if the hide looks too bright in a lamp.

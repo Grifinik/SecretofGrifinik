@@ -1,0 +1,1375 @@
+{
+ "about": "Weapons and small items. Every mesh has real size in cm (NOT normalised). min / max / location / rotation are in Unreal axes (+X muzzle or long side, +Y right, +Z up).",
+ "atlases": {
+  "Items": {
+   "slot": "M_Env_Items",
+   "BC": "T_Env_Items_BC.png",
+   "N": "T_Env_Items_N.png (OpenGL: flip green)",
+   "ORM": "T_Env_Items_ORM.png",
+   "E": "T_Env_Items_E.png",
+   "EmissiveStrength": 6,
+   "resolution": 2048
+  },
+  "Weapons": {
+   "slot": "M_Env_Weapons",
+   "BC": "T_Env_Weapons_BC.png",
+   "N": "T_Env_Weapons_N.png (OpenGL: flip green)",
+   "ORM": "T_Env_Weapons_ORM.png",
+   "E": "T_Env_Weapons_E.png",
+   "EmissiveStrength": 6,
+   "resolution": 4096
+  }
+ },
+ "glass": {
+  "slot": "M_Env_Glass",
+  "used_by": [
+   "SM_Rifle_Faction",
+   "SM_Rifle_Slung",
+   "SM_Flashlight"
+  ],
+  "note": "red-dot lens of the rifle: thin dark red glass (base .10 .03 .03); flashlight lens: clear greenish glass (base .10 .16 .12); roughness .06, opacity .28. If translucency is unwanted on the many soldiers, use an opaque dark red glossy material there."
+ },
+ "props": [
+  {
+   "name": "SM_Rifle_Faction",
+   "file": "SM_Rifle_Faction.fbx",
+   "atlas": "Weapons",
+   "real": true,
+   "size": [
+    77.4,
+    7.1,
+    25.6
+   ],
+   "min": [
+    -25.94,
+    -4.48,
+    -17.5
+   ],
+   "max": [
+    51.5,
+    2.65,
+    8.05
+   ],
+   "tris": 12917,
+   "slots": [
+    "M_Env_Weapons",
+    "M_Env_Glass"
+   ],
+   "collision": "none",
+   "pivot": "centre of the old \"Gun\" box; muzzle = +X",
+   "use": [
+    {
+     "replaces": "BP_Soldier / BP_Guard / squad: component Gun (RIFLE_PARTS)",
+     "location": "unchanged",
+     "rotation": {
+      "pitch": "u",
+      "yaw": "n",
+      "roll": "c"
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "note": "swap the static mesh, set relative scale from (.31,.046,.065) to (1,1,1), and remove or hide RifleGuard, RifleBarrel, RifleGrip and RifleMag: they are part of this mesh. Place and rotation from rifle_hold() stay as they are."
+    },
+    {
+     "replaces": "Arm_RackGun{i} (armory rack boxes 6 x 10 x 90)",
+     "location": [
+      0,
+      0,
+      -19
+     ],
+     "rotation": {
+      "pitch": 90,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "note": "optional; relative to the box centre: stands on its stock, muzzle up"
+    }
+   ]
+  },
+  {
+   "name": "SM_Rifle_Slung",
+   "file": "SM_Rifle_Slung.fbx",
+   "atlas": "Weapons",
+   "real": true,
+   "size": [
+    66.8,
+    10.5,
+    25.6
+   ],
+   "min": [
+    -15.3,
+    -4.48,
+    -17.5
+   ],
+   "max": [
+    51.5,
+    5.98,
+    8.05
+   ],
+   "tris": 12917,
+   "slots": [
+    "M_Env_Weapons",
+    "M_Env_Glass"
+   ],
+   "collision": "none",
+   "pivot": "same as SM_Rifle_Faction, stock folded to the right side",
+   "use": [
+    {
+     "replaces": "build_offshore.py sling_rifle(real=True): Rifle, Barrel, Mag and Stock boxes together",
+     "location": [
+      -0.7,
+      -24.0,
+      117.5
+     ],
+     "rotation": {
+      "pitch": 58,
+      "yaw": 180,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "note": "in the body mesh space, the same space as \"at\" in sling_rifle: want = Transform(vec(-0.7,-24.0,117.5), rot(roll 0, pitch 58, yaw 180), vec(1,1,1)). Fitted on Squad_v2 in MM_Idle: 1 to 2 cm of air to the pack."
+    }
+   ]
+  },
+  {
+   "name": "SM_Rifle_Sling",
+   "file": "SM_Rifle_Sling.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    73.6,
+    52.8,
+    25.9
+   ],
+   "min": [
+    -35.63,
+    -46.44,
+    -8.82
+   ],
+   "max": [
+    37.95,
+    6.37,
+    17.07
+   ],
+   "tris": 1652,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "the same pivot as SM_Rifle_Slung: give it exactly the same transform",
+   "use": [
+    {
+     "replaces": "new: the strap of the slung rifle (over the right shoulder, across the chest, round the left hip)",
+     "location": [
+      -0.7,
+      -24.0,
+      117.5
+     ],
+     "rotation": {
+      "pitch": 58,
+      "yaw": 180,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "note": "attach it like the rifle. Only for the slung pose on the realistic bodies. Static: made for MM_Idle, so hide it if the soldier runs or sits."
+    }
+   ]
+  },
+  {
+   "name": "SM_Rifle_Compact",
+   "file": "SM_Rifle_Compact.fbx",
+   "atlas": "Weapons",
+   "real": true,
+   "size": [
+    70.1,
+    7.1,
+    23.8
+   ],
+   "min": [
+    -39.09,
+    -4.48,
+    -17.5
+   ],
+   "max": [
+    31.0,
+    2.65,
+    6.3
+   ],
+   "tris": 9149,
+   "slots": [
+    "M_Env_Weapons"
+   ],
+   "collision": "none",
+   "pivot": "centre of the old RifleMesh box; muzzle = +X",
+   "use": [
+    {
+     "replaces": "BP_BreakoutPlayer: RifleMesh (first person)",
+     "location": "unchanged",
+     "rotation": {
+      "pitch": "u",
+      "yaw": "n",
+      "roll": "c"
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "note": "swap the mesh, relative scale from (.62,.06,.08) to (1,1,1), remove RifleMag and RifleStock. At (46,15,-19) and 80 degrees FOV it sits small in the lower right corner; (34,8,-10) shows it much better (rendered, see check_sheet.jpg)."
+    },
+    {
+     "replaces": "GEAR \"rifle\" pickup on the armory counter (ItemMesh)",
+     "location": [
+      0,
+      0,
+      1.6
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 90
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "note": "lying on its side"
+    }
+   ]
+  },
+  {
+   "name": "SM_Pistol_Guard",
+   "file": "SM_Pistol_Guard.fbx",
+   "atlas": "Weapons",
+   "real": true,
+   "size": [
+    21.6,
+    3.4,
+    13.4
+   ],
+   "min": [
+    -11.43,
+    -1.75,
+    -11.6
+   ],
+   "max": [
+    10.22,
+    1.62,
+    1.84
+   ],
+   "tris": 3035,
+   "slots": [
+    "M_Env_Weapons"
+   ],
+   "collision": "none",
+   "pivot": "centre of the old PistolMesh box (slide); muzzle = +X",
+   "use": [
+    {
+     "replaces": "BP_BreakoutPlayer: PistolMesh when Weapon = 1 (guard pistol)",
+     "location": "unchanged",
+     "rotation": {
+      "pitch": "u",
+      "yaw": "n",
+      "roll": "c"
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "note": "relative scale from (.28,.05,.07) to (1,1,1), remove PistolGrip. (34,8,-9) shows it larger than (38,14,-14)."
+    },
+    {
+     "replaces": "GEAR \"sidearm\" pickup (ItemMesh), if this model is wanted there",
+     "location": [
+      0,
+      0,
+      1.2
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 90
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "note": "lying on its side"
+    }
+   ]
+  },
+  {
+   "name": "SM_Pistol_Faction",
+   "file": "SM_Pistol_Faction.fbx",
+   "atlas": "Weapons",
+   "real": true,
+   "size": [
+    21.7,
+    3.5,
+    13.8
+   ],
+   "min": [
+    -11.54,
+    -1.74,
+    -11.85
+   ],
+   "max": [
+    10.18,
+    1.74,
+    1.92
+   ],
+   "tris": 2954,
+   "slots": [
+    "M_Env_Weapons"
+   ],
+   "collision": "none",
+   "pivot": "centre of the old PistolMesh box (slide); muzzle = +X",
+   "use": [
+    {
+     "replaces": "BP_BreakoutPlayer: PistolMesh when Weapon = 2 (faction pistol)",
+     "location": "unchanged",
+     "rotation": {
+      "pitch": "u",
+      "yaw": "n",
+      "roll": "c"
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "note": "relative scale (1,1,1); swap the static mesh when Weapon changes, or keep one model for both"
+    },
+    {
+     "replaces": "GEAR \"sidearm\" pickup (ItemMesh)",
+     "location": [
+      0,
+      0,
+      1.2
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 90
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "note": "lying on its side"
+    }
+   ]
+  },
+  {
+   "name": "SM_Magazine_Pistol",
+   "file": "SM_Magazine_Pistol.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    12.6,
+    9.0,
+    2.2
+   ],
+   "min": [
+    -6.64,
+    -4.87,
+    0.0
+   ],
+   "max": [
+    6.0,
+    4.17,
+    2.24
+   ],
+   "tris": 660,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y; two magazines side by side",
+   "use": [
+    {
+     "replaces": "GEAR \"magazines\" pickup (ItemMesh)",
+     "location": [
+      0,
+      0,
+      -0.5
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_Flashlight",
+   "file": "SM_Flashlight.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    26.2,
+    5.4,
+    5.8
+   ],
+   "min": [
+    -13.19,
+    -2.72,
+    0.0
+   ],
+   "max": [
+    12.99,
+    2.72,
+    5.75
+   ],
+   "tris": 1602,
+   "slots": [
+    "M_Env_Items",
+    "M_Env_Glass"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "GEAR \"flashlight\" pickup (ItemMesh)",
+     "location": [
+      0,
+      0,
+      -0.5
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_Earpiece",
+   "file": "SM_Earpiece.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    12.8,
+    6.6,
+    2.1
+   ],
+   "min": [
+    -4.58,
+    -4.56,
+    -0.01
+   ],
+   "max": [
+    8.2,
+    2.08,
+    2.1
+   ],
+   "tris": 1981,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "GEAR \"earpiece\" pickup (ItemMesh)",
+     "location": [
+      0,
+      0,
+      -0.5
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_Vest",
+   "file": "SM_Vest.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    51.4,
+    35.7,
+    8.2
+   ],
+   "min": [
+    -25.63,
+    -18.03,
+    0.0
+   ],
+   "max": [
+    25.81,
+    17.71,
+    8.15
+   ],
+   "tris": 5093,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "GEAR \"vest\" pickup (ItemMesh)",
+     "location": [
+      0,
+      0,
+      -0.5
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_Keycard",
+   "file": "SM_Keycard.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    22.4,
+    12.5,
+    0.6
+   ],
+   "min": [
+    -8.89,
+    -4.5,
+    0.0
+   ],
+   "max": [
+    13.46,
+    7.97,
+    0.62
+   ],
+   "tris": 852,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "BP_Keycard: CardMesh (box 30 x 20 x 2)",
+     "location": [
+      0,
+      0,
+      -1.0
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "note": "component scale (1,1,1). The two placed keycards have ACTOR scale 1.8, which would make it 25 cm wide: use 1.0 to 1.3. The colour stripe can be tinted: mask = saturate((BC alpha - 0.03) / 0.97); BaseColor = lerp(BC, BC * StripeTint, mask)."
+    }
+   ]
+  },
+  {
+   "name": "SM_Phone",
+   "file": "SM_Phone.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    20.8,
+    5.5,
+    2.5
+   ],
+   "min": [
+    -8.4,
+    -2.74,
+    0.0
+   ],
+   "max": [
+    12.4,
+    2.74,
+    2.5
+   ],
+   "tris": 1792,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "free prop: desk telephone / any desk",
+     "location": [
+      0,
+      0,
+      0
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "note": "no fixed box in the scripts"
+    }
+   ]
+  },
+  {
+   "name": "SM_Notebook",
+   "file": "SM_Notebook.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    15.3,
+    23.9,
+    2.9
+   ],
+   "min": [
+    -7.78,
+    -10.64,
+    -0.0
+   ],
+   "max": [
+    7.5,
+    13.26,
+    2.89
+   ],
+   "tris": 715,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "free prop: the notebook with a pen, any desk",
+     "location": [
+      0,
+      0,
+      0
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "note": "no fixed box in the scripts"
+    }
+   ]
+  },
+  {
+   "name": "SM_IDBadge",
+   "file": "SM_IDBadge.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    7.5,
+    16.2,
+    0.7
+   ],
+   "min": [
+    -3.75,
+    -10.83,
+    -0.0
+   ],
+   "max": [
+    3.75,
+    5.35,
+    0.72
+   ],
+   "tris": 625,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "ROOM_ITEMS badge (ItemMesh)",
+     "location": [
+      0,
+      0,
+      -2
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_Photograph",
+   "file": "SM_Photograph.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    15.0,
+    10.0,
+    0.6
+   ],
+   "min": [
+    -7.5,
+    -5.0,
+    0.02
+   ],
+   "max": [
+    7.5,
+    5.0,
+    0.65
+   ],
+   "tris": 208,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "ROOM_ITEMS photograph (ItemMesh)",
+     "location": [
+      0,
+      0,
+      -2
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_Lighter",
+   "file": "SM_Lighter.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    4.2,
+    1.4,
+    6.1
+   ],
+   "min": [
+    -1.95,
+    -0.68,
+    0.0
+   ],
+   "max": [
+    2.22,
+    0.68,
+    6.1
+   ],
+   "tris": 498,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "ROOM_ITEMS lighter (ItemMesh)",
+     "location": [
+      0,
+      0,
+      -2
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_Cassette",
+   "file": "SM_Cassette.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    10.9,
+    6.9,
+    1.1
+   ],
+   "min": [
+    -5.45,
+    -3.45,
+    0.0
+   ],
+   "max": [
+    5.45,
+    3.45,
+    1.15
+   ],
+   "tris": 363,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "ROOM_ITEMS tape (ItemMesh)",
+     "location": [
+      0,
+      0,
+      -2
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_SmallKey",
+   "file": "SM_SmallKey.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    16.0,
+    6.7,
+    0.3
+   ],
+   "min": [
+    -9.87,
+    -1.85,
+    0.0
+   ],
+   "max": [
+    6.15,
+    4.83,
+    0.34
+   ],
+   "tris": 794,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "ROOM_ITEMS key (ItemMesh)",
+     "location": [
+      0,
+      0,
+      -2
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_TornMemo",
+   "file": "SM_TornMemo.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    15.0,
+    15.9,
+    1.1
+   ],
+   "min": [
+    -7.5,
+    -7.5,
+    0.08
+   ],
+   "max": [
+    7.5,
+    8.38,
+    1.2
+   ],
+   "tris": 504,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "ROOM_ITEMS memo (ItemMesh)",
+     "location": [
+      0,
+      0,
+      -2
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_Extinguisher",
+   "file": "SM_Extinguisher.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    25.6,
+    18.8,
+    61.6
+   ],
+   "min": [
+    -13.2,
+    -9.4,
+    0.0
+   ],
+   "max": [
+    12.44,
+    9.4,
+    61.56
+   ],
+   "tris": 2227,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "ROOM_LOOKS extinguisher (box 30 x 30 x 70)",
+     "location": [
+      0,
+      0,
+      -35
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_Toolbox",
+   "file": "SM_Toolbox.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    60.0,
+    32.6,
+    30.1
+   ],
+   "min": [
+    -30.0,
+    -15.6,
+    0.0
+   ],
+   "max": [
+    30.0,
+    16.99,
+    30.08
+   ],
+   "tris": 878,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "ROOM_LOOKS toolbox (box 60 x 30 x 30)",
+     "location": [
+      0,
+      0,
+      -15
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_Mug",
+   "file": "SM_Mug.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    11.0,
+    8.2,
+    9.4
+   ],
+   "min": [
+    -4.1,
+    -4.1,
+    0.0
+   ],
+   "max": [
+    6.93,
+    4.1,
+    9.4
+   ],
+   "tris": 755,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "free dressing prop: desks, tables",
+     "location": [
+      0,
+      0,
+      0
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_Clipboard",
+   "file": "SM_Clipboard.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    22.8,
+    32.0,
+    1.4
+   ],
+   "min": [
+    -11.4,
+    -16.13,
+    0.0
+   ],
+   "max": [
+    11.4,
+    15.9,
+    1.43
+   ],
+   "tris": 514,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "free dressing prop: desks, wall hooks, machines",
+     "location": [
+      0,
+      0,
+      0
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_Papers",
+   "file": "SM_Papers.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    50.1,
+    42.9,
+    1.8
+   ],
+   "min": [
+    -24.69,
+    -21.71,
+    0.04
+   ],
+   "max": [
+    25.42,
+    21.17,
+    1.86
+   ],
+   "tris": 1040,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "free dressing prop: a messy heap: desks, floors",
+     "location": [
+      0,
+      0,
+      0
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_FolderStack",
+   "file": "SM_FolderStack.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    34.8,
+    28.2,
+    4.4
+   ],
+   "min": [
+    -17.62,
+    -14.56,
+    0.0
+   ],
+   "max": [
+    17.17,
+    13.66,
+    4.38
+   ],
+   "tris": 765,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "free dressing prop: desks, shelves",
+     "location": [
+      0,
+      0,
+      0
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_Bottle",
+   "file": "SM_Bottle.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    6.7,
+    6.7,
+    23.7
+   ],
+   "min": [
+    -3.35,
+    -3.35,
+    0.0
+   ],
+   "max": [
+    3.35,
+    3.39,
+    23.7
+   ],
+   "tris": 484,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "free dressing prop: tables, bins",
+     "location": [
+      0,
+      0,
+      0
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SM_Radio",
+   "file": "SM_Radio.fbx",
+   "atlas": "Items",
+   "real": true,
+   "size": [
+    37.6,
+    15.6,
+    50.6
+   ],
+   "min": [
+    -20.6,
+    -6.2,
+    0.0
+   ],
+   "max": [
+    17.0,
+    9.41,
+    50.6
+   ],
+   "tris": 3509,
+   "slots": [
+    "M_Env_Items"
+   ],
+   "collision": "none",
+   "pivot": "bottom centre (stands on z = 0), long side along X, you look at it from Unreal +Y",
+   "use": [
+    {
+     "replaces": "free dressing prop: military radio set: tables, command post",
+     "location": [
+      0,
+      0,
+      0
+     ],
+     "rotation": {
+      "pitch": 0,
+      "yaw": 0,
+      "roll": 0
+     },
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -7,7 +7,7 @@ import json,re,zlib,math,os,sys
 S='/tmp/claude-0/-home-user/8501019e-77f1-59ec-bf2f-265bf95338eb/scratchpad/env/'; H=S+'lvl/'
 h=lambda *a: zlib.crc32(repr(a).encode())
 P=[]
-for d,dl in (('furn','breakout'),('arch','breakout'),('offshore','offshore'),('weapons','breakout')):
+for d,dl in (('furn','breakout'),('arch','breakout'),('offshore','offshore')):
     f=S+d+'/final/props.json'
     if os.path.exists(f):
         j=json.load(open(f)); j=j.get('props',j) if isinstance(j,dict) else j
@@ -110,6 +110,16 @@ for lv in ('breakout','offshore','city'):
                     fx=f+street*22
                     if ax=='x': add(p,mid,fx,k*340,0 if street>0 else 180,'Facades',(w/380,1,1))
                     else: add(p,fx,mid,k*340,90,'Facades',(w/380,1,1))
+    # small things on desks and tables (m starting with SM_ = full mesh name, from ArtSource/Items)
+    def put(l,m,u,v,rot=0,g='Clutter',dz=0):   # u,v in -.5...5 of the top; +v = the sitting side
+        a=by[l]; b=B[l]; sx,sy,sz=[q*100 for q in a['scale']]
+        if b.get('swap'): sx,sy=sy,sx
+        w=math.radians(b['yaw']); x,y=u*sx,v*sy; X.append({'m':m,'loc':[round(a['loc'][0]+x*math.cos(w)-y*math.sin(w),1),round(a['loc'][1]+x*math.sin(w)+y*math.cos(w),1),round(a['loc'][2]+sz/2+dz,1)],'rot':[0,0,round((b['yaw']+rot)%360,1)],'scale':[1,1,1],'group':g})
+    for l in list(B):   # the desks in Mission 1 already carry their own things
+        m=B[l]['m']
+        if m=='MapTable': S_=[('SM_FolderStack',-.42,.25,12),('SM_Papers',-.36,-.2,80),('SM_Papers',.33,.28,10),('SM_Radio',.45,-.25,30),('SM_Mug',.4,.3,0),('SM_Bottle',-.45,-.3,0)]
+        else: continue
+        for it in S_: put(l,*it,dz=2)   # they lie on the map sheet
     T={s:({'tile':t,'tint':TT[s]} if s in TT else {'tile':t}) for s,t in SLOT.items()}
     T['MI_Ceil']={'tile':'SteelPanel','tint':[.4,.4,.42]}
     TL={}

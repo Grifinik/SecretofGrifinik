@@ -1,0 +1,99 @@
+{
+ "skeleton": "root (object) > pelvis ...",
+ "forward": "Blender -Y = Unreal +Y (turn the mesh component by -90 degrees yaw, like the mannequin)",
+ "pivot": "floor under the middle of the body (the actor box is centred at 60 cm: put the mesh at Z -60)",
+ "playback": "play rate = actor speed / speed (Walk 120 cm/s, Run 430 cm/s)",
+ "last_frame": "first frame = last frame in loops; every one-shot starts and ends in frame 0 of Idle",
+ "animations": [
+  {
+   "name": "Idle",
+   "file": "A_SCP682_Idle.fbx",
+   "frames": 120,
+   "fps": 30,
+   "seconds": 4.0,
+   "loop": true,
+   "speed": null,
+   "note": "breathing, head swaying"
+  },
+  {
+   "name": "Walk",
+   "file": "A_SCP682_Walk.fbx",
+   "frames": 40,
+   "fps": 30,
+   "seconds": 1.3333,
+   "loop": true,
+   "speed": 120,
+   "note": "crawl, shoulders rolling"
+  },
+  {
+   "name": "Run",
+   "file": "A_SCP682_Run.fbx",
+   "frames": 18,
+   "fps": 30,
+   "seconds": 0.6,
+   "loop": true,
+   "speed": 430,
+   "note": "low gallop"
+  },
+  {
+   "name": "Sniff",
+   "file": "A_SCP682_Sniff.fbx",
+   "frames": 90,
+   "fps": 30,
+   "seconds": 3.0,
+   "loop": false,
+   "speed": null,
+   "note": "head low and forward from frame 20, sniffs frames 24-58, breath out through open jaws frames 62-80"
+  },
+  {
+   "name": "Lunge",
+   "file": "A_SCP682_Lunge.fbx",
+   "frames": 36,
+   "fps": 30,
+   "seconds": 1.2,
+   "loop": false,
+   "speed": null,
+   "note": "jaws snap shut at frame 13 (0.43 s); snout reaches 375 cm in front of the pivot (245 at rest)"
+  },
+  {
+   "name": "Roar",
+   "file": "A_SCP682_Roar.fbx",
+   "frames": 75,
+   "fps": 30,
+   "seconds": 2.5,
+   "loop": false,
+   "speed": null,
+   "note": "jaws wide open frames 22-58"
+  },
+  {
+   "name": "Smash",
+   "file": "A_SCP682_Smash.fbx",
+   "frames": 30,
+   "fps": 30,
+   "seconds": 1.0,
+   "loop": false,
+   "speed": null,
+   "note": "impact at frame 12 (0.40 s)"
+  },
+  {
+   "name": "TailSwing",
+   "file": "A_SCP682_TailSwing.fbx",
+   "frames": 45,
+   "fps": 30,
+   "seconds": 1.5,
+   "loop": false,
+   "speed": null,
+   "note": "tail hits on its right side at about frame 22-24 (0.75 s)"
+  },
+  {
+   "name": "Hurt",
+   "file": "A_SCP682_Hurt.fbx",
+   "frames": 18,
+   "fps": 30,
+   "seconds": 0.6,
+   "loop": false,
+   "speed": null,
+   "note": "recoil peak at frame 4"
+  }
+ ]
+}
