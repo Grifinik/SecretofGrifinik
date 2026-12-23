@@ -1083,10 +1083,15 @@ def assets_phase():
     hide = L.create_bp("BP_HidingSpot", Actor)
     hb = L.add_comp(hide, unreal.BoxComponent, "Box")
     L.set_props(hb, box_extent=vec(45, 45, 90), relative_location=vec(0, 0, 95))
-    L.mesh_comp(hide, "Back", L.CUBE, loc=(0, 60, 110), scale=(1.3, 0.1, 2.2), material=mat("MI_Locker"))
-    L.mesh_comp(hide, "Left", L.CUBE, loc=(-60, 0, 110), scale=(0.1, 1.3, 2.2), material=mat("MI_Locker"))
-    L.mesh_comp(hide, "Right", L.CUBE, loc=(60, 0, 110), scale=(0.1, 1.3, 2.2), material=mat("MI_Locker"))
-    L.mesh_comp(hide, "Top", L.CUBE, loc=(0, 0, 225), scale=(1.3, 1.3, 0.1), material=mat("MI_Locker"))
+    boards = [L.mesh_comp(hide, n, L.CUBE, loc=at, scale=size, material=mat("MI_Locker")) for n, at, size in (
+        ("Back", (0, 60, 110), (1.3, 0.1, 2.2)), ("Left", (-60, 0, 110), (0.1, 1.3, 2.2)),
+        ("Right", (60, 0, 110), (0.1, 1.3, 2.2)), ("Top", (0, 0, 225), (1.3, 1.3, 0.1)))]
+    look = env_art.art_mesh("HideLocker")
+    if look:      # the real locker with open doors; the four boards stay as its invisible collision
+        c = L.mesh_comp(hide, "Art", L.CUBE, collision="NoCollision")
+        env_art.wear(c, look)
+        for w in boards:
+            L.set_props(w, visible=False, cast_shadow=False)
     L.compile_bp(hide)
     # ---- Cover spot: an invisible place to crouch behind cover (the level puts crates, desks, pillars around it)
     cov = L.create_bp("BP_CoverSpot", Actor)
