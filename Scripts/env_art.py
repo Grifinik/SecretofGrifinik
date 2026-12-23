@@ -104,14 +104,17 @@ def add_component(actor, cls):
     return comp
 
 
-def instances(label, folder, sm, transforms, cull=0.0, shadow=True, hidden=False):
+def instances(label, folder, sm, transforms, cull=0.0, shadow=True, hidden=False, solid=False):
+    """solid: invisible boxes that only block (for furniture that has no gameplay box of its own)"""
     eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     a = eas.spawn_actor_from_class(unreal.Actor, vec(0, 0, 0))
     a.set_actor_label(label)
     a.set_folder_path(folder)
     c = add_component(a, unreal.HierarchicalInstancedStaticMeshComponent.static_class())
     c.set_static_mesh(sm)
-    c.set_collision_profile_name("NoCollision")
+    c.set_collision_profile_name("BlockAll" if solid else "NoCollision")
+    if solid:
+        c.set_visibility(False)
     L.set_props(c, cast_shadow=bool(shadow), can_ever_affect_navigation=False)
     if not shadow:
         L.set_props(c, affect_distance_field_lighting=False)
@@ -219,6 +222,11 @@ def dress(level, director=None):
                       hidden=g == "AlarmLampsGlow")
         if g in lamps:
             lamps[g].append(a)
+    if P.get("solid"):
+        cube = unreal.load_asset("/Engine/BasicShapes/Cube")
+        instances("Env_Solid", "Art/RoomProps", cube,
+                  [transform(b["loc"], (0, 0, b["yaw"]), [v / 100.0 for v in b["size"]]) for b in P["solid"]],
+                  shadow=False, solid=True)
     dec = {}
     for d in P["decals"]:
         dec.setdefault(d["t"], []).append(decal_transform(d))
