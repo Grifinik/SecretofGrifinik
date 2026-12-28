@@ -2,7 +2,7 @@
 # Use it on a new PC, or whenever art or build scripts changed. Close the Unreal Editor first.
 #
 #   .\Scripts\rebuild_all.ps1                    # everything
-#   .\Scripts\rebuild_all.ps1 -Tests             # everything, then the three play tests
+#   .\Scripts\rebuild_all.ps1 -Tests             # everything, then the three play tests and pictures of every area
 #   .\Scripts\rebuild_all.ps1 -From level1       # go on from a step (after an error was fixed)
 #   .\Scripts\rebuild_all.ps1 -Only menu,test3   # just these steps
 #   .\Scripts\rebuild_all.ps1 -List              # only show the steps
@@ -38,7 +38,8 @@ $steps = @(
     @("menu",        "build_menu",        "all",    14400, $true),
     @("test1",       "test_breakout",     "all",    7200, $false),
     @("test2",       "test_offshore",     "all",    7200, $true),
-    @("test3",       "test_menu",         "all",    7200, $true)
+    @("test3",       "test_menu",         "all",    7200, $true),
+    @("pictures",    "preview_levels",    "all",    14400, $true)
 )
 $ids = $steps | ForEach-Object { $_[0] }
 $Only = @($Only | ForEach-Object { $_ -split "," } | Where-Object { $_ })   # "powershell -File" passes a,b as one word
@@ -49,7 +50,9 @@ $go = $steps
 if ($Only.Count) { $go = @($steps | Where-Object { $Only -contains $_[0] }) }
 else {
     if ($From) { $go = @($steps | Select-Object -Skip ([array]::IndexOf($ids, $From))) }
-    if (-not $Tests -and $From -notlike "test*") { $go = @($go | Where-Object { $_[0] -notlike "test*" }) }
+    if (-not $Tests -and $From -notlike "test*" -and $From -ne "pictures") {
+        $go = @($go | Where-Object { $_[0] -notlike "test*" -and $_[0] -ne "pictures" })
+    }
 }
 if ($List) { $go | ForEach-Object { "{0,-12} {1} {2}" -f $_[0], $_[1], $_[2] }; return }
 
