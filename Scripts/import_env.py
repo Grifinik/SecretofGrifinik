@@ -39,6 +39,7 @@ PHASES = set(os.environ.get("BREAKOUT_PHASE", "all").replace(" ", "").split(",")
 
 # largest size used in the game, by the end of the texture's name (the graphics card has 4 GB)
 SIZES = {"D": 1024, "BC": 2048, "N": 2048, "ORM": 1024, "E": 1024, "R": 512}
+ALWAYS_SHARP = tuple("T_Decal_" + n for n in ("St_", "LineWhite", "LineYellow", "HazardLine", "TyreMarks", "CartTracks", "BayCorners"))
 EMISSIVE_STRENGTH = 6.0
 
 EAL = unreal.EditorAssetLibrary
@@ -107,7 +108,8 @@ def setup_texture(t, kind):
     if kind == "D" or t.get_name() == "T_SeaNight_BC":      # the view through a window: big, and no steps in the dark sky
         props = (("compression_settings", TC.TC_BC7), ("srgb", kind != "D"), ("lod_group", TG.TEXTUREGROUP_WORLD))
         size = 1024 if kind == "D" else 4096
-    for k, v in props + (("max_texture_size", size),):
+    sharp = t.get_name().startswith(ALWAYS_SHARP)        # streaming loads too small a picture for these very wide prints
+    for k, v in props + (("max_texture_size", size), ("never_stream", sharp)):
         t.set_editor_property(k, v)
 
 
