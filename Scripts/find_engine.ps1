@@ -1,6 +1,7 @@
 # Prints the folder of the Unreal Engine this project is made with (run_build.ps1 and rebuild_all.ps1 use it).
 # The version stands in SecretOfGrifinik.uproject ("EngineAssociation"); -Version looks for another one.
-# Looks where the Epic Games Launcher writes down its installs, then in the usual folder.
+# GRIFINIK_ENGINE (an environment variable with a folder) comes first, for example a copy on a faster drive. Then the
+# places where the Epic Games Launcher writes down its installs, then the usual folder.
 param([string]$Version = "")
 
 if (-not $Version) {
@@ -8,7 +9,9 @@ if (-not $Version) {
     $Version = (Get-Content $proj -Raw | ConvertFrom-Json).EngineAssociation
 }
 
-$found = @()
+$found = @($env:GRIFINIK_ENGINE)
+$builds = Get-ItemProperty "HKCU:\SOFTWARE\Epic Games\Unreal Engine\Builds" -ErrorAction SilentlyContinue
+if ($builds) { $found += $builds.$Version }
 $reg = Get-ItemProperty "HKLM:\SOFTWARE\EpicGames\Unreal Engine\$Version" -ErrorAction SilentlyContinue
 if ($reg) { $found += $reg.InstalledDirectory }
 $list = Join-Path "$env:ProgramData" "Epic\UnrealEngineLauncher\LauncherInstalled.dat"
