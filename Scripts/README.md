@@ -16,6 +16,8 @@ The game itself is plain Blueprints and C++ plus the levels, so you don't need t
 | `test_offshore.py` | Automatic play test of Mission 2 in its own window: the whole mission once as if you answered the phone in Mission 1 (the landing, the escort across the deck and down the elevator, the command hall and the conversation with two picked questions and one left to the timer, the hand on your shoulder and the red glow, the armory and that you can't leave it half-dressed, the gear in the notebook, the firing range, the hangar and meeting all six of the squad (each with a rifle slung on the back), the squad following you, stopping when you stop and catching up out of sight, boarding, the end card and the map), once as if you refused (read from the save: the colder soldiers, the rifle behind you), and from each Debug Start. Writes `Saved/test_offshore_report.txt` and screenshots to `Saved/Screenshots/Mission2` |
 | `build_menu.py` | The main menu: the materials of the map in `Content/Menu/Materials` (land with contour lines and a grid, sea, fog, markers, the dotted line) and the level `Content/Menu/Maps/L_MainMenu` (the map actor, a low evening sun, the post process look, the menu's game mode). It also adds the mouse sensitivity / invert Y modifier to the look actions in `Content/Input/Actions`. The map itself (its shape, the fog, the camera flights, the menu) is C++, see `Source/SecretOfGrifinik` |
 | `test_menu.py` | Automatic play test of the menu: starts Play-In-Editor in a big window (1920 x 1080 asked) and plays a first start, New Game, Settings, the pause menu and Back to the map, Continue from each checkpoint (Esc and skipping the card), the end of Mission 1 (the map shows the flight to the offshore platform, Continue opens Mission 2, Back to the map from Mission 2, Continue from its armory), the end of Mission 2 (the flight to the abandoned city, the dive into the teaser there and everything in it, back to the map with To be continued, Continue plays it again) and New Game over a save, and checks that places you have not been to never show on the map. Writes PASS/FAIL to `Saved/test_menu_report.txt` and screenshots to `Saved/Screenshots/Menu`. Your own save files are put aside while it runs and brought back afterwards. Leave the PC alone while it runs (about 18 minutes): the game window takes the keyboard and mouse |
+| `patch_blueprints.py` | Brings the saved Blueprints up to date without deleting them: the real weapons, the key card, the walk-in locker, SCP-682's model and animations, Grifinik's real armour (the graphs it changes: `patch_blueprints_graphs.md`) |
+| `preview_levels.py` | Takes pictures of every area of both missions and the city from fixed spots, without a window, into `Saved/Screenshots/Levels` (`-Phase breakout`, `alarm`, `offshore` or `teaser` for only one group) |
 | `bo_lib.py` | Shared helpers |
 | `fbx_info.py` | Used by `import_env`: reads from an FBX file how big its mesh really is (some of them carry an extra scale of 100, which the import takes out again) |
 | `rebuild_all.ps1` | Builds everything below in the right order, checks each step's report and stops at the first problem (`-From <step>` goes on from there, `-Tests` adds the play tests, `-List` shows the steps) |
@@ -24,7 +26,11 @@ The game itself is plain Blueprints and C++ plus the levels, so you don't need t
 
 ## How to rebuild
 
-**Close the Unreal Editor first.** The scripts delete the old assets and make them again.
+**Close the Unreal Editor first.** The level scripts delete the old levels and make them again.
+
+**Unreal 5.9:** the Blueprints of both missions were made by `build_gameplay` and the first two phases of `build_offshore`
+in Unreal 5.8. Those steps delete the Blueprints and write every graph as text, and 5.9 has another text language for graphs, so
+they refuse to run there. The saved Blueprints in Git work in 5.9; change them in the editor or with `patch_blueprints`.
 
 Everything at once (on a new PC, or after bigger changes; see also [Docs/NEW_PC.md](../Docs/NEW_PC.md)):
 
@@ -36,24 +42,19 @@ cd "$HOME\Documents\Unreal Projects\SecretOfGrifinik"
 Or step by step:
 
 ```powershell
-.\Scripts\run_build.ps1 build_fx
-.\Scripts\run_build.ps1 import_env -TimeoutSec 3600          # only when the art of the levels changed
-.\Scripts\run_build.ps1 import_characters -TimeoutSec 1500   # only when the character models changed
-.\Scripts\run_build.ps1 build_gameplay -Phase assets
-.\Scripts\run_build.ps1 build_gameplay -Phase graphs
+.\Scripts\run_build.ps1 import_env -TimeoutSec 7200          # only when the art of the levels changed
+.\Scripts\run_build.ps1 import_characters -TimeoutSec 7200   # only when the character models changed
+.\Scripts\run_build.ps1 patch_blueprints
+.\Scripts\run_build.ps1 build_offshore -Phase rain
 .\Scripts\run_build.ps1 build_breakout
-.\Scripts\run_build.ps1 test_breakout -TimeoutSec 1400   # optional: plays the mission three times and checks every story beat
-.\Scripts\run_build.ps1 build_offshore -Phase assets
-.\Scripts\run_build.ps1 build_offshore -Phase graphs
+.\Scripts\run_build.ps1 test_breakout -TimeoutSec 7200       # optional: plays the mission three times and checks every story beat
 .\Scripts\run_build.ps1 build_offshore -Phase level
 .\Scripts\run_build.ps1 build_offshore -Phase teaser
-.\Scripts\run_build.ps1 test_offshore -WithRHI -TimeoutSec 1800   # optional: plays Mission 2 (a window opens, about 12 minutes)
-.\Scripts\run_build.ps1 build_menu -WithRHI
-.\Scripts\run_build.ps1 test_menu -WithRHI -TimeoutSec 2050   # optional: plays the menu (a window opens, about 18 minutes)
+.\Scripts\run_build.ps1 test_offshore -WithRHI -Offscreen -TimeoutSec 7200   # optional: plays Mission 2
+.\Scripts\run_build.ps1 build_menu -WithRHI -Offscreen
+.\Scripts\run_build.ps1 test_menu -WithRHI -Offscreen -TimeoutSec 7200       # optional: plays the menu
+.\Scripts\run_build.ps1 preview_levels -WithRHI -Offscreen -TimeoutSec 7200  # optional: pictures of every area
 ```
-
-`build_offshore` uses the Blueprints of `build_gameplay`, so run its phases again after every `build_gameplay`.
-Always run all four of them (`assets` makes the Blueprints new, so both levels have to be built again after it).
 
 `build_menu` does not touch `Content/Breakout`, so it can run on its own any time (it only needs the C++ to be built).
 
@@ -65,11 +66,11 @@ If PowerShell says *"running scripts is disabled on this system"*, start each li
 `powershell -ExecutionPolicy Bypass -File` instead of `.\`, for example:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\Scripts\run_build.ps1 build_gameplay -Phase assets
+powershell -ExecutionPolicy Bypass -File .\Scripts\run_build.ps1 build_breakout
 ```
 
-Always run them in this order. The level uses the Blueprints, so whenever you rebuild the Blueprints, rebuild the level afterwards too.
-Each script writes a report to `Saved/build_gameplay_report.txt`, `Saved/build_breakout_report.txt`, `Saved/build_offshore_report.txt` or `Saved/build_menu_report.txt`. It should say `ERRORS (0)`.
+Always run them in this order. The levels use the Blueprints, so whenever you update the Blueprints, rebuild the levels afterwards too.
+Each script writes a report to `Saved/patch_blueprints_report.txt`, `Saved/build_breakout_report.txt`, `Saved/build_offshore_report.txt` or `Saved/build_menu_report.txt`. It should say `ERRORS (0)`.
 The play tests write `Saved/test_breakout_report.txt`, `Saved/test_offshore_report.txt` and `Saved/test_menu_report.txt`. They should say `PASSED n / n` (the mission test also lists every subtitle with the game time it appeared).
 
 The story text (dialogue lines), the movement speeds, the spying distances and the fear settings are at the top of `build_gameplay.py`.
