@@ -32,7 +32,7 @@ $steps = @(
     @("people",      "import_characters", "all",    14400, $true),
     @("blueprints",  "patch_blueprints",  "all",    14400, $false),
     @("rain",        "build_offshore",    "rain",   14400, $true),
-    @("level1",      "build_breakout",    "all",    14400, $false),
+    @("level1",      "build_breakout",    "all",    14400, $true),
     @("level2",      "build_offshore",    "level",  14400, $false),
     @("teaser",      "build_offshore",    "teaser", 14400, $false),
     @("menu",        "build_menu",        "all",    14400, $true),

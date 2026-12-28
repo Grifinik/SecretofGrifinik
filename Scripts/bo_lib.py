@@ -201,6 +201,18 @@ def try_set(obj, prop, value):
         return False
 
 
+def plate_behind(text_actor):
+    """Centre and size (cm) of a thin plate just behind the centred text of a sign that faces along X or Y. (Sideways the
+    middle is the actor: the bounds are still those of the text before it was centred.)"""
+    c = text_actor.get_component_by_class(unreal.TextRenderComponent)
+    o, e = unreal.SystemLibrary.get_component_bounds(c)[:2]
+    at, f = text_actor.get_actor_location(), text_actor.get_actor_forward_vector()
+    wide, high = max(e.x, e.y) * 2 + 18.0, e.z * 2 + 10.0
+    if abs(f.x) > 0.5:
+        return (at.x - f.x, at.y, o.z), (1.0, wide, high)
+    return (at.x, at.y - f.y, o.z), (wide, 1.0, high)
+
+
 def open_blank_map():
     """Load an empty map so nothing under /Game/Breakout stays loaded (needed before deleting assets)."""
     try:

@@ -665,7 +665,7 @@ def build_geometry():
     box("ObservationCoffee", (1470, 640, 81), (9, 9, 12), paper, P, shape=L.CYLINDER)
     box("GirlBed", (2490, 660, 25), (180, 100, 50), LOCKER, P)
     box("GirlPillow", (2555, 660, 56), (40, 70, 12), paper, P)
-    box("GirlChair", (2180, 500, 22), (50, 50, 45), DESK, P)
+    box("GirlChair", (2050, 715, 22), (50, 50, 45), DESK, P)   # in the corner next to the window (she stands at it)
     box("StorageCrate1", (1500, -300, 50), (100, 100, 100), DESK, P)
     box("StorageCrate2", (1900, -300, 40), (80, 80, 80), DESK, P)
     # the girl's drawings on the east wall: paper sheets, each with a tall black figure and orange dots
@@ -721,8 +721,56 @@ HELI_SPOT = (cx(8), cy(32))   # the helicopter (nose toward the elevator, west)
 FLOOD_POLES = [(7200, -7900), (7200, -9700), (4800, -9800), (4700, -6100)]
 
 
+SKY_CODE = """float3 d = normalize(-V);
+float up = saturate(d.z);
+float3 c = lerp(float3(0.30, 0.48, 1.0), float3(0.05, 0.10, 0.30), sqrt(up)) * Sky;
+float3 cell = floor(d * 70.0);
+float h = frac(sin(dot(cell, float3(127.1, 311.7, 74.7))) * 43758.5453);
+float3 o = frac(sin(float3(dot(cell, float3(269.5, 183.3, 246.1)), dot(cell, float3(113.5, 271.9, 124.6)),
+                           dot(cell, float3(419.2, 371.9, 61.7)))) * 43758.5453);
+float r = length(d - normalize(cell + 0.2 + 0.6 * o));
+float star = saturate((0.0017 - r) / 0.0012) * step(0.985, h) * (0.25 + 0.75 * frac(h * 971.0)) * saturate(up * 5.0);
+return c + star * Stars;"""
+
+
+def night_sky(at):
+    """A huge ball around everything that you only see over the yard: very dark blue with faint stars. It glows by itself
+    and is left out of the bounced light, so it does not light the yard."""
+    mel, path = unreal.MaterialEditingLibrary, f"{L.MAT_DIR}/M_NightSky"
+    if L.EAL.does_asset_exist(path):
+        m = unreal.load_asset(path)
+        mel.delete_all_material_expressions(m)
+    else:
+        m = L.asset_tools().create_asset("M_NightSky", L.MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    c = mel.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 0)
+    pins = []
+    for n in ("V", "Sky", "Stars"):
+        pin = unreal.CustomInput()
+        pin.set_editor_property("input_name", n)
+        pins.append(pin)
+    for k, v in (("code", SKY_CODE), ("description", "Night sky"), ("inputs", pins),
+                 ("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)):
+        c.set_editor_property(k, v)
+    mel.connect_material_expressions(mel.create_material_expression(m, unreal.MaterialExpressionCameraVectorWS, -600, -100),
+                                     "", c, "V")
+    for i, (n, v) in enumerate((("Sky", 0.02), ("Stars", 0.6))):
+        p = mel.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -600, 50 + 100 * i)
+        p.set_editor_property("parameter_name", n)
+        p.set_editor_property("default_value", v)
+        mel.connect_material_expressions(p, "", c, n)
+    mel.connect_material_property(c, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(m)
+    L.EAL.save_loaded_asset(m, only_if_is_dirty=False)
+    a = box("NightSky", at, (60000, 60000, 60000), m, "Outside", shape=L.SPHERE, collision="NoCollision")
+    setp(a.static_mesh_component, cast_shadow=False, affect_dynamic_indirect_lighting=False,
+         affect_distance_field_lighting=False, can_ever_affect_navigation=False)
+
+
 def build_outside():
     O = "Outside"
+    night_sky((HELI_SPOT[0], HELI_SPOT[1], 0))
     x0, x1, y0, y1 = OUTSIDE_RECT
     box("Outside_Ground", ((x0 + x1) / 2, (y0 + y1) / 2, 0.5), (x1 - x0, y1 - y0, 1), WALL, O)
     hx, hy = HELI_SPOT
@@ -1020,6 +1068,7 @@ LIGHT_LOOK = {"lab": (COLD, 1.1), "medical": (COLD, 1.1), "showers": (COLD, 1.0)
               "cell": (COLD, 0.8), "kennels": (COLD, 0.8), "bunks": (WARM, 0.8), "kitchen": (WARM, 1.0),
               "office": (WARM, 1.0), "benches": (WARM, 0.9), "shelves": (NEUTRAL, 0.9), "machines": (DIM, 0.9),
               "tanks": (DIM, 0.9), "crates": (DIM, 0.9), "workshop": (DIM, 1.0), "storage": (NEUTRAL, 0.9)}
+WEAK_LAMPS = {(1100, 0): 0.4}   # right in front of a wall: at full strength it burns a white spot into it
 # the rooms of the story: cells (c0, c1, r0, r1), lamps (along x, along y), look
 STORY_LIGHTS = [((13, 18, 0, 4), (3, 3), COLD, 1.0), ((26, 31, 10, 14), (3, 3), NEUTRAL, 1.0),
                 ((3, 6, 7, 9), (2, 2), WARM, 1.0), ((5, 8, 11, 12), (2, 1), NEUTRAL, 1.2),
@@ -1061,7 +1110,7 @@ def build_lights():
             alarm_spots.append((cx(c), cy(r)))
         elif (c + r) % 3 == 1:
             fills.append((cx(c), cy(r)))
-    lamps = [(x, y, NEUTRAL, 1.0) for x, y in main_spots]
+    lamps = [(x, y, NEUTRAL, WEAK_LAMPS.get((x, y), 1.0)) for x, y in main_spots]
     for cells, (nx, ny), color, power in STORY_LIGHTS:
         rect = room_rect(*cells)
         lamps += [(x, y, color, power) for x, y in lamp_grid(rect, nx, ny)]
@@ -1079,6 +1128,7 @@ def build_lights():
         spots = lamp_grid(rect, max(1, nx - 1), max(1, ny - 1))
         alarm_spots += [(x + 60, y + 60) for x, y in spots]
         fills += spots
+    fills += lamp_grid(room_rect(10, 13, 18, 22), 2, 2)   # the staff lobby: you must find the way to the elevator
     for i, (x, y, (r, g, b), power) in enumerate(lamps):
         main.append(point_light(f"Light_Main_{i:03d}", (x, y, 360), 3500 * power, 950 if power < 1.3 else 1150,
                                 unreal.Color(r=r, g=g, b=b, a=255), False, "Lights/Main"))
@@ -1090,7 +1140,7 @@ def build_lights():
     # the top of the elevator and the yard outside have their own power: always on
     point_light("Light_LiftTop", (cx(2), cy(27), 370), 4500, 1400, cold, False, "Lights/Outside")
     for i, (c, r) in enumerate(((5, 27), (6, 25), (9, 26), (5, 31))):
-        point_light(f"Light_Outside_{i}", (cx(c), cy(r), 500), 6500, 2000, cold, False, "Lights/Outside")
+        point_light(f"Light_Outside_{i}", (cx(c), cy(r), 500), 3000, 2000, cold, False, "Lights/Outside")
     hx, hy = HELI_SPOT
     for i, (x, y) in enumerate(FLOOD_POLES):   # floodlights on the poles, pointed at the helipad
         a = spawn(unreal.SpotLight, (x, y, 780), 0.0, f"Light_Flood_{i}", "Lights/Outside")
@@ -1098,7 +1148,8 @@ def build_lights():
         c = a.get_component_by_class(unreal.SpotLightComponent)
         c.set_mobility(unreal.ComponentMobility.MOVABLE)
         setp(c, intensity_units=unreal.LightUnits.LUMENS)
-        setp(c, intensity=16000.0, attenuation_radius=4500.0, outer_cone_angle=42.0, light_color=cold, cast_shadows=i < 2)
+        # wide and weak: together they light the yard evenly, the concrete shows everywhere
+        setp(c, intensity=4000.0, attenuation_radius=4500.0, outer_cone_angle=60.0, light_color=cold, cast_shadows=i < 2)
 
     ppv = spawn(unreal.PostProcessVolume, (500, 0, 200), 0.0, "PostProcess", "Lights")
     setp(ppv, unbound=True)
@@ -1114,8 +1165,9 @@ def build_lights():
     return main, alarm
 
 
-def label_text(text, loc, yaw, size=34.0, label=None):
-    """Wall sign. The text faces the actor's +X direction (yaw 0 = readable from +X)."""
+def label_text(text, loc, yaw, size=34.0, label=None, plate=True):
+    """Wall sign on a dark plate, so you can read it next to a lamp too. The text faces the actor's +X direction (yaw 0 =
+    readable from +X)."""
     a = spawn(unreal.TextRenderActor, loc, yaw, label or "Sign_" + text.replace(" ", "_"), "Signs")
     c = a.get_component_by_class(unreal.TextRenderComponent)
     try:
@@ -1127,6 +1179,9 @@ def label_text(text, loc, yaw, size=34.0, label=None):
         c.set_horizontal_alignment(unreal.HorizTextAligment.EHTA_CENTER)
     except Exception:
         setp(c, horizontal_alignment=unreal.HorizTextAligment.EHTA_CENTER)
+    if plate:
+        at, size = L.plate_behind(a)
+        box("SignPlate_" + a.get_actor_label()[5:], at, size, DARK, "Signs", collision="NoCollision")
     return a
 
 
@@ -1161,9 +1216,11 @@ def build_signs():
         if edge_kind(a, b) is None:
             box(f"Sign_Junction_{i:02d}_Plate", (mx, my, 337), (230, 6, 46), DARK, "Signs", yaw=facing(ux, uy) + 90,
                 collision="NoCollision")
-            label_text(front, (mx + ux * 5, my + uy * 5, 352), facing(ux, uy), 24, label=f"Sign_Junction_{i:02d}")
+            label_text(front, (mx + ux * 5, my + uy * 5, 352), facing(ux, uy), 24, label=f"Sign_Junction_{i:02d}",
+                       plate=False)
             if back:
-                label_text(back, (mx - ux * 5, my - uy * 5, 352), facing(-ux, -uy), 24, label=f"Sign_Junction_{i:02d}_Back")
+                label_text(back, (mx - ux * 5, my - uy * 5, 352), facing(-ux, -uy), 24, label=f"Sign_Junction_{i:02d}_Back",
+                           plate=False)
         else:
             label_text(front, (mx + ux * 15, my + uy * 15, 340), facing(ux, uy), 24, label=f"Sign_Junction_{i:02d}")
 

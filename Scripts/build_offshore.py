@@ -567,6 +567,11 @@ def build_teaser_assets(sa_c, pl_c, heli_c):
     L.compile_bp(t)
 
 
+# the rings of a target: name, how far in front of the board's middle, diameter, colour
+TARGET_RINGS = (("Ring", 2.0, 50, "MI_Red"), ("Ring2", 2.4, 36, "MI_Target"), ("Ring3", 2.8, 22, "MI_Red"),
+                ("Ring4", 3.2, 8, "MI_Target"))
+
+
 def cube_comp(owner, name, loc, size, material, parent=None, shape=L.CUBE, rot=(0, 0, 0), collision=None):
     """A static mesh part of a Blueprint, size in cm (basic shapes are 100 cm)."""
     if parent is None:
@@ -644,12 +649,13 @@ def assets_phase():
     for n, ty in (("bDown", "bool"), ("DownAt", "float"), ("Tilt", "float"), ("Hits", "int")):
         L.add_var(t, n, ty)
     L.add_fn(t, "OnShot")   # override
-    cube_comp(t, "Post", (0, 0, 30), (8, 8, 60), "MI_Black")
+    cube_comp(t, "Post", (0, 0, 35), (8, 8, 70), "MI_Black")   # (up to the board)
     pivot = L.add_comp(t, unreal.SceneComponent, "Pivot")
     L.set_props(pivot, relative_location=vec(0, 0, 60))
     cube_comp(t, "Board", (0, 0, 55), (4, 60, 90), "MI_Target", parent=pivot)
-    cube_comp(t, "Ring", (3, 0, 70), (3, 30, 30), "MI_Red", parent=pivot, shape=L.CYLINDER, rot=(0, 90, 0),
-              collision="NoCollision")
+    for n, x, size, m in TARGET_RINGS:   # thin round plates, one on the other
+        cube_comp(t, n, (x, 0, 62), (size, size, 1), m, parent=pivot, shape=L.CYLINDER, rot=(0, 90, 0),
+                  collision="NoCollision")
     L.compile_bp(t)
     L.set_defaults(t, {"Prompt": ""})
 
@@ -1867,14 +1873,15 @@ def spot_light(label, loc, target, lumens, radius, cone, rgb, shadows=False, fol
     return a
 
 
-def lamp(label, loc, lumens, radius, rgb, glow="MI_LampCold", size=(30, 30, 12), folder="Lights"):
-    """A light with a small glowing fitting you can see."""
+def lamp(label, loc, lumens, radius, rgb, glow="MI_LampCold", size=(30, 30, 12), folder="Lights", light_at=None):
+    """A light with a small glowing fitting you can see. light_at: where the light is, for a lamp on a wall (right at the
+    wall it would burn a white spot into it)."""
     box(label + "_Fitting", loc, size, mat(glow), folder, collision="NoCollision", solid=False)
-    return point_light(label, (loc[0], loc[1], loc[2] - 25), lumens, radius, rgb, False, folder)
+    return point_light(label, light_at or (loc[0], loc[1], loc[2] - 25), lumens, radius, rgb, False, folder)
 
 
-def sign(text, loc, yaw, size=40.0, rgb=(255, 220, 120)):
-    """Text facing +X of its yaw."""
+def sign(text, loc, yaw, size=40.0, rgb=(255, 220, 120), plate=True):
+    """Text facing +X of its yaw, on a dark plate (so you can read it next to a lamp too)."""
     a = spawn(unreal.TextRenderActor, loc, yaw, "Sign_" + text.replace(" ", "_")[:24], "Signs")
     c = a.get_component_by_class(unreal.TextRenderComponent)
     try:
@@ -1886,6 +1893,9 @@ def sign(text, loc, yaw, size=40.0, rgb=(255, 220, 120)):
         c.set_horizontal_alignment(unreal.HorizTextAligment.EHTA_CENTER)
     except Exception:
         setp(c, horizontal_alignment=unreal.HorizTextAligment.EHTA_CENTER)
+    if plate:
+        at, size = L.plate_behind(a)
+        box("SignPlate_" + text.replace(" ", "_")[:24], at, size, mat("MI_Black"), "Signs", collision="NoCollision", solid=False)
     return a
 
 
@@ -2063,9 +2073,9 @@ def build_deck():
         a = math.radians(i * 30)
         box(f"Helipad_Light{i}", (hx + math.cos(a) * 760, hy + math.sin(a) * 760, 5), (14, 14, 10), mat("MI_LampGreen"),
             D, shape=L.SPHERE, collision="NoCollision", solid=False)
-    point_light("Light_Pad_Green1", (hx, hy + 760, 60), 1500, 700, (60, 255, 90), folder="Lights/Deck")
-    point_light("Light_Pad_Green2", (hx, hy - 760, 60), 1500, 700, (60, 255, 90), folder="Lights/Deck")
-    sign("HELIDECK", (hx + 780, hy - 560, 2), -90.0, 70.0, (200, 200, 190))
+    point_light("Light_Pad_Green1", (hx, hy + 760, 60), 350, 700, (60, 255, 90), folder="Lights/Deck")
+    point_light("Light_Pad_Green2", (hx, hy - 760, 60), 350, 700, (60, 255, 90), folder="Lights/Deck")
+    sign("HELIDECK", (hx + 780, hy - 560, 2), -90.0, 70.0, (200, 200, 190), plate=False)
 
     # the deck's edges: railings; the helipad area is open to the sea on three sides
     railing("Rail_West", (-2600, -2200), (-2600, 2200))
@@ -2129,7 +2139,7 @@ def build_deck():
         box(f"Train_Bar{i}_T", (x, -1000, 235), (170, 8, 8), mat("MI_Steel"), "Deck/Training", solid=False)
     for i, x in enumerate((300, 520, 740)):
         box(f"Train_Target{i}", (x, -2120, 110), (60, 6, 90), mat("MI_Target"), "Deck/Training", solid=False)
-    sign("TRAINING AREA", (0, -520, 230), 90.0, 45.0)
+    sign("TRAINING AREA", (0, -520, 230), 90.0, 45.0, plate=False)
 
     # the tower: the elevator down into the platform
     T = "Tower"
@@ -2140,7 +2150,7 @@ def build_deck():
     wall("Tower_S", (tx0, ty0), (tx1, ty0), 0, 500, mat("MI_Steel"), folder=T)
     box("Tower_Roof", ((tx0 + tx1) / 2, (ty0 + ty1) / 2, 510), (tx1 - tx0 + 20, ty1 - ty0 + 20, 20), mat("MI_Steel"), T, solid=False)
     sign("A-1  COMMAND", (tx0 - 12, 0, 360), 180.0, 45.0)
-    lamp("Light_TowerDoor", (tx0 - 30, 0, 330), 4000, 900, (255, 225, 180), "MI_LampWarm")
+    lamp("Light_TowerDoor", (tx0 - 30, 0, 330), 1200, 900, (255, 225, 180), "MI_LampWarm", light_at=(tx0 - 140, 0, 300))
     lamp("Light_TowerIn", (1200, 0, 490), 3000, 900, (220, 230, 255))
     box("Tower_Lockers", (1300, 560, 110), (400, 60, 220), mat("MI_Steel"), T)
     box("Tower_Desk", (1150, -480, 45), (250, 100, 90), mat("MI_Table"), T)
@@ -2156,7 +2166,8 @@ def build_deck():
     wall("Hangar_N", (hx0, hy1), (hx1, hy1), 0, 600, mat("MI_Steel"), folder=H)
     box("Hangar_Roof", ((hx0 + hx1) / 2, (hy0 + hy1) / 2, 610), (hx1 - hx0 + 20, hy1 - hy0 + 20, 20), mat("MI_Steel"), H, solid=False)
     sign("HANGAR 1", (800, hy0 - 12, 420), -90.0, 60.0)
-    lamp("Light_HangarDoor", (800, hy0 - 30, 340), 4000, 900, (255, 225, 180), "MI_LampWarm")
+    lamp("Light_HangarDoor", (800, hy0 - 30, 340), 1200, 900, (255, 225, 180), "MI_LampWarm",
+         light_at=(800, hy0 - 140, 300))
     for i, (x, y) in enumerate(((-300, 1100), (-300, 1800), (700, 1100), (700, 1800), (1150, 1450))):
         lamp(f"Light_Hangar{i}", (x, y, 590), 6000, 1500, (235, 240, 255))
     for i, (x, y, sx, sy, sz) in enumerate(((1250, 2050, 220, 180, 200), (1000, 2080, 160, 120, 120),
@@ -2222,7 +2233,7 @@ def build_interior():
     for i, (x, y, m) in enumerate(((-1700, 60, "MI_Red"), (-1550, -90, "MI_Red"), (-1300, 40, "MI_Black"),
                                    (-1150, -60, "MI_Red"), (-1250, 110, "MI_Black"))):
         box(f"Hall_Marker{i}", (x, y, z0 + 97), (10, 10, 12), mat(m), H, shape=L.CYLINDER, collision="NoCollision", solid=False)
-    lamp("Light_MapTable", (-1450, 0, z0 + 380), 2600, 700, (255, 210, 160), "MI_LampWarm", (60, 20, 10))
+    lamp("Light_MapTable", (-1450, 0, z0 + 380), 900, 700, (255, 210, 160), "MI_LampWarm", (60, 20, 10))
     for i, x in enumerate((-2000, -1550, -1100, -650)):
         for side, y in (("N", hy1 - 5), ("S", hy0 + 5)):
             box(f"Hall_Banner{side}{i}", (x + 225, y, z0 + 300), (60, 6, 420), mat("MI_Carpet"), H, collision="NoCollision", solid=False)
@@ -2235,8 +2246,19 @@ def build_interior():
     point_light("Light_HallDoor", (-550, 0, z0 + 380), 2200, 700, (255, 210, 170), folder="Lights/Hall")
     for i, y in enumerate((-450, 450)):
         point_light(f"Light_HallWindow{i}", (-2520, y, z0 + 330), 1300, 900, (150, 180, 255), folder="Lights/Hall")
-    spot_light("Light_HallGeneral", (-1800, -260, z0 + 530), (-2280, 0, z0 + 130), 2600, 1100, 26, (255, 226, 196), True,
+    spot_light("Light_HallGeneral", (-1800, -260, z0 + 530), (-2280, 0, z0 + 130), 450, 1100, 26, (255, 226, 196), True,
                "Lights/Hall")
+    # the eyes must not get used to the dark in here: it would turn the General's black coat gray and his face white
+    dark = spawn(unreal.PostProcessVolume, ((hx0 + hx1) / 2, 0, (z0 + hz1) / 2), 0.0, "PostProcess_Hall", "Lights/Hall")
+    o, e = dark.get_actor_bounds(False)
+    if min(e.x, e.y, e.z) < 1.0:
+        err("PostProcess_Hall has no size")
+    else:
+        dark.set_actor_scale3d(vec((hx1 - hx0) / 2 / e.x, (hy1 - hy0) / 2 / e.y, (hz1 - z0) / 2 / e.z))
+    s = dark.get_editor_property("settings")
+    s.set_editor_property("override_auto_exposure_min_brightness", True)
+    s.set_editor_property("auto_exposure_min_brightness", 2.8)
+    setp(dark, unbound=False, priority=1.0, blend_radius=200.0, settings=s)
 
     # the armory (counter with your gear, racks) and the firing range next to it
     ax0, ay0, ax1, ay1 = ARMORY
@@ -2274,9 +2296,9 @@ def build_lights():
                                         (-850, -1350, -1500, 0), (850, -2050, 0, -1350), (-750, -2050, 0, -1350))):
         box(f"Flood{i}_Pole", (x, y, 400), (20, 20, 800), mat("MI_Steel"), "Deck/Floodlights", solid=False)
         box(f"Flood{i}_Lamp", (x, y, 800), (60, 60, 40), mat("MI_LampCold"), "Deck/Floodlights", collision="NoCollision", solid=False)
-        spot_light(f"Light_Flood{i}", (x, y, 780), (tx, ty, 0), 16000, 4500, 38, (205, 220, 255), i < 2, "Lights/Deck")
+        spot_light(f"Light_Flood{i}", (x, y, 780), (tx, ty, 0), 3000, 4500, 65, (205, 220, 255), i < 2, "Lights/Deck")
     for i, x in enumerate((-600, 0, 600)):
-        lamp(f"Light_Walk{i}", (x, 680, 420), 3500, 1000, (255, 225, 180), "MI_LampWarm")
+        lamp(f"Light_Walk{i}", (x, 680, 420), 1500, 1000, (255, 225, 180), "MI_LampWarm", light_at=(x, 580, 390))
     moon = spawn(unreal.DirectionalLight, (0, 0, 3000), 0.0, "Moon", "Lights")
     moon.set_actor_rotation(rot(130.0, -38.0), False)
     mc = moon.get_component_by_class(unreal.DirectionalLightComponent)

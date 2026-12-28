@@ -91,6 +91,24 @@ def small_things():
     return [k, h]
 
 
+def targets():
+    """The firing range's target (Mission 2): the board stands on its post and has round rings (as in build_offshore.py)."""
+    t = unreal.load_asset("/Game/Offshore/Blueprints/BP_RangeTarget")
+    m = "/Game/Offshore/Materials/"
+    L.set_props(need(t, "Post"), relative_location=vec(0, 0, 35), relative_scale3d=vec(0.08, 0.08, 0.7))
+    for n, x, size, colour in (("Ring", 2.0, 50, "MI_Red"), ("Ring2", 2.4, 36, "MI_Target"), ("Ring3", 2.8, 22, "MI_Red"),
+                               ("Ring4", 3.2, 8, "MI_Target")):
+        c = comp(t, n) or L.add_comp(need(t, "Pivot"), unreal.StaticMeshComponent, n)
+        L.set_props(c, static_mesh=unreal.load_asset(L.CYLINDER), relative_location=vec(x, 0, 62),
+                    relative_scale3d=vec(size / 100.0, size / 100.0, 0.01),
+                    relative_rotation=unreal.Rotator(roll=0.0, pitch=90.0, yaw=0.0))
+        c.set_material(0, unreal.load_asset(m + colour))
+        c.set_collision_profile_name("NoCollision")
+    L.compile_bp(t)
+    L.EAL.save_loaded_asset(t, only_if_is_dirty=False)
+    return []   # (saved here: the others are Mission 1's)
+
+
 def beast():
     """SCP-682's model (Beast), shown instead of the box, with the variables and functions that move it."""
     m = L.load_bp("BP_SCP682")
@@ -288,7 +306,7 @@ def main():
     try:
         with L.tool_raising_exceptions():
             touched = []
-            for step in (weapons, small_things, beast, graphs):
+            for step in (weapons, small_things, targets, beast, graphs):
                 touched += step()
                 log(f"{step.__name__} done")
             for bp in dict.fromkeys(touched):
