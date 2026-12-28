@@ -428,7 +428,9 @@ def finish_mesh(sm, normalised, collision, tris):
     if normalised:
         b = sm.get_bounding_box()
         size = [getattr(b.max, a) - getattr(b.min, a) for a in "xyz"]
-        if not all(60.0 <= s <= 420.0 for s in size[:2]):
+        # parts may stick out of the box; on a thin one that is a lot of percent (a monitor's back: 29 cm out of 8 cm)
+        box = normalised if isinstance(normalised, (list, tuple)) else (100, 100, 100)
+        if not all(s >= 60.0 and (s <= 420.0 or (s / 100.0 - 1.0) * c <= 50.0) for s, c in zip(size[:2], box)):
             err(f"{name}: {size[0]:.0f} x {size[1]:.0f} x {size[2]:.0f} cm, a box prop should be about 100 wide")
     set_collision(sm, collision)
     set_lods(sm, tris)
@@ -458,7 +460,7 @@ def import_right_size(f, dest, name):
 
 
 def import_meshes(files, dest, info):
-    """info(name) -> (normalised, collision, triangles)"""
+    """info(name) -> (normalised: False or the size of its box in cm, collision, triangles)"""
     cvar = "Interchange.FeatureFlags.Import.FBX"      # the classic FBX importer, switched back afterwards
     was = None
     try:
@@ -495,7 +497,7 @@ def import_props():
             log(f"  ({name} is not in props_*.json: box prop)")
             return True, "box", 2000
         real = bool(p.get("real"))
-        return not real, "none" if real else p.get("collision") or "box", p.get("tris") or 2000
+        return not real and (p.get("size") or True), "none" if real else p.get("collision") or "box", p.get("tris") or 2000
 
     files = sorted(glob.glob(os.path.join(ENV, "Props", "SM_Env_*.fbx")))
     import_meshes(files + [os.path.join(ENV, "Decals", "SM_DecalQuad.fbx")], PROPS, info)
