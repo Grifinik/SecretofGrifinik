@@ -1970,7 +1970,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
         lift_soldiers.append(give_body(story_actor("BP_Soldier", f"Soldier_Elevator_{i + 1}",
                                                    (lb[0] + dx, lb[1] + dy, 90), (0.55, 0.55, 1.8), SOLDIER, yaw,
                                                    head=helmet, DisplayName="Soldier", MoveSpeed=120.0,
-                                                   bSweepRoute=False, WanderSpeed=50.0,
+                                                   bSweepRoute=False, WanderSpeed=50.0, bCalm=True,
                                                    RouteA=[V(cx(5), cy(28) + 150 - 150 * i, 90), V(tx, ty, 90)]),
                                        "Soldier", rifle=True))
     end_soldiers = []

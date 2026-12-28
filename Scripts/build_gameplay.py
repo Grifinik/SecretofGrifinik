@@ -85,6 +85,7 @@ def anim(rel):
 
 A_IDLE, A_WALK, A_JOG = anim("Unarmed/MM_Idle"), anim("Unarmed/Walk/MF_Unarmed_Walk_Fwd"), anim("Unarmed/Jog/MF_Unarmed_Jog_Fwd")
 A_RIFLE_IDLE = anim("Rifle/MF_Rifle_Idle_ADS")
+A_RIFLE_LOW, A_RIFLE_LOW_WALK = (f"/Game/Characters/Anims/{n}.{n}" for n in ("A_Rifle_Calm_Idle", "A_Rifle_Calm_Walk"))
 A_RIFLE_WALK, A_RIFLE_JOG = anim("Rifle/Walk/MF_Rifle_Walk_Fwd"), anim("Rifle/Jog/MF_Rifle_Jog_Fwd")
 A_DEATH = [anim("Death/MM_Death_Front_01"), anim("Death/MM_Death_Back_01"), anim("Death/MM_Death_Left_01"),
            anim("Death/MM_Death_Right_01")]
@@ -1143,6 +1144,8 @@ def assets_phase():
                      ("Blood", Actor, True), ("bHasBlood", "bool", True), ("bBloodAppears", "bool", True),
                      ("bBloodPlaced", "bool", False),
                      ("CurAnim", "int", False),
+                     # a calm guard holds his rifle low; bCalmNow: how the running animation was chosen
+                     ("bCalm", "bool", True), ("bCalmNow", "bool", False),
                      # walking right beside someone (the girl beside Grifinik): FollowSide cm to his right (minus =
                      # left); bStepping: actually moving this frame (for the walk animation)
                      ("LeaderActor", Actor, False), ("FollowSide", "float", False), ("bFollowLeader", "bool", False),
@@ -2259,21 +2262,25 @@ def graphs_phase():
       (Rendering|SetActorHiddenInGame bl false))))""")
     # Idle / walk / jog (unarmed or with the rifle), switched only when it changes; the walk is slowed down
     # or sped up to match the speed (and the size of the body). Faster than 250 cm/s (for a normal-sized body) jogs.
-    def play(a_unarmed, a_rifle):
-        return (f'(if rifle (Components|Animation|PlayAnimation :self (@GetBody) :NewAnimToPlay "{a_rifle}" :bLooping true) '
+    # A calm guard (bCalm) holds the rifle low, and raises it as soon as bCalm changes.
+    def play(a_unarmed, a_rifle, a_low=None):
+        go = '(Components|Animation|PlayAnimation :self (@GetBody) :NewAnimToPlay "%s" :bLooping true)'
+        armed = f"(if (@GetbCalm) {go % a_low} (else {go % a_rifle}))" if a_low else go % a_rifle
+        return (f'(if rifle {armed} '
                 f'(else (Components|Animation|PlayAnimation :self (@GetBody) :NewAnimToPlay "{a_unarmed}" :bLooping true)))')
     L.write_graph(s, "AnimTick", f"""(fn AnimTick ()
   (if (and (@GetbUseBody) (not (@GetbDead)))
     (bind mv (select (@GetbFollowLeader) (and (@GetbStepping) (not (@GetbPaused))) (and (@GetbMoving) (not (@GetbPaused)))))
     (bind spdv (select (@GetbFollowLeader) (@GetCurSpeed) (@GetMoveSpeed)))
     (bind want (select mv (select (> spdv (* 250.0 (@GetBodyScale))) 3 2) 1))
-    (if (not (== want (@GetCurAnim)))
+    (if (or (not (== want (@GetCurAnim))) (!= (@GetbCalm) (@GetbCalmNow)))
+      (@SetbCalmNow (@GetbCalm))
       (@SetCurAnim want)
       (bind rifle (== (@GetAnimSet) 1))
       (if (== want 1)
-        {play(A_IDLE, A_RIFLE_IDLE)}
+        {play(A_IDLE, A_RIFLE_IDLE, A_RIFLE_LOW)}
         (elif (== want 2)
-          {play(A_WALK, A_RIFLE_WALK)}
+          {play(A_WALK, A_RIFLE_WALK, A_RIFLE_LOW_WALK)}
           (else {play(A_JOG, A_RIFLE_JOG)}))))
     (bind stride (* (select (== want 3) 380.0 160.0) (@GetBodyScale)))
     (Components|Animation|SetPlayRate :self (@GetBody) :Rate (select (== want 1) 1.0 (/ spdv stride)))
@@ -3809,7 +3816,8 @@ def build_director(d):
   (@AfterCall))
 (event Custom|AfterCall
   (for es1 (@GetEndSoldiers)
-    (@BP_StoryActor.Appear :self es1))
+    (@BP_StoryActor.Appear :self es1)
+    (@BP_StoryActor.SetbCalm :self es1 (@GetbAnswered)))
   (@BP_Door.SetLockState :self (@GetLiftDoor) :Locked false :Message "")
   (@SetUnlockedBeat 4)
   {say("Somewhere a lock clicks open. The service elevator has power again.", W, 3.5)}

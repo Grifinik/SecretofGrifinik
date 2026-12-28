@@ -200,6 +200,11 @@ def items():
     return [int(i) for i in prop(player(), "Items")]
 
 
+def barrel(a):
+    """How steep a rifle points: 0 level, -1 straight at the floor."""
+    return round(gun(a).get_forward_vector().z, 2)
+
+
 def gun(a):
     for c in a.get_components_by_class(unreal.StaticMeshComponent):
         if c.get_name().startswith("Gun"):
@@ -413,6 +418,8 @@ def s_start_checks():
     hold = [in_hands(e) for e in elites if prop(e, "CurAnim") == 1]   # (the ones who stand still and aim)
     check("...the grip in the right hand, the handguard in the left (cm to the fingers)",
           len(hold) > 0 and all(r < 9 and l < 12 and s == "hand_r" for r, l, s in hold), hold[:3])
+    low = [barrel(e) for e in elites]
+    check("...held low, the barrels point at the floor (they are calm)", all(b < -0.3 for b in low), low)
     check("the General waits at the window", villain() is not None and body_mat(villain()) == "M_General_v2",
           body_mat(villain()) if villain() else None)
     check("...his title is General (subtitles, his name)", str(prop(villain(), "DisplayName")) == "General",
@@ -1041,6 +1048,8 @@ def s_run2_rifle():
     if not said("never lowers his rifle"):
         return AGAIN
     check("refused: 'Walk. I'm right behind you - and so is my rifle'", said("so is my rifle"))
+    up, low = barrel(escort_b()), barrel(escort_a())
+    check("...the one behind you aims, the one in front holds his rifle low", up > -0.2 and low < -0.3, (up, low))
 
 
 def s_run2_deck_done():

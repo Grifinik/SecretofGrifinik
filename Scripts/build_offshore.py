@@ -1971,7 +1971,8 @@ def sling_rifle(body, label, folder, real=False):
 def person(label, loc, yaw, group, name, scale=1.0, rifle=True, quinn=False, folder="People", slung=False, **props):
     """A faction soldier (BP_Soldier) in the group's realistic body (import_characters.py, bo_lib.PEOPLE), or as a
     tinted mannequin in the grey kit with red stripes (the General; everyone when the bodies are not imported).
-    rifle: in their hands, ready (the aiming pose); slung: on their back (and they stand and walk relaxed)."""
+    rifle: in their hands, ready (the aiming pose; with bCalm=True they hold it low); slung: on their back (and they
+    stand and walk relaxed)."""
     a = spawn_bo("BP_Soldier", (loc[0], loc[1], loc[2]), yaw, label, folder)
     a.set_actor_scale3d(vec(0.55, 0.55, 1.8))
     smc = a.static_mesh_component
@@ -2375,7 +2376,8 @@ def build_people_and_gameplay(targets, shutter):
     door_point = talk_point("Talk_HeliDoor", (DOOR_IN[0] + 20, DOOR_IN[1], 140), (1.4, 1.9, 2.2), HELI_TOPIC,
                             "[E] Climb into the helicopter")
     # your two escorts wait by the helipad
-    esc_a = person("Escort_Front", (-1100, -150, FZ), 180.0, "Squaddie", "Soldier")
+    # (only seen with rifles if you refused the phone: the front one is calm, the one behind you aims at you)
+    esc_a = person("Escort_Front", (-1100, -150, FZ), 180.0, "Squaddie", "Soldier", bCalm=True)
     esc_b = person("Escort_Back", (-1100, 200, FZ), 180.0, "Squaddie", "Soldier")
     # soldiers training behind the fence, an instructor, two at the target line
     trainees = [person(f"Trainee{i}", (x, y, FZ), -90.0, "Squaddie", "Soldier", rifle=False, folder="People/Training")
@@ -2388,8 +2390,10 @@ def build_people_and_gameplay(targets, shutter):
     villain = person("Villain", (-2280, 0, zi), 180.0, "Villain", VILLAIN, scale=1.1, rifle=False, folder="People/Hall")
     elites = []
     for i, x in enumerate((-2200, -1750, -1300, -850)):
-        elites.append(person(f"Elite_N{i}", (x, 880, zi), -90.0, "Elite", "Elite guard", scale=1.04, folder="People/Hall"))
-        elites.append(person(f"Elite_S{i}", (x, -880, zi), 90.0, "Elite", "Elite guard", scale=1.04, folder="People/Hall"))
+        elites.append(person(f"Elite_N{i}", (x, 880, zi), -90.0, "Elite", "Elite guard", scale=1.04, folder="People/Hall",
+                             bCalm=True))
+        elites.append(person(f"Elite_S{i}", (x, -880, zi), 90.0, "Elite", "Elite guard", scale=1.04, folder="People/Hall",
+                             bCalm=True))
     qm = person("Quartermaster", (700, -790, zi), 90.0, "Squaddie", "Quartermaster", scale=1.02, rifle=False, folder="People/Armory")
     talk_point("Talk_Quartermaster", (700, -790, zi), (0.7, 0.7, 1.8), QM_TOPIC, "QUARTERMASTER   [E] Talk", attach_to=qm)
     # your squad, lined up in the hangar (Kade a step in front)

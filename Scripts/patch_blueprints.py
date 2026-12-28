@@ -28,6 +28,7 @@ from bo_lib import err, log, vec  # noqa: E402
 
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "patch_blueprints_report.txt")
 BEAST_DIR = "/Game/Characters/SCP682"
+MANNY = "/Game/Characters/Mannequins/Anims"
 BACK_CM, BACK_SPEED = 100.0, 170.0   # SCP-682 steps back from the doorway: how far (cm), how fast (cm/s)
 
 
@@ -347,11 +348,41 @@ def way_home():
     return [m, d]
 
 
+def calm():
+    """bCalm: a guard holds his rifle low (make_calm_anims.py) as long as nothing is wrong. AnimTick changes the animation
+    as soon as bCalm changes. The soldiers outside at the end of Mission 1 are only calm if you answered the phone."""
+    s = L.load_bp("BP_StoryActor")
+    cdo = L.BT.get_default_object(s)
+    for n, ed in (("bCalm", True), ("bCalmNow", False)):
+        try:
+            cdo.get_editor_property(n)
+        except Exception:  # noqa: BLE001
+            L.add_var(s, n, "bool", editable=ed)
+    L.compile_bp(s)
+    play = "(`SkeletalMeshComponent.PlayAnimation` (`self.Body`) \"%s.%s\" true)"
+    pairs = []
+    for old, new in ((f"{MANNY}/Rifle/MF_Rifle_Idle_ADS", "A_Rifle_Calm_Idle"),
+                     (f"{MANNY}/Rifle/Walk/MF_Rifle_Walk_Fwd", "A_Rifle_Calm_Walk")):
+        aim = play % (old, old.rsplit("/", 1)[1])
+        low = play % (f"/Game/Characters/Anims/{new}", new)
+        pad = "\n" + " " * (12 if "Idle" in new else 14)
+        pairs.append((f"(if _returnvalue{pad[:-2]}{aim}", f"(if _returnvalue{pad[:-2]}(if (`self.bCalm`){pad}{low}{pad}(else{pad}  {aim}))"))
+    edit(s, "AnimTick",
+         ("(if (not (== _returnvalue_3 (`self.CurAnim`)))\n",
+          "(if (or (not (== _returnvalue_3 (`self.CurAnim`))) (!= (`self.bCalm`) (`self.bCalmNow`)))\n"
+          "      (set `self.bCalmNow` (`self.bCalm`))\n"),
+         *pairs)
+    d = L.load_bp("BP_StoryDirector")
+    appear = f"  (for _array_element (`self.EndSoldiers`)\n    (`{ACTOR}.Appear` _array_element"
+    edit(d, "EventGraph/AfterCall", (appear + "))", appear + f")\n    (set `{ACTOR}.bCalm` _array_element (`self.bAnswered`)))"))
+    return [s, d]
+
+
 def main():
     try:
         with L.tool_raising_exceptions():
             touched = []
-            for step in (weapons, small_things, rain, targets, beast, graphs, way_home):
+            for step in (weapons, small_things, rain, targets, beast, graphs, way_home, calm):
                 touched += step()
                 log(f"{step.__name__} done")
             for bp in dict.fromkeys(touched):
