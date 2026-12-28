@@ -113,7 +113,7 @@ BEAST = env_art.asset(f"{BEAST_DIR}/SKM_SCP682")
 if BEAST and not all(env_art.asset(f"{BEAST_DIR}/A_SCP682_{a}") for a in ("Idle", "Walk", "Run", *BEAST_ONCE)):
     BEAST = None
 REAL_GUNS = env_art.art_mesh("SM_Rifle_Faction") is not None
-PISTOL_AT = (44.0, 6.0, -10.0) if REAL_GUNS else (38.0, 14.0, -14.0)
+PISTOL_AT = (44.0, 5.0, -8.0) if REAL_GUNS else (38.0, 14.0, -14.0)
 RIFLE_AT = (31.0, 8.0, -9.5) if REAL_GUNS else (46.0, 15.0, -19.0)
 
 

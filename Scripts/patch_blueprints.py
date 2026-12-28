@@ -265,10 +265,10 @@ def graphs():
     """The changed graphs of patch_blueprints_graphs.md, in 5.9's graph language. Returns the Blueprints it touched."""
     p = L.load_bp("BP_BreakoutPlayer")
     edit(p, "FindCamRig",
-         (f"{SETLOC} (`self.PistolMesh`) {VEC} 34.0 8.0 -9.0)", f"{SETLOC} (`self.PistolMesh`) {VEC} 44.0 6.0 -10.0)"),
+         (f"{SETLOC} (`self.PistolMesh`) {VEC} 44.0 6.0 -10.0)", f"{SETLOC} (`self.PistolMesh`) {VEC} 44.0 5.0 -8.0)"),
          (f"{SETLOC} (`self.RifleMesh`) {VEC} 34.0 8.0 -10.0)", f"{SETLOC} (`self.RifleMesh`) {VEC} 31.0 8.0 -9.5)"))
     aim = f"{SETLOC} (`self.PistolMesh`) {VEC} %s (select `bool` (`self.bNoShoot`) :`false` %s :`true` -45.0))"
-    edit(p, "AimTick", (aim % ("34.0 8.0", "-9.0"), aim % ("44.0 6.0", "-10.0")))
+    edit(p, "AimTick", (aim % ("44.0 6.0", "-10.0"), aim % ("44.0 5.0", "-8.0")))
 
     m = L.load_bp("BP_SCP682")
     write(m, "PlayOnce", play_once())
@@ -401,15 +401,18 @@ def lightning():
 
 def hands():
     """Your own arms on the raised weapon (import_hands.py): children of the two weapons, so ShowGun shows and hides them
-    with it. The lab coat's or, with the vest, the squad's. While you aim, the arms of your own body are hidden."""
+    with it. The lab coat's or, with the vest, the squad's. While you aim, the arms of your own body are hidden.
+    Weapons and hands are drawn as first-person parts, like your body: otherwise it covers them when you look down."""
     p = L.load_bp("BP_BreakoutPlayer")
+    mine = unreal.FirstPersonPrimitiveType.FIRST_PERSON
     for weapon in ("Pistol", "Rifle"):
         c = comp(p, f"{weapon}Hands") or L.add_comp(need(p, f"{weapon}Mesh"), unreal.StaticMeshComponent, f"{weapon}Hands")
         sm = unreal.load_asset(HANDS % ("Scientist", "Scientist", weapon))
         if sm is None:
             raise RuntimeError("the hands are not imported: run import_hands first")
         L.set_props(c, static_mesh=sm, relative_location=vec(0, 0, 0), relative_scale3d=vec(1, 1, 1), visible=False,
-                    cast_shadow=False)
+                    cast_shadow=False, first_person_primitive_type=mine)
+        L.set_props(need(p, f"{weapon}Mesh"), first_person_primitive_type=mine)
         c.set_collision_profile_name("NoCollision")
     L.compile_bp(p)
 
