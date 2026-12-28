@@ -92,6 +92,17 @@ def small_things():
     return [k, h]
 
 
+def rain():
+    """Mission 2's rain: three times as many streaks, a third as wide (as in build_offshore.py)."""
+    r = unreal.load_asset("/Game/Offshore/Blueprints/BP_Rain")
+    edit(r, "EventGraph", (f"{VEC} 0.014 0.014 0.55)", f"{VEC} 0.0046 0.0046 0.5)"))
+    if L.BT.get_default_object(r).get_editor_property("PerTile") != 210:
+        L.set_defaults(r, {"PerTile": 210})
+    L.compile_bp(r)
+    L.EAL.save_loaded_asset(r, only_if_is_dirty=False)
+    return []   # (saved here, like the targets)
+
+
 def targets():
     """The firing range's target (Mission 2): the board stands on its post and has round rings (as in build_offshore.py)."""
     t = unreal.load_asset("/Game/Offshore/Blueprints/BP_RangeTarget")
@@ -340,7 +351,7 @@ def main():
     try:
         with L.tool_raising_exceptions():
             touched = []
-            for step in (weapons, small_things, targets, beast, graphs, way_home):
+            for step in (weapons, small_things, rain, targets, beast, graphs, way_home):
                 touched += step()
                 log(f"{step.__name__} done")
             for bp in dict.fromkeys(touched):

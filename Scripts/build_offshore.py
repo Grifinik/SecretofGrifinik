@@ -375,7 +375,8 @@ def new_material(name):
 
 
 def rain_material():
-    """Rain streaks: unlit, faint; the material leaves out every streak under a roof, wherever you stand."""
+    """Rain streaks: unlit, faint; the material leaves out every streak under a roof, wherever you stand, and every one
+    close to your eyes (gone at 1.5 m, fully there at 3.5 m: near ones looked like white sticks)."""
     mel = unreal.MaterialEditingLibrary
     r = unreal.load_asset(mat_path("M_Rain")) if L.EAL.does_asset_exist(mat_path("M_Rain")) else None
     if r:   # already there: only its nodes are made again
@@ -394,10 +395,15 @@ def rain_material():
                   f"* step(P.z, {top});\n" for (x0, y0, x1, y1), top in ((TOWER, 520.0), (HANGAR, 620.0)))
     pin = unreal.CustomInput()
     pin.set_editor_property("input_name", "P")
-    for k, v in (("code", f"float wet = 1.0;\n{dry}return 0.3 * wet;"), ("description", "Dry under the roofs"),
-                 ("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1), ("inputs", [pin])):
+    rd = mel.create_material_expression(r, unreal.MaterialExpressionPixelDepth, -700, 400)
+    depth = unreal.CustomInput()
+    depth.set_editor_property("input_name", "D")
+    for k, v in (("code", f"float wet = 1.0;\n{dry}return 0.2 * wet * smoothstep(150.0, 350.0, D);"),
+                 ("description", "Dry under the roofs, none close to the eyes"),
+                 ("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1), ("inputs", [pin, depth])):
         ro.set_editor_property(k, v)
     mel.connect_material_expressions(rp, "", ro, "P")
+    mel.connect_material_expressions(rd, "", ro, "D")
     mel.connect_material_property(rc, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.connect_material_property(ro, "", unreal.MaterialProperty.MP_OPACITY)
     mel.recompile_material(r)
@@ -672,7 +678,7 @@ def assets_phase():
     for n in ("DryMin", "DryMax", "Seeds"):
         L.add_var(r, n, "Vector", array=True, editable=True)
     L.compile_bp(r)
-    L.set_defaults(r, {"TileSize": 700.0, "Period": 600.0, "PerTile": 70, "FallSpeed": 1500.0, "DryBelowZ": -500.0})
+    L.set_defaults(r, {"TileSize": 700.0, "Period": 600.0, "PerTile": 210, "FallSpeed": 1500.0, "DryBelowZ": -500.0})
 
     build_teaser_assets(sa_c, pl_c, heli_c)
 
@@ -824,7 +830,7 @@ def graphs_phase():
     (for ty (range 3)
       (for tz (range 2)
         (for sd (@GetSeeds)
-          (Components|InstancedStaticMesh|AddInstance :self (@GetDrops) :InstanceTransform (Math|Transform|MakeTransform :Location (Math|Vector|MakeVector (+ (.x sd) (* tx ts)) (+ (.y sd) (* ty ts)) (+ (.z sd) (* tz per))) :Rotation (Math|Rotator|MakeRotator 0.0 10.0 0.0) :Scale (Math|Vector|MakeVector 0.014 0.014 0.55))))))))
+          (Components|InstancedStaticMesh|AddInstance :self (@GetDrops) :InstanceTransform (Math|Transform|MakeTransform :Location (Math|Vector|MakeVector (+ (.x sd) (* tx ts)) (+ (.y sd) (* ty ts)) (+ (.z sd) (* tz per))) :Rotation (Math|Rotator|MakeRotator 0.0 10.0 0.0) :Scale (Math|Vector|MakeVector 0.0046 0.0046 0.5))))))))
 (event EventTick (DeltaSeconds)
   (bind rp (Transformation|GetActorLocation {PLAYER}))
   (bind ts2 (@GetTileSize))
