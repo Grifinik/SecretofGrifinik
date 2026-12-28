@@ -57,8 +57,8 @@ Image.fromarray(T[...,:3]).resize((2048,1024) if K==1 else (W,H),Image.LANCZOS).
 N=1024; D=np.zeros((N,N),np.float32); r=np.random.default_rng(5); yy,xx=np.mgrid[0:N,0:N].astype(np.float32)
 def blob(cx,cy,rx,ry,hgt):
     R_=int(max(rx,ry)*1.2)+2; ys=np.arange(int(cy)-R_,int(cy)+R_+1); xs=np.arange(int(cx)-R_,int(cx)+R_+1); q=1-((xs[None]-cx)/rx)**2-((ys[:,None]-cy)/ry)**2; v=np.sqrt(np.clip(q,0,1))*hgt; ix=np.ix_(ys%N,xs%N); D[ix]=np.maximum(D[ix],v)
-for i in range(1500): s=2.0+9*r.random()**3.2; blob(r.uniform(0,N),r.uniform(0,N),s,s*r.uniform(1.0,1.35),s)
-for i in range(26):
+for i in range(620): s=2.0+9*r.random()**3.2; blob(r.uniform(0,N),r.uniform(0,N),s,s*r.uniform(1.0,1.35),s)
+for i in range(13):
     x=r.uniform(0,N); y=r.uniform(0,N); L=int(r.uniform(150,620)); ph=r.uniform(0,6)
     for j in range(0,L,3): blob(x+5*np.sin(j/38+ph)+2*np.sin(j/11),y-j,2.6*(1-j/L)+.7,4.2,2.8*(1-j/L)**.5*(1 if r.random()<.8 else .3))
     blob(x+5*np.sin(ph),y,7,10,8)
