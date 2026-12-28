@@ -2215,11 +2215,17 @@ def build_interior():
     for i, x in enumerate((-2000, -1550, -1100, -650)):
         for side, y in (("N", hy1 - 5), ("S", hy0 + 5)):
             box(f"Hall_Banner{side}{i}", (x + 225, y, z0 + 300), (60, 6, 420), mat("MI_Carpet"), H, collision="NoCollision", solid=False)
-    for i, (x, y) in enumerate(((-2200, 700), (-2200, -700), (-900, 700), (-900, -700))):
-        point_light(f"Light_Hall{i}", (x, y, z0 + 500), 1800, 900, (255, 200, 150), folder="Lights/Hall")
-    point_light("Light_HallRed1", (-2450, 900, z0 + 300), 1500, 700, (255, 40, 25), folder="Lights/Hall")
-    point_light("Light_HallRed2", (-2450, -900, z0 + 300), 1500, 700, (255, 40, 25), folder="Lights/Hall")
-    point_light("Light_HallDoor", (-550, 0, z0 + 380), 1500, 600, (255, 210, 170), folder="Lights/Hall")
+    # warm light along both walls, a little red in the corners, the storm's cold light through the window, and one
+    # lamp on the General: still a dark hall, but you see the walls, the banners and his face
+    for i, (x, y) in enumerate(((-2150, 680), (-2150, -680), (-800, 680), (-800, -680), (-1475, 680), (-1475, -680))):
+        point_light(f"Light_Hall{i}", (x, y, z0 + 430), 3000, 1200, (255, 206, 158), folder="Lights/Hall")
+    point_light("Light_HallRed1", (-2450, 900, z0 + 300), 900, 700, (255, 60, 40), folder="Lights/Hall")
+    point_light("Light_HallRed2", (-2450, -900, z0 + 300), 900, 700, (255, 60, 40), folder="Lights/Hall")
+    point_light("Light_HallDoor", (-550, 0, z0 + 380), 2200, 700, (255, 210, 170), folder="Lights/Hall")
+    for i, y in enumerate((-450, 450)):
+        point_light(f"Light_HallWindow{i}", (-2520, y, z0 + 330), 1300, 900, (150, 180, 255), folder="Lights/Hall")
+    spot_light("Light_HallGeneral", (-1800, -260, z0 + 530), (-2280, 0, z0 + 130), 2600, 1100, 26, (255, 226, 196), True,
+               "Lights/Hall")
 
     # the armory (counter with your gear, racks) and the firing range next to it
     ax0, ay0, ax1, ay1 = ARMORY

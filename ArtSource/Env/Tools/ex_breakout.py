@@ -20,7 +20,7 @@ for a in A:
             cs=[k for k,v in G.items() if v==G[(c,r)]]; yaw=90 if max(k[1] for k in cs)-min(k[1] for k in cs)>max(k[0] for k in cs)-min(k[0] for k in cs) else 0
         add('CeilingLamp',x,y,400,yaw,'Lamps'); add('CeilingLamp_Glow',x,y,400,yaw,'LampsGlow')
     if a['label'].startswith('Light_Alarm_') and 300<z<400:
-        o=70 if (c,r) in COR else 0; add('AlarmLamp',x+o,y+o,400,0,'AlarmLamps'); add('AlarmLamp_Glow',x+o,y+o,400,0,'AlarmLampsGlow')
+        o=90 if x<2600 else 70 if (c,r) in COR else 0; add('AlarmLamp',x+o,y+o,400,0,'AlarmLamps'); add('AlarmLamp_Glow',x+o,y+o,400,0,'AlarmLampsGlow')
 FY={(0,1):180,(0,-1):0,(1,0):90,(-1,0):270}
 for (c,r) in sorted(COR):
     ax,ay=dirs(c,r); x,y=cx(c),cy(r)
@@ -53,7 +53,7 @@ for n,(x,y,yw) in enumerate(((1300,-190,0),(2450,190,180))): add('ElectricBox' i
 for zn,sign,kind,c0,c1,r0,r1,_d in Z['rooms']:
     if zn in dark or kind in('cell','holding'): continue
     x0,x1,y0,y1=cx(c0)-190,cx(c1)+190,cy(r1)-190,cy(r0)+190; w,d=x1-x0,y1-y0; lx=w>=d
-    if min(w,d)>700: (run('Duct_400',400,x0,x1,y0+d*.74,400,'x',0,'Ducts') if lx else run('Duct_400',400,y0,y1,x0+w*.74,400,'y',90,'Ducts'))
+    if min(w,d)>700: (run('Duct_400',400,x0,x1,y0+d*.9,400,'x',0,'Ducts') if lx else run('Duct_400',400,y0,y1,x0+w*.9,400,'y',90,'Ducts'))
     if kind in('machines','tanks','crates','workshop','vehicles','consoles','kennels'):
         (run('PipeRun_400',400,x0,x1,y0,400,'x',0,'Pipes') if lx else run('PipeRun_400',400,y0,y1,x0,400,'y',270,'Pipes'))
 # wall pieces in the rooms: vents up high, boxes and extinguishers only where no furniture stands
