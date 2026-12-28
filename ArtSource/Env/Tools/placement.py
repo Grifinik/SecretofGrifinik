@@ -141,6 +141,14 @@ for lv in ('breakout','offshore','city'):
     if lv=='breakout':      # the yard's ground (Outside_Ground) is 1 cm higher than the other floors
         for d in D:
             if d['face']=='floor' and 4300<=d['loc'][0]<=7500 and -10200<=d['loc'][1]<=-5400: d['loc'][2]=max(d['loc'][2],1)
+        D[:]=[d for d in D if d['face']!='floor' or math.hypot(d['loc'][0]-6100,d['loc'][1]-(-8800))>=790]      # nothing under the helipad
+        for x in X:                                                          # (it stuck through the hiding locker Locker_Lobby_1)
+            if x['m']=='WallScreen' and x['loc'][:2]==[7362,-3010]: x['loc'][0]=7215.0
+    seen=[]                                                                  # no two of the same poster side by side
+    for d in [d for d in D if d['face']=='wall' and d['t'].startswith(('Poster','Plan','Notices'))]:
+        if any(e['t']==d['t'] and e['yaw']==d['yaw'] and math.dist(e['loc'],d['loc'])<260 for e in seen):
+            D.remove(d); X[:]=[x for x in X if x['m']!='PosterFrame' or math.dist(x['loc'],d['loc'])>1]
+        else: seen.append(d)
     OUT[lv]={'solid':SO,'tiles':T,'tile_by_label':TL,'boxes':B,'hide':HI,'extras':X,'decals':D,'actor_decals':AD}
     if lv=='offshore': OUT[lv]['materials']={'Hall_Window':'M_SeaWindow'}   # the night sea (seaview.py)
     from collections import Counter
