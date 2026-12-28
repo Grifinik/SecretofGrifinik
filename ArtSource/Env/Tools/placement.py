@@ -3,6 +3,7 @@
 #  <level>.hide   [actor labels whose mesh is hidden (collision stays)]
 #  <level>.extras [{"m","loc","rot":[roll,pitch,yaw],"scale","group"}]  extra pieces, no collision
 #  <level>.actor_decals {actor label: {"t","yaw","size"}}  a flat box that becomes a floor decal but stays the same actor (blood the game moves)
+#  <level>.solid [{"loc","yaw","size"}]  invisible blocking boxes for the extra furniture (group RoomProps)
 #  <level>.tiles  {material slot: tiling texture}; <level>.tile_by_label {actor label: tiling texture}
 import json,re,zlib,math,os,sys
 S='/tmp/claude-0/-home-user/8501019e-77f1-59ec-bf2f-265bf95338eb/scratchpad/env/'; H=S+'lvl/'
@@ -130,7 +131,13 @@ for lv in ('breakout','offshore','city'):
     left={}
     for a in A:
         if a.get('mesh') in('Cube','Cylinder','Sphere') and a['label'] not in B and a['label'] not in HI and a['label'] not in TL and a.get('mat') not in T: left.setdefault((a['mat'],re.sub(r'\d+','#',a['label'])),0); left[(a['mat'],re.sub(r'\d+','#',a['label']))]+=1
-    OUT[lv]={'tiles':T,'tile_by_label':TL,'boxes':B,'hide':HI,'extras':X,'decals':D,'actor_decals':AD}
+    SO=[]
+    if lv=='breakout':      # furniture for the empty story rooms (furnish.py); it gets blocking boxes of its own
+        sys.path.insert(0,H); from furnish import furnish
+        for e in furnish(A,B,X,json.load(open(H+'zones.json'))):
+            X.append({'m':e['m'],'loc':e['loc'],'rot':[0,0,e['yaw']],'scale':[round(v/100,4) for v in e['size']],'group':'RoomProps'}); a,b,c=e['size']
+            if a*b*c>60000: SO.append({'loc':e['loc'],'yaw':e['yaw'],'size':e['size']})
+    OUT[lv]={'solid':SO,'tiles':T,'tile_by_label':TL,'boxes':B,'hide':HI,'extras':X,'decals':D,'actor_decals':AD}
     from collections import Counter
     print(lv,'boxes',len(B),'hide',len(HI),'decals',len(D),'extras',len(X),dict(Counter(e['m'] for e in X)),'\n   still plain:',left)
 json.dump(OUT,open(H+'placement.json','w'),indent=0)

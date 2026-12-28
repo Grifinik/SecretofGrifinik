@@ -1,6 +1,6 @@
 # The Secret of Grifinik
 
-A first-person, story-driven game made in Unreal Engine 5.8.
+A first-person, story-driven game made in Unreal Engine 5.9.
 
 ## Mission 1 – The Breakout (graybox)
 
@@ -11,6 +11,8 @@ Grifinik never speaks: what he does is told in the subtitles. The girl talks to 
 Grifinik and the girl stay mysterious: the game never explains who they are. The background story (the villain, Grifinik's army and commanders, later missions) is written down in `STORY.md`; in the game it is only hinted at.
 
 ### How to open and play
+
+On a new PC, set it up first: [Docs/NEW_PC.md](Docs/NEW_PC.md).
 
 1. Double-click **`SecretOfGrifinik.uproject`**. The editor opens the main menu level **`Content/Menu/Maps/L_MainMenu`** (the map) by itself.
 2. Press **Play** (the green ▶ button, or Alt+P). The map fades in. Click **New Game** (or **Continue** once you have played).
@@ -126,7 +128,7 @@ This is a C++ project, so Unreal needs Visual Studio 2022 to build it.
 - To build from PowerShell without opening Visual Studio, run this in the project folder:
 
   ```powershell
-  & "C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" SecretOfGrifinikEditor Win64 Development "-Project=$PWD\SecretOfGrifinik.uproject" -WaitMutex
+  & "$(.\Scripts\find_engine.ps1)\Engine\Build\BatchFiles\Build.bat" SecretOfGrifinikEditor Win64 Development "-Project=$PWD\SecretOfGrifinik.uproject" -WaitMutex
   ```
 
 What the C++ does (all in `Source/SecretOfGrifinik`):

@@ -1753,5 +1753,27 @@
   "glass": false,
   "emissive": false,
   "note": "the same mesh, turned: the box is 300 x 380"
+ },
+ {
+  "name": "HideLocker",
+  "file": "SM_Env_HideLocker.fbx",
+  "atlas": "Furniture",
+  "size": [
+   140,
+   183,
+   230
+  ],
+  "boxes": [],
+  "front": "-Y in Unreal (the open side)",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, middle of the locker",
+  "tris": 1868,
+  "glass": false,
+  "emissive": false,
+  "note": "BP_HidingSpot shows it instead of its four plain boards (Tools/hidelocker.py)"
  }
 ]

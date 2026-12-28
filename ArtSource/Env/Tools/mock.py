@@ -76,6 +76,9 @@ which,out=sys.argv[1:3]; phase=sys.argv[3] if len(sys.argv)>3 else 'level'; os.e
 sys.path.insert(0,R); sys.argv=[R+f'build_{which}.py']
 import bo_lib; bo_lib.report=lambda p: None
 src=open(sys.argv[0]).read()
+# where the chest lies after each death animation, measured in Unreal (23 Dec 2026): the furniture leaves the dead room,
+# so without these numbers some pieces differ and every later number in the labels shifts
+src=src.replace("_death_off = {}\n","_death_off = {0: (-126.07594784149524, 16.004028771358186), 1: (185.11810888054046, 16.871317286490516), 2: (-25.539996095887314, 200.2658389130452), 3: (-2.400786907987854, -211.6010849763349)}\n")
 g={'__name__':'__main__','__file__':sys.argv[0]}; exec(compile(src,sys.argv[0],'exec'),g)
 for e in bo_lib.ERRORS: print('error:',e[:300])
 nm=lambda m: m._n.replace('asset:','').split('/')[-1] if m is not None and hasattr(m,'_n') else None

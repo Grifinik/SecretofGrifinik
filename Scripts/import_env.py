@@ -21,9 +21,13 @@ Writes Saved/import_env_report.txt; it should say ERRORS (0).
 import glob
 import json
 import os
+import sys
 import traceback
 
 import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fbx_info  # noqa: E402
 
 ROOT = "/Game/Art/Env"
 MAT, TEX, PROPS, ITEMS = (f"{ROOT}/{n}" for n in ("Materials", "Textures", "Props", "Items"))
@@ -338,7 +342,7 @@ def make_materials():
 
 
 # --------------------------------------------------------------------------------------------- meshes
-def mesh_options():
+def mesh_options(scale=1.0):
     ui = unreal.FbxImportUI()
     for k, v in (("import_mesh", True), ("import_as_skeletal", False),
                  ("mesh_type_to_import", unreal.FBXImportType.FBXIT_STATIC_MESH),
@@ -348,7 +352,7 @@ def mesh_options():
     sd = ui.get_editor_property("static_mesh_import_data")
     for k, v in (("combine_meshes", True), ("auto_generate_collision", False),
                  ("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS),
-                 ("convert_scene", True), ("force_front_x_axis", False), ("import_uniform_scale", 1.0),
+                 ("convert_scene", True), ("force_front_x_axis", False), ("import_uniform_scale", scale),
                  ("remove_degenerates", True), ("build_nanite", False), ("generate_lightmap_u_vs", False)):
         try_set(sd, k, v)
     return ui
@@ -431,6 +435,28 @@ def finish_mesh(sm, normalised, collision, tris):
     EAL.save_loaded_asset(sm, only_if_is_dirty=False)
 
 
+def import_right_size(f, dest, name):
+    """Imports one mesh so that it is exactly as big as its points say (they are all in centimetres). Some files have a
+    node scale of 100 on top of that, which Unreal would multiply in; and whatever else goes wrong is measured."""
+    node, want = fbx_info.read(f)
+    scale = 1.0 / node
+    for attempt in range(2):
+        tasks([(f, dest, name)], mesh_options(scale))
+        sm = unreal.load_asset(f"{dest}/{name}")
+        if not isinstance(sm, unreal.StaticMesh):
+            err(f"import failed: {name} is {sm}")
+            return None
+        b = sm.get_bounding_box()
+        got = max(getattr(b.max, a) - getattr(b.min, a) for a in "xyz")
+        ratio = got / want[-1]
+        if 0.95 < ratio < 1.05:
+            return sm
+        log(f"  {name} came in {ratio:.3g} times too big, once more")
+        scale /= max(ratio, 1e-6)
+    err(f"{name}: {got:.1f} cm long, it should be {want[-1]:.1f}")
+    return sm
+
+
 def import_meshes(files, dest, info):
     """info(name) -> (normalised, collision, triangles)"""
     cvar = "Interchange.FeatureFlags.Import.FBX"      # the classic FBX importer, switched back afterwards
@@ -444,12 +470,10 @@ def import_meshes(files, dest, info):
     try:
         for f in files:
             name = os.path.splitext(os.path.basename(f))[0]
-            tasks([(f, dest, name)], mesh_options())
-            sm = unreal.load_asset(f"{dest}/{name}")
-            if not isinstance(sm, unreal.StaticMesh):
-                err(f"import failed: {name} is {sm}")
-                continue
             try:
+                sm = import_right_size(f, dest, name)
+                if sm is None:
+                    continue
                 finish_mesh(sm, *info(name))
                 n += 1
             except Exception as e:  # noqa: BLE001

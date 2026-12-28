@@ -470,14 +470,22 @@ def build_materials():
     mel.connect_material_property(sr, "", unreal.MaterialProperty.MP_ROUGHNESS)
     mel.connect_material_property(ss, "", unreal.MaterialProperty.MP_SPECULAR)
     mel.recompile_material(s)
-    # rain streaks: unlit, faint
+    # rain streaks: unlit, faint; the material leaves out every streak under a roof, wherever you stand
     r = new_material("M_Rain")
     r.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     r.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     rc = mel.create_material_expression(r, unreal.MaterialExpressionConstant3Vector, -400, 0)
     rc.set_editor_property("constant", unreal.LinearColor(0.5, 0.56, 0.65, 1.0))
-    ro = mel.create_material_expression(r, unreal.MaterialExpressionConstant, -400, 200)
-    ro.set_editor_property("r", 0.3)
+    rp = mel.create_material_expression(r, unreal.MaterialExpressionWorldPosition, -700, 200)
+    ro = mel.create_material_expression(r, unreal.MaterialExpressionCustom, -400, 200)
+    dry = "".join(f"wet *= 1.0 - step({x0 - 10.0}, P.x) * step(P.x, {x1 + 10.0}) * step({y0 - 10.0}, P.y) * step(P.y, {y1 + 10.0}) "
+                  f"* step(P.z, {top});\n" for (x0, y0, x1, y1), top in ((TOWER, 520.0), (HANGAR, 620.0)))
+    pin = unreal.CustomInput()
+    pin.set_editor_property("input_name", "P")
+    for k, v in (("code", f"float wet = 1.0;\n{dry}return 0.3 * wet;"), ("description", "Dry under the roofs"),
+                 ("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1), ("inputs", [pin])):
+        ro.set_editor_property(k, v)
+    mel.connect_material_expressions(rp, "", ro, "P")
     mel.connect_material_property(rc, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.connect_material_property(ro, "", unreal.MaterialProperty.MP_OPACITY)
     mel.recompile_material(r)
@@ -2207,11 +2215,17 @@ def build_interior():
     for i, x in enumerate((-2000, -1550, -1100, -650)):
         for side, y in (("N", hy1 - 5), ("S", hy0 + 5)):
             box(f"Hall_Banner{side}{i}", (x + 225, y, z0 + 300), (60, 6, 420), mat("MI_Carpet"), H, collision="NoCollision", solid=False)
-    for i, (x, y) in enumerate(((-2200, 700), (-2200, -700), (-900, 700), (-900, -700))):
-        point_light(f"Light_Hall{i}", (x, y, z0 + 500), 1800, 900, (255, 200, 150), folder="Lights/Hall")
-    point_light("Light_HallRed1", (-2450, 900, z0 + 300), 1500, 700, (255, 40, 25), folder="Lights/Hall")
-    point_light("Light_HallRed2", (-2450, -900, z0 + 300), 1500, 700, (255, 40, 25), folder="Lights/Hall")
-    point_light("Light_HallDoor", (-550, 0, z0 + 380), 1500, 600, (255, 210, 170), folder="Lights/Hall")
+    # warm light along both walls, a little red in the corners, the storm's cold light through the window, and one
+    # lamp on the General: still a dark hall, but you see the walls, the banners and his face
+    for i, (x, y) in enumerate(((-2150, 680), (-2150, -680), (-800, 680), (-800, -680), (-1475, 680), (-1475, -680))):
+        point_light(f"Light_Hall{i}", (x, y, z0 + 430), 3000, 1200, (255, 206, 158), folder="Lights/Hall")
+    point_light("Light_HallRed1", (-2450, 900, z0 + 300), 900, 700, (255, 60, 40), folder="Lights/Hall")
+    point_light("Light_HallRed2", (-2450, -900, z0 + 300), 900, 700, (255, 60, 40), folder="Lights/Hall")
+    point_light("Light_HallDoor", (-550, 0, z0 + 380), 2200, 700, (255, 210, 170), folder="Lights/Hall")
+    for i, y in enumerate((-450, 450)):
+        point_light(f"Light_HallWindow{i}", (-2520, y, z0 + 330), 1300, 900, (150, 180, 255), folder="Lights/Hall")
+    spot_light("Light_HallGeneral", (-1800, -260, z0 + 530), (-2280, 0, z0 + 130), 2600, 1100, 26, (255, 226, 196), True,
+               "Lights/Hall")
 
     # the armory (counter with your gear, racks) and the firing range next to it
     ax0, ay0, ax1, ay1 = ARMORY
@@ -2377,9 +2391,9 @@ def build_people_and_gameplay(targets, shutter):
                 setp(im[0], relative_location=vec(0, 0, size[2] / 2),
                      relative_scale3d=vec(size[0] / 100, size[1] / 100, size[2] / 100))
         items.append(it)
-    rain = spawn_own("BP_Rain", (0, 0, 0), 0.0, "Rain", "Gameplay")
-    setp(rain, DryMin=[V(TOWER[0], TOWER[1], -400), V(HANGAR[0], HANGAR[1], -400)],
-         DryMax=[V(TOWER[2], TOWER[3], 1000), V(HANGAR[2], HANGAR[3], 1000)])
+    # no DryMin / DryMax boxes: M_Rain is dry under the tower's and the hangar's roof by itself, so from inside you
+    # still see the rain through an open door
+    spawn_own("BP_Rain", (0, 0, 0), 0.0, "Rain", "Gameplay")
     sea = find_actor("Sea")
 
     # the routes

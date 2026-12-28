@@ -428,7 +428,7 @@ def s_start_checks():
     feet = body(e).get_world_location().z
     check("the mannequins stand on the floor", abs(feet) < 5, f"feet at z {feet:.1f}")
     gs, gg = body(actor("Grifinik")).get_world_scale().z, body(actor("Girl_SubjectG")).get_world_scale().z
-    check("Grifinik is the tallest (x1.22), the girl small (x0.83)", abs(gs - 1.22) < 0.01 and abs(gg - 0.83) < 0.01,
+    check("Grifinik is the tallest (x1.22), the girl small (x0.74)", abs(gs - 1.22) < 0.01 and abs(gg - 0.74) < 0.01,
           f"{gs:.2f} / {gg:.2f}")
     armed = soldiers() + lift_soldiers() + end_soldiers()
     check("the grey soldiers carry rifles (rifle poses), the guards do not",

@@ -1008,18 +1008,41 @@ def point_light(label, loc, lumens, radius, color, shadows, folder):
     c = a.get_component_by_class(unreal.PointLightComponent)
     c.set_mobility(unreal.ComponentMobility.MOVABLE)
     setp(c, intensity_units=unreal.LightUnits.LUMENS)
-    setp(c, intensity=float(lumens), attenuation_radius=float(radius), light_color=color, cast_shadows=shadows)
+    setp(c, intensity=float(lumens), attenuation_radius=float(radius), light_color=color, cast_shadows=shadows,
+         source_radius=8.0, soft_source_radius=25.0,   # a lamp, not a tiny dot, mirrored in the floor
+         max_draw_distance=9000.0, max_distance_fade_range=2000.0)   # far away it costs nothing
     return a
+
+
+# the light of a room by what it is used for: (color, how strong compared with a corridor lamp)
+WARM, NEUTRAL, COLD, DIM = (255, 226, 190), (255, 236, 210), (228, 239, 255), (255, 216, 170)
+LIGHT_LOOK = {"lab": (COLD, 1.1), "medical": (COLD, 1.1), "showers": (COLD, 1.0), "servers": (COLD, 0.9),
+              "cell": (COLD, 0.8), "kennels": (COLD, 0.8), "bunks": (WARM, 0.8), "kitchen": (WARM, 1.0),
+              "office": (WARM, 1.0), "benches": (WARM, 0.9), "shelves": (NEUTRAL, 0.9), "machines": (DIM, 0.9),
+              "tanks": (DIM, 0.9), "crates": (DIM, 0.9), "workshop": (DIM, 1.0), "storage": (NEUTRAL, 0.9)}
+# the rooms of the story: cells (c0, c1, r0, r1), lamps (along x, along y), look
+STORY_LIGHTS = [((13, 18, 0, 4), (3, 3), COLD, 1.0), ((26, 31, 10, 14), (3, 3), NEUTRAL, 1.0),
+                ((3, 6, 7, 9), (2, 2), WARM, 1.0), ((5, 8, 11, 12), (2, 1), NEUTRAL, 1.2),
+                ((25, 28, 5, 8), (2, 2), COLD, 0.9), ((20, 30, 21, 23), (4, 1), COLD, 1.1),
+                ((10, 13, 18, 22), (2, 3), NEUTRAL, 1.0), ((8, 9, 19, 20), (1, 1), NEUTRAL, 1.1),
+                ((18, 22, 14, 16), (3, 1), WARM, 1.1), ((26, 30, 18, 19), (3, 1), COLD, 0.9)]
+
+
+def lamp_grid(rect, nx, ny):
+    """Lamp spots spread evenly over a room (west x, east x, south y, north y)."""
+    x0, x1, y0, y1 = rect
+    return [(x0 + (x1 - x0) * (i + 0.5) / nx, y0 + (y1 - y0) * (j + 0.5) / ny) for j in range(ny) for i in range(nx)]
 
 
 def build_lights():
     main, alarm = [], []
-    white = unreal.Color(r=255, g=236, b=210, a=255)
-    red = unreal.Color(r=255, g=25, b=15, a=255)
+    red = unreal.Color(r=255, g=52, b=32, a=255)
+    night = unreal.Color(r=176, g=200, b=255, a=255)
     cold = unreal.Color(r=200, g=220, b=255, a=255)
     main_spots = [(250, -300), (250, 300), (750, -300), (750, 300), (600, 900), (1100, 0), (1700, 0), (2300, 0),
                   (1700, 500), (2300, 500), (1700, -500)]
     alarm_spots = [(500, 0), (600, 900), (1400, 0), (2400, 0), (1700, 500), (2300, 500), (1700, -500)]
+    fills = [(950, 0), (1900, 0), (2000, 500)]   # faint cold emergency light between the red lamps
     # facility corridors: a light on every other cell, a red one on every third
     for (c, r), z in sorted(ZONES.items()):
         if z != "COR":
@@ -1029,35 +1052,45 @@ def build_lights():
                 main_spots.append((cx(c), cy(r)))
             if (c + r) % 5 == 0:
                 alarm_spots.append((cx(c), cy(r)))
+            elif (c + r) % 5 == 2:
+                fills.append((cx(c), cy(r)))
             continue
         if (c + r) % 2 == 0:
             main_spots.append((cx(c), cy(r)))
         if (c + r) % 3 == 0:
             alarm_spots.append((cx(c), cy(r)))
-    rooms = [(14, 2), (17, 2), (27, 11), (30, 13), (4, 8), (6, 11), (26, 6), (27, 8), (22, 22), (25, 22), (28, 22),
-             (11, 19), (12, 21), (8, 20), (19, 15), (21, 15), (27, 18), (29, 19)]
-    for c, r in rooms:
-        main_spots.append((cx(c), cy(r)))
-        alarm_spots.append((cx(c) + 60, cy(r) + 60))
+        elif (c + r) % 3 == 1:
+            fills.append((cx(c), cy(r)))
+    lamps = [(x, y, NEUTRAL, 1.0) for x, y in main_spots]
+    for cells, (nx, ny), color, power in STORY_LIGHTS:
+        rect = room_rect(*cells)
+        lamps += [(x, y, color, power) for x, y in lamp_grid(rect, nx, ny)]
+        alarm_spots += [(x + 60, y + 60) for x, y in lamp_grid(rect, max(1, nx - 1), 1)]
+        fills += lamp_grid(rect, nx, 1)
     for zn, _sign, kind, c0, c1, r0, r1, _d in MAZE_ROOMS:
         if ROOM_DOORS.get(zn, ("",))[0] == "locked" or kind == "vault":
             continue   # nobody gets in there: left dark
-        x0, x1, y0, y1 = room_rect(c0, c1, r0, r1)
-        if (c1 - c0 + 1) * (r1 - r0 + 1) >= 12:   # bigger rooms: two lights along the long side
-            spots = [(x0 + (x1 - x0) * k / 3, (y0 + y1) / 2) if x1 - x0 >= y1 - y0 else
-                     ((x0 + x1) / 2, y0 + (y1 - y0) * k / 3) for k in (1, 2)]
-        else:
-            spots = [((x0 + x1) / 2, (y0 + y1) / 2)]
-        main_spots += spots
-        alarm_spots.append((spots[0][0] + 60, spots[0][1] + 60))
-    for i, (x, y) in enumerate(main_spots):
-        main.append(point_light(f"Light_Main_{i:03d}", (x, y, 360), 3500, 950, white, False, "Lights/Main"))
+        rect = room_rect(c0, c1, r0, r1)
+        color, power = LIGHT_LOOK.get(kind, (NEUTRAL, 1.0))
+        nx, ny = (max(1, math.ceil((n - 1) / 2)) for n in (c1 - c0 + 1, r1 - r0 + 1))   # up to 3 cells: one lamp
+        if nx * ny == 1 and (c1 - c0 + 1) * (r1 - r0 + 1) >= 6:
+            power *= 1.5
+        lamps += [(x, y, color, power) for x, y in lamp_grid(rect, nx, ny)]
+        spots = lamp_grid(rect, max(1, nx - 1), max(1, ny - 1))
+        alarm_spots += [(x + 60, y + 60) for x, y in spots]
+        fills += spots
+    for i, (x, y, (r, g, b), power) in enumerate(lamps):
+        main.append(point_light(f"Light_Main_{i:03d}", (x, y, 360), 3500 * power, 950 if power < 1.3 else 1150,
+                                unreal.Color(r=r, g=g, b=b, a=255), False, "Lights/Main"))
+    # the alarm: red lamps, weak enough that the walls next to them keep their shape, and a little cold light
     for i, (x, y) in enumerate(alarm_spots):
-        alarm.append(point_light(f"Light_Alarm_{i:03d}", (x, y, 360), 2400, 1200, red, i < 7, "Lights/Alarm"))
+        alarm.append(point_light(f"Light_Alarm_{i:03d}", (x, y, 335), 1150, 1200, red, i < 7, "Lights/Alarm"))
+    for i, (x, y) in enumerate(fills):
+        alarm.append(point_light(f"Light_AlarmFill_{i:03d}", (x, y, 260), 360, 1000, night, False, "Lights/Alarm"))
     # the top of the elevator and the yard outside have their own power: always on
-    point_light("Light_LiftTop", (cx(2), cy(27), 370), 6000, 1400, cold, False, "Lights/Outside")
+    point_light("Light_LiftTop", (cx(2), cy(27), 370), 4500, 1400, cold, False, "Lights/Outside")
     for i, (c, r) in enumerate(((5, 27), (6, 25), (9, 26), (5, 31))):
-        point_light(f"Light_Outside_{i}", (cx(c), cy(r), 500), 9000, 1800, cold, False, "Lights/Outside")
+        point_light(f"Light_Outside_{i}", (cx(c), cy(r), 500), 6500, 2000, cold, False, "Lights/Outside")
     hx, hy = HELI_SPOT
     for i, (x, y) in enumerate(FLOOD_POLES):   # floodlights on the poles, pointed at the helipad
         a = spawn(unreal.SpotLight, (x, y, 780), 0.0, f"Light_Flood_{i}", "Lights/Outside")
@@ -1065,7 +1098,7 @@ def build_lights():
         c = a.get_component_by_class(unreal.SpotLightComponent)
         c.set_mobility(unreal.ComponentMobility.MOVABLE)
         setp(c, intensity_units=unreal.LightUnits.LUMENS)
-        setp(c, intensity=40000.0, attenuation_radius=4500.0, outer_cone_angle=35.0, light_color=cold, cast_shadows=i < 2)
+        setp(c, intensity=16000.0, attenuation_radius=4500.0, outer_cone_angle=42.0, light_color=cold, cast_shadows=i < 2)
 
     ppv = spawn(unreal.PostProcessVolume, (500, 0, 200), 0.0, "PostProcess", "Lights")
     setp(ppv, unbound=True)
@@ -1773,7 +1806,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     girl = story_actor("BP_Girl", "Girl_SubjectG", (2200, 500, 75), (0.45, 0.45, 1.5), mat("MI_Girl"), 180.0,
                        head=skin, DisplayName="Girl", MoveSpeed=230.0, bSweepRoute=False,
                        RouteA=leader_route(), RouteB=[V(2235, 610, 75)])
-    give_body(girl, "Girl", 0.83, quinn=True)
+    give_body(girl, "Girl", 0.74, quinn=True)   # 137 cm, about nine years old
     # Grifinik waits invisible just inside the door, behind where the soldiers will stand
     grif = story_actor("BP_Grifinik", "Grifinik", (2300, 250, 110), (0.6, 0.6, 2.2), mat("MI_Grifinik"), 90.0,
                        head=mat("MI_Grifinik"), DisplayName="Grifinik", MoveSpeed=230.0, bSweepRoute=False,
