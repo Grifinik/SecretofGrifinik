@@ -30,6 +30,7 @@ $steps = @(
     @("compile",     "",                  "",       0,    $false),
     @("art",         "import_env",        "all",    14400, $true),
     @("people",      "import_characters", "all",    14400, $true),
+    @("hands",       "import_hands",      "all",    3600,  $true),
     @("calm",        "make_calm_anims",   "all",    3600,  $false),
     @("blueprints",  "patch_blueprints",  "all",    14400, $false),
     @("rain",        "build_offshore",    "rain",   14400, $true),

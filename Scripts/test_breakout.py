@@ -244,6 +244,19 @@ def comp(a, name):
     return None
 
 
+def own_hands(p, weapon, who):
+    """Your own arms: (on this weapon and seen, the right clothes, the same arms of your body are hidden)."""
+    h, body = comp(p, weapon + "Hands"), prop(p, "CamRig")
+    return (h.is_visible(), h.static_mesh.get_name() == f"SM_{who}_Hands_{weapon}",
+            all(body.is_bone_hidden_by_name(f"upperarm_{s}") for s in "lr"))
+
+
+def no_hands(p):
+    body = prop(p, "CamRig")
+    return not any(comp(p, w + "Hands").is_visible() for w in ("Pistol", "Rifle")) and not any(
+        body.is_bone_hidden_by_name(f"upperarm_{s}") for s in "lr")
+
+
 def glow_color(a, name):
     """The colour of one of Grifinik's glowing armour parts, read from its material (r, g, b)."""
     real = bool(prop(a, "bRealBody"))   # (his realistic body: the visor and the chest line are material slot 1)
@@ -1854,6 +1867,7 @@ def s_refuse_girl():
     g = actor("Girl_SubjectG").get_actor_location()
     look_at(g.x, g.y, 110.0)
     check("pistol raised (right mouse), your hands shake", prop(p, "bAiming") is True and comp(p, "PistolMesh").is_visible())
+    check("...held by your own hands in the lab coat", all(own_hands(p, "Pistol", "Scientist")), own_hands(p, "Pistol", "Scientist"))
     check("aimed at the girl: the gun goes down by itself", prop(p, "bNoShoot") is True and
           comp(p, "PistolMesh").get_editor_property("relative_location").z < -30,
           comp(p, "PistolMesh").get_editor_property("relative_location"))
@@ -1887,6 +1901,7 @@ def s_shoot_682():
 
 
 def s_after_shot():
+    check("the pistol down: the hands are gone with it, your body has its arms back", no_hands(player()))
     check("...'It barely flinches'", said("barely flinches", state["t_aim"]))
 
 

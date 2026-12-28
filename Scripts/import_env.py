@@ -115,6 +115,8 @@ def setup_texture(t, kind):
 
 def import_textures():
     files = texture_files()
+    if not wants("textures"):      # -Phase T_GlassRain_D: only these
+        files = [f for f in files if os.path.splitext(os.path.basename(f))[0] in PHASES]
     n = 0
     for i in range(0, len(files), 12):      # in small groups: every one is a 2K or 4K picture
         part = files[i:i + 12]
@@ -586,7 +588,7 @@ def main():
                 EAL.make_directory(d)
         for phase, fn in (("textures", import_textures), ("materials", make_materials), ("props", import_props),
                           ("items", import_items)):
-            if wants(phase):
+            if wants(phase) or phase == "textures" and any(p.startswith("T_") for p in PHASES):
                 fn()
     except Exception:  # noqa: BLE001
         err("FATAL: " + traceback.format_exc())
