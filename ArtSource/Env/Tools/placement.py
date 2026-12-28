@@ -138,6 +138,9 @@ for lv in ('breakout','offshore','city'):
             X.append({'m':e['m'],'loc':e['loc'],'rot':[0,0,e['yaw']],'scale':[round(v/100,4) for v in e['size']],'group':'RoomProps'}); a,b,c=e['size']
             if a*b*c>60000: SO.append({'loc':e['loc'],'yaw':e['yaw'],'size':e['size']})
     if lv in('breakout','offshore'): exec(open(H+'ex_detail.py').read())      # prints, painted lines, dirt and small objects on plain walls and floors
+    if lv=='breakout':      # the yard's ground (Outside_Ground) is 1 cm higher than the other floors
+        for d in D:
+            if d['face']=='floor' and 4300<=d['loc'][0]<=7500 and -10200<=d['loc'][1]<=-5400: d['loc'][2]=max(d['loc'][2],1)
     OUT[lv]={'solid':SO,'tiles':T,'tile_by_label':TL,'boxes':B,'hide':HI,'extras':X,'decals':D,'actor_decals':AD}
     if lv=='offshore': OUT[lv]['materials']={'Hall_Window':'M_SeaWindow'}   # the night sea (seaview.py)
     from collections import Counter
