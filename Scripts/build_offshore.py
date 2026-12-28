@@ -1889,11 +1889,12 @@ def spot_light(label, loc, target, lumens, radius, cone, rgb, shadows=False, fol
     return a
 
 
-def lamp(label, loc, lumens, radius, rgb, glow="MI_LampCold", size=(30, 30, 12), folder="Lights", light_at=None):
+def lamp(label, loc, lumens, radius, rgb, glow="MI_LampCold", size=(30, 30, 12), folder="Lights", light_at=None,
+         shadows=False):
     """A light with a small glowing fitting you can see. light_at: where the light is, for a lamp on a wall (right at the
     wall it would burn a white spot into it)."""
     box(label + "_Fitting", loc, size, mat(glow), folder, collision="NoCollision", solid=False)
-    return point_light(label, light_at or (loc[0], loc[1], loc[2] - 25), lumens, radius, rgb, False, folder)
+    return point_light(label, light_at or (loc[0], loc[1], loc[2] - 25), lumens, radius, rgb, shadows, folder)
 
 
 def sign(text, loc, yaw, size=40.0, rgb=(255, 220, 120), plate=True):
@@ -2186,7 +2187,10 @@ def build_deck():
     lamp("Light_HangarDoor", (800, hy0 - 30, 340), 1200, 900, (255, 225, 180), "MI_LampWarm",
          light_at=(800, hy0 - 140, 300))
     for i, (x, y) in enumerate(((-300, 1100), (-300, 1800), (700, 1100), (700, 1800), (1150, 1450))):
-        lamp(f"Light_Hangar{i}", (x, y, 590), 6000, 1500, (235, 240, 255))
+        # the two at the back are strong and cast shadows (or the squad and the helicopter seem to float); all five with
+        # shadows would cost twice as much
+        back = y == 1800
+        lamp(f"Light_Hangar{i}", (x, y, 590), 12000 if back else 2000, 1500, (235, 240, 255), shadows=back)
     for i, (x, y, sx, sy, sz) in enumerate(((1250, 2050, 220, 180, 200), (1000, 2080, 160, 120, 120),
                                             (-650, 2050, 200, 160, 160), (-650, 1750, 160, 160, 110))):
         box(f"Hangar_Crate{i}", (x, y, sz / 2), (sx, sy, sz), mat("MI_Crate"), H)
