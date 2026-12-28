@@ -13,9 +13,12 @@ import traceback
 
 import unreal
 
-from editor_toolset.toolsets.blueprint import BlueprintTools as BT, ContainerType, _BlueprintCache
-from editor_toolset.toolsets.actor import ActorTools as AT
-from editor_toolset.toolsets.object import ObjectTools as OT
+try:   # UE 5.8
+    from editor_toolset.toolsets.blueprint import BlueprintTools as BT, ContainerType, _BlueprintCache
+    from editor_toolset.toolsets.actor import ActorTools as AT
+    from editor_toolset.toolsets.object import ObjectTools as OT
+except ImportError:   # UE 5.9 has them in C++, and a new graph language: see ue59_tools.py
+    from ue59_tools import BT, AT, OT, ContainerType, _BlueprintCache
 from toolset_registry import tool_raising_exceptions  # noqa: F401  (re-exported for the build scripts)
 
 EAL = unreal.EditorAssetLibrary
