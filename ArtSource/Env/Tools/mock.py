@@ -36,7 +36,9 @@ class Actor(Any_):
     def __init__(s,cls,loc,rot):
         super().__init__(str(getattr(cls,'_n',cls))); d=s.__dict__; d['cls']=str(getattr(cls,'_n',cls)); d['loc']=loc; d['rot']=rot; d['sc']=Vec(1,1,1); d['lab']=''; d['fold']=''; d['comps']={}
         d['static_mesh_component']=s.comp('StaticMeshComponent'); ACT.append(s)
-    def comp(s,n): return s.comps.setdefault(n,Comp(n))
+    def comp(s,n):
+        c=s.comps.setdefault(n,Comp(n)); c.__dict__['own']=s; return c
+    def get_actor_forward_vector(s): w=math.radians(s.rot.yaw); return Vec(math.cos(w),math.sin(w),0)
     def set_actor_label(s,l): s.__dict__['lab']=l
     def get_actor_label(s): return s.lab
     def set_folder_path(s,f): s.__dict__['fold']=f
@@ -63,6 +65,7 @@ U.__getattr__=ga
 def look(a,b):
     d=(b.x-a.x,b.y-a.y,b.z-a.z); return Rot(0,math.degrees(math.atan2(d[2],math.hypot(d[0],d[1]))),math.degrees(math.atan2(d[1],d[0])))
 root._p['MathLibrary']=ml=Any_('MathLibrary'); ml._p['find_look_at_rotation']=look
+root._p['SystemLibrary']=sl=Any_('SystemLibrary'); sl._p['get_component_bounds']=lambda c: (c.own.loc,Vec(60,1,12),61.0)      # sign plates: roughly the size of a text
 class WS: pass
 U.WorldSettings=WS
 sys.modules['unreal']=U

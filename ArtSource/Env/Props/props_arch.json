@@ -1755,25 +1755,479 @@
   "note": "the same mesh, turned: the box is 300 x 380"
  },
  {
-  "name": "HideLocker",
-  "file": "SM_Env_HideLocker.fbx",
-  "atlas": "Furniture",
+  "name": "NoticeBoard",
+  "file": "SM_Env_NoticeBoard.fbx",
+  "atlas": "Walls",
   "size": [
-   140,
-   183,
-   230
+   180,
+   6,
+   110
   ],
   "boxes": [],
-  "front": "-Y in Unreal (the open side)",
+  "front": "-Y",
   "collision": "none",
   "hide": [],
   "variants": [],
   "turn": 0,
   "real": true,
-  "pivot": "floor, middle of the locker",
-  "tris": 1868,
+  "pivot": "middle of the back, on the wall: put it at z 175; front -Y",
+  "tris": 206,
+  "bounds": [
+   [
+    -90.0,
+    -4.0,
+    -55.0
+   ],
+   [
+    90.0,
+    0.0,
+    55.0
+   ]
+  ],
   "glass": false,
   "emissive": false,
-  "note": "BP_HidingSpot shows it instead of its four plain boards (Tools/hidelocker.py)"
+  "note": ""
+ },
+ {
+  "name": "Whiteboard",
+  "file": "SM_Env_Whiteboard.fbx",
+  "atlas": "Walls",
+  "size": [
+   220,
+   10,
+   120
+  ],
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "middle of the back, on the wall: put it at z 180; front -Y",
+  "tris": 378,
+  "bounds": [
+   [
+    -110.0,
+    -10.0,
+    -60.0
+   ],
+   [
+    110.0,
+    0.0,
+    60.0
+   ]
+  ],
+  "glass": false,
+  "emissive": false,
+  "note": ""
+ },
+ {
+  "name": "WallClock",
+  "file": "SM_Env_WallClock.fbx",
+  "atlas": "Walls",
+  "size": [
+   36,
+   7,
+   36
+  ],
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "middle of the back, on the wall: put it at z 285; front -Y",
+  "tris": 470,
+  "bounds": [
+   [
+    -18.0,
+    -6.400000095367432,
+    -18.0
+   ],
+   [
+    18.0,
+    0.0,
+    18.0
+   ]
+  ],
+  "glass": false,
+  "emissive": false,
+  "note": ""
+ },
+ {
+  "name": "HoseCabinet",
+  "file": "SM_Env_HoseCabinet.fbx",
+  "atlas": "Walls",
+  "size": [
+   74,
+   24,
+   84
+  ],
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "middle of the back, on the wall: put it at z 130; front -Y",
+  "tris": 1632,
+  "bounds": [
+   [
+    -37.0,
+    -25.0,
+    -42.0
+   ],
+   [
+    37.0,
+    0.0,
+    42.0
+   ]
+  ],
+  "glass": true,
+  "emissive": false,
+  "note": ""
+ },
+ {
+  "name": "FirstAid",
+  "file": "SM_Env_FirstAid.fbx",
+  "atlas": "Walls",
+  "size": [
+   40,
+   15,
+   40
+  ],
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "middle of the back, on the wall: put it at z 150; front -Y",
+  "tris": 160,
+  "bounds": [
+   [
+    -20.799999237060547,
+    -15.800000190734863,
+    -20.0
+   ],
+   [
+    20.0,
+    0.0,
+    20.0
+   ]
+  ],
+  "glass": false,
+  "emissive": false,
+  "note": ""
+ },
+ {
+  "name": "WallScreen",
+  "file": "SM_Env_WallScreen.fbx",
+  "atlas": "Walls",
+  "size": [
+   132,
+   14,
+   78
+  ],
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "middle of the back, on the wall: put it at z 210; front -Y",
+  "tris": 164,
+  "bounds": [
+   [
+    -66.0,
+    -13.600000381469727,
+    -44.0
+   ],
+   [
+    66.0,
+    0.0,
+    39.0
+   ]
+  ],
+  "glass": false,
+  "emissive": true,
+  "note": ""
+ },
+ {
+  "name": "PipeDrop",
+  "file": "SM_Env_PipeDrop.fbx",
+  "atlas": "Walls",
+  "size": [
+   70,
+   24,
+   400
+  ],
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "on the floor, back on the wall; goes up to the ceiling (z 400); front -Y",
+  "tris": 2392,
+  "bounds": [
+   [
+    -34.5,
+    -28.200000762939453,
+    0.0
+   ],
+   [
+    34.599998474121094,
+    0.20000000298023224,
+    400.0
+   ]
+  ],
+  "glass": false,
+  "emissive": false,
+  "note": ""
+ },
+ {
+  "name": "WallPanel",
+  "file": "SM_Env_WallPanel.fbx",
+  "atlas": "Walls",
+  "size": [
+   120,
+   26,
+   92
+  ],
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "middle of the back, on the wall: put it at z 160, its conduit goes up to the ceiling; front -Y",
+  "tris": 2850,
+  "bounds": [
+   [
+    -60.0,
+    -25.0,
+    -46.0
+   ],
+   [
+    60.0,
+    0.0,
+    240.0
+   ]
+  ],
+  "glass": false,
+  "emissive": true,
+  "note": ""
+ },
+ {
+  "name": "WallPhone",
+  "file": "SM_Env_WallPhone.fbx",
+  "atlas": "Walls",
+  "size": [
+   22,
+   13,
+   34
+  ],
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "middle of the back, on the wall: put it at z 150; front -Y",
+  "tris": 1080,
+  "bounds": [
+   [
+    -11.0,
+    -12.199999809265137,
+    -28.899999618530273
+   ],
+   [
+    11.0,
+    0.0,
+    16.0
+   ]
+  ],
+  "glass": false,
+  "emissive": false,
+  "note": ""
+ },
+ {
+  "name": "Speaker",
+  "file": "SM_Env_Speaker.fbx",
+  "atlas": "Walls",
+  "size": [
+   34,
+   34,
+   26
+  ],
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "wall plate, on the wall: put it at z 335; looks towards -Y and down",
+  "tris": 700,
+  "bounds": [
+   [
+    -15.5,
+    -34.79999923706055,
+    -22.100000381469727
+   ],
+   [
+    15.5,
+    0.0,
+    16.0
+   ]
+  ],
+  "glass": false,
+  "emissive": false,
+  "note": ""
+ },
+ {
+  "name": "PosterFrame",
+  "file": "SM_Env_PosterFrame.fbx",
+  "atlas": "Walls",
+  "size": [
+   68,
+   3,
+   98
+  ],
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "middle of the back, on the wall; a poster of 60 x 90 lies in it; front -Y",
+  "tris": 120,
+  "bounds": [
+   [
+    -34.0,
+    -2.4000000953674316,
+    -49.0
+   ],
+   [
+    34.0,
+    0.0,
+    49.0
+   ]
+  ],
+  "glass": false,
+  "emissive": false,
+  "note": ""
+ },
+ {
+  "name": "Vending",
+  "file": "SM_Env_Vending.fbx",
+  "atlas": "Walls",
+  "size": [
+   98,
+   84,
+   194
+  ],
+  "boxes": [],
+  "front": "-Y",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "on the floor, middle; front -Y",
+  "tris": 592,
+  "bounds": [
+   [
+    -49.0,
+    -43.900001525878906,
+    0.0
+   ],
+   [
+    49.0,
+    42.0,
+    194.0
+   ]
+  ],
+  "glass": false,
+  "emissive": true,
+  "note": ""
+ },
+ {
+  "name": "TrashBin",
+  "file": "SM_Env_TrashBin.fbx",
+  "atlas": "Walls",
+  "size": [
+   42,
+   42,
+   74
+  ],
+  "boxes": [],
+  "front": "any",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "on the floor, middle",
+  "tris": 858,
+  "bounds": [
+   [
+    -21.0,
+    -20.799999237060547,
+    0.0
+   ],
+   [
+    21.0,
+    20.799999237060547,
+    65.0
+   ]
+  ],
+  "glass": false,
+  "emissive": false,
+  "note": ""
+ },
+ {
+  "name": "DeadPlant",
+  "file": "SM_Env_DeadPlant.fbx",
+  "atlas": "Walls",
+  "size": [
+   60,
+   60,
+   120
+  ],
+  "boxes": [],
+  "front": "any",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "on the floor, middle",
+  "tris": 926,
+  "bounds": [
+   [
+    -43.79999923706055,
+    -28.700000762939453,
+    0.0
+   ],
+   [
+    41.5,
+    26.299999237060547,
+    66.9000015258789
+   ]
+  ],
+  "glass": false,
+  "emissive": false,
+  "note": ""
  }
 ]

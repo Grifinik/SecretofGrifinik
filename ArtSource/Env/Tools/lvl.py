@@ -159,7 +159,7 @@ def lights(cam,rad,alarm,key):
             if isinstance(lc,list): L.color=[(x/255)**2.2 for x in lc[:3]]
             o=bpy.data.objects.new('L',L); col.objects.link(o); r,p,w=a['rot']; d=Vector((math.cos(math.radians(p))*math.cos(math.radians(w)),-math.cos(math.radians(p))*math.sin(math.radians(w)),math.sin(math.radians(p))))
             o.location=Vector((c[0],-c[1],c[2]))*.01; o.rotation_euler=d.to_track_quat('-Z','Y').to_euler()
-sc.render.engine='CYCLES'; sc.cycles.samples=SPP; sc.cycles.use_denoising=True; sc.cycles.max_bounces=4; sc.cycles.device='CPU'; sc.render.threads_mode='FIXED'; sc.render.threads=3
+sc.render.engine='CYCLES'; sc.cycles.samples=SPP; sc.cycles.use_denoising=True; sc.cycles.max_bounces=4; sc.cycles.device='CPU'; sc.render.threads_mode='FIXED'; sc.render.threads=2
 sc.view_settings.view_transform='AgX'
 sc.render.image_settings.file_format='JPEG'; sc.render.image_settings.quality=88
 W=bpy.data.worlds.new('w'); sc.world=W; W.use_nodes=True

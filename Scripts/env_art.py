@@ -165,6 +165,7 @@ def dress(level, director=None):
         P = json.load(f)[level]
     eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     boxes, hide, by_label, tiles = P["boxes"], set(P["hide"]), P["tile_by_label"], P["tiles"]
+    special = P.get("materials", {})      # label -> a material of its own (the sea behind the hall's window)
     n = {"props": 0, "tiles": 0, "hidden": 0, "plain": 0}
     missing, seen = set(), set()
     quad = asset(f"{PROPS}/SM_DecalQuad")
@@ -208,6 +209,15 @@ def dress(level, director=None):
             wear(c, art, b.get("tint"))
             n["props"] += 1
             continue
+        if label in special:
+            seen.add(label)
+            m = asset(f"{MAT}/{special[label]}")
+            if m is None:
+                missing.add(special[label])
+            else:
+                c.set_material(0, m)
+                n["tiles"] += 1
+            continue
         old = c.get_material(0)
         t = by_label.get(label) or tiles.get(old.get_name() if old else "")
         t = {"tile": t} if isinstance(t, str) else t
@@ -250,7 +260,7 @@ def dress(level, director=None):
         for prop, g in (("MainLights", "LampsGlow"), ("AlarmLights", "AlarmLampsGlow")):
             if lamps[g]:
                 director.set_editor_property(prop, list(director.get_editor_property(prop)) + lamps[g])
-    gone = (set(boxes) | hide | set(P["actor_decals"])) - seen
+    gone = (set(boxes) | hide | set(special) | set(P["actor_decals"])) - seen
     log(f"level art ({level}): {n}, {len(groups)} kinds of extras ({len(P['extras'])}), {len(P['decals'])} decals")
     if gone:
         log(f"  {len(gone)} labels of placement.json are not in the level (run ArtSource/Env/Tools again?): "

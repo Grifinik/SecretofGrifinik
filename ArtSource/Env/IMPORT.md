@@ -31,6 +31,12 @@ One block per level: `breakout` (Mission 1), `offshore` (Mission 2), `city` (its
 - Meshes with collision `round`: simple cylinder collision like before; everything else a plain box, never complex.
 - A label that is missing in the level: skip it silently. A box that is not in the list keeps its old look.
 - After a change in a level script: run `Tools/mock.py` + `Tools/mockz.py`, then `Tools/placement.py` again.
+- Small details (signs, painted lines, posters, notice boards, clocks, stains): `Tools/ex_detail.py`, called by
+  `placement.py`. Its prints are drawn by `Tools/decals2.py`, its things are the atlas `Walls` (`Env_Walls.blend`).
+- `materials`: actor label -> a material of its own. The hall's window wears `M_SeaWindow`: the night sea is a picture
+  (`Backdrop/T_SeaNight_BC`, drawn by `Tools/seaview.py`) that hangs on the direction you look in, with rain on the glass
+  (`T_GlassRain_D`). `Glow` = how bright, `RainBend` = how strong the drops are. `MPC_Weather.SeaFlash` = 1 makes the sea
+  white for a flash of lightning.
 - An `m` that starts with `SM_` (such as `SM_Mug`) is a full mesh name from `ArtSource/Items`, already real size.
 - The base colour textures use alpha as a mask, never as transparency: keep every prop material opaque (glass slots aside).
 

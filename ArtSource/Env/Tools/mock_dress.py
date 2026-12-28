@@ -19,7 +19,9 @@ Any_.get_name=lambda s: s._n.split('/')[-1].split(':')[-1]
 Rot.get_forward_vector=lambda s: Vec(math.cos(math.radians(s.yaw)),math.sin(math.radians(s.yaw)),0)
 Actor.get_actor_rotation=lambda s: s.rot; Actor.get_actor_scale3d=lambda s: s.sc
 bo_lib.EAL.does_asset_exist=lambda p: True
+Actor.get_actor_bounds=lambda s,*a: (Vec(0,0,0),Vec(100,100,100)) if 'Volume' in s.cls else (s.loc,Vec(50,50,50))
 import env_art
+env_art.wear=lambda c,sm,tint=None: (c.set_static_mesh(sm),c)[1]
 INST=[]
 class HI(Any_):
     def add_instances(s,t,*a): s.__dict__['t']=t; INST.append(s)
