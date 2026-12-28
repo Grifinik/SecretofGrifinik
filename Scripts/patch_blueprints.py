@@ -78,6 +78,10 @@ def weapons():
 def small_things():
     k = L.load_bp("BP_Keycard")
     env_art.item_look(need(k, "CardMesh"), "SM_Keycard", (0, 0, -1), scale=0.7)
+    # the real card has no collision: a box as big as the old card stops the "look at" trace (as in BP_Pickup)
+    b = comp(k, "Box") or L.add_comp(k, unreal.BoxComponent, "Box")
+    L.set_props(b, box_extent=vec(15, 10, 5))
+    b.set_collision_profile_name("UI")
     # the walk-in locker with open doors; the four boards stay as its invisible collision
     h = L.load_bp("BP_HidingSpot")
     c = comp(h, "Art") or L.mesh_comp(h, "Art", L.CUBE, collision="NoCollision")
@@ -249,6 +253,10 @@ def graphs():
          (f"      {first}{green}", f"      {body}{green})\n      {first}{green}"))
 
     d = L.load_bp("BP_StoryDirector")
+    # without a sound device (the tests run with -NoSound) there is no sound to stop
+    for fn, pad, audio, end in (("PhoneChoice", "    ", "RingAudio", "\n"), ("StopAlarmSound", "  ", "AlarmAudio", ")")):
+        stop = f"(`AudioComponent.Stop` (`self.{audio}`))"
+        edit(d, fn, (f"{pad}{stop}{end}", f"{pad}(if (`KismetSystemLibrary.IsValid` (`self.{audio}`))\n{pad}  {stop}){end}"))
 
     def wait(seconds):
         return f"  (`KismetSystemLibrary.Delay` {seconds})\n"

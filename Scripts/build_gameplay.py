@@ -1029,6 +1029,9 @@ def assets_phase():
     L.add_fn(key, "Interact")  # override
     card = L.mesh_comp(key, "CardMesh", L.CUBE, loc=(0, 0, 1), scale=(0.3, 0.2, 0.02), material=mat("MI_Keycard"))
     env_art.item_look(card, "SM_Keycard", (0, 0, -1), scale=0.7)    # (the placed cards are scaled by 1.8)
+    kb = L.add_comp(key, unreal.BoxComponent, "Box")   # (the real card has no collision: this stops the "look at" trace)
+    L.set_props(kb, box_extent=vec(15, 10, 5))
+    kb.set_collision_profile_name("UI")
     glow = L.add_comp(key, unreal.PointLightComponent, "Glow")
     L.set_props(glow, intensity=60.0, attenuation_radius=120.0, light_color=unreal.Color(80, 200, 255, 255),
                 relative_location=vec(0, 0, 20))
