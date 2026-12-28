@@ -468,6 +468,9 @@ def build_level(mats):
                                     if not isinstance(a, unreal.WorldSettings)))
 
 
+AT_SEA = ("offshore",)   # places of GrifinikWorldData.cpp that are not on land
+
+
 def check():
     """A few checks on what was built."""
     for name in ("M_MapTerrain", "M_MapSide", "M_MapSea", "M_MapTable", "M_MapFog", "M_MapMarker", "M_MapRoute"):
@@ -475,18 +478,22 @@ def check():
             err(f"{name} was not saved")
     if not L.EAL.does_asset_exist(MAP):
         err("L_MainMenu was not saved")
-    # every place must be on land (above the sea), and a little inland from the coast
+    # every place must be on land (above the sea), and a little inland from the coast; the platform must stand in open sea
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     for loc in unreal.GrifinikTestLibrary.get_all_location_ids():
         r = unreal.GrifinikTestLibrary.get_location_info(world, loc)   # (position, ground, height) or None
         ok = r is not None
         pos, _ground, h = r[-3:] if ok else (unreal.Vector2D(0, 0), None, 0.0)
         name = unreal.GrifinikTestLibrary.get_location_name(loc)
-        around = min(unreal.GrifinikTestLibrary.get_map_height(pos.x + 0.04 * dx, pos.y + 0.04 * dy)
-                     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-        log(f"place {loc} '{name}' at {pos.x:.2f}, {pos.y:.2f}: height {h:.3f}, lowest around it {around:.3f}")
-        if not ok or h <= 0.02 or around <= 0.0:
-            err(f"place {loc} is not inland (height {h:.3f}, lowest around it {around:.3f})")
+        around = [unreal.GrifinikTestLibrary.get_map_height(pos.x + 0.04 * dx, pos.y + 0.04 * dy)
+                  for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+        what = f"height {h:.3f}, around it {min(around):.3f} to {max(around):.3f}"
+        log(f"place {loc} '{name}' at {pos.x:.2f}, {pos.y:.2f}: {what}")
+        if str(loc) in AT_SEA:
+            if not ok or h >= -0.02 or max(around) >= 0.0:
+                err(f"place {loc} is not in the open sea ({what})")
+        elif not ok or h <= 0.02 or min(around) <= 0.0:
+            err(f"place {loc} is not inland ({what})")
 
 
 def main():
