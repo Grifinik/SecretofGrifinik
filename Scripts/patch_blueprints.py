@@ -13,6 +13,7 @@ Needs the imported art (import_env.py) and characters (import_characters.py). Wr
 Saved/patch_blueprints_report.txt; it should say ERRORS (0).
 """
 
+import difflib
 import os
 import sys
 import traceback
@@ -22,6 +23,7 @@ import unreal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bo_lib as L  # noqa: E402
 import env_art  # noqa: E402
+import ue59_tools as T  # noqa: E402
 from bo_lib import err, log, vec  # noqa: E402
 
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "patch_blueprints_report.txt")
@@ -108,9 +110,170 @@ def beast():
     return [m]
 
 
+# ---------------------------------------------------------------------------
+# Graphs, in 5.9's language (Docs/GRAPHS_5.9.md)
+# ---------------------------------------------------------------------------
+ACTOR = "/Game/Breakout/Blueprints/BP_StoryActor"
+BEAST = "/Game/Breakout/Blueprints/BP_SCP682"
+SETLOC = "(`SceneComponent.K2_SetRelativeLocation`"
+VEC = "(`KismetMathLibrary.MakeVector`"
+NOW = "(`KismetSystemLibrary.GetGameTimeInSeconds`)"
+COLOR = "(`MeshComponent.SetVectorParameterValueOnMaterials`"
+
+
+def edit(bp, scope, *pairs):
+    """Changes pieces of one graph (or of one event: "EventGraph/Name"). Every (old, new) must be there exactly once;
+    a piece that is new already stays. Reads the graph again afterwards to see that the changes are in it."""
+    text = before = T.read_dsl(bp, scope)
+    where = f"{bp.get_name()}.{scope}"
+    for old, new in pairs:
+        if text.count(new) == 1:
+            continue
+        if text.count(old) != 1:
+            raise RuntimeError(f"{where}: {text.count(old)} times in the graph instead of once: {old}")
+        text = text.replace(old, new)
+    if text == before:
+        log(f"{where}: is up to date")
+        return
+    for w in T.write_dsl(bp, text, scope):
+        log(f"{where}: warning: {w}")
+    after = T.read_dsl(bp, scope)
+    if after != text:
+        d = "\n".join(difflib.unified_diff(text.splitlines(), after.splitlines(), "written", "read", lineterm="", n=0))
+        lost = [new for _old, new in pairs if after.count(new) != 1]
+        (err if lost else log)(f"{where}: reads differently from what was written:\n{d}")
+    log(f"{where}: changed")
+
+
+def write(bp, name, text):
+    """Writes a whole function."""
+    for w in T.write_dsl(bp, text, name):
+        log(f"{bp.get_name()}.{name}: warning: {w}")
+    log(f"{bp.get_name()}.{name}: written")
+
+
+def anim(name, loop):
+    a = f"{BEAST_DIR}/A_SCP682_{name}"
+    if unreal.load_asset(a) is None:
+        raise RuntimeError(f"{a} is not imported: run import_characters first")
+    return f'(`SkeletalMeshComponent.PlayAnimation` (`self.Beast`) "{a}.A_SCP682_{name}" {"true" if loop else "false"})'
+
+
+def beast_tick():
+    """The model turns softly after the box and walks as fast as it really moves (also when others push it along)."""
+    yaw = "(.yaw (`self.K2_GetActorRotation`))"
+    turn = "(`KismetMathLibrary.MakeRotator` 0.0 0.0 "
+    return f"""(fn `BeastTick`
+  (params (DeltaSeconds))
+  (bind _dt (select `bool` (> DeltaSeconds 0.001) :`false` 0.001 :`true` DeltaSeconds))
+  (bind _raw (/ (`KismetMathLibrary.Vector_Distance` (`self.K2_GetActorLocation`) (`self.BeastLast`)) _dt))
+  (set `self.BeastSpeed` (`KismetMathLibrary.FInterpTo` (`self.BeastSpeed`) (select `bool` (> _raw 900.0) :`false` _raw :`true` 900.0) DeltaSeconds 8.0))
+  (set `self.BeastLast` (`self.K2_GetActorLocation`))
+  (set `self.BeastYaw` (.yaw (`KismetMathLibrary.RInterpTo` {turn}(`self.BeastYaw`)) {turn}{yaw}) DeltaSeconds 5.0)))
+  (`SceneComponent.K2_SetRelativeRotation` (`self.Beast`) {turn}(- (- (`self.BeastYaw`) {yaw}) 90.0)) false false)
+  (if (>= {NOW} (`self.BeastUntil`))
+    (bind _speed (`self.BeastSpeed`))
+    (bind _want (select `bool` (< _speed 25.0) :`false` (select `bool` (< _speed 230.0) :`false` 3 :`true` 2) :`true` 1))
+    (if (!= _want (`self.BeastAnim`))
+      (set `self.BeastAnim` _want)
+      (if (== _want 1)
+        {anim("Idle", True)}
+        (elif (== _want 2)
+          {anim("Walk", True)}
+          (else
+            {anim("Run", True)}))))
+    (bind _pace (/ _speed (select `bool` (== _want 2) :`false` 430.0 :`true` 120.0)))
+    (`SkeletalMeshComponent.SetPlayRate` (`self.Beast`) (select `bool` (== _want 1) :`false` (select `bool` (< _pace 0.5) :`false` (select `bool` (> _pace 1.9) :`false` _pace :`true` 1.9) :`true` 0.5) :`true` 1.0))))"""
+
+
+def play_once():
+    """1 sniff, 2 lunge, 3 roar, 4 smash, 5 tail swing, 6 hurt; until it is over BeastTick leaves the model alone."""
+    moves = (("Sniff", 3.0), ("Lunge", 1.2), ("Roar", 2.5), ("Smash", 1.0), ("TailSwing", 1.5), ("Hurt", 0.6))
+    chain = ""
+    for i, (name, seconds) in reversed(list(enumerate(moves, 1))):
+        chain = (f"({'if' if i == 1 else 'elif'} (== Which {i}) {anim(name, False)} "
+                 f"(set `self.BeastUntil` (+ {NOW} {seconds})){' ' + chain if chain else ''})")
+    return f"""(fn `PlayOnce`
+  (params (Which))
+  (set `self.BeastYaw` (.yaw (`self.K2_GetActorRotation`)))
+  (set `self.BeastAnim` (+ 10 Which))
+  {chain}
+  (`SkeletalMeshComponent.SetPlayRate` (`self.Beast`) 1.0))"""
+
+
+def armour_only_without_body(g):
+    """Grifinik.ExtraSetup: the gray box armour is put on only when he does not wear his real body."""
+    text = T.read_dsl(g, "ExtraSetup")
+    if "(`self.bRealBody`)" in text:
+        log("BP_Grifinik.ExtraSetup: is up to date")
+        return
+    lines = text.rstrip("\n").split("\n")
+    parts = [i for i, s in enumerate(lines)
+             if s.startswith(("  (`SceneComponent.K2_AttachToComponent` ", "  (`SceneComponent.SetVisibility` "))]
+    if len(parts) != 122 or parts != list(range(parts[0], parts[0] + 122)):
+        raise RuntimeError(f"BP_Grifinik.ExtraSetup: not the 61 armour parts, attached and shown ({len(parts)} lines)")
+    a, b = parts[0], parts[-1] + 1
+    lines[a:b] = ["  (if (not (`self.bRealBody`))"] + ["  " + s for s in lines[a:b]]
+    lines[b] += ")"   # (the last part: the list is one line longer now)
+    write(g, "ExtraSetup", "\n".join(lines))
+
+
 def graphs():
     """The changed graphs of patch_blueprints_graphs.md, in 5.9's graph language. Returns the Blueprints it touched."""
-    raise RuntimeError("not written yet: see Scripts/patch_blueprints_graphs.md")
+    p = L.load_bp("BP_BreakoutPlayer")
+    edit(p, "FindCamRig",
+         (f"{SETLOC} (`self.PistolMesh`) {VEC} 38.0 14.0 -14.0)", f"{SETLOC} (`self.PistolMesh`) {VEC} 34.0 8.0 -9.0)"),
+         (f"{SETLOC} (`self.RifleMesh`) {VEC} 46.0 15.0 -19.0)", f"{SETLOC} (`self.RifleMesh`) {VEC} 34.0 8.0 -10.0)"))
+    aim = f"{SETLOC} (`self.PistolMesh`) {VEC} %s (select `bool` (`self.bNoShoot`) :`false` %s :`true` -45.0))"
+    edit(p, "AimTick", (aim % ("38.0 14.0", "-14.0"), aim % ("34.0 8.0", "-9.0")))
+
+    m = L.load_bp("BP_SCP682")
+    write(m, "PlayOnce", play_once())
+    write(m, "BeastTick", beast_tick())
+    for fn, after, extra in (
+            ("StartChase", "  (set `self.bCameThrough` false)\n", "  (set `self.BeastUntil` 0.0)\n"),
+            ("CatchPlayer", "  (set `self.bChasing` false)\n", "  (`self.PlayOnce` self 2)\n"),
+            ("Hurt", "  (set `self.Hits` (+ (`self.Hits`) 1))\n", "  (`self.PlayOnce` self 6)\n")):
+        edit(m, fn, (after, after + extra))
+    chase = "  (if (`self.bChasing`)\n    (if (`self.bExiting`)\n"
+    edit(m, "CustomTick", (chase, "  (`self.BeastTick` self DeltaSeconds)\n" + chase))
+    L.compile_bp(m)
+
+    g = L.load_bp("BP_Grifinik")
+    armour_only_without_body(g)
+    red, green = f"{VEC} 1.0 0.03 0.02)", f"{VEC} 0.05 1.0 0.25)"
+    first = f"{COLOR} (`self.VisorArc1`) \"Color\" "
+    body = f"{COLOR} (`self.Body`) \"MoodColor\" "
+    edit(g, "SetVisor",
+         (f"    {first}{red}", f"    {body}{red})\n    {first}{red}"),
+         (f"      {first}{green}", f"      {body}{green})\n      {first}{green}"))
+
+    d = L.load_bp("BP_StoryDirector")
+
+    def wait(seconds):
+        return f"  (`KismetSystemLibrary.Delay` {seconds})\n"
+
+    def play(which):
+        return f"  (`{BEAST}.PlayOnce` (`self.Monster`) {which})\n"
+
+    def stand(still):
+        return f"  (set `{ACTOR}.bPaused` (`self.Monster`) {still})\n"
+
+    sniff = "  (`GameplayStatics.PlaySound2D` \"/Game/Breakout/Audio/S_Sniff.S_Sniff\""
+    scare = "  (`self.Scare` self 1.0)\n"
+    teeth = "Its lips slide back from rows of teeth.\" (struct :`R` 0.95 :`G` 0.95 :`B` 0.95 :`A` 1.0) 3.0)\n"
+    face = f"  (`{ACTOR}.FaceActor` (`self.Monster`) (`GameplayStatics.GetPlayerCharacter` 0))\n"
+    edit(d, "EventGraph/Free682",
+         (f"{sniff} 0.9)\n", f"{sniff} 0.9)\n{play(1)}"),
+         (f"{sniff})\n{scare}", f"{sniff})\n{play(1)}{scare}"),
+         (teeth + wait("3.0"), teeth + wait("2.4") + play(3) + wait("0.6")))
+    edit(d, "EventGraph/NearMiss",
+         ("(- _nearmissy 230.0)", "(- _nearmissy 160.0)"),
+         (face, face + play(2)),
+         (wait("3.7"), wait("3.7") + play(1)),
+         (wait("2.2"), wait("1.5") + stand("true") + play(5) + wait("0.7")),
+         (wait("0.8"), wait("0.8") + stand("false")))
+    return [p, m, g, d]
 
 
 def main():
