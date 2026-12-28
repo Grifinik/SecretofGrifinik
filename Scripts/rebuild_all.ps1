@@ -25,12 +25,13 @@ $proj = Join-Path $projDir "SecretOfGrifinik.uproject"
 # The Blueprints and particles saved in Git stay: Unreal 5.9 cannot run the scripts that made them from nothing in 5.8
 # (build_gameplay.py, the first two phases of build_offshore.py, build_fx.py); patch_blueprints.py updates them.
 # id, script, phase, timeout in seconds (long: the first run from a hard disk is slow), needs the graphics card
+# (every step that makes materials does: Unreal 5.9 does not compile them with -nullrhi)
 $steps = @(
     @("compile",     "",                  "",       0,    $false),
-    @("art",         "import_env",        "all",    14400, $false),
-    @("people",      "import_characters", "all",    14400, $false),
+    @("art",         "import_env",        "all",    14400, $true),
+    @("people",      "import_characters", "all",    14400, $true),
     @("blueprints",  "patch_blueprints",  "all",    14400, $false),
-    @("rain",        "build_offshore",    "rain",   14400, $false),
+    @("rain",        "build_offshore",    "rain",   14400, $true),
     @("level1",      "build_breakout",    "all",    14400, $false),
     @("level2",      "build_offshore",    "level",  14400, $false),
     @("teaser",      "build_offshore",    "teaser", 14400, $false),

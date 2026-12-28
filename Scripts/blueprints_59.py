@@ -5,9 +5,12 @@
     .\\Scripts\\run_build.ps1 blueprints_59 -Phase graphs     # write every graph as text to Saved/graphs/<Blueprint>/
     .\\Scripts\\run_build.ps1 blueprints_59 -Phase roundtrip  # write graphs back unchanged and compare (saves nothing)
 
+roundtrip takes about 6 minutes for all; $env:BREAKOUT_ONLY = "BP_Door.EventGraph,BP_SCP682.Hurt" does only those.
+
 Report: Saved/blueprints_59_report.txt
 """
 
+import difflib
 import os
 import re
 import sys
@@ -21,6 +24,7 @@ from bo_lib import log, err  # noqa: E402
 import ue59_tools as T  # noqa: E402
 
 PHASE = os.environ.get("BREAKOUT_PHASE", "probe")
+ONLY = [x for x in os.environ.get("BREAKOUT_ONLY", "").replace(" ", "").split(",") if x]   # "BP_Door.EventGraph,..."
 SAVED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved")
 REPORT = os.path.join(SAVED, "blueprints_59_report.txt")
 FOLDERS = ("/Game/Breakout/Blueprints", "/Game/Offshore/Blueprints")
@@ -153,6 +157,8 @@ def roundtrip():
         n = bp.get_name()
         before = {}
         for g in graphs_of(bp):
+            if ONLY and f"{n}.{g}" not in ONLY:
+                continue
             try:
                 before[g] = T.read_dsl(bp, quoted(g))
             except RuntimeError as e:
@@ -169,15 +175,19 @@ def roundtrip():
             except RuntimeError as e:
                 failed += 1
                 err(f"write {n}.{g}: {str(e)[:600]}")
+        if not wrote:
+            continue
         msgs, st = compile_messages(bp)
         if st != unreal.BlueprintStatus.BS_UP_TO_DATE:
             err(f"{n} after the round trip: {st} {msgs[:5]}")
         for g in wrote:
-            if T.read_dsl(bp, quoted(g)) == before[g]:
+            after = T.read_dsl(bp, quoted(g))
+            if after == before[g]:
                 same += 1
             else:
                 changed += 1
-                err(f"{n}.{g}: the text changed")
+                d = difflib.unified_diff(before[g].splitlines(), after.splitlines(), "before", "after", lineterm="", n=0)
+                err(f"{n}.{g}: the text changed\n" + "\n".join(d))
     log(f"round trip: {same} the same, {changed} changed, {failed} failed")
 
 
