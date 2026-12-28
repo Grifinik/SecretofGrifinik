@@ -1,6 +1,12 @@
-# Prints the folder of Unreal Engine 5.8 on this PC (run_build.ps1 and rebuild_all.ps1 use it).
+# Prints the folder of the Unreal Engine this project is made with (run_build.ps1 and rebuild_all.ps1 use it).
+# The version stands in SecretOfGrifinik.uproject ("EngineAssociation"); -Version looks for another one.
 # Looks where the Epic Games Launcher writes down its installs, then in the usual folder.
-param([string]$Version = "5.8")
+param([string]$Version = "")
+
+if (-not $Version) {
+    $proj = Join-Path (Split-Path $PSScriptRoot -Parent) "SecretOfGrifinik.uproject"
+    $Version = (Get-Content $proj -Raw | ConvertFrom-Json).EngineAssociation
+}
 
 $found = @()
 $reg = Get-ItemProperty "HKLM:\SOFTWARE\EpicGames\Unreal Engine\$Version" -ErrorAction SilentlyContinue

@@ -1,6 +1,6 @@
 # The Secret of Grifinik
 
-A first-person, story-driven game made in Unreal Engine 5.8.
+A first-person, story-driven game made in Unreal Engine 5.9.
 
 ## Mission 1 – The Breakout (graybox)
 
@@ -128,7 +128,7 @@ This is a C++ project, so Unreal needs Visual Studio 2022 to build it.
 - To build from PowerShell without opening Visual Studio, run this in the project folder:
 
   ```powershell
-  & "C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" SecretOfGrifinikEditor Win64 Development "-Project=$PWD\SecretOfGrifinik.uproject" -WaitMutex
+  & "$(.\Scripts\find_engine.ps1)\Engine\Build\BatchFiles\Build.bat" SecretOfGrifinikEditor Win64 Development "-Project=$PWD\SecretOfGrifinik.uproject" -WaitMutex
   ```
 
 What the C++ does (all in `Source/SecretOfGrifinik`):

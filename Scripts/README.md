@@ -19,7 +19,7 @@ The game itself is plain Blueprints and C++ plus the levels, so you don't need t
 | `bo_lib.py` | Shared helpers |
 | `fbx_info.py` | Used by `import_env`: reads from an FBX file how big its mesh really is (some of them carry an extra scale of 100, which the import takes out again) |
 | `rebuild_all.ps1` | Builds everything below in the right order, checks each step's report and stops at the first problem (`-From <step>` goes on from there, `-Tests` adds the play tests, `-List` shows the steps) |
-| `find_engine.ps1` | Finds Unreal Engine 5.8 on this PC, for the two scripts that start it (or give them the folder with `-Engine`) |
+| `find_engine.ps1` | Finds the Unreal Engine version named in `SecretOfGrifinik.uproject` on this PC, for the two scripts that start it (or give them the folder with `-Engine`) |
 | `run_build.ps1` | Starts the editor without a window, runs one script, then closes the editor (`-WithRHI` lets it draw: the menu test needs that for its window and screenshots) |
 
 ## How to rebuild
@@ -59,7 +59,7 @@ Always run all four of them (`assets` makes the Blueprints new, so both levels h
 
 `build_fx` only needs to run once (and again only if you delete the aura or the sounds, or when a new placeholder sound is added).
 To make it overwrite the existing placeholder sounds too, set `$env:BREAKOUT_FX_REIMPORT = "1"` before running it. It needs the
-**NiagaraToolsets** plugin, which is switched on in `SecretOfGrifinik.uproject` (it ships with UE 5.8, editor only).
+**NiagaraToolsets** plugin, which is switched on in `SecretOfGrifinik.uproject` (it ships with the engine, editor only).
 
 If PowerShell says *"running scripts is disabled on this system"*, start each line with
 `powershell -ExecutionPolicy Bypass -File` instead of `.\`, for example:
@@ -108,4 +108,4 @@ Rebuilding replaces everything in `Content/Breakout` except `FX` and `Audio` (an
 
 ## How the graphs are written
 
-The Blueprint logic is written with Epic's **EditorToolset** plugin (it ships with UE 5.8, under Experimental). It turns a small text language into real Blueprint nodes, so you can open every Blueprint and read or change its graphs like any other Blueprint.
+The Blueprint logic is written with Epic's **EditorToolset** plugin (it ships with the engine since UE 5.8, under Experimental). It turns a small text language into real Blueprint nodes, so you can open every Blueprint and read or change its graphs like any other Blueprint.

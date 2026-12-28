@@ -4,10 +4,10 @@ Everything the game needs is on GitHub. A new PC needs four programs, then two c
 
 ## 1. Install
 
-1. **Unreal Engine 5.8** from the Epic Games Launcher (Unreal Engine > Library > the + sign > 5.8). The default options are enough.
+1. **Unreal Engine 5.9** from the Epic Games Launcher (Unreal Engine > Library > the + sign > 5.9). The default options are enough.
 2. **Visual Studio 2022**, version 17.14 or newer (the free Community edition is fine). In its installer tick
    **Desktop development with C++** and **Game development with C++**. Part of the game (the map menu, saving, settings)
-   is C++, so Unreal has to compile it once. Epic also lists Visual Studio 2026 for Unreal 5.8, but some people get
+   is C++, so Unreal has to compile it once. Visual Studio 2026 works with Unreal 5.9 too, but some people got
    build errors with it, so 2022 is the safer choice.
 3. **Git** from git-scm.com, with **Git LFS** ticked (it is by default). The models and textures come through it.
 4. A free drive with about **150 GB** (a rough guess: Unreal, Visual Studio, the project and Unreal's own cache).

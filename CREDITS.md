@@ -28,4 +28,4 @@ The body, clothes, glasses and all other characters are our own models.
 
 ## Unreal Engine
 
-Made with Unreal Engine 5.8. The First Person template content (Content/FirstPerson, Content/Characters, Content/LevelPrototyping, Content/Variant_Horror, Content/Input) comes from Epic Games and is covered by the Unreal Engine EULA.
+Made with Unreal Engine 5.9. The First Person template content (Content/FirstPerson, Content/Characters, Content/LevelPrototyping, Content/Variant_Horror, Content/Input) comes from Epic Games and is covered by the Unreal Engine EULA.

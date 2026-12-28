@@ -22,23 +22,23 @@ $scripts = $PSScriptRoot
 $projDir = Split-Path $scripts -Parent
 $proj = Join-Path $projDir "SecretOfGrifinik.uproject"
 
-# id, script, phase, timeout in seconds, needs the graphics card
+# id, script, phase, timeout in seconds (long: the first run from a hard disk is slow), needs the graphics card
 $steps = @(
     @("compile",     "",                  "",       0,    $false),
-    @("fx",          "build_fx",          "all",    3600, $false),
-    @("art",         "import_env",        "all",    5400, $false),
-    @("people",      "import_characters", "all",    5400, $false),
-    @("blueprints1", "build_gameplay",    "assets", 3600, $false),
-    @("blueprints2", "build_gameplay",    "graphs", 3600, $false),
-    @("level1",      "build_breakout",    "all",    3600, $false),
-    @("offshore1",   "build_offshore",    "assets", 3600, $false),
-    @("offshore2",   "build_offshore",    "graphs", 3600, $false),
-    @("level2",      "build_offshore",    "level",  3600, $false),
-    @("teaser",      "build_offshore",    "teaser", 3600, $false),
-    @("menu",        "build_menu",        "all",    3600, $true),
-    @("test1",       "test_breakout",     "all",    2400, $false),
-    @("test2",       "test_offshore",     "all",    2400, $true),
-    @("test3",       "test_menu",         "all",    2400, $true)
+    @("fx",          "build_fx",          "all",    14400, $false),
+    @("art",         "import_env",        "all",    14400, $false),
+    @("people",      "import_characters", "all",    14400, $false),
+    @("blueprints1", "build_gameplay",    "assets", 14400, $false),
+    @("blueprints2", "build_gameplay",    "graphs", 14400, $false),
+    @("level1",      "build_breakout",    "all",    14400, $false),
+    @("offshore1",   "build_offshore",    "assets", 14400, $false),
+    @("offshore2",   "build_offshore",    "graphs", 14400, $false),
+    @("level2",      "build_offshore",    "level",  14400, $false),
+    @("teaser",      "build_offshore",    "teaser", 14400, $false),
+    @("menu",        "build_menu",        "all",    14400, $true),
+    @("test1",       "test_breakout",     "all",    7200, $false),
+    @("test2",       "test_offshore",     "all",    7200, $true),
+    @("test3",       "test_menu",         "all",    7200, $true)
 )
 $ids = $steps | ForEach-Object { $_[0] }
 $Only = @($Only | ForEach-Object { $_ -split "," } | Where-Object { $_ })   # "powershell -File" passes a,b as one word
