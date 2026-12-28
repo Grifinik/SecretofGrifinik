@@ -268,6 +268,8 @@ TEASER_SPOTS = [(-150.0, -70.0), (-250.0, 300.0), (200.0, -330.0), (120.0, 160.0
 SMOKE_PUFFS = 10                         # the smoke column after the explosion
 DUST_PUFFS = 11                          # the dust rolling down the street
 FIRE_LUMENS = 2500000.0
+# the fireball's glow by day: with more than this it is only a white hole in the picture
+FIRES = (("MI_Fire", (1.0, 0.33, 0.05), 4.0), ("MI_FireCore", (1.0, 0.7, 0.3), 6.0))
 EYE_LUMENS = 1500.0
 
 # the six squad members: following offsets (cm to the right, cm behind the player)
@@ -358,8 +360,10 @@ def bo_class(name):
 # ---------------------------------------------------------------------------
 
 def make_mi(name, parent, vectors, scalars=None):
-    at = L.asset_tools()
-    mi = at.create_asset(name, L.MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    """A material instance; one that is there already only gets the new values (and is saved)."""
+    there = L.EAL.does_asset_exist(f"{L.MAT_DIR}/{name}")
+    mi = (unreal.load_asset(f"{L.MAT_DIR}/{name}") if there else
+          L.asset_tools().create_asset(name, L.MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew()))
     mi.set_editor_property("parent", unreal.load_asset(parent) if isinstance(parent, str) else parent)
     mel = unreal.MaterialEditingLibrary
     for p, (r, g, b) in vectors.items():
@@ -367,6 +371,8 @@ def make_mi(name, parent, vectors, scalars=None):
     for p, v in (scalars or {}).items():
         mel.set_material_instance_scalar_parameter_value(mi, p, v)
     mel.update_material_instance(mi)
+    if there:
+        L.EAL.save_loaded_asset(mi, only_if_is_dirty=False)
     return mi
 
 
@@ -458,7 +464,7 @@ def build_materials():
     mel.recompile_material(g)
     for n, c, k in (("MI_LampWarm", (1.0, 0.8, 0.55), 6.0), ("MI_LampCold", (0.75, 0.85, 1.0), 6.0),
                     ("MI_LampGreen", (0.1, 1.0, 0.25), 8.0), ("MI_LampRed", (1.0, 0.08, 0.05), 8.0),
-                    ("MI_Fire", (1.0, 0.33, 0.05), 14.0), ("MI_FireCore", (1.0, 0.7, 0.3), 22.0),
+                    *FIRES,
                     ("MI_EyeRed", (1.0, 0.04, 0.02), 90.0)):
         make_mi(n, mat_path("M_OffGlow"), {"Color": c}, {"Glow": k})
     # smoke and dust: translucent, lit, the edges fade out (so a ball of it doesn't look like a ball)
@@ -2659,8 +2665,9 @@ def build_city():
 
 
 def build_city_lights():
+    """Late morning: the sun stands high enough to reach the street and the squad, and the shadows stay readable."""
     sun = spawn(unreal.DirectionalLight, (0, 0, 2000), 0.0, "Sun", "Lights")
-    sun.set_actor_rotation(rot(-35.0, -24.0), False)
+    sun.set_actor_rotation(rot(-24.0, -50.0), False)
     sc = sun.get_component_by_class(unreal.DirectionalLightComponent)
     sc.set_mobility(unreal.ComponentMobility.MOVABLE)
     setp(sc, intensity=8.0, light_color=unreal.Color(r=255, g=228, b=196, a=255), atmosphere_sun_light=True)
@@ -2668,7 +2675,7 @@ def build_city_lights():
     sky = spawn(unreal.SkyLight, (0, 0, 600), 0.0, "SkyLight", "Lights")
     slc = sky.get_component_by_class(unreal.SkyLightComponent)
     slc.set_mobility(unreal.ComponentMobility.MOVABLE)
-    setp(slc, real_time_capture=True)
+    setp(slc, real_time_capture=True, intensity=2.2)
     fog = spawn(unreal.ExponentialHeightFog, (0, 0, 0), 0.0, "Haze", "Lights")
     fc = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
     for k, v in (("fog_density", 0.025), ("fog_height_falloff", 0.12), ("start_distance", 800.0)):
@@ -2680,12 +2687,19 @@ def build_city_lights():
     setp(ppv, unbound=True)
     st = ppv.get_editor_property("settings")
     for k, v in (("override_vignette_intensity", True), ("vignette_intensity", 0.5),
-                 ("override_auto_exposure_bias", True), ("auto_exposure_bias", -1.5)):
+                 ("override_auto_exposure_bias", True), ("auto_exposure_bias", -1.1),
+                 ("override_local_exposure_shadow_contrast_scale", True), ("local_exposure_shadow_contrast_scale", 0.65),
+                 ("override_local_exposure_highlight_contrast_scale", True),
+                 ("local_exposure_highlight_contrast_scale", 0.8)):
         try:
             st.set_editor_property(k, v)
         except Exception as e:
             err(f"post process {k}: {e}")
     setp(ppv, settings=st)
+
+
+def light_of(actor_, name):
+    return next(c for c in actor_.get_components_by_class(unreal.PointLightComponent) if c.get_name() == name)
 
 
 def teaser_phase():
@@ -2698,6 +2712,12 @@ def teaser_phase():
     build_city_lights()
     hx, hy = TEASER_HELI
     heli = spawn_own("BP_OffshoreHeli", (hx, hy, 0), 0.0, "Heli", "Teaser")
+    # by day the cabin's red lamp is weaker, and it doesn't shine through the roof onto the rotor
+    lamp = light_of(heli, "CabinLight")
+    lamp.set_cast_shadows(True)
+    setp(lamp, intensity=220.0)
+    if not lamp.get_editor_property("cast_shadows"):
+        err("the cabin lamp still shines through the roof (teaser)")
 
     def hw(lx, ly, z):   # a point of the helicopter (nose +x, its open door on the right, +y)
         return V(hx + lx, hy + ly, z)
@@ -2715,6 +2735,10 @@ def teaser_phase():
     blast = spawn(unreal.TargetPoint, TEASER_BLAST, 0.0, "Teaser_Blast", "Teaser")
     d = spawn_own("BP_CityTeaser", (0, 0, 400), 0.0, "CityTeaser", "Teaser")
     setp(d, Squad=squad, Slung=list(_slung), Heli=heli, Threat=threat, BlastSpot=blast)
+    # the blast lights the far end of the street, not all of it
+    setp(light_of(d, "FireLight"), attenuation_radius=9500.0)
+    for n, c, k in FIRES:
+        make_mi(n, mat_path("M_OffGlow"), {"Color": c}, {"Glow": k})
     spawn(unreal.PlayerStart, (TEASER_PLAYER[0], TEASER_PLAYER[1], 100), TEASER_LOOK_YAW, "PlayerStart", "Teaser")
     env_art.dress("city")
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
