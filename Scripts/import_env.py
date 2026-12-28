@@ -39,6 +39,7 @@ PHASES = set(os.environ.get("BREAKOUT_PHASE", "all").replace(" ", "").split(",")
 
 # largest size used in the game, by the end of the texture's name (the graphics card has 4 GB)
 SIZES = {"D": 1024, "BC": 2048, "N": 2048, "ORM": 1024, "E": 1024, "R": 512}
+BIG = ("T_Env_Walls_", "T_Env_Lab_")      # atlases with writing and with things you stand close to: twice as large
 ALWAYS_SHARP = tuple("T_Decal_" + n for n in ("St_", "LineWhite", "LineYellow", "HazardLine", "TyreMarks", "CartTracks", "BayCorners"))
 EMISSIVE_STRENGTH = 6.0
 
@@ -104,7 +105,7 @@ def setup_texture(t, kind):
         props = (("compression_settings", TC.TC_MASKS), ("srgb", False), ("lod_group", TG.TEXTUREGROUP_WORLD))
     else:
         props = (("compression_settings", TC.TC_DEFAULT), ("srgb", True), ("lod_group", TG.TEXTUREGROUP_WORLD))
-    size = SIZES[kind]
+    size = SIZES[kind] * (2 if t.get_name().startswith(BIG) else 1)
     if kind == "D" or t.get_name() == "T_SeaNight_BC":      # the view through a window: big, and no steps in the dark sky
         props = (("compression_settings", TC.TC_BC7), ("srgb", kind != "D"), ("lod_group", TG.TEXTUREGROUP_WORLD))
         size = 1024 if kind == "D" else 4096
@@ -570,8 +571,10 @@ def import_props():
         real = bool(p.get("real"))
         return not real and (p.get("size") or True), "none" if real else p.get("collision") or "box", p.get("tris") or 2000
 
-    files = sorted(glob.glob(os.path.join(ENV, "Props", "SM_Env_*.fbx")))
-    import_meshes(files + [os.path.join(ENV, "Decals", "SM_DecalQuad.fbx")], PROPS, info)
+    files = sorted(glob.glob(os.path.join(ENV, "Props", "SM_Env_*.fbx"))) + [os.path.join(ENV, "Decals", "SM_DecalQuad.fbx")]
+    if not wants("props"):         # -Phase SM_Env_Vending: only these
+        files = [f for f in files if os.path.splitext(os.path.basename(f))[0] in PHASES]
+    import_meshes(files, PROPS, info)
 
 
 def import_items():
@@ -588,7 +591,8 @@ def main():
                 EAL.make_directory(d)
         for phase, fn in (("textures", import_textures), ("materials", make_materials), ("props", import_props),
                           ("items", import_items)):
-            if wants(phase) or phase == "textures" and any(p.startswith("T_") for p in PHASES):
+            named = {"textures": "T_", "props": "SM_Env_"}.get(phase)
+            if wants(phase) or named and any(p.startswith(named) for p in PHASES):
                 fn()
     except Exception:  # noqa: BLE001
         err("FATAL: " + traceback.format_exc())
