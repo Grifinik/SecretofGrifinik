@@ -18,6 +18,6 @@ if (Test-Path $list) {
 }
 $found += "C:\Program Files\Epic Games\UE_$Version"
 foreach ($f in $found) {
-    if ($f -and (Test-Path (Join-Path $f "Engine\Binaries\Win64\UnrealEditor-Cmd.exe"))) { return $f }
+    if ($f -and [IO.File]::Exists("$f\Engine\Binaries\Win64\UnrealEditor-Cmd.exe")) { return $f }
 }
 throw "Unreal Engine $Version was not found. Install it in the Epic Games Launcher, or give its folder with -Engine."
