@@ -416,7 +416,7 @@ void UGrifinikMenuWidget::Build(EGrifinikMenuMode InMode)
 	SkipHintText->SetVisibility(ESlateVisibility::HitTestInvisible);
 	SkipHintText->SetRenderOpacity(0.0f);
 	Place(SkipHintText, FAnchors(0, 1, 0, 1), FVector2D(0, 1), FMargin(134.0f, -46.0f, 0, 0), true, 5);
-	BuildNote = Text(WidgetTree, TEXT("graybox build"), Font(10.5f, TEXT("Regular"), 200), FLinearColor(0.40f, 0.41f, 0.44f, 0.75f));
+	BuildNote = Text(WidgetTree, TEXT("early build"), Font(10.5f, TEXT("Regular"), 200), FLinearColor(0.40f, 0.41f, 0.44f, 0.75f));
 	BuildNote->SetVisibility(ESlateVisibility::HitTestInvisible);
 	Place(BuildNote, FAnchors(1, 1, 1, 1), FVector2D(1, 1), FMargin(-34.0f, -26.0f, 0, 0), true, 5);
 
