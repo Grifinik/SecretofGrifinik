@@ -384,6 +384,8 @@ def rain_material():
         r = new_material("M_Rain")
     r.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     r.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    # the streaks are instances of one mesh; without this 5.9 draws them with the plain gray material
+    r.set_editor_property("used_with_instanced_static_meshes", True)
     rc = mel.create_material_expression(r, unreal.MaterialExpressionConstant3Vector, -400, 0)
     rc.set_editor_property("constant", unreal.LinearColor(0.5, 0.56, 0.65, 1.0))
     rp = mel.create_material_expression(r, unreal.MaterialExpressionWorldPosition, -700, 200)
