@@ -28,6 +28,7 @@ from bo_lib import err, log, vec  # noqa: E402
 
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "patch_blueprints_report.txt")
 BEAST_DIR = "/Game/Characters/SCP682"
+BACK_CM, BACK_SPEED = 100.0, 170.0   # SCP-682 steps back from the doorway: how far (cm), how fast (cm/s)
 
 
 def comp(bp, name):
@@ -123,6 +124,11 @@ def beast():
         L.add_fn(m, "PlayOnce", [("Which", "int")])
         L.add_comp(m, unreal.SkeletalMeshComponent, "Beast")
         L.compile_bp(m)
+    try:   # how far it still steps back (cm) without turning round (see way_home)
+        L.BT.get_default_object(m).get_editor_property("BackLeft")
+    except Exception:  # noqa: BLE001
+        L.add_var(m, "BackLeft", "float")
+        L.compile_bp(m)
     c = need(m, "Beast")
     L.set_props(c, skeletal_mesh_asset=mesh, relative_location=vec(0, 0, -50), absolute_scale=True,
                 relative_rotation=unreal.Rotator(roll=0.0, pitch=0.0, yaw=-90.0), bounds_scale=1.6,
@@ -145,11 +151,13 @@ COLOR = "(`MeshComponent.SetVectorParameterValueOnMaterials`"
 
 def edit(bp, scope, *pairs):
     """Changes pieces of one graph (or of one event: "EventGraph/Name"). Every (old, new) must be there exactly once;
-    a piece that is new already stays. Reads the graph again afterwards to see that the changes are in it."""
+    a piece that is new already stays. Reads the graph again afterwards to see that the changes are in it.
+    (old, new, seen): Unreal reads the new piece back as "seen" (it numbers its _returnvalue names again)."""
     text = before = T.read_dsl(bp, scope)
     where = f"{bp.get_name()}.{scope}"
-    for old, new in pairs:
-        if text.count(new) == 1:
+    pairs = [(p[0], p[1], p[-1]) for p in pairs]
+    for old, new, seen in pairs:
+        if text.count(seen) == 1:
             continue
         if text.count(old) != 1:
             raise RuntimeError(f"{where}: {text.count(old)} times in the graph instead of once: {old}")
@@ -162,7 +170,7 @@ def edit(bp, scope, *pairs):
     after = T.read_dsl(bp, scope)
     if after != text:
         d = "\n".join(difflib.unified_diff(text.splitlines(), after.splitlines(), "written", "read", lineterm="", n=0))
-        lost = [new for _old, new in pairs if after.count(new) != 1]
+        lost = [seen for _old, _new, seen in pairs if after.count(seen) != 1]
         (err if lost else log)(f"{where}: reads differently from what was written:\n{d}")
     log(f"{where}: changed")
 
@@ -205,7 +213,7 @@ def beast_tick():
           (else
             {anim("Run", True)}))))
     (bind _pace (/ _speed (select `bool` (== _want 2) :`false` 430.0 :`true` 120.0)))
-    (`SkeletalMeshComponent.SetPlayRate` (`self.Beast`) (select `bool` (== _want 1) :`false` (select `bool` (< _pace 0.5) :`false` (select `bool` (> _pace 1.9) :`false` _pace :`true` 1.9) :`true` 0.5) :`true` 1.0))))"""
+    (`SkeletalMeshComponent.SetPlayRate` (`self.Beast`) (* (select `bool` (> (`self.BackLeft`) 0.0) :`false` 1.0 :`true` -1.0) (select `bool` (== _want 1) :`false` (select `bool` (< _pace 0.5) :`false` (select `bool` (> _pace 1.9) :`false` _pace :`true` 1.9) :`true` 0.5) :`true` 1.0)))))"""
 
 
 def play_once():
@@ -294,7 +302,6 @@ def graphs():
          (f"{sniff})\n{scare}", f"{sniff})\n{play(1)}{scare}"),
          (teeth + wait("3.0"), teeth + wait("2.4") + play(3) + wait("0.6")))
     edit(d, "EventGraph/NearMiss",
-         ("(- _nearmissy 230.0)", "(- _nearmissy 160.0)"),
          (face, face + play(2)),
          (wait("3.7"), wait("3.7") + play(1)),
          (wait("2.2"), wait("1.5") + stand("true") + play(5) + wait("0.7")),
@@ -302,11 +309,38 @@ def graphs():
     return [p, m, g, d]
 
 
+def way_home():
+    """The end of the chase. SCP-682 is 5.8 m long and the changing room 3.8 m deep: with its head in the doorway, turned
+    a little, its tail lies free between the wall and the lockers. Then it steps back, turns inside the room and leaves for
+    the room's far end (RouteB's third point), where it vanishes behind the rubble. (It used to walk through the walls and
+    the staff lobby.)"""
+    m = L.load_bp("BP_SCP682")
+    tick = "  (`self.BeastTick` self DeltaSeconds)\n  (if (`self.bChasing`)\n"
+    step = f"(* DeltaSeconds {BACK_SPEED})"
+    back = f"""  (if (> (`self.BackLeft`) 0.0)
+    (`self.K2_AddActorLocalOffset` {VEC} (* (`KismetMathLibrary.FMin` (`self.BackLeft`) {step}) -1.0)) false true)
+    (set `self.BackLeft` (`KismetMathLibrary.FMax` (- (`self.BackLeft`) {step}))))
+"""
+    edit(m, "CustomTick", (tick, back + tick))
+    d = L.load_bp("BP_StoryDirector")
+    door = "(.x (`self.K2_GetActorLocation` (`|GetArrayItem` (`self.Rubble`))))"   # the heap lies in the doorway's middle
+    route = f"  (`{ACTOR}.StartRoute` (`self.Monster`) 1 %s true)\n"
+    pace = "235.0"   # so that it stops with its tail in the doorway, where you see it strike
+    wait = "  (`KismetSystemLibrary.Delay` %s)\n"
+    edit(d, "EventGraph/NearMiss",
+         (f"{VEC} (.x _returnvalue) (+ _nearmissy 260.0)", f"{VEC} (+ {door} 90.0) (+ _nearmissy 370.0)"),
+         (f"{VEC} (.x _returnvalue_2) (- _nearmissy 160.0)", f"{VEC} (- (.x _returnvalue_2) 105.0) (- _nearmissy 40.0)",
+          f"{VEC} (- (.x _returnvalue) 105.0) (- _nearmissy 40.0)"),
+         (wait % "4.2" + route % "260.0", wait % "3.3" + f"  (set `{BEAST}.BackLeft` (`self.Monster`) {BACK_CM})\n" + wait % "0.9" + route % pace
+          + f"  (set `{ACTOR}.WpIndex` (`self.Monster`) 2)\n"))
+    return [m, d]
+
+
 def main():
     try:
         with L.tool_raising_exceptions():
             touched = []
-            for step in (weapons, small_things, targets, beast, graphs):
+            for step in (weapons, small_things, targets, beast, graphs, way_home):
                 touched += step()
                 log(f"{step.__name__} done")
             for bp in dict.fromkeys(touched):

@@ -1272,7 +1272,7 @@ def assets_phase():
     # the model (Beast), shown instead of the box: BeastTick picks idle, walk or run from how fast it really moves,
     # turns it smoothly and leaves PlayOnce's animations alone until they are over
     for n, t in (("BeastAnim", "int"), ("BeastSpeed", "float"), ("BeastLast", "Vector"), ("BeastYaw", "float"),
-                 ("BeastUntil", "float")):
+                 ("BeastUntil", "float"), ("BackLeft", "float")):   # BackLeft: how far it still steps back (cm)
         L.add_var(mon, n, t)
     L.add_fn(mon, "BeastTick", [("DeltaSeconds", "float")])
     L.add_fn(mon, "PlayOnce", [("Which", "int")])   # BEAST_ONCE
@@ -2519,7 +2519,7 @@ def graphs_phase():
           {beast_play("Walk", "true")}
           (else {beast_play("Run", "true")}))))
     (bind pace (/ bs (select (== want 2) 120.0 430.0)))
-    (Components|Animation|SetPlayRate :self (@GetBeast) :Rate (select (== want 1) 1.0 (select (< pace 0.5) 0.5 (select (> pace 1.9) 1.9 pace))))))""")
+    (Components|Animation|SetPlayRate :self (@GetBeast) :Rate (* (select (> (@GetBackLeft) 0.0) -1.0 1.0) (select (== want 1) 1.0 (select (< pace 0.5) 0.5 (select (> pace 1.9) 1.9 pace)))))))""")
         once = "\n    (el".join(f"""if (== Which {i})
       {beast_play(a, "false")}
       (@SetBeastUntil (+ {NOW} {t}))""" for a, (i, t) in BEAST_ONCE.items())
@@ -2538,6 +2538,9 @@ def graphs_phase():
     # than your sprint when right behind you. Caught: you come to at the checkpoint. Reach the staff lobby
     # (west of NearMissX, north of NearMissY): it nearly gets you, then stops (the director's NearMiss).
     L.write_graph(m, "CustomTick", f"""(fn CustomTick (DeltaSeconds)
+  (if (> (@GetBackLeft) 0.0)
+    (Transformation|AddActorLocalOffset :DeltaLocation (Math|Vector|MakeVector (* (Math|Float|Min(Float) (@GetBackLeft) (* DeltaSeconds 170.0)) -1.0) 0.0 0.0) :bTeleport true)
+    (@SetBackLeft (Math|Float|Max(Float) (- (@GetBackLeft) (* DeltaSeconds 170.0)) 0.0)))
   (@BeastTick DeltaSeconds)
   (if (@GetbChasing)
     (if (@GetbExiting)
@@ -3717,9 +3720,10 @@ def build_director(d):
   (bind pl0 (Transformation|GetActorLocation {PLAYER}))
   (bind mz (.z (Transformation|GetActorLocation (@GetMonster))))
   (bind ny0 (@BP_SCP682.GetNearMissY :self (@GetMonster)))
-  (bind pl (Math|Vector|MakeVector (.x pl0) (+ ny0 260.0) (.z pl0)))
+  (bind door (.x (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (@GetRubble) 0))))
+  (bind pl (Math|Vector|MakeVector (+ door 90.0) (+ ny0 370.0) (.z pl0)))
   (Transformation|SetActorLocation :self {PLAYER} :NewLocation pl :bTeleport true)
-  (bind mloc (Math|Vector|MakeVector (.x pl) (- ny0 {160.0 if BEAST else 230.0}) mz))
+  (bind mloc (Math|Vector|MakeVector (- (.x pl) 105.0) (- ny0 40.0) mz))
   (Transformation|SetActorLocation :self (@GetMonster) :NewLocation mloc :bTeleport true)
   (@BP_StoryActor.FaceActor :self (@GetMonster) :Target {PLAYER})
   {beast("Lunge")}
@@ -3733,8 +3737,11 @@ def build_director(d):
   {say("Teeth. Hot breath. You can't even scream.", W, 3.0)}
   {wait(3.2)}
   {say("...Then it stops. It lifts its head, as if someone far behind it had called.", W, 4.0)}
-  {wait(4.2)}
-  (@BP_StoryActor.StartRoute :self (@GetMonster) :Route 1 :Speed 260.0 :HideAtEnd true)
+  {wait(3.3)}
+  (@BP_SCP682.SetBackLeft :self (@GetMonster) :BackLeft 100.0)
+  {wait(0.9)}
+  (@BP_StoryActor.StartRoute :self (@GetMonster) :Route 1 :Speed 235.0 :HideAtEnd true)
+  (@BP_StoryActor.SetWpIndex :self (@GetMonster) :WpIndex 2)
   {say("SCP-682 turns away from you and lumbers back toward Grifinik and the girl.", W, 3.5)}
   {wait(1.5)}
   (@BP_StoryActor.SetbPaused :self (@GetMonster) :bPaused true)

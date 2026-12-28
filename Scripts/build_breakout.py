@@ -1920,7 +1920,8 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     monster = story_actor("BP_SCP682", "SCP-682", home, (4.0, 1.6, 1.2), mat("MI_Monster"), 90.0,
                           shape=L.CUBE, DisplayName="SCP-682", bSweepRoute=False, ChaseSpeed=430.0,
                           RouteA=[V(cx(25) - 75, cy(20) - 351, 60)],   # (its snout at the girl's face)
-                          RouteB=[V(cx(25), cy(20), 60), V(*home)],
+                          # (the third point: after the chase it leaves through the changing room, patch_blueprints.py)
+                          RouteB=[V(cx(25), cy(20), 60), V(*home), V(cx(13) - 150, cy(23), 60)],
                           RouteC=[V(cx(24), cy(20), 60), V(*sniff)])
     if any(c.get_name().startswith("Beast") for c in monster.get_components_by_class(unreal.SkeletalMeshComponent)):
         monster.static_mesh_component.set_visibility(False)   # its model is there: no gray box, no head
