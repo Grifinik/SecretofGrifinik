@@ -249,7 +249,7 @@ def villain():
 
 
 def slung(m):
-    """The rifle slung on a squad member's back (its parts: rifle, barrel, magazine, stock or strap)."""
+    """The rifle slung on a squad member's back (its parts: the real rifle and its strap)."""
     return [a for a in m.get_attached_actors() if a.get_actor_label().startswith(m.get_actor_label() + "_")]
 
 
@@ -421,7 +421,7 @@ def s_start_checks():
     check("six soldiers for your squad, each in slightly different colours", len(set(mats)) == 6 and None not in mats,
           mats)
     sl = [len(slung(m)) for m in squad()]
-    check("...each of them carries a rifle, slung on the back", sl == [4] * 6 and
+    check("...each of them carries a rifle, slung on the back", sl == [2] * 6 and
           all(not hidden(a) for m in squad() for a in slung(m)), sl)
     ok, b = rifles_on_backs(squad())
     check("...across the back at shoulder height (behind, above the middle, length in cm)", ok, b)

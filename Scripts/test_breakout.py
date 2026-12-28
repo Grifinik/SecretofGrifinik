@@ -223,7 +223,10 @@ def body_look(a):
         m = b.get_skeletal_mesh_asset()
     except Exception:
         m = b.get_editor_property("skeletal_mesh_asset")
-    return (m.get_name() if m else None, b.get_material(0).get_name() if b.get_material(0) else None,
+    mt = b.get_material(0)
+    if isinstance(mt, unreal.MaterialInstanceDynamic):   # (Grifinik's mood colour makes a copy of his while you play)
+        mt = mt.get_editor_property("parent")
+    return (m.get_name() if m else None, mt.get_name() if mt else None,
             b.is_visible(), a.static_mesh_component.is_visible())
 
 

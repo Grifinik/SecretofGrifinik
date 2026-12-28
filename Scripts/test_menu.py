@@ -921,7 +921,7 @@ def s_teaser_start():
     check("your squad of six is still inside it", all(m is not None for m in sq) and
           all(dist2d(m.get_actor_location(), heli.get_actor_location()) < 300 for m in sq),
           [round(dist2d(m.get_actor_location(), heli.get_actor_location())) for m in sq if m])
-    check("...each with a rifle slung on the back", [len(slung(m)) for m in sq] == [4] * 6 and rifles_on_backs(sq)[0],
+    check("...each with a rifle slung on the back", [len(slung(m)) for m in sq] == [2] * 6 and rifles_on_backs(sq)[0],
           ([len(slung(m)) for m in sq], rifles_on_backs(sq)[1]))
 
 
