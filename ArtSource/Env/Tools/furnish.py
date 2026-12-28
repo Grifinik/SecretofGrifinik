@@ -90,7 +90,7 @@ def furnish(A,PB,EX,Z):
     walls('STORE_A',(1410,-790,1990,-210),['Shelf_A','Shelf_B','Crate_A',30,'Shelf_B','Crate_C',40],only='SEW')
     walls('OFFICE',rc['OFFICE'],['Cabinet_B','Cabinet_B','desk','Shelf_A',60,'Shelf_B','deskb',90,'Cabinet_B','ItemTable',80]); grid('OFFICE',rc['OFFICE'],'desk',420,420,90,lim=4,inset=380,both=1)
     walls('LAB',rc['LAB'],['Counter_A','Counter_A','Cabinet_C','Equipment_A',90,'Counter_A','Cabinet_C','Shelf_A',140,'Cart',60,'Equipment_B','Cabinet_C',120])
-    walls('CAFE',rc['CAFE'],['Counter_B','Counter_B','Fridge','Counter_B',200,'Bench_240',150,'Bench_240','Cart',220]); grid('CAFE',rc['CAFE'],'CafeTable',430,430,0,lim=8,inset=330)
+    walls('CAFE',rc['CAFE'],['Counter_B','Counter_B','Fridge','Counter_B',200,'Bench_240',150,'Bench_240','Cart',220]); grid('CAFE',rc['CAFE'],'CafeTable',430,430,0,lim=8,inset=330); grid('CAFE',rc['CAFE'],'CafeTable',365,340,0,lim=9,inset=300)
     walls('DORMS',rc['DORMS'],['bunk','Lockers_B',50,'bunk','Lockers',70,'bunk','Bench',60])
     walls('MEDICAL',rc['MEDICAL'],['Cabinet_C','MedBed','Drip',60,'Cabinet_C','Cabinet_B',90,'MedBed','Drip',50])
     walls('SERVER',rc['SERVER'],['ServerRack','ServerRack','cons',60,'ServerRack','Cabinet_A',90])

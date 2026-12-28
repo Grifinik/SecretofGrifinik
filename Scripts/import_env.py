@@ -38,7 +38,7 @@ REPORT = os.path.join(PROJ, "Saved", "import_env_report.txt")
 PHASES = set(os.environ.get("BREAKOUT_PHASE", "all").replace(" ", "").split(","))
 
 # largest size used in the game, by the end of the texture's name (the graphics card has 4 GB)
-SIZES = {"BC": 2048, "N": 2048, "ORM": 1024, "E": 1024, "R": 512}
+SIZES = {"D": 1024, "BC": 2048, "N": 2048, "ORM": 1024, "E": 1024, "R": 512}
 EMISSIVE_STRENGTH = 6.0
 
 EAL = unreal.EditorAssetLibrary
@@ -88,7 +88,8 @@ def tasks(todo, options=None):
 # --------------------------------------------------------------------------------------------- textures
 def texture_files():
     out = []
-    for d in (os.path.join(ENV, "Tiles"), os.path.join(ENV, "Props"), os.path.join(ENV, "Decals"), ITEM_SRC):
+    for d in (os.path.join(ENV, "Tiles"), os.path.join(ENV, "Props"), os.path.join(ENV, "Decals"),
+              os.path.join(ENV, "Backdrop"), ITEM_SRC):
         out += sorted(glob.glob(os.path.join(d, "T_*.png")))
     return out
 
@@ -102,7 +103,11 @@ def setup_texture(t, kind):
         props = (("compression_settings", TC.TC_MASKS), ("srgb", False), ("lod_group", TG.TEXTUREGROUP_WORLD))
     else:
         props = (("compression_settings", TC.TC_DEFAULT), ("srgb", True), ("lod_group", TG.TEXTUREGROUP_WORLD))
-    for k, v in props + (("max_texture_size", SIZES[kind]),):
+    size = SIZES[kind]
+    if kind == "D" or t.get_name() == "T_SeaNight_BC":      # the view through a window: big, and no steps in the dark sky
+        props = (("compression_settings", TC.TC_BC7), ("srgb", kind != "D"), ("lod_group", TG.TEXTUREGROUP_WORLD))
+        size = 1024 if kind == "D" else 4096
+    for k, v in props + (("max_texture_size", size),):
         t.set_editor_property(k, v)
 
 
@@ -298,6 +303,66 @@ def make_decal_material():
     return g.done()
 
 
+# The night sea behind the command hall's window (ArtSource/Env/Tools/seaview.py): the picture hangs on the direction you
+# look in, not on the glass, so it seems endlessly far away. It covers 180 degrees around west (-X) and 90 up and down.
+SEA_UV_CODE = """float3 d = -normalize(V);
+float2 uv = float2(atan2(-d.y, abs(d.x)) * 0.3183099 + 0.5, 0.5 - asin(clamp(d.z, -1, 1)) * 0.6366198);
+float sea = saturate((uv.y - 0.503) * 30) * (1 + 8 * (uv.y - 0.5));
+uv.x += sea * 0.0007 * sin(uv.y * 900 - T * 1.6 + 2 * sin(uv.x * 160));
+uv.y += sea * 0.0009 * sin(uv.x * 210 + T * 1.1 + sin(uv.y * 90 + T * 0.5));
+return uv + (A.xy + B.xy - 1.004) * K;"""
+
+SEA_COLOR_CODE = """float tw = sin(UV.x * 1900 + T * 2.3 + 2.5 * sin(UV.y * 700 - T * 1.7)) * sin(UV.y * 1300 + T * 1.3);
+float3 c = S * (1 + 0.7 * G * tw);
+c += (A.z + B.z) * 0.25 * (S + 0.12);
+c += F * (0.25 + 2.2 * dot(S, float3(0.33, 0.33, 0.33))) * float3(0.80, 0.88, 1.0);
+return c * Glow;"""
+
+
+def weather_collection():
+    """MPC_Weather.SeaFlash: 1 while lightning lights the sea (BP_OffshoreDirector sets it), otherwise 0."""
+    path = f"{MAT}/MPC_Weather"
+    if EAL.does_asset_exist(path):
+        return unreal.load_asset(path)
+    c = unreal.AssetToolsHelpers.get_asset_tools().create_asset("MPC_Weather", MAT, unreal.MaterialParameterCollection,
+                                                                unreal.MaterialParameterCollectionFactoryNew())
+    p = unreal.CollectionScalarParameter()
+    p.set_editor_property("parameter_name", "SeaFlash")
+    p.set_editor_property("default_value", 0.0)
+    c.set_editor_property("scalar_parameters", [p])
+    EAL.save_loaded_asset(c, only_if_is_dirty=False)
+    return c
+
+
+def make_sea_window():
+    F2, F3 = (getattr(unreal.CustomMaterialOutputType, f"CMOT_FLOAT{i}") for i in (2, 3))
+    g = Graph("M_SeaWindow")
+    p = g.node("TruncateLWC", -1500)
+    g.link(g.node("WorldPosition", -1700), "", p, "")
+    v, t = g.node("CameraVectorWS", -1500), g.node("Time", -1500)
+    # two layers of rain on the glass: drops that stay, and a layer that runs down slowly
+    stay = g.custom("return float2(-P.y, -P.z) / 90;", F2, [("P", p, "")], "Drops that stay")
+    run = g.custom("return float2(-P.y / 62 + 0.37, -P.z / 140 - T * 0.045);", F2, [("P", p, ""), ("T", t, "")], "Drops that run")
+    a = g.texture("RainA", tex("T_GlassRain_D"), ST.SAMPLERTYPE_LINEAR_COLOR, stay)
+    b = g.texture("RainB", tex("T_GlassRain_D"), ST.SAMPLERTYPE_LINEAR_COLOR, run)
+    uv = g.custom(SEA_UV_CODE, F2, [("V", v, ""), ("T", t, ""), ("A", a, "RGB"), ("B", b, "RGB"),
+                                    ("K", g.scalar("RainBend", 0.07), "")], "Where you look")
+    s = g.texture("Sea", tex("T_SeaNight_BC"), ST.SAMPLERTYPE_COLOR, uv)
+    try:
+        flash = g.node("CollectionParameter", -700)
+        flash.set_editor_property("collection", weather_collection())
+        flash.set_editor_property("parameter_name", "SeaFlash")
+    except Exception as e:  # noqa: BLE001
+        err(f"M_SeaWindow: no MPC_Weather, the window stays dark in lightning: {e}")
+        flash = g.scalar("Flash", 0.0)
+    c = g.custom(SEA_COLOR_CODE, F3, [("UV", uv, ""), ("T", t, ""), ("S", s, "RGB"), ("G", s, "A"), ("A", a, "RGB"),
+                                      ("B", b, "RGB"), ("F", flash, ""), ("Glow", g.scalar("Glow", 5.0), "")], "Night sea")
+    g.out(c, "", MP.MP_EMISSIVE_COLOR)      # it glows by itself; the hall is mirrored in the black glass in front
+    g.out(g.node("Constant3Vector", constant=unreal.LinearColor(0.004, 0.005, 0.006, 1)), "", MP.MP_BASE_COLOR)
+    g.out(g.node("Constant", r=0.06), "", MP.MP_ROUGHNESS)
+    return g.done()
+
+
 def instance(name, parent, textures, scalars=None, vectors=None):
     path = f"{MAT}/{name}"
     if EAL.does_asset_exist(path):
@@ -338,6 +403,8 @@ def make_materials():
     decals = sorted(n[8:-3] for n in names if n.startswith("T_Decal_") and n.endswith("_BC"))
     for d in decals:
         instance(f"MI_Decal_{d}", decal, {k: tex(f"T_Decal_{d}_{k}") for k in ("BC", "R")})
+    if tex("T_SeaNight_BC") and tex("T_GlassRain_D"):
+        make_sea_window()
     log(f"material instances: {len(tiles)} surfaces, {len(atlases)} atlases, {len(decals)} decals")
 
 

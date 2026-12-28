@@ -14,6 +14,10 @@ What it makes (outside /Game/Breakout and /Game/Offshore, so the other build scr
                                                 Metallic, Emissive), shared by all four meshes
   /Game/Vehicles/Helicopter/M_Heli_Real         slot 0 of every mesh: the textured paint (and everything else)
   /Game/Vehicles/Helicopter/M_Heli_Glass        slot 1: dark tinted glass
+  /Game/Vehicles/Helicopter/T_Heli_Hull_*       the painted outside has a 4K sheet of its own (3.4 pixels per cm): BaseColor,
+                                                Normal, ORM (red = occlusion, green = roughness, blue = metal)
+  /Game/Vehicles/Helicopter/M_Heli_Hull         slot 2 of the body and the door: that paint (panel lines, rivets, hatches,
+                                                dirt, chipped edges, markings; made by scripts/hull_paint.py)
 The helicopter's nose points to +X, its open door is on its right (+Y), the wheels stand on z 0 (cm).
 
 Running it again reimports the meshes and textures over the old ones and rebuilds the materials in place (nothing
@@ -36,7 +40,9 @@ MESHES = [("SM_Heli_Body", "SM_Heli_Body_Real.fbx"), ("SM_Heli_Door", "SM_Heli_D
 # texture -> (PNG, kind): colour (sRGB), normal (OpenGL normal map from Blender: green flipped), mask (linear)
 TEXTURES = [("T_Heli_BaseColor", "Heli_BaseColor.png", "colour"), ("T_Heli_Normal", "Heli_Normal.png", "normal"),
             ("T_Heli_Roughness", "Heli_Roughness.png", "mask"), ("T_Heli_Metallic", "Heli_Metallic.png", "mask"),
-            ("T_Heli_Emissive", "Heli_Emissive.png", "colour")]
+            ("T_Heli_Emissive", "Heli_Emissive.png", "colour"),
+            ("T_Heli_Hull_BaseColor", "Heli_Hull_BaseColor.png", "colour"),
+            ("T_Heli_Hull_Normal", "Heli_Hull_Normal.png", "normal"), ("T_Heli_Hull_ORM", "Heli_Hull_ORM.png", "mask")]
 # what each mesh should measure (cm, min / max corners, with some slack), and how many UCX boxes it brings
 EXPECT = {"SM_Heli_Body": {"min": (-930.0, None, 0.0), "max": (520.0, None, 440.0), "ucx": 16},
           "SM_Heli_Door": {"ucx": 1}, "SM_Heli_MainRotor": {"ucx": 0}, "SM_Heli_TailRotor": {"ucx": 0}}
@@ -153,6 +159,25 @@ def make_real_material(tex):
     return m
 
 
+def make_hull_material(tex):
+    m = material("M_Heli_Hull")
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
+    ST = unreal.MaterialSamplerType
+    base = sample(m, tex["T_Heli_Hull_BaseColor"], ST.SAMPLERTYPE_COLOR, -700, -300)
+    orm = sample(m, tex["T_Heli_Hull_ORM"], ST.SAMPLERTYPE_MASKS, -700, 0)
+    nrm = sample(m, tex["T_Heli_Hull_Normal"], ST.SAMPLERTYPE_NORMAL, -700, 300)
+    MEL.connect_material_property(base, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(orm, "R", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    MEL.connect_material_property(orm, "G", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(orm, "B", unreal.MaterialProperty.MP_METALLIC)
+    MEL.connect_material_property(nrm, "RGB", unreal.MaterialProperty.MP_NORMAL)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m, only_if_is_dirty=False)
+    log("material M_Heli_Hull: BaseColor, ORM, Normal")
+    return m
+
+
 def make_glass_material():
     # like M_Glass / M_OffGlass, but dark tinted (a military canopy) and a bit more opaque
     m = material("M_Heli_Glass")
@@ -233,11 +258,12 @@ def import_meshes():
     return out
 
 
-def assign_materials(sm, real, glass):
+def assign_materials(sm, real, glass, hull):
     slots = list(sm.get_editor_property("static_materials"))
     names = [str(s.get_editor_property("material_slot_name")) for s in slots]
     for i, n in enumerate(names):
-        want = glass if ("glass" in n.lower() or (i == 1 and "real" not in n.lower())) else real
+        want = (hull if "hull" in n.lower() else
+                glass if ("glass" in n.lower() or (i == 1 and "real" not in n.lower())) else real)
         sm.set_material(i, want)
     EAL.save_loaded_asset(sm, only_if_is_dirty=False)
     got = [(str(s.get_editor_property("material_slot_name")),
@@ -246,6 +272,8 @@ def assign_materials(sm, real, glass):
     log(f"  slots {got}")
     if not got or got[0][1] != "M_Heli_Real":
         err(f"{sm.get_name()}: slot 0 is not M_Heli_Real: {got}")
+    if sm.get_name() in ("SM_Heli_Body", "SM_Heli_Door") and [g[1] for g in got].count("M_Heli_Hull") != 1:
+        err(f"{sm.get_name()}: no slot with the hull paint: {got}")
     return got
 
 
@@ -274,12 +302,13 @@ def main():
     ensure_dir("/Game/Vehicles")
     ensure_dir(HELI_DIR)
     tex = import_textures()
-    real = glass = None
+    real = glass = hull = None
     if len(tex) == len(TEXTURES):
         try:
             real = make_real_material(tex)
+            hull = make_hull_material(tex)
         except Exception as e:  # noqa: BLE001
-            err(f"material M_Heli_Real: {e}")
+            err(f"material M_Heli_Real / M_Heli_Hull: {e}")
     try:
         glass = make_glass_material()
     except Exception as e:  # noqa: BLE001
@@ -292,8 +321,8 @@ def main():
         err(f"import: {e!r}\n{traceback.format_exc()}")
     bounds = {}
     for name, sm in meshes.items():
-        if real and glass:
-            assign_materials(sm, real, glass)
+        if real and glass and hull:
+            assign_materials(sm, real, glass, hull)
         bounds[name] = check_mesh(sm)
     # the door's open position must not overlap the door gap (x -110..60 when closed, 172 cm further back when open)
     if "SM_Heli_Door" in bounds:
