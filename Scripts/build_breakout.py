@@ -1920,7 +1920,8 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     monster = story_actor("BP_SCP682", "SCP-682", home, (4.0, 1.6, 1.2), mat("MI_Monster"), 90.0,
                           shape=L.CUBE, DisplayName="SCP-682", bSweepRoute=False, ChaseSpeed=430.0,
                           RouteA=[V(cx(25) - 75, cy(20) - 351, 60)],   # (its snout at the girl's face)
-                          RouteB=[V(cx(25), cy(20), 60), V(*home)],
+                          # (the third point: after the chase it leaves through the changing room, patch_blueprints.py)
+                          RouteB=[V(cx(25), cy(20), 60), V(*home), V(cx(13) - 150, cy(23), 60)],
                           RouteC=[V(cx(24), cy(20), 60), V(*sniff)])
     if any(c.get_name().startswith("Beast") for c in monster.get_components_by_class(unreal.SkeletalMeshComponent)):
         monster.static_mesh_component.set_visibility(False)   # its model is there: no gray box, no head
@@ -1969,7 +1970,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
         lift_soldiers.append(give_body(story_actor("BP_Soldier", f"Soldier_Elevator_{i + 1}",
                                                    (lb[0] + dx, lb[1] + dy, 90), (0.55, 0.55, 1.8), SOLDIER, yaw,
                                                    head=helmet, DisplayName="Soldier", MoveSpeed=120.0,
-                                                   bSweepRoute=False, WanderSpeed=50.0,
+                                                   bSweepRoute=False, WanderSpeed=50.0, bCalm=True,
                                                    RouteA=[V(cx(5), cy(28) + 150 - 150 * i, 90), V(tx, ty, 90)]),
                                        "Soldier", rifle=True))
     end_soldiers = []

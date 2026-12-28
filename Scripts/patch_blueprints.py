@@ -28,6 +28,8 @@ from bo_lib import err, log, vec  # noqa: E402
 
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "patch_blueprints_report.txt")
 BEAST_DIR = "/Game/Characters/SCP682"
+MANNY = "/Game/Characters/Mannequins/Anims"
+BACK_CM, BACK_SPEED = 100.0, 170.0   # SCP-682 steps back from the doorway: how far (cm), how fast (cm/s)
 
 
 def comp(bp, name):
@@ -91,6 +93,17 @@ def small_things():
     return [k, h]
 
 
+def rain():
+    """Mission 2's rain: three times as many streaks, a third as wide (as in build_offshore.py)."""
+    r = unreal.load_asset("/Game/Offshore/Blueprints/BP_Rain")
+    edit(r, "EventGraph", (f"{VEC} 0.014 0.014 0.55)", f"{VEC} 0.0046 0.0046 0.5)"))
+    if L.BT.get_default_object(r).get_editor_property("PerTile") != 210:
+        L.set_defaults(r, {"PerTile": 210})
+    L.compile_bp(r)
+    L.EAL.save_loaded_asset(r, only_if_is_dirty=False)
+    return []   # (saved here, like the targets)
+
+
 def targets():
     """The firing range's target (Mission 2): the board stands on its post and has round rings (as in build_offshore.py)."""
     t = unreal.load_asset("/Game/Offshore/Blueprints/BP_RangeTarget")
@@ -123,6 +136,11 @@ def beast():
         L.add_fn(m, "PlayOnce", [("Which", "int")])
         L.add_comp(m, unreal.SkeletalMeshComponent, "Beast")
         L.compile_bp(m)
+    try:   # how far it still steps back (cm) without turning round (see way_home)
+        L.BT.get_default_object(m).get_editor_property("BackLeft")
+    except Exception:  # noqa: BLE001
+        L.add_var(m, "BackLeft", "float")
+        L.compile_bp(m)
     c = need(m, "Beast")
     L.set_props(c, skeletal_mesh_asset=mesh, relative_location=vec(0, 0, -50), absolute_scale=True,
                 relative_rotation=unreal.Rotator(roll=0.0, pitch=0.0, yaw=-90.0), bounds_scale=1.6,
@@ -145,11 +163,13 @@ COLOR = "(`MeshComponent.SetVectorParameterValueOnMaterials`"
 
 def edit(bp, scope, *pairs):
     """Changes pieces of one graph (or of one event: "EventGraph/Name"). Every (old, new) must be there exactly once;
-    a piece that is new already stays. Reads the graph again afterwards to see that the changes are in it."""
+    a piece that is new already stays. Reads the graph again afterwards to see that the changes are in it.
+    (old, new, seen): Unreal reads the new piece back as "seen" (it numbers its _returnvalue names again)."""
     text = before = T.read_dsl(bp, scope)
     where = f"{bp.get_name()}.{scope}"
-    for old, new in pairs:
-        if text.count(new) == 1:
+    pairs = [(p[0], p[1], p[-1]) for p in pairs]
+    for old, new, seen in pairs:
+        if text.count(seen) == 1:
             continue
         if text.count(old) != 1:
             raise RuntimeError(f"{where}: {text.count(old)} times in the graph instead of once: {old}")
@@ -162,7 +182,7 @@ def edit(bp, scope, *pairs):
     after = T.read_dsl(bp, scope)
     if after != text:
         d = "\n".join(difflib.unified_diff(text.splitlines(), after.splitlines(), "written", "read", lineterm="", n=0))
-        lost = [new for _old, new in pairs if after.count(new) != 1]
+        lost = [seen for _old, _new, seen in pairs if after.count(seen) != 1]
         (err if lost else log)(f"{where}: reads differently from what was written:\n{d}")
     log(f"{where}: changed")
 
@@ -205,7 +225,7 @@ def beast_tick():
           (else
             {anim("Run", True)}))))
     (bind _pace (/ _speed (select `bool` (== _want 2) :`false` 430.0 :`true` 120.0)))
-    (`SkeletalMeshComponent.SetPlayRate` (`self.Beast`) (select `bool` (== _want 1) :`false` (select `bool` (< _pace 0.5) :`false` (select `bool` (> _pace 1.9) :`false` _pace :`true` 1.9) :`true` 0.5) :`true` 1.0))))"""
+    (`SkeletalMeshComponent.SetPlayRate` (`self.Beast`) (* (select `bool` (> (`self.BackLeft`) 0.0) :`false` 1.0 :`true` -1.0) (select `bool` (== _want 1) :`false` (select `bool` (< _pace 0.5) :`false` (select `bool` (> _pace 1.9) :`false` _pace :`true` 1.9) :`true` 0.5) :`true` 1.0)))))"""
 
 
 def play_once():
@@ -294,7 +314,6 @@ def graphs():
          (f"{sniff})\n{scare}", f"{sniff})\n{play(1)}{scare}"),
          (teeth + wait("3.0"), teeth + wait("2.4") + play(3) + wait("0.6")))
     edit(d, "EventGraph/NearMiss",
-         ("(- _nearmissy 230.0)", "(- _nearmissy 160.0)"),
          (face, face + play(2)),
          (wait("3.7"), wait("3.7") + play(1)),
          (wait("2.2"), wait("1.5") + stand("true") + play(5) + wait("0.7")),
@@ -302,11 +321,88 @@ def graphs():
     return [p, m, g, d]
 
 
+def way_home():
+    """The end of the chase. SCP-682 is 5.8 m long and the changing room 3.8 m deep: with its head in the doorway, turned
+    a little, its tail lies free between the wall and the lockers. Then it steps back, turns inside the room and leaves for
+    the room's far end (RouteB's third point), where it vanishes behind the rubble. (It used to walk through the walls and
+    the staff lobby.)"""
+    m = L.load_bp("BP_SCP682")
+    tick = "  (`self.BeastTick` self DeltaSeconds)\n  (if (`self.bChasing`)\n"
+    step = f"(* DeltaSeconds {BACK_SPEED})"
+    back = f"""  (if (> (`self.BackLeft`) 0.0)
+    (`self.K2_AddActorLocalOffset` {VEC} (* (`KismetMathLibrary.FMin` (`self.BackLeft`) {step}) -1.0)) false true)
+    (set `self.BackLeft` (`KismetMathLibrary.FMax` (- (`self.BackLeft`) {step}))))
+"""
+    edit(m, "CustomTick", (tick, back + tick))
+    d = L.load_bp("BP_StoryDirector")
+    door = "(.x (`self.K2_GetActorLocation` (`|GetArrayItem` (`self.Rubble`))))"   # the heap lies in the doorway's middle
+    route = f"  (`{ACTOR}.StartRoute` (`self.Monster`) 1 %s true)\n"
+    pace = "235.0"   # so that it stops with its tail in the doorway, where you see it strike
+    wait = "  (`KismetSystemLibrary.Delay` %s)\n"
+    edit(d, "EventGraph/NearMiss",
+         (f"{VEC} (.x _returnvalue) (+ _nearmissy 260.0)", f"{VEC} (+ {door} 90.0) (+ _nearmissy 370.0)"),
+         (f"{VEC} (.x _returnvalue_2) (- _nearmissy 160.0)", f"{VEC} (- (.x _returnvalue_2) 105.0) (- _nearmissy 40.0)",
+          f"{VEC} (- (.x _returnvalue) 105.0) (- _nearmissy 40.0)"),
+         (wait % "4.2" + route % "260.0", wait % "3.3" + f"  (set `{BEAST}.BackLeft` (`self.Monster`) {BACK_CM})\n" + wait % "0.9" + route % pace
+          + f"  (set `{ACTOR}.WpIndex` (`self.Monster`) 2)\n"))
+    return [m, d]
+
+
+def calm():
+    """bCalm: a guard holds his rifle low (make_calm_anims.py) as long as nothing is wrong. AnimTick changes the animation
+    as soon as bCalm changes. The soldiers outside at the end of Mission 1 are only calm if you answered the phone."""
+    s = L.load_bp("BP_StoryActor")
+    cdo = L.BT.get_default_object(s)
+    for n, ed in (("bCalm", True), ("bCalmNow", False)):
+        try:
+            cdo.get_editor_property(n)
+        except Exception:  # noqa: BLE001
+            L.add_var(s, n, "bool", editable=ed)
+    L.compile_bp(s)
+    play = "(`SkeletalMeshComponent.PlayAnimation` (`self.Body`) \"%s.%s\" true)"
+    pairs = []
+    for old, new in ((f"{MANNY}/Rifle/MF_Rifle_Idle_ADS", "A_Rifle_Calm_Idle"),
+                     (f"{MANNY}/Rifle/Walk/MF_Rifle_Walk_Fwd", "A_Rifle_Calm_Walk")):
+        aim = play % (old, old.rsplit("/", 1)[1])
+        low = play % (f"/Game/Characters/Anims/{new}", new)
+        pad = "\n" + " " * (12 if "Idle" in new else 14)
+        pairs.append((f"(if _returnvalue{pad[:-2]}{aim}", f"(if _returnvalue{pad[:-2]}(if (`self.bCalm`){pad}{low}{pad}(else{pad}  {aim}))"))
+    edit(s, "AnimTick",
+         ("(if (not (== _returnvalue_3 (`self.CurAnim`)))\n",
+          "(if (or (not (== _returnvalue_3 (`self.CurAnim`))) (!= (`self.bCalm`) (`self.bCalmNow`)))\n"
+          "      (set `self.bCalmNow` (`self.bCalm`))\n"),
+         *pairs)
+    d = L.load_bp("BP_StoryDirector")
+    appear = f"  (for _array_element (`self.EndSoldiers`)\n    (`{ACTOR}.Appear` _array_element"
+    edit(d, "EventGraph/AfterCall", (appear + "))", appear + f")\n    (set `{ACTOR}.bCalm` _array_element (`self.bAnswered`)))"))
+    return [s, d]
+
+
+def lightning():
+    """Lightning also lights the sea behind the command hall's window: MPC_Weather.SeaFlash (import_env.py) follows the
+    light SeaFlash. It is read back by M_SeaWindow."""
+    weather = "/Game/Art/Env/Materials/MPC_Weather"
+    if not L.EAL.does_asset_exist(weather):
+        raise RuntimeError(f"{weather} is missing: run import_env.py (materials) first")
+    d = unreal.load_asset("/Game/Offshore/Blueprints/BP_OffshoreDirector")
+    old = new = ""
+    for sea, deck, wait, glow in (("4000000.0", "500000.0", "0.07", " 1.0"), ("0.0", "0.0", "0.12", ""),
+                                  ("2500000.0", "300000.0", "0.05", " 0.6"), ("0.0", "0.0", "1.2", "")):   # ("": 0.0)
+        a = f"  (`LightComponent.SetIntensity` (`self.SeaFlash`) {sea})\n"
+        b = f"  (`LightComponent.SetIntensity` (`self.DeckFlash`) {deck})\n  (`KismetSystemLibrary.Delay` {wait})\n"
+        old += a + b
+        new += a + f"  (`KismetMaterialLibrary.SetScalarParameterValue` \"{weather}.MPC_Weather\" \"SeaFlash\"{glow})\n" + b
+    edit(d, "EventGraph/Lightning", (old, new))
+    L.compile_bp(d)
+    L.EAL.save_loaded_asset(d, only_if_is_dirty=False)
+    return []   # (saved here, like the targets)
+
+
 def main():
     try:
         with L.tool_raising_exceptions():
             touched = []
-            for step in (weapons, small_things, targets, beast, graphs):
+            for step in (weapons, small_things, rain, targets, beast, graphs, way_home, calm, lightning):
                 touched += step()
                 log(f"{step.__name__} done")
             for bp in dict.fromkeys(touched):

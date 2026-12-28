@@ -85,6 +85,7 @@ def anim(rel):
 
 A_IDLE, A_WALK, A_JOG = anim("Unarmed/MM_Idle"), anim("Unarmed/Walk/MF_Unarmed_Walk_Fwd"), anim("Unarmed/Jog/MF_Unarmed_Jog_Fwd")
 A_RIFLE_IDLE = anim("Rifle/MF_Rifle_Idle_ADS")
+A_RIFLE_LOW, A_RIFLE_LOW_WALK = (f"/Game/Characters/Anims/{n}.{n}" for n in ("A_Rifle_Calm_Idle", "A_Rifle_Calm_Walk"))
 A_RIFLE_WALK, A_RIFLE_JOG = anim("Rifle/Walk/MF_Rifle_Walk_Fwd"), anim("Rifle/Jog/MF_Rifle_Jog_Fwd")
 A_DEATH = [anim("Death/MM_Death_Front_01"), anim("Death/MM_Death_Back_01"), anim("Death/MM_Death_Left_01"),
            anim("Death/MM_Death_Right_01")]
@@ -1143,6 +1144,8 @@ def assets_phase():
                      ("Blood", Actor, True), ("bHasBlood", "bool", True), ("bBloodAppears", "bool", True),
                      ("bBloodPlaced", "bool", False),
                      ("CurAnim", "int", False),
+                     # a calm guard holds his rifle low; bCalmNow: how the running animation was chosen
+                     ("bCalm", "bool", True), ("bCalmNow", "bool", False),
                      # walking right beside someone (the girl beside Grifinik): FollowSide cm to his right (minus =
                      # left); bStepping: actually moving this frame (for the walk animation)
                      ("LeaderActor", Actor, False), ("FollowSide", "float", False), ("bFollowLeader", "bool", False),
@@ -1272,7 +1275,7 @@ def assets_phase():
     # the model (Beast), shown instead of the box: BeastTick picks idle, walk or run from how fast it really moves,
     # turns it smoothly and leaves PlayOnce's animations alone until they are over
     for n, t in (("BeastAnim", "int"), ("BeastSpeed", "float"), ("BeastLast", "Vector"), ("BeastYaw", "float"),
-                 ("BeastUntil", "float")):
+                 ("BeastUntil", "float"), ("BackLeft", "float")):   # BackLeft: how far it still steps back (cm)
         L.add_var(mon, n, t)
     L.add_fn(mon, "BeastTick", [("DeltaSeconds", "float")])
     L.add_fn(mon, "PlayOnce", [("Which", "int")])   # BEAST_ONCE
@@ -2259,21 +2262,25 @@ def graphs_phase():
       (Rendering|SetActorHiddenInGame bl false))))""")
     # Idle / walk / jog (unarmed or with the rifle), switched only when it changes; the walk is slowed down
     # or sped up to match the speed (and the size of the body). Faster than 250 cm/s (for a normal-sized body) jogs.
-    def play(a_unarmed, a_rifle):
-        return (f'(if rifle (Components|Animation|PlayAnimation :self (@GetBody) :NewAnimToPlay "{a_rifle}" :bLooping true) '
+    # A calm guard (bCalm) holds the rifle low, and raises it as soon as bCalm changes.
+    def play(a_unarmed, a_rifle, a_low=None):
+        go = '(Components|Animation|PlayAnimation :self (@GetBody) :NewAnimToPlay "%s" :bLooping true)'
+        armed = f"(if (@GetbCalm) {go % a_low} (else {go % a_rifle}))" if a_low else go % a_rifle
+        return (f'(if rifle {armed} '
                 f'(else (Components|Animation|PlayAnimation :self (@GetBody) :NewAnimToPlay "{a_unarmed}" :bLooping true)))')
     L.write_graph(s, "AnimTick", f"""(fn AnimTick ()
   (if (and (@GetbUseBody) (not (@GetbDead)))
     (bind mv (select (@GetbFollowLeader) (and (@GetbStepping) (not (@GetbPaused))) (and (@GetbMoving) (not (@GetbPaused)))))
     (bind spdv (select (@GetbFollowLeader) (@GetCurSpeed) (@GetMoveSpeed)))
     (bind want (select mv (select (> spdv (* 250.0 (@GetBodyScale))) 3 2) 1))
-    (if (not (== want (@GetCurAnim)))
+    (if (or (not (== want (@GetCurAnim))) (!= (@GetbCalm) (@GetbCalmNow)))
+      (@SetbCalmNow (@GetbCalm))
       (@SetCurAnim want)
       (bind rifle (== (@GetAnimSet) 1))
       (if (== want 1)
-        {play(A_IDLE, A_RIFLE_IDLE)}
+        {play(A_IDLE, A_RIFLE_IDLE, A_RIFLE_LOW)}
         (elif (== want 2)
-          {play(A_WALK, A_RIFLE_WALK)}
+          {play(A_WALK, A_RIFLE_WALK, A_RIFLE_LOW_WALK)}
           (else {play(A_JOG, A_RIFLE_JOG)}))))
     (bind stride (* (select (== want 3) 380.0 160.0) (@GetBodyScale)))
     (Components|Animation|SetPlayRate :self (@GetBody) :Rate (select (== want 1) 1.0 (/ spdv stride)))
@@ -2519,7 +2526,7 @@ def graphs_phase():
           {beast_play("Walk", "true")}
           (else {beast_play("Run", "true")}))))
     (bind pace (/ bs (select (== want 2) 120.0 430.0)))
-    (Components|Animation|SetPlayRate :self (@GetBeast) :Rate (select (== want 1) 1.0 (select (< pace 0.5) 0.5 (select (> pace 1.9) 1.9 pace))))))""")
+    (Components|Animation|SetPlayRate :self (@GetBeast) :Rate (* (select (> (@GetBackLeft) 0.0) -1.0 1.0) (select (== want 1) 1.0 (select (< pace 0.5) 0.5 (select (> pace 1.9) 1.9 pace)))))))""")
         once = "\n    (el".join(f"""if (== Which {i})
       {beast_play(a, "false")}
       (@SetBeastUntil (+ {NOW} {t}))""" for a, (i, t) in BEAST_ONCE.items())
@@ -2538,6 +2545,9 @@ def graphs_phase():
     # than your sprint when right behind you. Caught: you come to at the checkpoint. Reach the staff lobby
     # (west of NearMissX, north of NearMissY): it nearly gets you, then stops (the director's NearMiss).
     L.write_graph(m, "CustomTick", f"""(fn CustomTick (DeltaSeconds)
+  (if (> (@GetBackLeft) 0.0)
+    (Transformation|AddActorLocalOffset :DeltaLocation (Math|Vector|MakeVector (* (Math|Float|Min(Float) (@GetBackLeft) (* DeltaSeconds 170.0)) -1.0) 0.0 0.0) :bTeleport true)
+    (@SetBackLeft (Math|Float|Max(Float) (- (@GetBackLeft) (* DeltaSeconds 170.0)) 0.0)))
   (@BeastTick DeltaSeconds)
   (if (@GetbChasing)
     (if (@GetbExiting)
@@ -3717,9 +3727,10 @@ def build_director(d):
   (bind pl0 (Transformation|GetActorLocation {PLAYER}))
   (bind mz (.z (Transformation|GetActorLocation (@GetMonster))))
   (bind ny0 (@BP_SCP682.GetNearMissY :self (@GetMonster)))
-  (bind pl (Math|Vector|MakeVector (.x pl0) (+ ny0 260.0) (.z pl0)))
+  (bind door (.x (Transformation|GetActorLocation (Utilities|Array|Get(acopy) (@GetRubble) 0))))
+  (bind pl (Math|Vector|MakeVector (+ door 90.0) (+ ny0 370.0) (.z pl0)))
   (Transformation|SetActorLocation :self {PLAYER} :NewLocation pl :bTeleport true)
-  (bind mloc (Math|Vector|MakeVector (.x pl) (- ny0 {160.0 if BEAST else 230.0}) mz))
+  (bind mloc (Math|Vector|MakeVector (- (.x pl) 105.0) (- ny0 40.0) mz))
   (Transformation|SetActorLocation :self (@GetMonster) :NewLocation mloc :bTeleport true)
   (@BP_StoryActor.FaceActor :self (@GetMonster) :Target {PLAYER})
   {beast("Lunge")}
@@ -3733,8 +3744,11 @@ def build_director(d):
   {say("Teeth. Hot breath. You can't even scream.", W, 3.0)}
   {wait(3.2)}
   {say("...Then it stops. It lifts its head, as if someone far behind it had called.", W, 4.0)}
-  {wait(4.2)}
-  (@BP_StoryActor.StartRoute :self (@GetMonster) :Route 1 :Speed 260.0 :HideAtEnd true)
+  {wait(3.3)}
+  (@BP_SCP682.SetBackLeft :self (@GetMonster) :BackLeft 100.0)
+  {wait(0.9)}
+  (@BP_StoryActor.StartRoute :self (@GetMonster) :Route 1 :Speed 235.0 :HideAtEnd true)
+  (@BP_StoryActor.SetWpIndex :self (@GetMonster) :WpIndex 2)
   {say("SCP-682 turns away from you and lumbers back toward Grifinik and the girl.", W, 3.5)}
   {wait(1.5)}
   (@BP_StoryActor.SetbPaused :self (@GetMonster) :bPaused true)
@@ -3802,7 +3816,8 @@ def build_director(d):
   (@AfterCall))
 (event Custom|AfterCall
   (for es1 (@GetEndSoldiers)
-    (@BP_StoryActor.Appear :self es1))
+    (@BP_StoryActor.Appear :self es1)
+    (@BP_StoryActor.SetbCalm :self es1 (@GetbAnswered)))
   (@BP_Door.SetLockState :self (@GetLiftDoor) :Locked false :Message "")
   (@SetUnlockedBeat 4)
   {say("Somewhere a lock clicks open. The service elevator has power again.", W, 3.5)}

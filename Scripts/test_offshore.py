@@ -200,6 +200,11 @@ def items():
     return [int(i) for i in prop(player(), "Items")]
 
 
+def barrel(a):
+    """How steep a rifle points: 0 level, -1 straight at the floor."""
+    return round(gun(a).get_forward_vector().z, 2)
+
+
 def gun(a):
     for c in a.get_components_by_class(unreal.StaticMeshComponent):
         if c.get_name().startswith("Gun"):
@@ -413,6 +418,8 @@ def s_start_checks():
     hold = [in_hands(e) for e in elites if prop(e, "CurAnim") == 1]   # (the ones who stand still and aim)
     check("...the grip in the right hand, the handguard in the left (cm to the fingers)",
           len(hold) > 0 and all(r < 9 and l < 12 and s == "hand_r" for r, l, s in hold), hold[:3])
+    low = [barrel(e) for e in elites]
+    check("...held low, the barrels point at the floor (they are calm)", all(b < -0.3 for b in low), low)
     check("the General waits at the window", villain() is not None and body_mat(villain()) == "M_General_v2",
           body_mat(villain()) if villain() else None)
     check("...his title is General (subtitles, his name)", str(prop(villain(), "DisplayName")) == "General",
@@ -541,7 +548,22 @@ def s_hall():
     check("the hall door opened for you", prop(actor("Door_Hall"), "bOpen"))
     check("answered corridor line: 'he doesn't bite. Usually'", said("doesn't bite"))
     shot("04_command_hall")
-    _ = d
+    pane = actor("Hall_Window").get_components_by_class(unreal.StaticMeshComponent)[0].get_material(0)
+    check("behind the window: the night sea", pane is not None and pane.get_name() == "M_SeaWindow", pane and pane.get_name())
+    n = prop(d, "Flashes")
+    d.call_method("Lightning")
+    check("lightning also lights the sea behind the window", prop(d, "Flashes") == n + 1 and sea_flash() > 0.9, sea_flash())
+
+
+def sea_flash():
+    return unreal.MaterialLibrary.get_scalar_parameter_value(
+        world(), unreal.load_asset("/Game/Art/Env/Materials/MPC_Weather"), "SeaFlash")
+
+
+def s_dark_again():
+    if sea_flash() > 0.0:
+        return AGAIN
+    check("...and then it is dark again", True)
 
 
 def s_greet_done():
@@ -1041,6 +1063,8 @@ def s_run2_rifle():
     if not said("never lowers his rifle"):
         return AGAIN
     check("refused: 'Walk. I'm right behind you - and so is my rifle'", said("so is my rifle"))
+    up, low = barrel(escort_b()), barrel(escort_a())
+    check("...the one behind you aims, the one in front holds his rifle low", up > -0.2 and low < -0.3, (up, low))
 
 
 def s_run2_deck_done():
@@ -1220,7 +1244,7 @@ RUN1 = [
     (0.1, s_escort_moving), (0.1, s_fall_behind), (1.5, s_escort_waits), (0.1, s_cant_wander),
     (0.1, follow_until("s_follow_deck", lambda: stage() >= 2)), (0.5, s_deck_done),
     (0.2, s_ride_down), (0.2, s_down),
-    (0.1, follow_until("s_follow_corridor", IN_HALL, zf=DZ + 100)), (0.5, s_hall), (0.1, s_greet_done),
+    (0.1, follow_until("s_follow_corridor", IN_HALL, zf=DZ + 100)), (0.5, s_hall), (0.3, s_dark_again), (0.1, s_greet_done),
     (0.2, s_walk_up), (0.1, s_talk_started),
     (0.1, s_round(1, 1)), (0.1, s_round(2, 2)), (0.1, s_round(3, 0)), (0.1, s_timer_picked), (0.2, s_talk_done),
     (0.1, follow_until("s_follow_to_armory", lambda: stage() >= 7, zf=DZ + 100)), (0.3, s_at_armory),

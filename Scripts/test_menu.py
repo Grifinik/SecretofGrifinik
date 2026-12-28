@@ -298,7 +298,7 @@ def s_fresh_menu():
           entries())
     t = texts()
     check("the title is on the left", "THE SECRET OF" in t and "GRIFINIK" in t, t)
-    check("the small 'graybox build' note is there", "graybox build" in t, t)
+    check("the small 'early build' note is there", "early build" in t, t)
     check("first start: no progress saved", not progress()["has"], progress())
     check("first start: no markers on the map at all", markers() == [], markers())
     d, fov = cam_distance()

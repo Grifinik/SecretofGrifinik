@@ -207,6 +207,13 @@ def body(a):
     return None
 
 
+def playing(a):
+    """The animation a person's body plays now."""
+    b = [c for c in a.get_components_by_class(unreal.SkeletalMeshComponent) if c.get_name().startswith("Body")][0]
+    x = b.get_anim_instance().get_animation_asset()
+    return x.get_name() if x else "nothing"
+
+
 def gun(a):
     for c in a.get_components_by_class(unreal.StaticMeshComponent):
         if c.get_name().startswith("Gun"):
@@ -2066,6 +2073,8 @@ def s_wait_lift_soldiers():
     check("answered: they hold their rifles (rifle idle pose)",
           all(prop(s, "CurAnim") in (1, 2) and gun(s).is_visible() for s in lift_soldiers()),
           [prop(s, "CurAnim") for s in lift_soldiers()])
+    check("...held low: they are calm", all(playing(s).startswith("A_Rifle_Calm") for s in lift_soldiers()),
+          [playing(s) for s in lift_soldiers()])
 
 
 def s_wait_lift_open():
@@ -2178,6 +2187,8 @@ def s_ending_answer():
     check("ending (answered): calm, polite soldiers", said("Someone wants to meet you") and said("good guys"))
     check("ending: soldiers outside are spread out and moving",
           all(hidden(s) is False and prop(s, "bWander") for s in end_soldiers()))
+    check("ending (answered): none of them raises his weapon", all(playing(s).startswith("A_Rifle_Calm") for s in end_soldiers()),
+          sorted({playing(s) for s in end_soldiers()}))
     check("ending: free look (look input not blocked)", pc().is_look_input_ignored() is False)
 
 
@@ -2324,6 +2335,8 @@ def s_ending_ignore():
     check("ignored: you are knocked down", prop(player(), "LieTarget") < -100)
     check("ending: soldiers outside are moving, not frozen",
           all(prop(s, "bWander") for s in end_soldiers()))
+    check("ignored: their rifles are up", all(playing(s).startswith("MF_Rifle") for s in end_soldiers()),
+          sorted({playing(s) for s in end_soldiers()}))
 
 
 RUN1 = [

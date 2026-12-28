@@ -268,6 +268,8 @@ TEASER_SPOTS = [(-150.0, -70.0), (-250.0, 300.0), (200.0, -330.0), (120.0, 160.0
 SMOKE_PUFFS = 10                         # the smoke column after the explosion
 DUST_PUFFS = 11                          # the dust rolling down the street
 FIRE_LUMENS = 2500000.0
+# the fireball's glow by day: with more than this it is only a white hole in the picture
+FIRES = (("MI_Fire", (1.0, 0.33, 0.05), 4.0), ("MI_FireCore", (1.0, 0.7, 0.3), 6.0))
 EYE_LUMENS = 1500.0
 
 # the six squad members: following offsets (cm to the right, cm behind the player)
@@ -358,8 +360,10 @@ def bo_class(name):
 # ---------------------------------------------------------------------------
 
 def make_mi(name, parent, vectors, scalars=None):
-    at = L.asset_tools()
-    mi = at.create_asset(name, L.MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    """A material instance; one that is there already only gets the new values (and is saved)."""
+    there = L.EAL.does_asset_exist(f"{L.MAT_DIR}/{name}")
+    mi = (unreal.load_asset(f"{L.MAT_DIR}/{name}") if there else
+          L.asset_tools().create_asset(name, L.MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew()))
     mi.set_editor_property("parent", unreal.load_asset(parent) if isinstance(parent, str) else parent)
     mel = unreal.MaterialEditingLibrary
     for p, (r, g, b) in vectors.items():
@@ -367,6 +371,8 @@ def make_mi(name, parent, vectors, scalars=None):
     for p, v in (scalars or {}).items():
         mel.set_material_instance_scalar_parameter_value(mi, p, v)
     mel.update_material_instance(mi)
+    if there:
+        L.EAL.save_loaded_asset(mi, only_if_is_dirty=False)
     return mi
 
 
@@ -375,7 +381,8 @@ def new_material(name):
 
 
 def rain_material():
-    """Rain streaks: unlit, faint; the material leaves out every streak under a roof, wherever you stand."""
+    """Rain streaks: unlit, faint; the material leaves out every streak under a roof, wherever you stand, and every one
+    close to your eyes (gone at 1.5 m, fully there at 3.5 m: near ones looked like white sticks)."""
     mel = unreal.MaterialEditingLibrary
     r = unreal.load_asset(mat_path("M_Rain")) if L.EAL.does_asset_exist(mat_path("M_Rain")) else None
     if r:   # already there: only its nodes are made again
@@ -394,10 +401,15 @@ def rain_material():
                   f"* step(P.z, {top});\n" for (x0, y0, x1, y1), top in ((TOWER, 520.0), (HANGAR, 620.0)))
     pin = unreal.CustomInput()
     pin.set_editor_property("input_name", "P")
-    for k, v in (("code", f"float wet = 1.0;\n{dry}return 0.3 * wet;"), ("description", "Dry under the roofs"),
-                 ("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1), ("inputs", [pin])):
+    rd = mel.create_material_expression(r, unreal.MaterialExpressionPixelDepth, -700, 400)
+    depth = unreal.CustomInput()
+    depth.set_editor_property("input_name", "D")
+    for k, v in (("code", f"float wet = 1.0;\n{dry}return 0.2 * wet * smoothstep(150.0, 350.0, D);"),
+                 ("description", "Dry under the roofs, none close to the eyes"),
+                 ("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1), ("inputs", [pin, depth])):
         ro.set_editor_property(k, v)
     mel.connect_material_expressions(rp, "", ro, "P")
+    mel.connect_material_expressions(rd, "", ro, "D")
     mel.connect_material_property(rc, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.connect_material_property(ro, "", unreal.MaterialProperty.MP_OPACITY)
     mel.recompile_material(r)
@@ -452,7 +464,7 @@ def build_materials():
     mel.recompile_material(g)
     for n, c, k in (("MI_LampWarm", (1.0, 0.8, 0.55), 6.0), ("MI_LampCold", (0.75, 0.85, 1.0), 6.0),
                     ("MI_LampGreen", (0.1, 1.0, 0.25), 8.0), ("MI_LampRed", (1.0, 0.08, 0.05), 8.0),
-                    ("MI_Fire", (1.0, 0.33, 0.05), 14.0), ("MI_FireCore", (1.0, 0.7, 0.3), 22.0),
+                    *FIRES,
                     ("MI_EyeRed", (1.0, 0.04, 0.02), 90.0)):
         make_mi(n, mat_path("M_OffGlow"), {"Color": c}, {"Glow": k})
     # smoke and dust: translucent, lit, the edges fade out (so a ball of it doesn't look like a ball)
@@ -672,7 +684,7 @@ def assets_phase():
     for n in ("DryMin", "DryMax", "Seeds"):
         L.add_var(r, n, "Vector", array=True, editable=True)
     L.compile_bp(r)
-    L.set_defaults(r, {"TileSize": 700.0, "Period": 600.0, "PerTile": 70, "FallSpeed": 1500.0, "DryBelowZ": -500.0})
+    L.set_defaults(r, {"TileSize": 700.0, "Period": 600.0, "PerTile": 210, "FallSpeed": 1500.0, "DryBelowZ": -500.0})
 
     build_teaser_assets(sa_c, pl_c, heli_c)
 
@@ -824,7 +836,7 @@ def graphs_phase():
     (for ty (range 3)
       (for tz (range 2)
         (for sd (@GetSeeds)
-          (Components|InstancedStaticMesh|AddInstance :self (@GetDrops) :InstanceTransform (Math|Transform|MakeTransform :Location (Math|Vector|MakeVector (+ (.x sd) (* tx ts)) (+ (.y sd) (* ty ts)) (+ (.z sd) (* tz per))) :Rotation (Math|Rotator|MakeRotator 0.0 10.0 0.0) :Scale (Math|Vector|MakeVector 0.014 0.014 0.55))))))))
+          (Components|InstancedStaticMesh|AddInstance :self (@GetDrops) :InstanceTransform (Math|Transform|MakeTransform :Location (Math|Vector|MakeVector (+ (.x sd) (* tx ts)) (+ (.y sd) (* ty ts)) (+ (.z sd) (* tz per))) :Rotation (Math|Rotator|MakeRotator 0.0 10.0 0.0) :Scale (Math|Vector|MakeVector 0.0046 0.0046 0.5))))))))
 (event EventTick (DeltaSeconds)
   (bind rp (Transformation|GetActorLocation {PLAYER}))
   (bind ts2 (@GetTileSize))
@@ -1671,15 +1683,19 @@ def build_director(d):
 (event Custom|Lightning
   (@SetFlashes (+ (@GetFlashes) 1))
   (Rendering|Components|Light|SetIntensity (@GetSeaFlash) 4000000.0)
+  (Rendering|Material|SetScalarParameterValue "/Game/Art/Env/Materials/MPC_Weather.MPC_Weather" "SeaFlash" 1.0)
   (Rendering|Components|Light|SetIntensity (@GetDeckFlash) 500000.0)
   {wait(0.07)}
   (Rendering|Components|Light|SetIntensity (@GetSeaFlash) 0.0)
+  (Rendering|Material|SetScalarParameterValue "/Game/Art/Env/Materials/MPC_Weather.MPC_Weather" "SeaFlash" 0.0)
   (Rendering|Components|Light|SetIntensity (@GetDeckFlash) 0.0)
   {wait(0.12)}
   (Rendering|Components|Light|SetIntensity (@GetSeaFlash) 2500000.0)
+  (Rendering|Material|SetScalarParameterValue "/Game/Art/Env/Materials/MPC_Weather.MPC_Weather" "SeaFlash" 0.6)
   (Rendering|Components|Light|SetIntensity (@GetDeckFlash) 300000.0)
   {wait(0.05)}
   (Rendering|Components|Light|SetIntensity (@GetSeaFlash) 0.0)
+  (Rendering|Material|SetScalarParameterValue "/Game/Art/Env/Materials/MPC_Weather.MPC_Weather" "SeaFlash" 0.0)
   (Rendering|Components|Light|SetIntensity (@GetDeckFlash) 0.0)
   {wait(1.2)}
   (Audio|PlaySound2D :Sound "{snd('S_Thunder')}" :VolumeMultiplier (select (< (.z (Transformation|GetActorLocation {PLAYER})) -500.0) 0.35 0.9)))
@@ -1965,7 +1981,8 @@ def sling_rifle(body, label, folder, real=False):
 def person(label, loc, yaw, group, name, scale=1.0, rifle=True, quinn=False, folder="People", slung=False, **props):
     """A faction soldier (BP_Soldier) in the group's realistic body (import_characters.py, bo_lib.PEOPLE), or as a
     tinted mannequin in the grey kit with red stripes (the General; everyone when the bodies are not imported).
-    rifle: in their hands, ready (the aiming pose); slung: on their back (and they stand and walk relaxed)."""
+    rifle: in their hands, ready (the aiming pose; with bCalm=True they hold it low); slung: on their back (and they
+    stand and walk relaxed)."""
     a = spawn_bo("BP_Soldier", (loc[0], loc[1], loc[2]), yaw, label, folder)
     a.set_actor_scale3d(vec(0.55, 0.55, 1.8))
     smc = a.static_mesh_component
@@ -2369,7 +2386,8 @@ def build_people_and_gameplay(targets, shutter):
     door_point = talk_point("Talk_HeliDoor", (DOOR_IN[0] + 20, DOOR_IN[1], 140), (1.4, 1.9, 2.2), HELI_TOPIC,
                             "[E] Climb into the helicopter")
     # your two escorts wait by the helipad
-    esc_a = person("Escort_Front", (-1100, -150, FZ), 180.0, "Squaddie", "Soldier")
+    # (only seen with rifles if you refused the phone: the front one is calm, the one behind you aims at you)
+    esc_a = person("Escort_Front", (-1100, -150, FZ), 180.0, "Squaddie", "Soldier", bCalm=True)
     esc_b = person("Escort_Back", (-1100, 200, FZ), 180.0, "Squaddie", "Soldier")
     # soldiers training behind the fence, an instructor, two at the target line
     trainees = [person(f"Trainee{i}", (x, y, FZ), -90.0, "Squaddie", "Soldier", rifle=False, folder="People/Training")
@@ -2382,8 +2400,10 @@ def build_people_and_gameplay(targets, shutter):
     villain = person("Villain", (-2280, 0, zi), 180.0, "Villain", VILLAIN, scale=1.1, rifle=False, folder="People/Hall")
     elites = []
     for i, x in enumerate((-2200, -1750, -1300, -850)):
-        elites.append(person(f"Elite_N{i}", (x, 880, zi), -90.0, "Elite", "Elite guard", scale=1.04, folder="People/Hall"))
-        elites.append(person(f"Elite_S{i}", (x, -880, zi), 90.0, "Elite", "Elite guard", scale=1.04, folder="People/Hall"))
+        elites.append(person(f"Elite_N{i}", (x, 880, zi), -90.0, "Elite", "Elite guard", scale=1.04, folder="People/Hall",
+                             bCalm=True))
+        elites.append(person(f"Elite_S{i}", (x, -880, zi), 90.0, "Elite", "Elite guard", scale=1.04, folder="People/Hall",
+                             bCalm=True))
     qm = person("Quartermaster", (700, -790, zi), 90.0, "Squaddie", "Quartermaster", scale=1.02, rifle=False, folder="People/Armory")
     talk_point("Talk_Quartermaster", (700, -790, zi), (0.7, 0.7, 1.8), QM_TOPIC, "QUARTERMASTER   [E] Talk", attach_to=qm)
     # your squad, lined up in the hangar (Kade a step in front)
@@ -2649,8 +2669,9 @@ def build_city():
 
 
 def build_city_lights():
+    """Late morning: the sun stands high enough to reach the street and the squad, and the shadows stay readable."""
     sun = spawn(unreal.DirectionalLight, (0, 0, 2000), 0.0, "Sun", "Lights")
-    sun.set_actor_rotation(rot(-35.0, -24.0), False)
+    sun.set_actor_rotation(rot(-24.0, -50.0), False)
     sc = sun.get_component_by_class(unreal.DirectionalLightComponent)
     sc.set_mobility(unreal.ComponentMobility.MOVABLE)
     setp(sc, intensity=8.0, light_color=unreal.Color(r=255, g=228, b=196, a=255), atmosphere_sun_light=True)
@@ -2658,7 +2679,7 @@ def build_city_lights():
     sky = spawn(unreal.SkyLight, (0, 0, 600), 0.0, "SkyLight", "Lights")
     slc = sky.get_component_by_class(unreal.SkyLightComponent)
     slc.set_mobility(unreal.ComponentMobility.MOVABLE)
-    setp(slc, real_time_capture=True)
+    setp(slc, real_time_capture=True, intensity=2.2)
     fog = spawn(unreal.ExponentialHeightFog, (0, 0, 0), 0.0, "Haze", "Lights")
     fc = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
     for k, v in (("fog_density", 0.025), ("fog_height_falloff", 0.12), ("start_distance", 800.0)):
@@ -2670,12 +2691,19 @@ def build_city_lights():
     setp(ppv, unbound=True)
     st = ppv.get_editor_property("settings")
     for k, v in (("override_vignette_intensity", True), ("vignette_intensity", 0.5),
-                 ("override_auto_exposure_bias", True), ("auto_exposure_bias", -1.5)):
+                 ("override_auto_exposure_bias", True), ("auto_exposure_bias", -1.1),
+                 ("override_local_exposure_shadow_contrast_scale", True), ("local_exposure_shadow_contrast_scale", 0.65),
+                 ("override_local_exposure_highlight_contrast_scale", True),
+                 ("local_exposure_highlight_contrast_scale", 0.8)):
         try:
             st.set_editor_property(k, v)
         except Exception as e:
             err(f"post process {k}: {e}")
     setp(ppv, settings=st)
+
+
+def light_of(actor_, name):
+    return next(c for c in actor_.get_components_by_class(unreal.PointLightComponent) if c.get_name() == name)
 
 
 def teaser_phase():
@@ -2688,6 +2716,12 @@ def teaser_phase():
     build_city_lights()
     hx, hy = TEASER_HELI
     heli = spawn_own("BP_OffshoreHeli", (hx, hy, 0), 0.0, "Heli", "Teaser")
+    # by day the cabin's red lamp is weaker, and it doesn't shine through the roof onto the rotor
+    lamp = light_of(heli, "CabinLight")
+    lamp.set_cast_shadows(True)
+    setp(lamp, intensity=220.0)
+    if not lamp.get_editor_property("cast_shadows"):
+        err("the cabin lamp still shines through the roof (teaser)")
 
     def hw(lx, ly, z):   # a point of the helicopter (nose +x, its open door on the right, +y)
         return V(hx + lx, hy + ly, z)
@@ -2705,6 +2739,10 @@ def teaser_phase():
     blast = spawn(unreal.TargetPoint, TEASER_BLAST, 0.0, "Teaser_Blast", "Teaser")
     d = spawn_own("BP_CityTeaser", (0, 0, 400), 0.0, "CityTeaser", "Teaser")
     setp(d, Squad=squad, Slung=list(_slung), Heli=heli, Threat=threat, BlastSpot=blast)
+    # the blast lights the far end of the street, not all of it
+    setp(light_of(d, "FireLight"), attenuation_radius=9500.0)
+    for n, c, k in FIRES:
+        make_mi(n, mat_path("M_OffGlow"), {"Color": c}, {"Glow": k})
     spawn(unreal.PlayerStart, (TEASER_PLAYER[0], TEASER_PLAYER[1], 100), TEASER_LOOK_YAW, "PlayerStart", "Teaser")
     env_art.dress("city")
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()

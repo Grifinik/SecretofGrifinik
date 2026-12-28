@@ -356,7 +356,7 @@ def make_sea_window():
         err(f"M_SeaWindow: no MPC_Weather, the window stays dark in lightning: {e}")
         flash = g.scalar("Flash", 0.0)
     c = g.custom(SEA_COLOR_CODE, F3, [("UV", uv, ""), ("T", t, ""), ("S", s, "RGB"), ("G", s, "A"), ("A", a, "RGB"),
-                                      ("B", b, "RGB"), ("F", flash, ""), ("Glow", g.scalar("Glow", 5.0), "")], "Night sea")
+                                      ("B", b, "RGB"), ("F", flash, ""), ("Glow", g.scalar("Glow", 3.0), "")], "Night sea")
     g.out(c, "", MP.MP_EMISSIVE_COLOR)      # it glows by itself; the hall is mirrored in the black glass in front
     g.out(g.node("Constant3Vector", constant=unreal.LinearColor(0.004, 0.005, 0.006, 1)), "", MP.MP_BASE_COLOR)
     g.out(g.node("Constant", r=0.06), "", MP.MP_ROUGHNESS)
