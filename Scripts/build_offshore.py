@@ -1683,15 +1683,19 @@ def build_director(d):
 (event Custom|Lightning
   (@SetFlashes (+ (@GetFlashes) 1))
   (Rendering|Components|Light|SetIntensity (@GetSeaFlash) 4000000.0)
+  (Rendering|Material|SetScalarParameterValue "/Game/Art/Env/Materials/MPC_Weather.MPC_Weather" "SeaFlash" 1.0)
   (Rendering|Components|Light|SetIntensity (@GetDeckFlash) 500000.0)
   {wait(0.07)}
   (Rendering|Components|Light|SetIntensity (@GetSeaFlash) 0.0)
+  (Rendering|Material|SetScalarParameterValue "/Game/Art/Env/Materials/MPC_Weather.MPC_Weather" "SeaFlash" 0.0)
   (Rendering|Components|Light|SetIntensity (@GetDeckFlash) 0.0)
   {wait(0.12)}
   (Rendering|Components|Light|SetIntensity (@GetSeaFlash) 2500000.0)
+  (Rendering|Material|SetScalarParameterValue "/Game/Art/Env/Materials/MPC_Weather.MPC_Weather" "SeaFlash" 0.6)
   (Rendering|Components|Light|SetIntensity (@GetDeckFlash) 300000.0)
   {wait(0.05)}
   (Rendering|Components|Light|SetIntensity (@GetSeaFlash) 0.0)
+  (Rendering|Material|SetScalarParameterValue "/Game/Art/Env/Materials/MPC_Weather.MPC_Weather" "SeaFlash" 0.0)
   (Rendering|Components|Light|SetIntensity (@GetDeckFlash) 0.0)
   {wait(1.2)}
   (Audio|PlaySound2D :Sound "{snd('S_Thunder')}" :VolumeMultiplier (select (< (.z (Transformation|GetActorLocation {PLAYER})) -500.0) 0.35 0.9)))

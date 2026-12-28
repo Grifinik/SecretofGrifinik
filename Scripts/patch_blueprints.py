@@ -378,11 +378,31 @@ def calm():
     return [s, d]
 
 
+def lightning():
+    """Lightning also lights the sea behind the command hall's window: MPC_Weather.SeaFlash (import_env.py) follows the
+    light SeaFlash. It is read back by M_SeaWindow."""
+    weather = "/Game/Art/Env/Materials/MPC_Weather"
+    if not L.EAL.does_asset_exist(weather):
+        raise RuntimeError(f"{weather} is missing: run import_env.py (materials) first")
+    d = unreal.load_asset("/Game/Offshore/Blueprints/BP_OffshoreDirector")
+    old = new = ""
+    for sea, deck, wait, glow in (("4000000.0", "500000.0", "0.07", " 1.0"), ("0.0", "0.0", "0.12", ""),
+                                  ("2500000.0", "300000.0", "0.05", " 0.6"), ("0.0", "0.0", "1.2", "")):   # ("": 0.0)
+        a = f"  (`LightComponent.SetIntensity` (`self.SeaFlash`) {sea})\n"
+        b = f"  (`LightComponent.SetIntensity` (`self.DeckFlash`) {deck})\n  (`KismetSystemLibrary.Delay` {wait})\n"
+        old += a + b
+        new += a + f"  (`KismetMaterialLibrary.SetScalarParameterValue` \"{weather}.MPC_Weather\" \"SeaFlash\"{glow})\n" + b
+    edit(d, "EventGraph/Lightning", (old, new))
+    L.compile_bp(d)
+    L.EAL.save_loaded_asset(d, only_if_is_dirty=False)
+    return []   # (saved here, like the targets)
+
+
 def main():
     try:
         with L.tool_raising_exceptions():
             touched = []
-            for step in (weapons, small_things, rain, targets, beast, graphs, way_home, calm):
+            for step in (weapons, small_things, rain, targets, beast, graphs, way_home, calm, lightning):
                 touched += step()
                 log(f"{step.__name__} done")
             for bp in dict.fromkeys(touched):

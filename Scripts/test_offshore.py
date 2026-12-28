@@ -548,7 +548,22 @@ def s_hall():
     check("the hall door opened for you", prop(actor("Door_Hall"), "bOpen"))
     check("answered corridor line: 'he doesn't bite. Usually'", said("doesn't bite"))
     shot("04_command_hall")
-    _ = d
+    pane = actor("Hall_Window").get_components_by_class(unreal.StaticMeshComponent)[0].get_material(0)
+    check("behind the window: the night sea", pane is not None and pane.get_name() == "M_SeaWindow", pane and pane.get_name())
+    n = prop(d, "Flashes")
+    d.call_method("Lightning")
+    check("lightning also lights the sea behind the window", prop(d, "Flashes") == n + 1 and sea_flash() > 0.9, sea_flash())
+
+
+def sea_flash():
+    return unreal.MaterialLibrary.get_scalar_parameter_value(
+        world(), unreal.load_asset("/Game/Art/Env/Materials/MPC_Weather"), "SeaFlash")
+
+
+def s_dark_again():
+    if sea_flash() > 0.0:
+        return AGAIN
+    check("...and then it is dark again", True)
 
 
 def s_greet_done():
@@ -1229,7 +1244,7 @@ RUN1 = [
     (0.1, s_escort_moving), (0.1, s_fall_behind), (1.5, s_escort_waits), (0.1, s_cant_wander),
     (0.1, follow_until("s_follow_deck", lambda: stage() >= 2)), (0.5, s_deck_done),
     (0.2, s_ride_down), (0.2, s_down),
-    (0.1, follow_until("s_follow_corridor", IN_HALL, zf=DZ + 100)), (0.5, s_hall), (0.1, s_greet_done),
+    (0.1, follow_until("s_follow_corridor", IN_HALL, zf=DZ + 100)), (0.5, s_hall), (0.3, s_dark_again), (0.1, s_greet_done),
     (0.2, s_walk_up), (0.1, s_talk_started),
     (0.1, s_round(1, 1)), (0.1, s_round(2, 2)), (0.1, s_round(3, 0)), (0.1, s_timer_picked), (0.2, s_talk_done),
     (0.1, follow_until("s_follow_to_armory", lambda: stage() >= 7, zf=DZ + 100)), (0.3, s_at_armory),
