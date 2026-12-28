@@ -41,7 +41,7 @@ import bo_lib as L  # noqa: E402
 import env_art  # noqa: E402
 from bo_lib import BT, color, vec, log, err  # noqa: E402
 
-PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | assets | graphs | level | teaser
+PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | assets | graphs | level | teaser | rain
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "build_offshore_report.txt")
 
 # Mission 1's shared things (made by build_gameplay.py / build_fx.py)
@@ -374,6 +374,33 @@ def new_material(name):
     return L.asset_tools().create_asset(name, L.MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
 
 
+def rain_material():
+    """Rain streaks: unlit, faint; the material leaves out every streak under a roof, wherever you stand."""
+    mel = unreal.MaterialEditingLibrary
+    r = unreal.load_asset(mat_path("M_Rain")) if L.EAL.does_asset_exist(mat_path("M_Rain")) else None
+    if r:   # already there: only its nodes are made again
+        mel.delete_all_material_expressions(r)
+    else:
+        r = new_material("M_Rain")
+    r.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    r.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    rc = mel.create_material_expression(r, unreal.MaterialExpressionConstant3Vector, -400, 0)
+    rc.set_editor_property("constant", unreal.LinearColor(0.5, 0.56, 0.65, 1.0))
+    rp = mel.create_material_expression(r, unreal.MaterialExpressionWorldPosition, -700, 200)
+    ro = mel.create_material_expression(r, unreal.MaterialExpressionCustom, -400, 200)
+    dry = "".join(f"wet *= 1.0 - step({x0 - 10.0}, P.x) * step(P.x, {x1 + 10.0}) * step({y0 - 10.0}, P.y) * step(P.y, {y1 + 10.0}) "
+                  f"* step(P.z, {top});\n" for (x0, y0, x1, y1), top in ((TOWER, 520.0), (HANGAR, 620.0)))
+    pin = unreal.CustomInput()
+    pin.set_editor_property("input_name", "P")
+    for k, v in (("code", f"float wet = 1.0;\n{dry}return 0.3 * wet;"), ("description", "Dry under the roofs"),
+                 ("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1), ("inputs", [pin])):
+        ro.set_editor_property(k, v)
+    mel.connect_material_expressions(rp, "", ro, "P")
+    mel.connect_material_property(rc, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(ro, "", unreal.MaterialProperty.MP_OPACITY)
+    mel.recompile_material(r)
+
+
 def build_materials():
     L.ensure_dir(L.MAT_DIR)
     grid = "/Game/LevelPrototyping/Materials/M_PrototypeGrid"
@@ -470,25 +497,7 @@ def build_materials():
     mel.connect_material_property(sr, "", unreal.MaterialProperty.MP_ROUGHNESS)
     mel.connect_material_property(ss, "", unreal.MaterialProperty.MP_SPECULAR)
     mel.recompile_material(s)
-    # rain streaks: unlit, faint; the material leaves out every streak under a roof, wherever you stand
-    r = new_material("M_Rain")
-    r.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-    r.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-    rc = mel.create_material_expression(r, unreal.MaterialExpressionConstant3Vector, -400, 0)
-    rc.set_editor_property("constant", unreal.LinearColor(0.5, 0.56, 0.65, 1.0))
-    rp = mel.create_material_expression(r, unreal.MaterialExpressionWorldPosition, -700, 200)
-    ro = mel.create_material_expression(r, unreal.MaterialExpressionCustom, -400, 200)
-    dry = "".join(f"wet *= 1.0 - step({x0 - 10.0}, P.x) * step(P.x, {x1 + 10.0}) * step({y0 - 10.0}, P.y) * step(P.y, {y1 + 10.0}) "
-                  f"* step(P.z, {top});\n" for (x0, y0, x1, y1), top in ((TOWER, 520.0), (HANGAR, 620.0)))
-    pin = unreal.CustomInput()
-    pin.set_editor_property("input_name", "P")
-    for k, v in (("code", f"float wet = 1.0;\n{dry}return 0.3 * wet;"), ("description", "Dry under the roofs"),
-                 ("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1), ("inputs", [pin])):
-        ro.set_editor_property(k, v)
-    mel.connect_material_expressions(rp, "", ro, "P")
-    mel.connect_material_property(rc, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    mel.connect_material_property(ro, "", unreal.MaterialProperty.MP_OPACITY)
-    mel.recompile_material(r)
+    rain_material()
     # the people: the template mannequins, tinted. Elite guard: black with a gold spark. The villain: black and
     # deep red. The squad: the faction's charcoal and crimson with small differences each (and their own logo colour).
     mm = "/Game/Characters/Mannequins/Materials/Manny"
@@ -2684,10 +2693,16 @@ def teaser_phase():
 def main():
     try:
         with L.tool_raising_exceptions():
+            if PHASE in ("all", "assets", "graphs") and not unreal.SystemLibrary.get_engine_version().startswith("5.8"):
+                # these two steps delete the Blueprints and write their graphs in the text language of 5.8
+                raise RuntimeError("the assets and graphs steps only work in Unreal 5.8; use patch_blueprints.py")
             if PHASE in ("all", "assets"):
                 assets_phase()
             if PHASE in ("all", "graphs"):
                 graphs_phase()
+            if PHASE == "rain":     # only the rain's material, on top of the saved assets
+                rain_material()
+                L.EAL.save_asset(mat_path("M_Rain"), only_if_is_dirty=False)
             if PHASE in ("all", "level"):
                 level_phase()
             if PHASE in ("all", "teaser"):

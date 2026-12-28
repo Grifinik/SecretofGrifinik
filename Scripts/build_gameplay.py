@@ -3928,6 +3928,9 @@ def build_director(d):
 def main():
     try:
         with L.tool_raising_exceptions():   # make toolset errors raise instead of only logging
+            if PHASE in ("all", "assets", "graphs") and not unreal.SystemLibrary.get_engine_version().startswith("5.8"):
+                # these two steps delete the Blueprints and write their graphs in the text language of 5.8
+                raise RuntimeError("the assets and graphs steps only work in Unreal 5.8; use patch_blueprints.py")
             if PHASE in ("all", "assets"):
                 assets_phase()
             if PHASE in ("all", "graphs"):

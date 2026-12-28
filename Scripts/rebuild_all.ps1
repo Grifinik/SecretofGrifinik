@@ -22,17 +22,16 @@ $scripts = $PSScriptRoot
 $projDir = Split-Path $scripts -Parent
 $proj = Join-Path $projDir "SecretOfGrifinik.uproject"
 
+# The Blueprints and particles saved in Git stay: Unreal 5.9 cannot run the scripts that made them from nothing in 5.8
+# (build_gameplay.py, the first two phases of build_offshore.py, build_fx.py); patch_blueprints.py updates them.
 # id, script, phase, timeout in seconds (long: the first run from a hard disk is slow), needs the graphics card
 $steps = @(
     @("compile",     "",                  "",       0,    $false),
-    @("fx",          "build_fx",          "all",    14400, $false),
     @("art",         "import_env",        "all",    14400, $false),
     @("people",      "import_characters", "all",    14400, $false),
-    @("blueprints1", "build_gameplay",    "assets", 14400, $false),
-    @("blueprints2", "build_gameplay",    "graphs", 14400, $false),
+    @("blueprints",  "patch_blueprints",  "all",    14400, $false),
+    @("rain",        "build_offshore",    "rain",   14400, $false),
     @("level1",      "build_breakout",    "all",    14400, $false),
-    @("offshore1",   "build_offshore",    "assets", 14400, $false),
-    @("offshore2",   "build_offshore",    "graphs", 14400, $false),
     @("level2",      "build_offshore",    "level",  14400, $false),
     @("teaser",      "build_offshore",    "teaser", 14400, $false),
     @("menu",        "build_menu",        "all",    14400, $true),
