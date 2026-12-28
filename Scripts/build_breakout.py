@@ -1242,7 +1242,8 @@ def give_body(a, group, scale=1.0, quinn=False, rifle=False, dead=False, death=0
     setp(a, bUseBody=True, BodyScale=float(scale), AnimSet=1 if rifle else 0, bStartDead=dead, DeathAnim=death,
          DeathOffset=vec(ox * scale, oy * scale, 0.0), BodyMesh=m, BodyMatA=ma, BodyMatB=mb,
          bRealBody=bool(real))
-    b = sk[0]
+    # setting the actor's properties made its components new: take the Body that is there now
+    b = [c for c in a.get_components_by_class(unreal.SkeletalMeshComponent) if c.get_name().startswith("Body")][0]
     try:
         b.set_skeletal_mesh_asset(m)
     except Exception:

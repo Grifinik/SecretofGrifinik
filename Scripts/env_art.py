@@ -60,14 +60,19 @@ def tinted(name, rgb):
 
 
 def wear(comp, sm, tint=None):
-    """Gives a mesh component the prop's mesh and the prop's own materials."""
+    """Gives a mesh component the prop's mesh and the prop's own materials. Returns the component to go on with: when a
+    property changes, Unreal makes the components of a placed Blueprint actor new, and changes to the old one are lost."""
     comp.set_static_mesh(sm)
+    a, name = comp.get_owner(), comp.get_name()   # (no owner: the component of the Blueprint itself, it stays)
     comp.set_editor_property("override_materials", [])
+    if a:
+        comp = next(c for c in a.get_components_by_class(unreal.StaticMeshComponent) if c.get_name() == name)
     if tint:
         for i, s in enumerate(sm.get_editor_property("static_materials")):
             mi = s.get_editor_property("material_interface")
             if mi and mi.get_name().startswith("MI_Env_"):
                 comp.set_material(i, tinted(mi.get_name(), tint))
+    return comp
 
 
 def item_look(comp, m, loc=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
@@ -76,9 +81,13 @@ def item_look(comp, m, loc=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
     sm = art_mesh(m)
     if sm is None:
         return False
-    wear(comp, sm)
-    L.set_props(comp, relative_location=vec(*loc), relative_scale3d=vec(scale, scale, scale),
-                relative_rotation=unreal.Rotator(roll=rot[0], pitch=rot[1], yaw=rot[2]))
+    comp = wear(comp, sm)
+    r = unreal.Rotator(roll=rot[0], pitch=rot[1], yaw=rot[2])
+    if comp.get_owner():   # placed in a level: the functions keep the component, setting properties makes it new
+        comp.set_relative_location_and_rotation(vec(*loc), r, False, True)
+        comp.set_relative_scale3d(vec(scale, scale, scale))
+    else:
+        L.set_props(comp, relative_location=vec(*loc), relative_scale3d=vec(scale, scale, scale), relative_rotation=r)
     return True
 
 
