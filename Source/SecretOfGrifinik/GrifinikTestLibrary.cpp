@@ -235,16 +235,28 @@ bool UGrifinikTestLibrary::GetMenuCamera(const UObject* WorldContextObject, FVec
 
 void UGrifinikTestLibrary::SimulateGameKey(const UObject* WorldContextObject, FName KeyName)
 {
+	HoldGameKey(WorldContextObject, KeyName, true);
+	HoldGameKey(WorldContextObject, KeyName, false);
+}
+
+void UGrifinikTestLibrary::HoldGameKey(const UObject* WorldContextObject, FName KeyName, bool bDown)
+{
 	UWorld* W = WorldOf(WorldContextObject);
-	APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
-	if (!PC)
+	UGameViewportClient* Client = W ? W->GetGameViewport() : nullptr;
+	if (!Client || !Client->Viewport)
 	{
 		return;
 	}
-	const FKey Key(KeyName);
 	const FInputDeviceId Device = IPlatformInputDeviceMapper::Get().GetDefaultInputDevice();
-	PC->InputKey(FInputKeyEventArgs(nullptr, Device, Key, IE_Pressed, FPlatformTime::Cycles64()));
-	PC->InputKey(FInputKeyEventArgs(nullptr, Device, Key, IE_Released, FPlatformTime::Cycles64()));
+	Client->InputKey(FInputKeyEventArgs(Client->Viewport, Device, FKey(KeyName), bDown ? IE_Pressed : IE_Released,
+		FPlatformTime::Cycles64()));
+}
+
+bool UGrifinikTestLibrary::IsGameInputIgnored(const UObject* WorldContextObject)
+{
+	UWorld* W = WorldOf(WorldContextObject);
+	UGameViewportClient* Client = W ? W->GetGameViewport() : nullptr;
+	return Client && Client->IgnoreInput();
 }
 
 bool UGrifinikTestLibrary::IsPauseMenuOpen(const UObject* WorldContextObject)

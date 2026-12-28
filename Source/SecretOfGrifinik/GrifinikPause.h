@@ -4,6 +4,7 @@
 //  - the pause menu in a mission: P (and Esc outside the editor, Start on a gamepad) pauses the game and shows
 //    Resume / Settings / Back to the map / Quit. It keeps working while the game is paused, and the player
 //    Blueprint does not need to know about it.
+//  - gives the keyboard and the mouse back to the game when a mission was opened from the map.
 
 #pragma once
 
@@ -43,6 +44,7 @@ private:
 	TObjectPtr<UGrifinikMenuWidget> PauseMenu;
 
 	bool bFadePending = false;
+	bool bInputChecked = false;
 	bool bCursorBefore = false;
 	float LeaveTimer = -1.0f;
 	FName LeaveAction;

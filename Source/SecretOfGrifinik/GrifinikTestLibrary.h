@@ -98,9 +98,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Test", meta = (WorldContext = "WorldContextObject"))
 	static bool GetMenuCamera(const UObject* WorldContextObject, FVector& Location, FRotator& Rotation, float& FieldOfView);
 
-	/** A key pressed and released in the game (goes through the player controller's input, like a real key). */
+	/** A key pressed and released in the game. It goes through the game window, like a real key: when the window
+	 *  keeps the keyboard from the game, nothing happens. */
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Test", meta = (WorldContext = "WorldContextObject"))
 	static void SimulateGameKey(const UObject* WorldContextObject, FName KeyName);
+
+	/** The same, but only pressed (bDown) or only released: to hold a key for a while. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Test", meta = (WorldContext = "WorldContextObject"))
+	static void HoldGameKey(const UObject* WorldContextObject, FName KeyName, bool bDown);
+
+	/** True while the game window keeps the keyboard and the mouse from the game (a menu has them). */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Test", meta = (WorldContext = "WorldContextObject"))
+	static bool IsGameInputIgnored(const UObject* WorldContextObject);
 
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Test", meta = (WorldContext = "WorldContextObject"))
 	static bool IsPauseMenuOpen(const UObject* WorldContextObject);

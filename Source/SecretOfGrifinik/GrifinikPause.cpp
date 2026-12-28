@@ -1,6 +1,7 @@
 #include "GrifinikPause.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GrifinikMenuGameMode.h"
@@ -72,6 +73,17 @@ void UGrifinikPauseSubsystem::Tick(float DeltaTime)
 	if (IsMenuWorld() || !PC || !PC->IsLocalController())
 	{
 		return;
+	}
+	if (!bInputChecked)
+	{
+		// The main menu gives the keyboard and the mouse to its own buttons only (FInputModeUIOnly), and the game window
+		// keeps it that way when the next level opens: without this you could not move in a mission opened from the map.
+		bInputChecked = true;
+		UGameViewportClient* Viewport = World->GetGameViewport();
+		if (Viewport && Viewport->IgnoreInput())
+		{
+			PC->SetInputMode(FInputModeGameOnly());
+		}
 	}
 
 	if (LeaveTimer >= 0.0f)

@@ -264,6 +264,45 @@ def wait_flow(f, then=None):
     return fn
 
 
+def check_controls(where):
+    """The menu keeps the keyboard and the mouse for itself; a level opened from it must get them back."""
+    pc = GS.get_player_controller(world(), 0)
+    check(f"{where}: the keyboard and the mouse are the game's again, no mouse pointer",
+          not TL.is_game_input_ignored(world()) and not pc.get_editor_property("show_mouse_cursor"),
+          (TL.is_game_input_ignored(world()), pc.get_editor_property("show_mouse_cursor")))
+
+
+def with_controls(where, extra):
+    """The step extra; when it is through, the check of the controls (0.5 s after the level opened, at the earliest)."""
+    def fn():
+        if state.get("controls_of") != where:
+            state["controls_of"] = where
+            mark("level_open")
+        if since("level_open") < 0.5:
+            return AGAIN
+        if extra and extra() is AGAIN:
+            return AGAIN
+        check_controls(where)
+        state.pop("controls_of", None)
+    return fn
+
+
+def s_walk():
+    """Holds W like a person would (through the game window) and looks whether you walk."""
+    if "walk_from" not in state:
+        if since("mission") < 2.0:
+            return AGAIN
+        state["walk_from"] = player().get_actor_location()
+        TL.hold_game_key(world(), "W", True)
+        mark("walk")
+        return AGAIN
+    if since("walk") < 1.5:
+        return AGAIN
+    TL.hold_game_key(world(), "W", False)
+    d = dist2d(player().get_actor_location(), state.pop("walk_from"))
+    check("New Game: holding W walks", d > 50, f"{d:.0f} cm in 1.5 s")
+
+
 def wait_mission(extra=None):
     """Waits until the mission level is open and its story director has started."""
     def fn():
@@ -1173,32 +1212,33 @@ RUN1 = [
     (0.5, s_fresh_menu), (0.0, s_faded), (0.8, s_shot_first), (0.2, s_keys), (0.3, s_open_settings), (0.4, s_change_settings),
     (0.3, s_settings_applied), (0.6, s_shot_settings), (0.4, s_settings_back), (0.8, s_new_game_fresh),
     (0.0, s_mid_flight), (0.0, wait_flow("Hold", s_newgame_hold)), (0.0, s_newgame_fog),
-    (0.0, wait_mission(s_mission1)), (0.0, s_pause_open), (1.0, s_shot_pause), (0.6, s_pause_settings),
+    (0.0, wait_mission(with_controls("New Game", s_mission1))), (0.0, s_walk),
+    (0.0, s_pause_open), (1.0, s_shot_pause), (0.6, s_pause_settings),
     (0.3, s_pause_resume), (1.0, s_pause_again), (0.0, s_back_on_map), (0.6, s_shot_return), (0.0, s_pulled_back),
     (0.0, s_label),
 ]
 RUN2 = [(0.5, s_fake_girls_room)] + restart(2) + [
     (0.3, s_settings_kept), (0.5, s_continue_menu_room), (0.0, wait_flow("Hold", s_continue_hold_room)),
     (0.9, s_shot_card), (0.6, s_esc_back), (0.0, s_back_in_menu), (0.0, wait_flow("Hold")), (0.3, s_skip_card),
-    (0.0, wait_mission(room_ready)),
+    (0.0, wait_mission(with_controls("Continue in Subject G's room", room_ready))),
 ]
 RUN3 = [(0.5, s_fake_after_chase)] + restart(3) + [
-    (0.5, s_continue_menu_lobby), (0.0, wait_flow("Hold")), (0.3, s_skip_space), (0.0, wait_mission(lobby_ready)),
+    (0.5, s_continue_menu_lobby), (0.0, wait_flow("Hold")), (0.3, s_skip_space), (0.0, wait_mission(with_controls("Continue in the staff lobby", lobby_ready))),
 ]
 RUN4 = [(0.5, s_fake_m1_complete)] + restart_reveal(4) + [
     (0.3, s_reveal1_start), (0.0, s_reveal1_route), (0.0, s_reveal1_card), (0.0, s_reveal1_cleared), (0.0, s_reveal1_done),
-    (0.5, s_continue_m2), (0.0, wait_flow("Hold", s_m2_card)), (0.0, wait_offshore(s_m2_started)), (0.0, s_m2_pause),
+    (0.5, s_continue_m2), (0.0, wait_flow("Hold", s_m2_card)), (0.0, wait_offshore(with_controls("Mission 2", s_m2_started))), (0.0, s_m2_pause),
     (0.0, s_m2_back_on_map), (0.0, wait_flow("Overview")), (0.5, s_fake_m2_armory)] + restart(4) + [
-    (0.5, s_continue_armory), (0.0, wait_flow("Hold")), (0.3, s_skip_armory_card), (0.0, wait_offshore(s_m2_armory_ready)),
+    (0.5, s_continue_armory), (0.0, wait_flow("Hold")), (0.3, s_skip_armory_card), (0.0, wait_offshore(with_controls("Continue in Mission 2's armory", s_m2_armory_ready))),
     (0.5, s_fake_m2_complete)] + restart_reveal(4) + [
     (0.3, s_reveal2_start), (0.0, s_reveal2_card), (0.2, s_dive), (0.0, wait_teaser(s_teaser_start)),
     (0.0, s_teaser_out), (0.0, s_teaser_boom), (0.0, s_teaser_smoke), (0.0, s_teaser_raise), (0.0, s_teaser_eyes),
     (0.3, s_teaser_eyes_shot), (0.0, s_teaser_cut), (0.0, s_teaser_tbc), (0.0, s_teaser_back), (0.0, s_teaser_back_shot),
     (0.0, wait_flow("Overview", s_after_teaser)), (0.5, s_epilogue_start), (0.0, wait_flow("Hold", s_epilogue_hold)),
-    (0.0, wait_teaser(s_teaser_again)), (0.0, s_teaser_pause), (0.0, s_teaser_back2), (0.0, wait_flow("Overview")),
+    (0.0, wait_teaser(with_controls("The teaser", s_teaser_again))), (0.0, s_teaser_pause), (0.0, s_teaser_back2), (0.0, wait_flow("Overview")),
     (0.3, s_newgame_confirm), (0.4, s_newgame_start_over),
     (0.0, wait_flow("Hold", s_newgame_hold2)), (0.0, s_newgame_changed_mind), (0.0, s_newgame_for_real),
-    (0.0, wait_flow("Hold")), (0.3, s_newgame_skip), (0.0, wait_mission(newgame_ready)),
+    (0.0, wait_flow("Hold")), (0.3, s_newgame_skip), (0.0, wait_mission(with_controls("New Game after Start over", newgame_ready))),
 ]
 RUN5 = restart(5) + [(0.5, s_quit), (0.0, s_quit_done), (0.0, s_mark_last), (0.0, s_check_shots)]
 STEPS = RUN1 + RUN2 + RUN3 + RUN4 + RUN5
