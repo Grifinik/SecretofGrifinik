@@ -436,14 +436,18 @@ def squad():
     there = lambda: all(d2(at(a), p) < 60.0 and not prop(a, "bMoving") for a, p in zip(people, places))
     out = lambda a: at(a).y < 680.0
 
+    hangs = {n: sorted(str(t.get_attach_parent_socket_name()) for t in a.get_attached_actors() if t.get_actor_label().startswith(f"Squad_{n}_"))
+             for n, a in zip(NAMES, people)}
+    check("everybody's rifle and strap hang on their back itself, not in the air behind them", all(h == ["spine_05", "spine_05"] for h in hangs.values()), hangs)
+
     # ---- you go on from the save: everybody is outside already, nobody walks back to the door
-    w, north = Watch(people), -9999.0
+    w, north, began = Watch(people), -9999.0, max(at(a).y for a in people)
     end = now() + 6.0
     while now() < end:
         yield
         w()
         north = max([north] + [at(a).y for a in people])
-    check("from the save: they set off, and nobody goes back to the hangar", prop(d, "SquadOff") == 6 and north < 600.0, (prop(d, "SquadOff"), round(north)))
+    check("from the save: they set off, and nobody goes back to the hangar", prop(d, "SquadOff") == 6 and north < began + 5.0, (prop(d, "SquadOff"), round(began), round(north)))
 
     # ---- you walk straight to the helicopter, as fast as you walk
     yield from line_up(d, people, 800, 1000)
@@ -797,7 +801,8 @@ def no_pistol():
     """You left the dead guard's pistol where it was in Mission 1: nobody asks you for one."""
     d, a, lib = actor("OffshoreDirector"), actor("Escort_Front"), unreal.GrifinikProgressLibrary
     yield from until(lambda: prop(d, "bLanding"), 30.0)
-    check("a save that says nothing about it: you have the pistol", prop(d, "bOldPistol") and 6 in list(prop(me(), "Items")) and prop(me(), "Weapon") == 1)
+    check("a save that says nothing about it: you have the pistol", prop(d, "bOldPistol") and 6 in list(prop(me(), "Items")) and prop(me(), "Weapon") == 1,
+          (prop(d, "bOldPistol"), list(prop(me(), "Items")), prop(me(), "Weapon"), lib.has_story_flag(world(), "pistol_missed")))
     d.call_method("LosePistol")
     TL.set_variable(d, "bHandedOver", "False")
     lib.set_story_flag(world(), "pistol_missed", True)

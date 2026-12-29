@@ -2,9 +2,14 @@
 
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimationPoseData.h"
+#include "Animation/AttributesRuntime.h"
 #include "AnimationRuntime.h"
+#include "BonePose.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Engine/StaticMeshActor.h"
@@ -15,6 +20,13 @@ namespace
 	constexpr float ChestMax = 30.0f;      // ...and the chest this far
 	constexpr float ChestShare = 0.35f;    // the chest takes this part of the turn
 	constexpr float LookSmooth = 0.16f;    // how softly the head follows (s)
+
+	// the rifle on the back: the bone it hangs on, the pose it was fitted in, and its place in that pose (the mesh's space)
+	const FName BackBone(TEXT("spine_05"));
+	const TCHAR* FittedPose = TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle.MM_Idle");
+	const FVector FittedAt(-0.7, -24.0, 117.5);
+	constexpr double RifleCloser = 2.2;    // the rifle itself lies this much closer: it touches the pack's lower pouch (cm)
+	constexpr double FittedPitch = 58.0;
 
 	UGrifinikStoryAnim* StoryAnim(const USkeletalMeshComponent* Body)
 	{
@@ -230,6 +242,7 @@ void UGrifinikStoryLibrary::PlaySmooth(USkeletalMeshComponent* Body, UAnimSequen
 	{
 		Body->SetAnimInstanceClass(UGrifinikStoryAnim::StaticClass());
 		Story = StoryAnim(Body);
+		WearOnBack(Body->GetOwner(), Body);
 	}
 	if (Story)
 	{
@@ -352,6 +365,72 @@ void UGrifinikStoryLibrary::HideCarried(AActor* Who, bool bHide)
 			Thing->SetActorHiddenInGame(bHide);
 		}
 	}
+}
+
+void UGrifinikStoryLibrary::WearOnBack(AActor* Who, USkeletalMeshComponent* Body)
+{
+	TArray<AActor*> Carried;
+	if (Who && Body && Body->GetAnimInstance())
+	{
+		Who->GetAttachedActors(Carried);
+	}
+	Carried.RemoveAll([](const AActor* Thing)
+	{
+		const AStaticMeshActor* Part = Cast<AStaticMeshActor>(Thing);
+		const UStaticMesh* Mesh = Part ? Part->GetStaticMeshComponent()->GetStaticMesh() : nullptr;
+		return !Mesh || (Mesh->GetFName() != TEXT("SM_Rifle_Slung") && Mesh->GetFName() != TEXT("SM_Rifle_Sling"));
+	});
+	const UAnimSequence* Idle = Carried.Num() > 0 ? LoadObject<UAnimSequence>(nullptr, FittedPose) : nullptr;
+	const FBoneContainer* Bones = Idle ? &Body->GetAnimInstance()->GetRequiredBones() : nullptr;
+	if (!Bones || !Bones->IsValid())
+	{
+		return;
+	}
+	const int32 Index = Bones->GetPoseBoneIndexForBoneName(BackBone);
+	const FCompactPoseBoneIndex Back = Index != INDEX_NONE ? Bones->MakeCompactPoseIndex(FMeshPoseBoneIndex(Index)) : FCompactPoseBoneIndex(INDEX_NONE);
+	if (!Back.IsValid())
+	{
+		return;
+	}
+	// where the bone is in the pose the rifle was fitted in (worked out from the animation, not from how they stand now)
+	FTransform Bone;
+	{
+		FMemMark Mark(FMemStack::Get());
+		FCompactPose Pose;
+		FBlendedCurve Curve;
+		UE::Anim::FStackAttributeContainer Attributes;
+		Pose.SetBoneContainer(Bones);
+		Curve.InitFrom(*Bones);
+		Pose.ResetToRefPose();
+		FAnimationPoseData Data(Pose, Curve, Attributes);
+		Idle->GetAnimationPose(Data, FAnimExtractContext(0.0, false));
+		FCSPose<FCompactPose> InMesh;
+		InMesh.InitPose(MoveTemp(Pose));
+		Bone = InMesh.GetComponentSpaceTransform(Back);
+	}
+	for (AActor* Thing : Carried)
+	{
+		const bool bRifle = Cast<AStaticMeshActor>(Thing)->GetStaticMeshComponent()->GetStaticMesh()->GetFName() == TEXT("SM_Rifle_Slung");
+		const FTransform Fitted(FRotator(FittedPitch, 0.0, 180.0), FittedAt + FVector(0.0, bRifle ? RifleCloser : 0.0, 0.0));
+		const FTransform OnBone = Fitted.GetRelativeTransform(Bone);
+		Thing->AttachToComponent(Body, FAttachmentTransformRules::KeepRelativeTransform, BackBone);
+		Thing->SetActorRelativeTransform(OnBone);              // (as big as their body: it is a part of it now)
+	}
+}
+
+FRotator UGrifinikStoryLibrary::AimBreath(const UObject* WorldContextObject, double Size, double DeltaSeconds)
+{
+	const UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	if (!World || Size <= 0.0)
+	{
+		return FRotator::ZeroRotator;
+	}
+	const auto At = [Size](double T)
+	{
+		return FRotator(Size * FMath::Sin(T * UE_DOUBLE_TWO_PI / 3.5), 0.6 * Size * FMath::Sin(T * UE_DOUBLE_TWO_PI / 5.9 + 1.0), 0.0);
+	};
+	const double Now = World->GetTimeSeconds();
+	return At(Now) - At(Now - DeltaSeconds);
 }
 
 float UGrifinikStoryLibrary::GetLookYaw(const USkeletalMeshComponent* Body)
