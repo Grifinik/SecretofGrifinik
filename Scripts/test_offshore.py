@@ -222,6 +222,14 @@ def in_hands(a):
     return round(d[0], 1), round(d[1], 1), str(gun(a).get_attach_socket_name())
 
 
+def own_hands(p, weapon):
+    """Your own arms in the squad's gear: (seen on this weapon, the right ones, your body's arms are hidden)."""
+    h = next(c for c in p.get_components_by_class(unreal.StaticMeshComponent) if c.get_name().startswith(weapon + "Hands"))
+    body = prop(p, "CamRig")
+    return (h.is_visible(), h.static_mesh.get_name() == f"SM_Squad_Hands_{weapon}",
+            all(body.is_bone_hidden_by_name(f"upperarm_{b}") for b in "lr"))
+
+
 def body_mat(a):
     for c in a.get_components_by_class(unreal.SkeletalMeshComponent):
         if c.get_name().startswith("Body"):
@@ -773,6 +781,7 @@ def s_range_fire():
     check("at the range you can fire: one rifle round less", prop(p, "RifleAmmo") == 29, prop(p, "RifleAmmo"))
     check("a hit: the target falls back", prop(t, "bDown") and int(prop(p, "TargetHits")) >= 1,
           (prop(t, "bDown"), prop(p, "TargetHits")))
+    check("your own hands in the squad's gloves hold the rifle", all(own_hands(p, "Rifle")), own_hands(p, "Rifle"))
     state["t_down"] = game_time()
     shot("07_range")
 
@@ -788,11 +797,15 @@ def s_range_switch():
 def s_range_pistol():
     p = player()
     p.call_method("Fire")
+    check("...now they hold the pistol, and only that", all(own_hands(p, "Pistol")) and not own_hands(p, "Rifle")[0],
+          (own_hands(p, "Pistol"), own_hands(p, "Rifle")))
     check("the pistol fires too (11 left)", prop(p, "SideAmmo") == 11, prop(p, "SideAmmo"))
     p.call_method("Reload")
     check("[R] reloads: a full magazine, one spare left", (prop(p, "SideAmmo"), prop(p, "SideMags")) == (12, 1),
           (prop(p, "SideAmmo"), prop(p, "SideMags")))
     p.call_method("AimStop")
+    check("the weapon down: the hands are gone, your body has its arms back",
+          not any(own_hands(p, "Pistol")[::2]) and not own_hands(p, "Rifle")[0], own_hands(p, "Pistol"))
 
 
 def s_target_up():

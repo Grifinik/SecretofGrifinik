@@ -9,7 +9,7 @@ So: never run the assets / graphs steps of those two scripts in 5.9 (they delete
 
 It can run again at any time: what is already there is only set again. The changed graphs are listed, in the old text,
 in Scripts/patch_blueprints_graphs.md; graphs() below writes them in 5.9's language.
-Needs the imported art (import_env.py) and characters (import_characters.py). Writes
+Needs the imported art (import_env.py), characters (import_characters.py) and hands (import_hands.py). Writes
 Saved/patch_blueprints_report.txt; it should say ERRORS (0).
 """
 
@@ -29,6 +29,7 @@ from bo_lib import err, log, vec  # noqa: E402
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "patch_blueprints_report.txt")
 BEAST_DIR = "/Game/Characters/SCP682"
 MANNY = "/Game/Characters/Mannequins/Anims"
+HANDS = "/Game/Characters/People/%s/SM_%s_Hands_%s"   # who, who, Pistol or Rifle
 BACK_CM, BACK_SPEED = 100.0, 170.0   # SCP-682 steps back from the doorway: how far (cm), how fast (cm/s)
 
 
@@ -264,10 +265,10 @@ def graphs():
     """The changed graphs of patch_blueprints_graphs.md, in 5.9's graph language. Returns the Blueprints it touched."""
     p = L.load_bp("BP_BreakoutPlayer")
     edit(p, "FindCamRig",
-         (f"{SETLOC} (`self.PistolMesh`) {VEC} 38.0 14.0 -14.0)", f"{SETLOC} (`self.PistolMesh`) {VEC} 34.0 8.0 -9.0)"),
-         (f"{SETLOC} (`self.RifleMesh`) {VEC} 46.0 15.0 -19.0)", f"{SETLOC} (`self.RifleMesh`) {VEC} 34.0 8.0 -10.0)"))
+         (f"{SETLOC} (`self.PistolMesh`) {VEC} 44.0 6.0 -10.0)", f"{SETLOC} (`self.PistolMesh`) {VEC} 44.0 5.0 -8.0)"),
+         (f"{SETLOC} (`self.RifleMesh`) {VEC} 34.0 8.0 -10.0)", f"{SETLOC} (`self.RifleMesh`) {VEC} 31.0 8.0 -9.5)"))
     aim = f"{SETLOC} (`self.PistolMesh`) {VEC} %s (select `bool` (`self.bNoShoot`) :`false` %s :`true` -45.0))"
-    edit(p, "AimTick", (aim % ("38.0 14.0", "-14.0"), aim % ("34.0 8.0", "-9.0")))
+    edit(p, "AimTick", (aim % ("44.0 6.0", "-10.0"), aim % ("44.0 5.0", "-8.0")))
 
     m = L.load_bp("BP_SCP682")
     write(m, "PlayOnce", play_once())
@@ -398,11 +399,49 @@ def lightning():
     return []   # (saved here, like the targets)
 
 
+def hands():
+    """Your own arms on the raised weapon (import_hands.py): children of the two weapons, so ShowGun shows and hides them
+    with it. The lab coat's or, with the vest, the squad's. While you aim, the arms of your own body are hidden.
+    Weapons and hands are drawn as first-person parts, like your body: otherwise it covers them when you look down."""
+    p = L.load_bp("BP_BreakoutPlayer")
+    mine = unreal.FirstPersonPrimitiveType.FIRST_PERSON
+    for weapon in ("Pistol", "Rifle"):
+        c = comp(p, f"{weapon}Hands") or L.add_comp(need(p, f"{weapon}Mesh"), unreal.StaticMeshComponent, f"{weapon}Hands")
+        sm = unreal.load_asset(HANDS % ("Scientist", "Scientist", weapon))
+        if sm is None:
+            raise RuntimeError("the hands are not imported: run import_hands first")
+        L.set_props(c, static_mesh=sm, relative_location=vec(0, 0, 0), relative_scale3d=vec(1, 1, 1), visible=False,
+                    cast_shadow=False, first_person_primitive_type=mine)
+        L.set_props(need(p, f"{weapon}Mesh"), first_person_primitive_type=mine)
+        c.set_collision_profile_name("NoCollision")
+    L.compile_bp(p)
+
+    def wear(who, pad):
+        return "".join(f"\n{pad}(`StaticMeshComponent.SetStaticMesh` (`self.{w}Hands`) \"{HANDS % (who, who, w)}.SM_{who}_Hands_{w}\")"
+                       for w in ("Pistol", "Rifle"))
+
+    body = "(`SkeletalMeshComponent.SetSkeletalMeshAsset` _asskeletal_mesh_component \"/Game/Characters/People/%s/SKM_%s_v2_FP.SKM_%s_v2_FP\")"
+    squad, coat = body % (("Squad",) * 3), body % (("Scientist",) * 3)
+    edit(p, "WearBody", (squad, squad + wear("Squad", "    ")),
+         (coat + ")))", coat + wear("Scientist", "      ") + "))\n  (`self.ShowGun` self))"))   # (a new mesh has all its bones)
+    rifle = "(`SceneComponent.SetVisibility` (`self.RifleMesh`) (and (`self.bAiming`) (== (`self.Weapon`) 3)) true)"
+    skin = "(`SkinnedMeshComponent.%s` _asskeletal_mesh_component \"upperarm_%s\"%s)"
+    edit(p, "ShowGun", (rifle + ")", rifle + f"""
+  (bind _asskeletal_mesh_component (cast `SkeletalMeshComponent` (`self.CamRig`)))
+  (if (`self.bAiming`)
+    {skin % ("HideBoneByName", "l", ' "PBO_None"')}
+    {skin % ("HideBoneByName", "r", ' "PBO_None"')}
+    (else
+      {skin % ("UnHideBoneByName", "l", "")}
+      {skin % ("UnHideBoneByName", "r", "")})))"""))
+    return [p]
+
+
 def main():
     try:
         with L.tool_raising_exceptions():
             touched = []
-            for step in (weapons, small_things, rain, targets, beast, graphs, way_home, calm, lightning):
+            for step in (weapons, small_things, rain, targets, beast, graphs, hands, way_home, calm, lightning):
                 touched += step()
                 log(f"{step.__name__} done")
             for bp in dict.fromkeys(touched):
