@@ -25,7 +25,7 @@ def pose(ARM,r):
         pb.matrix_basis=(q.bone.matrix_local.inverted()@rest).inverted()@M[q.name].inverted()@M[b] if q and q.name in M else rest.inverted()@M[b]
     return k
 rg=min(R[ga],key=lambda r:abs(r['t']-gt)); rp=min(F[pa],key=lambda r:abs(r['t']-pt)); kg=pose(ag,rg); kp=pose(ap,rp); print('units',kg,kp)
-X=Sg@mu(pl['o'],pl['q'])@Matrix.Scale(.74/kg,4)@Sg
+X=Sg@mu(pl['o'],pl['q'])@Matrix.Scale(float(os.environ.get("GS",".865"))/kg,4)@Sg
 for o in ([ag] if g.parent==ag else [ag,g]): o.matrix_world=X@o.matrix_world
 if kp!=1:
     for o in ([ap] if p.parent==ap else [ap,p]): o.matrix_world=Matrix.Scale(1/kp,4)@o.matrix_world

@@ -1,10 +1,12 @@
 """Makes the story animations of Mission 1 from ArtSource/Anims/story_anims.json: you fall on your butt, sit on the floor
-and get up (A_FP_*), the girl holds your sleeve and kneels beside you (A_Girl_*), and small steps for turning round on
-the spot (A_Step, A_Rifle_Calm_Step, A_Rifle_Step). All of them are for the mannequin's skeleton.
+and get up (A_FP_*), the girl holds your sleeve and kneels beside you (A_Girl_*), small steps for turning round on the
+spot (A_Step, A_Rifle_Calm_Step, A_Rifle_Step), taking the pistol out of the guard's hand (A_FP_TakePistol, A_Guard_*;
+the pistol itself hangs on the bone ik_hand_gun of A_FP_TakePistol), and the people sitting in the helicopter of Mission 2
+(A_Sit_*, A_Pilot, A_Copilot). All of them are for the mannequin's skeleton.
 
     .\\Scripts\\run_build.ps1 make_story_anims
-writes /Game/Characters/Anims/<name>. The JSON is written by ArtSource/Anims/scripts/export.py (poses in fall.py, girl.py
-and step.py). Run make_calm_anims first (A_Rifle_Calm_Step stands on A_Rifle_Calm_Idle).
+writes /Game/Characters/Anims/<name>. The JSON is written by ArtSource/Anims/scripts/export.py (poses in fall.py, girl.py,
+step.py, pistol.py and seat.py). Run make_calm_anims first (A_Rifle_Calm_Step stands on A_Rifle_Calm_Idle).
 """
 import json
 import math
@@ -59,7 +61,8 @@ def make(name, d, fps):
         v, q, s = rest[bone]
         rows = d["rot"].get(bone)
         quats = ([unreal.Quat(*rows[i if len(rows) > 1 else 0]) for i in range(n)] if rows else [q] * n)
-        places = [unreal.Vector(*p) for p in d["pelvis_cm"]] if bone == "pelvis" else [v] * n
+        moves = d["pelvis_cm"] if bone == "pelvis" else d.get("places_cm", {}).get(bone)
+        places = [unreal.Vector(*p) for p in moves] if moves else [v] * n
         if bone not in have:
             c.add_bone_curve(bone, False)
         if not c.set_bone_track_keys(bone, places, quats, [s] * n, False):

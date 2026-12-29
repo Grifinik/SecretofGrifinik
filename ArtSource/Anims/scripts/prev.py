@@ -27,6 +27,10 @@ def box(loc,size,col):
 fl=box((0,0,-1),(900,900,2),(.32,.32,.33))
 for x in range(-300,301,50): box((x,0,.02),(1,600,.1),(.2,.2,.2)); box((0,x,.02),(600,1,.1),(.2,.2,.2))
 if mode=='fp': box((0,-260,95),(50,40,190),(.05,.05,.06)); box((120,-300,90),(45,40,180),(.3,.3,.32)); box((0,-420,150),(900,10,300),(.5,.5,.48))   # Grifinik, a soldier, the wall
+for b_ in eval(os.environ.get('BOXES','[]')): box(*b_)
+GUN=None
+if os.environ.get('GUN'):
+    GUN=[box((0,0,0),(4,77,6),(.03,.03,.03)),box((0,0,0),(3,5,12),(.1,.1,.1))]; EW=json.load(open('/mnt/project-files/realistic/scripts_v2/pose_elite.json'))['bones']['hand_r']
 l=D.lights.new('a','AREA'); l.energy=9e5*k*k; l.size=200*k; o=D.objects.new('a',l); o.location=(150*k,-150*k,330*k); o.rotation_euler=(Vector((0,0,60*k))-o.location).to_track_quat('-Z','Y').to_euler(); s.collection.objects.link(o)
 cam=D.cameras.new('c'); co=D.objects.new('c',cam); s.collection.objects.link(co); s.camera=co; cam.clip_start=3*k; cam.clip_end=5000*k
 def cor(p): return Vector((float(p[0]),-float(p[1]),float(p[2])))*k
@@ -34,6 +38,9 @@ from PIL import Image,ImageDraw; ims=[]
 exec(open(S+'/an/look.txt').read()) if os.path.exists(S+'/an/look.txt') else None
 for t in ts:
     r=min(rows,key=lambda r:abs(r['t']-t)); pose(r); bpy.context.view_layer.update()
+    if GUN:
+        X=mu(r['pos']['hand_r'],r['rot']['hand_r'])@mu(EW[:3],EW[3:]).inverted()
+        for g_,c_ in zip(GUN,((-15.2,35.5,147),(-15.2,17.2,140))): g_.matrix_world=Matrix.Scale(k,4)@Sg@X@Matrix.Translation(c_)@Sg@Matrix.Diagonal((*[a_ for a_ in ((4,77,6) if g_ is GUN[0] else (3,5,12))],1))
     if mode=='fp':
         from rig import qr
         import numpy as np

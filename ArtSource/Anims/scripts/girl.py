@@ -1,6 +1,6 @@
 import sys; sys.path.insert(0,'/tmp/claude-0/-home-user/8501019e-77f1-59ec-bf2f-265bf95338eb/scratchpad/an')
 from fall import *
-SC=.74
+SC=.865
 class Place:   # where the girl stands in the player's body space, and which way she faces (z turn, + = to the right)
     def __init__(s,x,y,yaw): s.o=A([x,y,0.]); s.q=ax((0,0,1),yaw); s.yaw=yaw
     def p(s,v): return qr(qi(s.q),A(v,float)-s.o)/SC
@@ -9,7 +9,7 @@ def lookat(frm,to):
     d=un(A(to)-A(frm)); return (math.degrees(math.asin(d[2])),0,-math.degrees(math.atan2(d[0],d[1])))
 EYE=A([0,12.,166.])
 # --- she holds your sleeve with both hands, close behind your left arm, and looks up at you
-CL=Place(45,-21,28)
+CL=Place(56,-15,42)
 hr,hl=CL.p((33.5,1,103)),CL.p((36.5,12.5,97))
 CLING=K(STAND,pel=(-3,3,91.5),pel_r=(-4,2,6),spine=(-6,3,4),head=(0,0,0),
  hand_r=hr,elb_r=(-.5,-.5,-1),fdir_r=CL.d((-.55,.8,.1)),palm_r=CL.d((-.8,-.5,-.1)),curl_r=(38,6,30),
