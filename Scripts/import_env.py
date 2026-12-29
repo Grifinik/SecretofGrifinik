@@ -39,7 +39,7 @@ PHASES = set(os.environ.get("BREAKOUT_PHASE", "all").replace(" ", "").split(",")
 
 # largest size used in the game, by the end of the texture's name (the graphics card has 4 GB)
 SIZES = {"D": 1024, "BC": 2048, "N": 2048, "ORM": 1024, "E": 1024, "R": 512}
-BIG = ("T_Env_Walls_", "T_Env_Lab_")      # atlases with writing and with things you stand close to: twice as large
+BIG = ("T_Env_Walls_", "T_Env_Lab_", "T_Env_Hangar_")      # atlases with writing and with things you stand close to: twice as large
 ALWAYS_SHARP = tuple("T_Decal_" + n for n in ("St_", "LineWhite", "LineYellow", "HazardLine", "TyreMarks", "CartTracks", "BayCorners"))
 EMISSIVE_STRENGTH = 6.0
 

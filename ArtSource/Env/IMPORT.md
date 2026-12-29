@@ -18,6 +18,7 @@ One block per level: `breakout` (Mission 1), `offshore` (Mission 2), `city` (its
 | `boxes` | actor label -> `{"m": mesh (SM_Env_<m>), "yaw": final yaw of the actor, "swap"?: swap its X and Y scale, "tint"?: [r,g,b] linear}`: set this static mesh on the SAME actor; location, Z scale, roll/pitch, collision box, hidden state and movement stay |
 | `hide` | actor labels whose mesh is made invisible (collision stays) because another piece shows them |
 | `extras` | new pieces without collision: `{"m","loc","rot":[roll,pitch,yaw],"scale","group"}`. Real size in cm. Many are repeats: use one actor per mesh and group with a (hierarchical) instanced static mesh component |
+| `solid` | invisible boxes that only block, for furniture without a gameplay box: `{"loc": middle, "yaw", "size": [x,y,z] in cm}` |
 | `decals` | `{"t": T_Decal_ name, "face": floor/wall/ceiling, "loc", "yaw", "size":[w,h]}`: decal projected onto that face; at `wall`, yaw 0 = the wall is on the -Y side and the decal is seen from +Y. Use a fade-out screen size |
 
 - `actor_decals`: actor label -> `{"t","yaw","size"}`: the flat blood boxes become floor decals on the SAME actor, because the
@@ -38,6 +39,9 @@ One block per level: `breakout` (Mission 1), `offshore` (Mission 2), `city` (its
   (`T_GlassRain_D`). `Glow` = how bright, `RainBend` = how strong the drops are. `MPC_Weather.SeaFlash` = 1 makes the sea
   white for a flash of lightning.
 - An `m` that starts with `SM_` (such as `SM_Mug`) is a full mesh name from `ArtSource/Items`, already real size.
+- The hangar of Mission 2 (group `Hangar`): `Tools/hangar.py` puts the armoured cars, gun racks and rifle crates (atlas `Hangar`,
+  `Env_Hangar.blend`) and their `solid` boxes into `placement.json`. Run it after `placement.py`. They stand where the parked
+  helicopter was.
 - The base colour textures use alpha as a mask, never as transparency: keep every prop material opaque (glass slots aside).
 
 # Weapons and small items: `ArtSource/Items`

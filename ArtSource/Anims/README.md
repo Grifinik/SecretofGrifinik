@@ -1,6 +1,6 @@
 # Story animations
 
-`story_anims.json` holds eighteen animations for the mannequin's skeleton; `Scripts/make_story_anims.py` turns them into
+`story_anims.json` holds twenty-three animations for the mannequin's skeleton; `Scripts/make_story_anims.py` turns them into
 Unreal animations in `/Game/Characters/Anims`.
 
 | Animation | Length | What |
@@ -14,6 +14,10 @@ Unreal animations in `/Game/Characters/Anims`.
 | A_Guard_Slumped / A_Guard_GunTaken | 1 s, repeats / 10.2 s | he sits against a wall, the pistol in his left hand on his thigh / the same while you take it |
 | A_Sit_Rifle, A_Sit_Rifle_B, A_Sit_Rest | 7.2 s, repeat | sitting on the helicopter's bench: rifle upright between the knees (two ways), or hands together without a rifle |
 | A_Pilot, A_Copilot | 7.2 s, repeat | right hand on the stick / left hand near the console; they look around and at the instruments |
+| A_FP_HandOver / A_Guard_TakeGun | 4.8 s | on the deck: he holds out his hand, you take the pistol out of your coat and hold it out, he takes it by the slide (2.45 s) and puts it away at his left hip / the guard's side |
+| A_FP_ClimbIn | 5.8 s | from the ground into the helicopter: right hand on the door frame, left foot up, pull, inside, turn round over the left shoulder, sit down on the seat by the door |
+| A_FP_HeliSeat | 7.2 s, repeats | you sit there, hands on your thighs (goes on from A_FP_ClimbIn) |
+| A_ClimbIn | 2.6 s | the same climb for the squad, seen from where they stand on the ground |
 | A_Step, A_Rifle_Calm_Step, A_Rifle_Step | 0.9 s, repeat | small steps on the spot while someone turns round |
 
 - `view_time_yaw_pitch`: where the player's view goes by itself (seconds, degrees to the right, degrees up), added to
@@ -24,7 +28,11 @@ Unreal animations in `/Game/Characters/Anims`.
 - `take_pistol`: where you stand (from the guard's mesh origin), how the pistol lies in his `hand_l`, and the moments. The
   pistol's own way is on the bone `ik_hand_gun` of A_FP_TakePistol (`places_cm`): fasten SM_Pistol_Guard to it without
   an offset from 4.4 s on; until then it is in the same place in his hand.
+- `hand_over`: where you stand in front of the guard, and the moments. The pistol stays on `ik_hand_gun` of A_FP_HandOver, also
+  in his hand: show it at 0.95 s, hide it at 3.62 s (his hand covers it).
+- `climb_in`: the seat and the starting place in the helicopter's space, the moments, and where A_ClimbIn ends. The view
+  starts at yaw 180 (you look at the helicopter, the seat looks out of the door): compare angles by the shortest way.
 - Seats: the mesh origin is the point of the floor straight below the pelvis, the seat's top 39.5 cm above it (cockpit 46).
-- `scripts/`: the poses (`fall.py`, `girl.py`, `step.py`, `pistol.py`, `seat.py`) on a small rig (`rig.py`), `export.py` writes the JSON;
-  `grips.py` closes the hands round the pistol; `prev.py`, `duo.py` and `scene.py` draw them with Blender. `trou.py` keeps the scientist's trousers under the coat in these poses
+- `scripts/`: the poses (`fall.py`, `girl.py`, `step.py`, `pistol.py`, `seat.py`, `climb.py`, `handover.py`) on a small rig (`rig.py`), `export.py` writes the JSON;
+  `grips.py` and `grips2.py` close the hands round the pistol; `prev.py`, `prev_climb.py`, `duo.py`, `scene.py` and `scene_handover.py` draw them with Blender. `trou.py` keeps the scientist's trousers under the coat in these poses
   (only in the first-person body).

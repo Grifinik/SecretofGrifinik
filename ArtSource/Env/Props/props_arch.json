@@ -2229,5 +2229,107 @@
   "glass": false,
   "emissive": false,
   "note": ""
+ },
+ {
+  "name": "ArmoredCar",
+  "file": "SM_Env_ArmoredCar.fbx",
+  "atlas": "Hangar",
+  "size": [
+   640,
+   262,
+   250
+  ],
+  "boxes": [],
+  "front": "any",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, middle; looks to +X",
+  "tris": 28014,
+  "bounds": [
+   [
+    -337.0,
+    -142.1999969482422,
+    -0.8999999761581421
+   ],
+   [
+    352.3999938964844,
+    138.5,
+    414.0
+   ]
+  ],
+  "glass": false,
+  "emissive": false,
+  "note": "the armoured car OX-21 in the hangar; placed by Tools/hangar.py"
+ },
+ {
+  "name": "GunRack",
+  "file": "SM_Env_GunRack.fbx",
+  "atlas": "Hangar",
+  "size": [
+   200,
+   46,
+   150
+  ],
+  "boxes": [],
+  "front": "any",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, middle; the front is +Y in Unreal",
+  "tris": 1902,
+  "bounds": [
+   [
+    -99.5,
+    -20.0,
+    0.0
+   ],
+   [
+    103.0,
+    20.0,
+    148.5
+   ]
+  ],
+  "glass": false,
+  "emissive": false,
+  "note": "room for 8 x SM_Rifle_Faction, placed by Tools/hangar.py"
+ },
+ {
+  "name": "RifleCrate",
+  "file": "SM_Env_RifleCrate.fbx",
+  "atlas": "Hangar",
+  "size": [
+   130,
+   58,
+   60
+  ],
+  "boxes": [],
+  "front": "any",
+  "collision": "none",
+  "hide": [],
+  "variants": [],
+  "turn": 0,
+  "real": true,
+  "pivot": "floor, middle; the lid leans on the back",
+  "tris": 932,
+  "bounds": [
+   [
+    -69.80000305175781,
+    -27.600000381469727,
+    0.20000000298023224
+   ],
+   [
+    69.80000305175781,
+    46.29999923706055,
+    55.0
+   ]
+  ],
+  "glass": false,
+  "emissive": false,
+  "note": "open crate, two SM_Rifle_Faction lie in it (Tools/hangar.py)"
  }
 ]
