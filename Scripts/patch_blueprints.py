@@ -972,7 +972,7 @@ def turning():
                 {play(m + "/Unarmed/Jog/MF_Unarmed_Jog_Fwd", "true", 0.25)}))))))
     (if (not (`self.bOwnAnim`))
       (`{STORY}.SetSmoothRate` {BODY} (select `bool` (or (== (`self.CurAnim`) 2) (== (`self.CurAnim`) 3)) :`false` 1.0 :`true` (/ _speed (* (select `bool` (== (`self.CurAnim`) 3) :`false` 160.0 :`true` 380.0) (`self.BodyScale`))))))
-    (elif (and (`self.bDead`) (and (not (`self.bRagdoll`)) (> {NOW} (`self.RagdollAt`))))
+    (elif (and (`self.bDead`) (and (not (`self.bRagdoll`)) (or (> {NOW} (`self.RagdollAt`)) (`{STORY}.FallMeetsWall` {BODY}))))
       (`self.Ragdoll` self)
       (elif (and (`self.bRagdoll`) (and (not (`self.bBloodPlaced`)) (> {NOW} (+ (`self.RagdollAt`) 2.0))))
         (`self.PlaceBlood` self)))))""")

@@ -284,6 +284,33 @@ float UGrifinikStoryLibrary::BodyTurnLeft(const USkeletalMeshComponent* Body)
 		? FMath::Abs(FMath::FindDeltaAngleDegrees(Story->BodyYaw, Body->GetOwner()->GetActorRotation().Yaw)) : 0.0f;
 }
 
+bool UGrifinikStoryLibrary::FallMeetsWall(const USkeletalMeshComponent* Body)
+{
+	const AActor* Who = Body ? Body->GetOwner() : nullptr;
+	if (!Who || !Body->GetWorld() || Body->IsSimulatingPhysics())
+	{
+		return false;
+	}
+	// how much room each part needs in front of a wall (cm); the hands and feet may touch it
+	static const TPair<FName, float> Parts[] = {{TEXT("pelvis"), 40.0f}, {TEXT("spine_05"), 35.0f}, {TEXT("head"), 25.0f},
+		{TEXT("hand_l"), 5.0f}, {TEXT("hand_r"), 5.0f}, {TEXT("foot_l"), 5.0f}, {TEXT("foot_r"), 5.0f}};
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(FallMeetsWall), false, Who);
+	const FCollisionObjectQueryParams Walls(ECC_WorldStatic);
+	const FVector Stood = Who->GetActorLocation();   // where he stood is free
+	for (const TPair<FName, float>& Part : Parts)
+	{
+		FVector To = Body->GetSocketLocation(Part.Key);
+		To.Z = FMath::Max(To.Z, Stood.Z - 60.0);     // not along the floor
+		const FVector From(Stood.X, Stood.Y, To.Z);
+		FHitResult Hit;
+		if (Body->GetWorld()->LineTraceSingleByObjectType(Hit, From, To + (To - From).GetSafeNormal() * Part.Value, Walls, Params))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 float UGrifinikStoryLibrary::GetLookYaw(const USkeletalMeshComponent* Body)
 {
 	const UGrifinikStoryAnim* Story = StoryAnim(Body);

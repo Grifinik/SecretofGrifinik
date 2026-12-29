@@ -125,6 +125,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation")
 	static float BodyTurnLeft(const USkeletalMeshComponent* Body);
 
+	/** A falling body has come so close to a wall that the animation would carry it in: time to go limp.
+	 *  False once the body is limp. */
+	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation")
+	static bool FallMeetsWall(const USkeletalMeshComponent* Body);
+
 	/** Where the head is turned right now, against the body (degrees, + = to the right). */
 	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation")
 	static float GetLookYaw(const USkeletalMeshComponent* Body);

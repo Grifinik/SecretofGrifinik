@@ -908,6 +908,7 @@ def s_wait_grifinik():
           [(prop(s, "CurAnim"), gun(s).is_visible()) for s in soldiers()])
     state["pool_d"] = [9999.0] * 4
     state["lie_z"] = [9999.0] * 4
+    state["in_wall"] = [None] * 4
     state["watch_pools"] = True
     seen = state["anims"]["seen"].get("Soldier_1", set())
     check("the soldiers come in at a jog, rifles raised", (True, 3) in seen, sorted(seen))
@@ -987,6 +988,19 @@ def s_start_watch():
     state["watch_revival"] = True
 
 
+def in_wall(s):
+    """Which parts of a dead person are behind a wall, seen from where they stood."""
+    a, out = s.get_actor_location(), []
+    for part in ("pelvis", "spine_05", "head"):
+        q = body(s).get_socket_location(part)
+        z = max(q.z, 30.0)
+        if unreal.SystemLibrary.line_trace_single_for_objects(world(), unreal.Vector(a.x, a.y, z), unreal.Vector(q.x, q.y, z),
+                                                              [unreal.ObjectTypeQuery.OBJECT_TYPE_QUERY1], False, [s],
+                                                              unreal.DrawDebugTrace.NONE, True):
+            out.append(part)
+    return out
+
+
 def watch_pools():
     """While the dead soldiers lie there (before Grifinik takes them): how close each blood pool is to the body."""
     for i, (s, b) in enumerate(zip(soldiers(), pools())):
@@ -994,6 +1008,7 @@ def watch_pools():
             state["pool_d"][i] = min(state["pool_d"][i], dist2d(chest(s), b.get_actor_location()))
             if prop(s, "bRagdoll"):
                 state["lie_z"][i] = min(state["lie_z"][i], body(s).get_socket_location("head").z)
+                state["in_wall"][i] = in_wall(s)
             if prop(s, "bAuraOn"):
                 au = s.get_component_by_class(unreal.NiagaraComponent).get_world_location()
                 state["aura_body"] = max(state.get("aura_body", 0.0), dist2d(au, chest(s)))
@@ -1012,6 +1027,7 @@ def s_wait_gone():
     check("the dead soldiers go limp and drop to the floor (lying, or slumped against a wall)",
           max(state["lie_z"]) < 75,
           [round(z) for z in state["lie_z"]])
+    check("...and none of them has fallen into a wall", state["in_wall"] == [[]] * 4, state["in_wall"])
     check("the orange aura sits on the bodies", 0 < state.get("aura_body", 0.0) < 50, round(state.get("aura_body", 0.0)))
     w = state.get("rev", {})
     if state.get("rev_error"):
