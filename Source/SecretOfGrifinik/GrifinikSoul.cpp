@@ -194,6 +194,7 @@ void AGrifinikSoul::Tick(float DeltaSeconds)
 		Arrived += S.bArrived ? 1 : 0;
 		bBusy |= !S.bArrived;
 		Size *= 0.8f + 0.2f * FMath::Sin(Age * 9.0f + S.Phase * 5.0f);       // they flicker a little
+		Size *= FMath::SmoothStep(35.0f, 130.0f, static_cast<float>(FVector::Dist(Eye, At)));   // (one right before your eyes is only a big blur)
 
 		// a small glowing speck that faces you, longer the faster it flies
 		const FVector ToEye = (Eye - At).GetSafeNormal();

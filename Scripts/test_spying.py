@@ -446,7 +446,7 @@ def s_scene_glass():
 
 # the way through the cells (test_breakout.py CELL_RUN), then the lobby
 WAY = [(19, 22), (19, 23), (18, 23), (18, 21), (17, 21), (17, 23), (16, 23), (16, 21), (15, 21), (15, 23), (14, 23), (14, 24),
-       (13, 24), (13, 23), (12, 23), (12, 21.4)]
+       (13, 24), (13, 23), (10, 23), (10, 21.4)]
 
 
 def s_chase_starts():
@@ -455,15 +455,27 @@ def s_chase_starts():
         return AGAIN
     speed(1.0)
     cm = p.character_movement
-    check("the chase: you can sprint faster than usual and never run out of breath", prop(p, "bFearLegs") is True and
-          abs(prop(p, "Sprint Speed") - FEAR_SPRINT) < 1 and prop(p, "Sprint Meter") > 8.9, (prop(p, "Sprint Speed"), prop(p, "Sprint Meter")))
+    check("the chase: you can sprint faster than usual, with fresh breath for a bit longer than the way", prop(p, "bFearLegs") is True and
+          abs(prop(p, "Sprint Speed") - FEAR_SPRINT) < 1 and prop(p, "Sprint Meter") > prop(p, "Sprint Time") - 0.6 > 9.5,
+          (prop(p, "Sprint Speed"), prop(p, "Sprint Meter"), prop(p, "Sprint Time")))
     st["walk_speed"] = prop(p, "Walk Speed")
-    st["way"], st["chase_t"], st["gaps"], st["stops"], st["caught0"] = 0, None, [], 0, len(lines)
-    speed(2.0)
+    fresh_chase()
+    st["way_end"] = len(WAY) - 1
 
 
-def runner(pace, stops):
-    """Runs through the cells like a player: corner to corner; `stops` = how often it stands still for a moment."""
+def legs(on):
+    """Lets go of the sprint key, or holds it down."""
+    p = player()
+    unreal.GrifinikTestLibrary.set_variable(p, "Wants to Sprint", str(on))
+    if not prop(p, "Recovering"):
+        # (without the notification: it would build the actor again and set its variables back)
+        p.character_movement.set_editor_property("max_walk_speed", prop(p, "Sprint Speed") if on else prop(p, "Walk Speed"),
+                                                 unreal.PropertyAccessChangeNotifyMode.NEVER)
+
+
+def runner(sprint, stops):
+    """Runs through the cells like a player, on its own legs (so it gets out of breath): corner to corner; `stops` = how
+    long it stands still at every fourth corner (s)."""
     def fn():
         p, m = player(), actor("SCP-682")
         t = now()
@@ -471,56 +483,81 @@ def runner(pace, stops):
             st["chase_t"] = t
             return AGAIN
         dt, st["chase_t"] = t - st["chase_t"], t
+        if prop(p, "bFearLegs"):
+            st["breath"] = prop(p, "Sprint Meter") / prop(p, "Sprint Time")
+            st["ran"] = st.get("ran", 0.0) + dt
+            if prop(p, "Recovering") and "empty" not in st:
+                st["empty"] = (round(st["ran"], 1), st["way"])
         if prop(m, "bChasing"):
-            st["chased"] = True
+            if not st["chased"]:
+                st["chased"], st["snaps0"] = True, prop(m, "Snaps")
             st["gaps"].append(d2(m.get_actor_location(), p.get_actor_location()))
-        if said("slams you to the floor"):
+            st["snaps"] = prop(m, "Snaps") - st["snaps0"]
+        if said("slams you to the floor") or st.get("ran", 0.0) > 30.0:
             return None
         if st["way"] >= st.get("way_end", len(WAY)) or prop(director(), "bCinematic"):
             return None
         if t < st.get("stand", 0.0):
             return AGAIN
-        c, r = WAY[st["way"]]
+        if st["way"] == 0 and p.get_actor_location().x > cx(19) + 90:   # (first along the corridor to the corner)
+            corner = (19, 20)
+        else:
+            corner = None
+        legs(sprint)
+        c, r = corner or WAY[st["way"]]
         loc = p.get_actor_location()
         dx, dy = cx(c) - loc.x, cy(r) - loc.y
         n = math.hypot(dx, dy)
-        step = pace * dt
-        if n <= step + 5:
+        if n <= 60 and not corner:
             st["way"] += 1
             if stops and st["way"] % 4 == 0:
-                st["stand"] = t + 1.0      # a small mistake: stuck at the door for a second
-        k = min(1.0, step / max(n, 1.0))
-        p.set_actor_location(unreal.Vector(loc.x + dx * k, loc.y + dy * k, loc.z), False, False)
+                st["stand"] = t + stops      # a mistake: stuck at the door for a moment
+        GS.get_player_controller(world(), 0).set_control_rotation(unreal.Rotator(roll=0.0, pitch=-5.0, yaw=math.degrees(math.atan2(dy, dx))))
+        p.add_movement_input(unreal.Vector(dx / max(n, 1.0), dy / max(n, 1.0), 0.0), 1.0)
         return AGAIN
-    fn.__name__ = f"s_run_{pace:.0f}"
+    fn.__name__ = f"s_run_{'sprint' if sprint else 'walk'}_{stops}"
     return fn
 
 
 def s_caught_walking():
-    check("...but walking away from it is not enough: it catches you", said("slams you to the floor"), f"closest {min(st['gaps']):.0f} cm")
+    check("walking away from it is not enough: it catches you", said("slams you to the floor"), f"closest {min(st['gaps']):.0f} cm")
     p = player()
     check("caught: your legs are normal again until it comes back", prop(p, "bFearLegs") is False and
           abs(prop(p, "Sprint Speed") - SPRINT) < 1, prop(p, "Sprint Speed"))
-    # the first chase once more, but now you run: it starts right in front of you
-    lines.clear()
-    m = actor("SCP-682")
-    tp(cx(19), cy(20))
-    m.set_actor_location(unreal.Vector(cx(19) + 330, cy(20), m.get_actor_location().z), False, True)
-    director().call_method("PlayerFearLegs", args=(True,))
-    m.call_method("StartChase", args=(60.0, False))
-    st["way"], st["way_end"], st["chase_t"], st["gaps"], st["chased"] = 0, 14, None, [], False
+    lines.clear()   # (you wake up in the corridor; a few steps on it comes again)
+    t = actor("Trigger_Beat3").get_actor_location()
+    tp(t.x, t.y)
+    fresh_chase()
+    st["way_end"] = len(WAY)
+
+
+def tale():
+    """What the chase was like."""
+    g = sorted(st["gaps"])
+    return (f"{st['ran']:.1f} s on the way, breath left {100 * st['breath']:.0f} %, out of breath {st.get('empty', 'never')}, 682: closest {g[0]:.0f}, "
+            f"half of the time under {g[len(g) // 2]:.0f}, farthest {g[-1]:.0f} cm, snapped {st['snaps']} times; way {st['way']}, {len(g)} frames")
+
+
+def fresh_chase():
+    legs(False)
+    for k in ("empty", "ran", "stand"):
+        st.pop(k, None)
+    st["way"], st["chase_t"], st["gaps"], st["chased"] = 0, None, [], False
 
 
 def s_ran_from_the_first():
-    g = st["gaps"]
-    check("the first chase, right behind you: keep sprinting and it does not get you, also with three stops of a second",
-          not said("slams you to the floor") and st["way"] >= 14, f"closest {min(g):.0f} cm, way {st['way']}, {len(g)} frames")
+    g = sorted(st["gaps"])
+    check("the first chase, a clean run: it does not get you", not said("slams you to the floor") and st["way"] >= len(WAY) - 1, tale())
+    st["clean"] = st["breath"]
+    check("...at the lobby you are nearly out of breath (a little is left)", 0.02 < st["breath"] < 0.16 and "empty" not in st, f"{100 * st['breath']:.0f} %")
+    check("...and it is right behind you the whole way (its jaws are 2 m before its middle), and snaps at you", 380 < g[len(g) // 2] < 760 and
+          st["snaps"] >= 2, tale())
     actor("SCP-682").call_method("ReturnHome")
     actor("Trigger_Beat3").call_method("Rearm")
     lines.clear()
     t = actor("Trigger_Beat3").get_actor_location()
     tp(t.x, t.y)
-    st["way"], st["way_end"], st["chase_t"], st["gaps"], st["chased"] = 0, len(WAY), None, [], False
+    fresh_chase()
 
 
 def s_second_chase():
@@ -534,8 +571,9 @@ def s_got_away():
     if not prop(director(), "bCinematic") and not said("slams you to the floor"):
         return AGAIN
     g = st["gaps"]
-    check("keep sprinting and you get away, also with three stops of a second", not said("slams you to the floor") and
-          len(g) > 20 and min(g) > 230, f"closest {min(g):.0f} cm, {len(g)} frames")
+    legs(False)
+    check("a worse run, three stops of a second: less breath left than on the clean run, and you still get away", not said("slams you to the floor") and
+          len(g) > 20 and min(g) > 230 and st["breath"] < st["clean"], tale())
     p = player()
     check("in the staff lobby your legs are normal again", prop(p, "bFearLegs") is False and
           abs(prop(p, "Sprint Speed") - SPRINT) < 1, prop(p, "Sprint Speed"))
@@ -550,9 +588,9 @@ if PHASE in ("all", "rest", "glass"):
     STEPS += [(0.2, s_setup_late), (0.1, s_late_waits), (0.0, s_late), (0.0, s_taken("late")),
               (0.2, s_setup_far_end), (0.0, s_far_end), (0.0, s_taken("from the far end"))]
 if PHASE in ("all", "rest", "glass", "chase"):
-    STEPS += [(0.2, s_scene), (0.0, s_scene_glass), (0.0, s_chase_starts), (0.0, runner(WALK, False)), (0.5, s_caught_walking),
-              (0.0, runner(FEAR_SPRINT, True)), (0.0, s_ran_from_the_first),
-              (0.2, s_second_chase), (0.0, runner(FEAR_SPRINT, True)), (0.1, s_got_away)]
+    STEPS += [(0.2, s_scene), (0.0, s_scene_glass), (0.0, s_chase_starts), (0.0, runner(True, 0.0)), (0.0, s_ran_from_the_first),
+              (0.2, s_second_chase), (0.0, runner(False, 0.0)), (0.5, s_caught_walking),
+              (0.2, s_second_chase), (0.0, runner(True, 1.0)), (0.1, s_got_away)]
 ctx = {"phase": "load", "t": 0.0, "i": 0, "started": time.time(), "step": None, "game": None, "handle": None}
 
 

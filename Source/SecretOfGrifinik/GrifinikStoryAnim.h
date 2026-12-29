@@ -66,6 +66,7 @@ class SECRETOFGRIFINIK_API UGrifinikStoryAnim : public UAnimInstance
 public:
 	void Play(UAnimSequenceBase* Anim, bool bLoop, float Fade);
 	void SetRate(float Rate);
+	void Skip(float Seconds);
 
 	/** The animation on top. (The play tests ask every body for it by this name.) */
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
@@ -136,6 +137,19 @@ public:
 	 *  stuck, and blocks again once they are apart. Call it every frame. */
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
 	static void KeepSolid(UPrimitiveComponent* Shape);
+
+	/** Puts a person at a place in a vehicle (cm, in the vehicle's own space) and turns them there by Yaw. Call it every
+	 *  frame while the vehicle moves. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
+	static void SeatIn(AActor* Who, const AActor* Vehicle, FVector Place, float Yaw);
+
+	/** The newest animation starts this much later in its loop, so that two people never move in step. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
+	static void SkipAhead(USkeletalMeshComponent* Body, float Seconds);
+
+	/** Hides (or shows again) what somebody carries on their back: the slung rifle and its strap. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
+	static void HideCarried(AActor* Who, bool bHide);
 
 	/** Where the head is turned right now, against the body (degrees, + = to the right). */
 	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation")

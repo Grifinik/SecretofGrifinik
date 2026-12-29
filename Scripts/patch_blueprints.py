@@ -191,6 +191,15 @@ def edit(bp, scope, *pairs):
     log(f"{where}: changed")
 
 
+def renumber(bp, scope, *pairs):
+    """Numbers that an earlier version of this script has put into a graph: (old, new). What is not there is skipped."""
+    text = before = T.read_dsl(bp, scope)
+    for old, new in pairs:
+        text = text.replace(old, new)
+    if text != before:
+        write(bp, scope, text)
+
+
 def write(bp, name, text):
     """Writes a whole function."""
     for w in T.write_dsl(bp, text, name):
@@ -455,11 +464,12 @@ HERE = "(`self.K2_GetActorLocation` %s)"
 RED, WHITE = "(struct :`R` 1.0 :`G` 0.25 :`B` 0.2 :`A` 1.0)", "(struct :`R` 0.95 :`G` 0.95 :`B` 0.95 :`A` 1.0)"
 PURPLE = "(struct :`R` 0.8 :`G` 0.5 :`B` 1.0 :`A` 1.0)"
 FEAR_SPRINT, SPRINT = 720.0, 600.0   # how fast you sprint while SCP-682 is after you, and otherwise (cm/s)
-FEAR_TIME = 13.6                     # ...and how long your breath lasts then (s): a clean run to the staff lobby takes about 12.5
+FEAR_TIME = 14.0                     # ...and how long your breath lasts then (s): a perfect run to the staff lobby takes about 12.5
+FEAR_REST = 0.2                      # ...and what you get back when you stop (s of breath per second; otherwise 1)
 STAGGER, TIRED = 430.0, 120.0        # out of breath: you stagger on this fast in the chase, and otherwise (cm/s)
 RUNNING, MERCY, HEAD_START = 400.0, 1.6, 1.2   # you run (cm/s); it holds back this long after that (s); it snaps at you first (s)
 # SCP-682 behind you (its middle; its jaws are 2 m nearer): it comes up fast from far away and stays about 6 m behind you
-FAR, FAR_PACE, NEAR, NEAR_PACE = 900.0, 1150.0, 620.0, 800.0        # (cm, cm/s)
+FAR, FAR_PACE, NEAR, NEAR_PACE = 760.0, 1150.0, 620.0, 860.0        # (cm, cm/s)
 CREEP, HOLD_NEAR, HOLD_CLOSE = 360.0, 560.0, 60.0   # nearer: you walk or stand; you run (6.2 m, 4.3 m behind you)
 BEAT_CALM, BEAT_FAST = 1.0, 0.5      # your heart in the chase: seconds from beat to beat, rested and out of breath
 TOO_CLOSE = 700.0                    # fear hides you this close to Grifinik or the girl (cm; it was 400)
@@ -506,7 +516,7 @@ def fear_legs():
     still it gets you. The first time it snaps at you before it comes after you. You feel its steps, it roars and snaps at you
     on the way, and the shorter your breath, the louder it is, and your heart with it."""
     p, d = L.load_bp("BP_BreakoutPlayer"), L.load_bp("BP_StoryDirector")
-    fresh(p, [("bFearLegs", "bool"), ("NextBeat", "float")], [("FearLegs", [("On", "bool")], [])])
+    fresh(p, [("bFearLegs", "bool"), ("NextBeat", "float"), ("LastBreath", "float")], [("FearLegs", [("On", "bool")], [])])
     write(p, "FearLegs", f"""(fn `FearLegs`
   (params (On))
   (set `self.bFearLegs` On)
@@ -514,6 +524,7 @@ def fear_legs():
   (set `self.Sprint Time` (select `bool` On :`false` 9.0 :`true` {FEAR_TIME}))
   (set `self.Recovering Walk Speed` (select `bool` On :`false` {TIRED} :`true` {STAGGER}))
   (set `self.Sprint Meter` (`self.Sprint Time`))
+  (set `self.LastBreath` (`self.Sprint Time`))
   (set `self.Recovering` false)
   (set `CharacterMovementComponent.MaxWalkSpeed` (`self.CharacterMovement`) (select `bool` (`self.Wants to Sprint`) :`false` (`self.Walk Speed`) :`true` (`self.Sprint Speed`))))""")
     fear = "  (`self.FearTick` self DeltaSeconds)"
@@ -531,6 +542,11 @@ def fear_legs():
          ("(set `self.NextBreath` (+ _returnvalue 3.4))",
           f"(set `self.NextBreath` (+ _returnvalue (select `bool` (`self.bFearLegs`) :`false` 3.4 :`true` (+ 1.5 (* 1.9 {breath})))))",
           "(select `bool` (`self.bFearLegs`) :`false` 3.4"))
+    # (a stop at a door must not fill the bar again: then the worse you ran, the more breath you would have)
+    scared = f"  (if (`self.bFearLegs`)\n    (set `self.Fear` (`KismetMathLibrary.FMax` (`self.Fear`) (- 1.0 (* 0.5 {breath}))))\n"
+    edit(p, "FearTick",
+         (scared, scared + "    (set `self.Sprint Meter` (`KismetMathLibrary.FMin` (`self.Sprint Meter`) (+ (`self.LastBreath`) "
+          f"(* DeltaSeconds {FEAR_REST}))))\n    (set `self.LastBreath` (`self.Sprint Meter`))\n", "(set `self.LastBreath` (`self.Sprint Meter`))"))
     L.compile_bp(p)
     fresh(d, (), [("PlayerFearLegs", [("On", "bool")], [])])
     write(d, "PlayerFearLegs", f"(fn `PlayerFearLegs`\n  (params (On))\n  {me('FearLegs', 'On')})")
@@ -577,6 +593,7 @@ def fear_legs():
       (`self.PlayOnce` self 2)
       (`GameplayStatics.PlaySound2D` {asset('/Game/Breakout/Audio/S_Roar')} (* 0.7 _near)))))""")
     you = f"(/ (`KismetMathLibrary.Vector_Distance` _returnvalue (`self.LastYou`)) ({fmax} DeltaSeconds 0.001))"
+    renumber(m, "CustomTick", ("(> _returnvalue_4 900.0)", f"(> _returnvalue_4 {FAR})"), (":`true` 800.0)", f":`true` {NEAR_PACE})"))
     edit(m, "CustomTick",
          ((f"(bind _returnvalue_5 {pace('300.0', *first)})", paced(pace(hold("150.0"), *first))), paced(pace(hold(HOLD_NEAR)))),
          ("  (`self.BeastTick` self DeltaSeconds)\n", "  (`self.BeastTick` self DeltaSeconds)\n  (`self.ChaseNoise` self _returnvalue_4)\n"),
@@ -770,9 +787,9 @@ GUARD_BLUE = "(struct :`R` 0.5 :`G` 0.65 :`B` 1.0 :`A` 1.0)"
 DISSOLVE = 4.5                       # a dead body takes this long to fall apart into sparks (s)
 STOP_FAR, STOP_NEAR = 420.0, 320.0   # the guard stops when you are further away than this, and goes on when closer than that
 LOOK_AFTER, TURN_AFTER = 0.5, 1.8    # ...looks back over his shoulder after this long, and turns round after that long (s)
-CLING = (45.0, -21.0, 28.0)          # where the girl stands: cm to your left, cm ahead of your mesh, degrees turned right
+CLING = (56.0, -15.0, 42.0)          # where the girl stands: cm to your left, cm ahead of your mesh, degrees turned right
 KNEEL = (72.0, -48.0, 86.0)          # (ArtSource/Anims/story_anims.json, stands_at)
-LOOK_BACK = "-102.0 -57.0 1.0 1.8 0.9 50.0 26.0"  # yaw, pitch, turn (s), stay (s), back (s), lean (cm), rise (cm): you
+LOOK_BACK = "-100.0 -28.0 1.0 1.8 0.9 24.0 12.0"  # yaw, pitch, turn (s), stay (s), back (s), lean (cm), rise (cm): you
 # bend over your own shoulder, far enough to see her face and her hand on your sleeve
 
 
@@ -1101,6 +1118,10 @@ def girls_room():
     thrown = "  " + say("The air bursts outward and throws you off your feet.", WHITE, 3.5) + "\n"
     thud = '  (`GameplayStatics.PlaySound2D` "/Game/Breakout/Audio/S_Thud.S_Thud")\n'
     spot = HERE % "(`self.GirlSpot`)"
+    # (she was a little girl first: other places beside you, and another look over your shoulder)
+    renumber(d, "EventGraph/GuardsArrive", ("(`self.BesideYou` self 45.0 -21.0)", f"(`self.BesideYou` self {CLING[0]} {CLING[1]})"),
+             ("(`self.GirlStands` self 45.0 -21.0 28.0)", f"(`self.GirlStands` self {CLING[0]} {CLING[1]} {CLING[2]})"),
+             ("-102.0 -57.0 1.0 1.8 0.9 50.0 26.0", LOOK_BACK), (f"{girl} {ME} 600.0)", f"{girl} {ME} 4.0)"))
     edit(d, "EventGraph/GuardsArrive",
          ("  (`self.PlacePlayer` self)\n", f"  (`self.PlacePlayer` self)\n  (`{SCENE}.HoldStill` {view})\n  (`{ACTOR}.LookFor` {girl} {ME} 4.0)\n", f"(`{SCENE}.HoldStill`"),
          (move + wait(3.9), move + go("_place", CLING) + wait(3.9)),
@@ -1247,6 +1268,54 @@ def people():
     return [a, g, d]
 
 
+def pistol():
+    """Taking the pistol out of the dead guard's hand is a real scene now: he sits against the wall and holds it, you step to
+    his side, kneel, open his fingers and lift it out (GrifinikSceneView.TakePistol). Grifinik and the girl walk on
+    meanwhile, and nothing can happen to you."""
+    a, d = L.load_bp("BP_StoryActor"), L.load_bp("BP_StoryDirector")
+    try:
+        L.BT.get_default_object(a).get_editor_property("bSlumped")
+    except Exception:  # noqa: BLE001
+        L.add_var(a, "bSlumped", "bool", editable=True)   # (set in the level: build_breakout.py)
+        L.compile_bp(a)
+    done = "  (`self.ExtraSetup` self))"
+    edit(a, "EventGraph/self.ReceiveBeginPlay",
+         (done, f"  (if (`self.bSlumped`)\n    (`self.PlayOwn` self {asset(ANIMS + '/A_Guard_Slumped')} true 0.0)\n"
+          f"    (`{SCENE}.PutPistolInHand` {BODY}))\n" + done, "(if (`self.bSlumped`)"))
+    L.compile_bp(a)
+    fresh(d, [("bTakingPistol", "bool")])
+    body = f"(`{ACTOR}.Body` (`self.PistolGuard`))"
+
+    def wait(t):
+        return f"  (`KismetSystemLibrary.Delay` {t})\n"
+
+    def sound(name, loud, pitch):
+        return f"  (`GameplayStatics.PlaySound2D` {asset('/Game/Breakout/Audio/' + name)} {loud} {pitch})\n"
+    you = "(struct :`R` 0.95 :`G` 0.9 :`B` 0.75 :`A` 1.0)"
+    inner = (f"  (set `self.bPistolTaken` true)\n  (set `self.bTakingPistol` true)\n"
+             "  (`self.SetActorEnableCollision` (`self.PistolPoint`) false)\n  (`self.Cinematic` self true)\n  (`self.PlayerFreeze` self true)\n"
+             f"  (`{SCENE}.TakePistol` (`{SCENE}.Of` {ME}) {body})\n" + wait(0.5)
+             + "  " + say("You kneel beside him and open his fingers, one by one, from the grip of his pistol.", WHITE, 3.4) + "\n" + wait(0.7)
+             + sound("S_Breath_Scared", 0.55, 1.0) + wait(2.8)
+             + "  " + say("You: Sorry. I need this more than you now.", you, 2.4) + "\n" + wait(0.9)
+             + sound("S_Click", 0.5, 0.8) + wait(1.6)
+             + "  " + say("One magazine. Eight rounds.", WHITE, 2.5) + "\n" + wait(4.25))
+    inner = "\n".join("  " + x if x else x for x in inner.rstrip("\n").split("\n"))
+    write(d, "EventGraph/TakePistol", f"""(event `TakePistol`
+  (if (not (`self.bPistolTaken`))
+{inner}
+    (bind _asbp_breakout_player (cast `/Game/Breakout/Blueprints/BP_BreakoutPlayer` {ME})
+      (:`then`
+        (`/Game/Breakout/Blueprints/BP_BreakoutPlayer.GivePistol` _asbp_breakout_player)
+        (`self.PistolSceneEnd` self))
+      (:`CastFailed`
+        (`self.PistolSceneEnd` self)))))""")
+    edit(d, "EventGraph/PistolSceneEnd", ("  (`self.PlayerCower` self false)\n", "  (set `self.bTakingPistol` false)\n"))
+    edit(d, "FollowTick", ("  (if (`self.bFollowing`)\n", "  (if (and (`self.bFollowing`) (not (`self.bTakingPistol`)))\n"))
+    L.compile_bp(d)
+    return [a, d]
+
+
 SQUAD_AHEAD = {0: 300.0, 4: 480.0}   # Kade and Ash walk ahead of you: how far (cm)
 SQUAD_WITH = {1: (-165.0, 40.0), 3: (175.0, 130.0), 2: (75.0, 400.0), 5: (-105.0, 560.0)}   # Mira, Teo beside you, Bronn, Lukas behind
 SQUAD_DELAY = {0: 0.0, 4: 0.7, 1: 1.1, 3: 1.9, 2: 2.4, 5: 3.1}   # ...and they don't all set off at once (s)
@@ -1298,13 +1367,139 @@ def squad():
     return []   # (saved here: Mission 2 has a folder of its own)
 
 
+# The people in the helicopter (its own space, cm: x to the nose, y right; ArtSource/Reference/helicopter_seats.json). The
+# middle of a story person is 90 cm above the floor they stand on; the cabin's floor is at 55
+HELICOPTERS = ("/Game/Offshore/Blueprints/BP_OffshoreHeli", "/Game/Breakout/Blueprints/BP_Helicopter")
+HELI_AT, HELI_TURN = (-1500.0, 0.0), -90.0   # on the pad (HP, HELI_YAW in build_offshore.py)
+CABIN = 55.0
+COCKPIT = {"Pilot": (303.0, -43.0, "A_Pilot", 0.0), "Copilot": (303.0, 43.0, "A_Copilot", 3.1)}
+PILOT_LEAN = 7.5                     # they lean a little to the console between them: you see them past their seats (degrees)
+BENCH_Y, BENCH_X = -85.5, (-170.0, -95.0, -20.0, 55.0, 130.0)
+KADE_AT = (-172.0, 85.5)             # the small bench behind the door
+GUARDS_X = (55.0, 130.0)             # the two guards who fly in with you
+SQUAD_SIT = {1: "A_Sit_Rest", 2: "A_Sit_Rifle", 3: "A_Sit_Rest", 4: "A_Sit_Rifle_B", 5: "A_Sit_Rifle"}   # Mira ... Lukas
+
+
+def on_pad(x, y):
+    """A place in the helicopter on the pad, for the middle of a story person (nose south: x -> -y, y -> x)."""
+    return f"(`KismetMathLibrary.MakeVector` {HELI_AT[0] + y} {HELI_AT[1] - x} {CABIN + 90.0})"
+
+
+def crew():
+    """The helicopter is not empty any more: pilot and co-pilot, always; two guards fly in with you and get out first; on
+    the way out your squad sits on the benches."""
+    a = L.load_bp("BP_StoryActor")
+    anim_class = unreal.AnimSequence.static_class()
+    fresh(a, [("SitStage", "int"), ("SitPlace", "Vector"), ("SitYaw", "float"), ("SitAnim", anim_class), ("bSitRifle", "bool")],
+          [("SitNow", [("Anim", anim_class), ("Skip", "float"), ("Rifle", "bool")], []),
+           ("SitAtEnd", [("Place", "Vector"), ("Yaw", "float"), ("Anim", anim_class), ("Rifle", "bool")], []),
+           ("SitTick", [], []), ("GetOff", [], [])])
+    gun = "(`SceneComponent.SetVisibility` (`self.Gun`) %s true)"
+    write(a, "SitNow", f"""(fn `SitNow`
+  (params (Anim) (Skip) (Rifle))
+  (set `self.bMoving` false)
+  (set `self.bWander` false)
+  (set `self.bFollowLeader` false)
+  (set `self.SitStage` 3)
+  (`self.PlayOwn` self Anim true 0.0)
+  (`{STORY}.SkipAhead` {BODY} Skip)
+  (`{STORY}.HideCarried` self true)
+  {gun % 'Rifle'})""")
+    write(a, "SitAtEnd", """(fn `SitAtEnd`
+  (params (Place) (Yaw) (Anim) (Rifle))
+  (set `self.SitPlace` Place)
+  (set `self.SitYaw` Yaw)
+  (set `self.SitAnim` Anim)
+  (set `self.bSitRifle` Rifle)
+  (set `self.SitStage` 1))""")
+    write(a, "SitTick", f"""(fn `SitTick`
+  (if (and (== (`self.SitStage`) 1) (not (`self.bMoving`)))
+    (set `self.SitStage` 2)
+    (`self.PlayOwn` self (`self.SitAnim`) true 0.5)
+    (`{STORY}.SkipAhead` {BODY} (`KismetMathLibrary.RandomFloatInRange` 0.0 6.0))
+    (`{STORY}.HideCarried` self true)
+    {gun % '(`self.bSitRifle`)'})
+  (if (== (`self.SitStage`) 2)
+    (`self.K2_SetActorLocationAndRotation` (`KismetMathLibrary.VInterpTo_Constant` (`self.K2_GetActorLocation`) (`self.SitPlace`) (`GameplayStatics.GetWorldDeltaSeconds`) 130.0) (`KismetMathLibrary.MakeRotator` 0.0 0.0 (`self.SitYaw`)) false true)))""")
+    write(a, "GetOff", f"""(fn `GetOff`
+  (set `self.SitStage` 0)
+  (`self.StopOwn` self)
+  (`{STORY}.HideCarried` self false)
+  {gun % '(== (`self.AnimSet`) 1)'}
+  (`self.StartRoute` self 1 185.0 false))""")
+    life = "  (`self.LifeTick` self)\n"
+    edit(a, "EventGraph/self.ReceiveTick", (life, life + "  (`self.SitTick` self)\n"))
+    L.compile_bp(a)
+
+    # ---- pilot and co-pilot: parts of the helicopter itself (also of the one in Mission 1 and in the teaser)
+    body, cloth = unreal.load_asset("/Game/Characters/People/Villain/SKM_Villain_v2"), unreal.load_asset("/Game/Characters/People/Villain/M_Villain_v2")
+    for path in HELICOPTERS:
+        h = unreal.load_asset(path)
+        for name, (x, y, move, skip) in COCKPIT.items():
+            c = comp(h, name) or L.add_comp(h, unreal.SkeletalMeshComponent, name)
+            c.set_skeletal_mesh_asset(body)
+            c.set_material(0, cloth)
+            c.set_collision_profile_name("NoCollision")
+            L.set_props(c, relative_location=vec(x, y, CABIN + 3.0), relative_rotation=unreal.Rotator(roll=0.0, pitch=PILOT_LEAN if y < 0 else -PILOT_LEAN, yaw=-90.0),
+                        animation_mode=unreal.AnimationMode.ANIMATION_SINGLE_NODE,
+                        animation_data=unreal.SingleAnimationPlayData(anim_to_play=unreal.load_asset(f"{ANIMS}/{move}"), saved_looping=True,
+                                                                      saved_playing=True, saved_position=skip, saved_play_rate=1.0))
+        L.compile_bp(h)
+        L.EAL.save_loaded_asset(h, only_if_is_dirty=False)
+        log(f"{h.get_name()}: pilot and co-pilot")
+
+    # ---- the two guards who greet you come with you
+    d = unreal.load_asset("/Game/Offshore/Blueprints/BP_OffshoreDirector")
+    fresh(d, [], [("SeatGuards", [], [])])
+    front, back, heli = "(`self.EscortA`)", "(`self.EscortB`)", "(`self.Heli`)"
+    write(d, "SeatGuards", f"""(fn `SeatGuards`
+  (`{STORY}.SeatIn` {front} {heli} (`KismetMathLibrary.MakeVector` {GUARDS_X[0]} {BENCH_Y} {CABIN + 90.0}) 90.0)
+  (`{STORY}.SeatIn` {back} {heli} (`KismetMathLibrary.MakeVector` {GUARDS_X[1]} {BENCH_Y} {CABIN + 90.0}) 90.0))""")
+
+    def sits(who, rifle, skip):
+        rest, held = asset(f"{ANIMS}/A_Sit_Rest"), asset(f"{ANIMS}/{rifle}")
+        return (f"(if (`self.bRefused`)\n    (`{ACTOR}.SitNow` {who} {held} {skip} true)\n"
+                f"    (else\n      (`{ACTOR}.SitNow` {who} {rest} {skip} false)))")
+    start = "  (set `self.LandT` 0.0)\n"
+    edit(d, "EventGraph/Intro", (start, f"  {sits(front, 'A_Sit_Rifle', 0.4)}\n  {sits(back, 'A_Sit_Rifle_B', 3.7)}\n  (`self.SeatGuards` self)\n" + start,
+                                 "(`self.SeatGuards` self)"),
+         ("(+ (`self.HeliFromYaw`) 28.0)", "(- (`self.HeliFromYaw`) 6.0)"))
+    you = f"    (`self.K2_SetActorLocation` {ME} "
+    edit(d, "LandTick", (you, "    (`self.SeatGuards` self)\n" + you))
+    free = "  (`self.Cinematic` self false)\n  (`self.PlayerFreeze` self false)\n"
+    slower = f"  (set `{HELICOPTERS[0]}.RotorSpeed` {heli} 260.0)\n"
+    goal = '  (`self.Objective` self "Climb out of the helicopter")\n'
+    slam = "  " + say("The skids slam onto the deck. Wind and rain roar in through the open door.", WHITE, 4.0) + "\n"
+    edit(d, "EventGraph/Landed",
+         (free + slower + goal + slam + "  (`KismetSystemLibrary.Delay` 4.4)\n",
+          slower + slam + f"  (`KismetSystemLibrary.Delay` 0.4)\n  (`{ACTOR}.GetOff` {front})\n  (`KismetSystemLibrary.Delay` 1.0)\n"
+          f"  (`{ACTOR}.GetOff` {back})\n  (`KismetSystemLibrary.Delay` 2.6)\n" + free + goal, f"(`{ACTOR}.GetOff` {back})"))
+    # ---- the way out: your squad sits down
+    seats = "".join(f"  (`{ACTOR}.SitAtEnd` (`|GetArrayItem` (`self.Squad`) {i}) {on_pad(BENCH_X[i - 1], BENCH_Y)} {HELI_TURN + 90.0} "
+                    f"{asset(f'{ANIMS}/{move}')} {'false' if move == 'A_Sit_Rest' else 'true'})\n" for i, move in SQUAD_SIT.items())
+    wait = "  (`KismetSystemLibrary.Delay` 5.5)\n"
+    edit(d, "EventGraph/BoardSquad", (wait, seats + wait, f"(`{ACTOR}.SitAtEnd` (`|GetArrayItem` (`self.Squad`) 1)"))
+    kade = "(`|GetArrayItem` (`self.Squad`))"
+    put = f"  (`self.K2_SetActorLocation` {kade} (`self.KadeSeat`) false true)\n"
+    edit(d, "EventGraph/Board",
+         (put, f"  (`self.K2_SetActorLocationAndRotation` {kade} {on_pad(*KADE_AT)} (`KismetMathLibrary.MakeRotator` 0.0 0.0 180.0) false true)\n"
+          f"  (`{ACTOR}.SitNow` {kade} {asset(ANIMS + '/A_Sit_Rest')} 1.5 false)\n"
+          f"  (for _array_element (`self.Squad`)\n    (if (== (`{ACTOR}.SitStage` _array_element) 1)\n"
+          f"      (set `{ACTOR}.bMoving` _array_element false)\n"
+          f"      (`self.K2_SetActorLocation` _array_element (`{ACTOR}.SitPlace` _array_element) false true)))\n", f"(`{ACTOR}.SitNow` {kade}"),
+         ("(`self.PlacePlayer` self (`self.PlayerSeat`) 0.0)", "(`self.PlacePlayer` self (`self.PlayerSeat`) 135.0)"))
+    L.compile_bp(d)
+    L.EAL.save_loaded_asset(d, only_if_is_dirty=False)
+    return [a]
+
+
 def main():
     try:
         with L.tool_raising_exceptions():
             touched = []
             steps = (weapons, small_things, rain, targets, beast, graphs, hands, way_home, calm, lightning,
                      fear_legs, hiding, glass, notebook, dissolve, turning, girls_room, look_down,
-                     people, squad)
+                     people, pistol, squad, crew)
             only = os.environ.get("BREAKOUT_PHASE", "all").split(",")   # -Phase hiding,glass: only these steps
             for step in [f for f in steps if "all" in only or f.__name__ in only]:
                 touched += step()

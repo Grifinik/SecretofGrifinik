@@ -1,6 +1,7 @@
-// The player's view and body in the scene in the girl's room: you look back at the girl on your sleeve, the blast throws
-// you on your butt, you sit there and see your own legs, and at the end you get up. The view moves by itself; what the
-// player does with the mouse is added to it. Finish() always gives back the normal body, camera and controls.
+// The player's view and body in two scenes. In the girl's room: you look back at the girl on your sleeve, the blast throws
+// you on your butt, you sit there and see your own legs, and at the end you get up. Beside the dead guard: you kneel down
+// and take the pistol out of his hand. The view moves by itself; what the player does with the mouse is added to it.
+// Finish() always gives back the normal body, camera and controls.
 
 #pragma once
 
@@ -13,6 +14,7 @@ class ACharacter;
 class UAnimSequence;
 class UCameraComponent;
 class USkeletalMeshComponent;
+class UStaticMeshComponent;
 
 UENUM(BlueprintType)
 enum class EGrifinikScene : uint8
@@ -21,7 +23,9 @@ enum class EGrifinikScene : uint8
 	Stand,     // your body stands still, only the view turns
 	Fall,
 	Sit,
-	GetUp
+	GetUp,
+	Approach,  // you step to your place beside the guard...
+	Take       // ...kneel down and take the pistol out of his hand
 };
 
 UCLASS()
@@ -51,6 +55,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
 	void GetUp();
 
+	/** The dead guard sits against his wall and holds the pistol (made here the first time) in his left hand. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
+	static void PutPistolInHand(USkeletalMeshComponent* Guard);
+
+	/** You step to your place beside this guard (ApproachTime), kneel down, open his fingers and take the pistol. When you
+	 *  stand again the normal game goes on by itself. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
+	void TakePistol(USkeletalMeshComponent* Guard);
+
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
 	void Finish();
 
@@ -63,6 +76,14 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Grifinik|Scene")
 	USkeletalMeshComponent* GetFallBody() const { return FallBody; }
+
+	/** The pistol in the scene with the guard: in his hand first, then in yours. */
+	UFUNCTION(BlueprintPure, Category = "Grifinik|Scene")
+	UStaticMeshComponent* GetScenePistol() const { return Pistol; }
+
+	/** Seconds since this part of the scene began. */
+	UFUNCTION(BlueprintPure, Category = "Grifinik|Scene")
+	float GetStageTime() const { return StageTime; }
 
 	/** You never look so far down that you would see into your own collar (your body has no head): a soft stop. Call it
 	 *  every frame; during a scene the scene does it itself. */
@@ -82,6 +103,10 @@ public:
 private:
 	void SetStage(EGrifinikScene NewStage, const TCHAR* AnimName, bool bLoop, float Fade);
 	FVector2D Script() const;
+	void ShowFallBody();
+
+	/** The camera sits on the body of the scene, not on the normal one. */
+	bool OnSceneBody() const { return IsDown() || Stage == EGrifinikScene::Take; }
 
 	UPROPERTY(Transient)
 	TObjectPtr<USkeletalMeshComponent> FallBody;
@@ -94,6 +119,17 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UClass> MeshAnimClass;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> Guard;        // whose pistol you take
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Pistol;
+
+	bool bPistolIsMine = false;
+	FVector FromPlace = FVector::ZeroVector;         // your way to the place beside him
+	FVector ToPlace = FVector::ZeroVector;
+	float FromYaw = 0.0f;
 
 	EGrifinikScene Stage = EGrifinikScene::None;
 	float StageTime = 0.0f;

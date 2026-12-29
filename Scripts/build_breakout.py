@@ -890,14 +890,16 @@ def build_room_props():
     keys = {"DESK": DESK, "LOCKER": LOCKER, "DARK": DARK, "WALL": WALL, "PAPER": mat("MI_Paper"), "HAZARD": HAZARD}
     shapes = {"cube": L.CUBE, "cyl": L.CYLINDER}
     avoid = dead_elsewhere_spots()
+    all_doors = [e for room in MAZE_ROOMS for e in room[7]]
     n = 0
-    for zn, _sign, kind, c0, c1, r0, r1, doors in MAZE_ROOMS:
+    for zn, _sign, kind, c0, c1, r0, r1, _doors in MAZE_ROOMS:
         if ROOM_DOORS.get(zn, ("",))[0] == "locked" or kind not in ROOM_KINDS:
             continue
         walls, skip, (g0, g1), mid, every = ROOM_KINDS[kind]
         rng = random.Random(sum((i + 1) * ord(ch) for i, ch in enumerate(zn)))
         x0, x1, y0, y1 = room_rect(c0, c1, r0, r1)
-        dpts = [doorway(a, b)[0] for a, b in doors]
+        # (also the doorways that belong to the room next door: a cabinet stood in the one to the changing room, in the chase)
+        dpts = [doorway(a, b)[0] for a, b in all_doors if any(c0 <= c <= c1 and r0 <= r <= r1 for c, r in (a, b))]
         f = f"Props/Rooms/{zn}"
 
         def free(x, y, half):
@@ -1737,9 +1739,12 @@ def route_length():
 PISTOL_TOPIC = 10   # BP_TalkPoint topic: the director's TakePistol scene
 
 
+SLUMPED_WALL = 23.0   # A_Guard_Slumped: his back is this far behind the middle of his body (story_anims.json)
+
+
 def pistol_guard_spot(avoid):
-    """About halfway along their route: a corridor spot against a solid wall, well away from the other dead.
-    Returns the feet (x, y), the yaw (facing the wall: he fell forward onto it) and the chest (x, y)."""
+    """About halfway along their route: a corridor spot against a solid wall, well away from the other dead. He sits there
+    with his back to the wall. Returns where he sits (x, y), the yaw (away from the wall) and a point on his legs (x, y)."""
     pts = girl_path()
     legs = [(a, b, math.dist(a, b)) for a, b in zip(pts, pts[1:])]
     total = sum(n for _a, _b, n in legs)
@@ -1757,16 +1762,14 @@ def pistol_guard_spot(avoid):
                 wall_cell = (cell_here[0] + round(nx), cell_here[1] - round(ny))
                 if ZONES.get(cell_here) != "COR" or edge_kind(cell_here, wall_cell) != "solid":
                     continue
-                yaw = facing(nx, ny)
-                lat = 110.0 - death_offset(1)[0]                      # his chest ends up 110 cm off the middle
+                lat = S / 2 - 10.0 - SLUMPED_WALL                     # (the wall's face is 10 cm before the cell's edge)
                 fx, fy = cx(cell_here[0]) + nx * lat, cy(cell_here[1]) + ny * lat
                 fx, fy = (fx, py) if abs(ux) < 0.5 else (px, fy)       # stay on the walking line along the corridor
-                ch = chest_spot(fx, fy, yaw, 1)
-                if all(math.dist((fx, fy), q) > 450 and math.dist(ch, q) > 450 for q in avoid):
-                    return (fx, fy), yaw, ch
+                if all(math.dist((fx, fy), q) > 380 for q in avoid):
+                    return (fx, fy), facing(-nx, -ny), (fx - nx * 45.0, fy - ny * 45.0)
             break
     err("no spot for the slumped guard with the pistol")
-    return (cx(24), cy(8)), 0.0, (cx(24) + 100, cy(8))
+    return (cx(24), cy(8)), 0.0, (cx(24) + 45, cy(8))
 
 
 # (room, item key in build_gameplay.py ITEMS order, what you think when you take it, label)
@@ -1864,7 +1867,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     girl = story_actor("BP_Girl", "Girl_SubjectG", (2200, 500, 75), (0.45, 0.45, 1.5), mat("MI_Girl"), 180.0,
                        head=skin, DisplayName="Girl", MoveSpeed=230.0, bSweepRoute=False,
                        RouteA=leader_route(), RouteB=[V(2235, 610, 75)])
-    give_body(girl, "Girl", 0.848, quinn=True)   # 157 cm: she is 16 or 17
+    give_body(girl, "Girl", 0.865, quinn=True)   # 157 cm: she is 16 or 17
     # Grifinik waits invisible just inside the door, behind where the soldiers will stand
     grif = story_actor("BP_Grifinik", "Grifinik", (2300, 250, 110), (0.6, 0.6, 2.2), mat("MI_Grifinik"), 90.0,
                        head=mat("MI_Grifinik"), DisplayName="Grifinik", MoveSpeed=230.0, bSweepRoute=False,
@@ -1991,8 +1994,9 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
                                                                                for x, y, w in spots])
     pistol_guard = story_actor("BP_Guard", "Guard_Slumped_Pistol", (gx, gy, 90), (0.55, 0.55, 1.8), GUARD_M,
                                gyaw, head=SKIN, folder="Story/PistolGuard", DisplayName="Guard")
-    give_body(pistol_guard, "Guard", dead=True, death=1)
-    pg_blood = box("Guard_Slumped_Pistol_Blood", (*gchest, 1), (110, 90, 2), BLOOD, "Story/PistolGuard",
+    give_body(pistol_guard, "Guard")
+    setp(pistol_guard, bSlumped=True)      # (he sits there and holds his pistol: patch_blueprints.py, pistol())
+    pg_blood = box("Guard_Slumped_Pistol_Blood", ((gx + gchest[0]) / 2, (gy + gchest[1]) / 2, 1), (110, 90, 2), BLOOD, "Story/PistolGuard",
                    shape=L.CYLINDER, collision="NoCollision")
     bleed(pistol_guard, pg_blood)
     pistol_point = talk_point("Talk_PistolGuard", (gchest[0], gchest[1], 60), (1.4, 1.4, 1.0), PISTOL_TOPIC,

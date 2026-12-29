@@ -447,12 +447,37 @@ def s_start_checks():
     check("rain, wind and sea sounds exist", all(unreal.load_asset(f"/Game/Breakout/Audio/{n}") is not None
                                                  for n in ("S_Rain", "S_Wind", "S_Sea", "S_Rotor", "S_Thunder")))
     check("the save: Mission 2, the helipad", map_progress()[1:3] == ("offshore", "arrival"), map_progress())
+    crew = {c.get_name(): c for c in heli().get_components_by_class(unreal.SkeletalMeshComponent)}
+    check("a pilot and a co-pilot fly the helicopter", all(n in crew and crew[n].is_visible() and crew[n].get_skeletal_mesh_asset() is not None
+                                                           for n in ("Pilot", "Copilot")), sorted(crew))
+    seats = [on_bench(e) for e in (escort_a(), escort_b())]
+    check("the two soldiers who greet you fly in with you, on the bench across from you (cm from the seat)", all(s < 25 for s in seats) and
+          all(prop(e, "SitStage") == 3 for e in (escort_a(), escort_b())), seats)
     shot("01_flying_in")
     speed(FAST)
 
 
+def on_bench(who):
+    """How far his hips are from the bench of the helicopter (cm, in the helicopter's own space)."""
+    p = heli().get_actor_transform().inverse_transform_location(body(who).get_socket_location("pelvis"))
+    return round(max(abs(p.y + 86.0) - 15.0, abs(p.z - 105.0) - 15.0, abs(p.x) - 190.0, 0.0))
+
+
+def s_guards_out():
+    """After touchdown: both soldiers climb out, then you may."""
+    d = director()
+    if not said("skids slam"):
+        return AGAIN
+    ea, eb = escort_a(), escort_b()
+    if frozen():
+        state["out_first"] = [prop(e, "SitStage") == 0 and dist2d(e.get_actor_location(), heli().get_actor_location()) > 150 for e in (ea, eb)]
+        return AGAIN
+    check("after touchdown the two soldiers get out first, then you", state.get("out_first") == [True, True] and prop(d, "bLanded"),
+          state.get("out_first"))
+
+
 def s_landed():
-    if not prop(director(), "bLanded"):
+    if not prop(director(), "bLanded") or frozen():
         return AGAIN
     check("the title card: MISSION 2 - THE ASSIGNMENT", any("MISSION 2 - THE ASSIGNMENT" in b for b in state["bigtexts"]),
           state["bigtexts"])
@@ -912,7 +937,11 @@ def s_squad_ready():
 def s_following():
     if not prop(director(), "bSquadFollowing"):
         return AGAIN
-    check("the squad follows you", all(prop(m, "bFollowLeader") for m in squad()))
+    if int(prop(director(), "SquadOff")) < 6:   # (they set off one after the other)
+        return AGAIN
+    ahead = [n for (n, _r, _l), m in zip(SQUAD, squad()) if prop(m, "bPace")]
+    check("the squad goes with you: Kade and Ash lead the way, four walk with you", ahead == ["Kade", "Ash"] and
+          sum(1 for m in squad() if prop(m, "bFollowLeader")) == 4, ahead)
     check("the hangar door rolls up", float(prop(director(), "ShutterT")) > 0.0)
     check("'Walk to the helicopter'", "helicopter" in objective(), objective())
     speed(1.0)
@@ -924,7 +953,7 @@ def s_following():
 
 
 def s_walk_squad():
-    """Walks you (250 cm/s) out of the hangar toward the helipad, the squad behind you."""
+    """Walks you (170 cm/s, your real pace) out of the hangar toward the helipad, the squad around you."""
     if float(prop(director(), "ShutterT")) < 0.7:
         return AGAIN
     pts, i = state["walk"], state["walk_i"]
@@ -935,7 +964,11 @@ def s_walk_squad():
     x, y = state["walk_pos"]
     tx, ty = pts[i]
     d = math.hypot(tx - x, ty - y)
-    stepl = 250.0 * 0.1
+    stepl = 170.0 * 0.1
+    n_ = max(d, 1.0)
+    side = [((m.get_actor_location().x - x) * (tx - x) + (m.get_actor_location().y - y) * (ty - y)) / n_ for m in squad()]
+    if game_time() - state["t_walk0"] > 5.0:
+        state.setdefault("places", []).append((sum(1 for s in side if s > 110), sum(1 for s in side if abs(s) <= 110), sum(1 for s in side if s < -110)))
     if d <= stepl:
         state["walk_pos"] = (float(tx), float(ty))
         state["walk_i"] += 1
@@ -958,8 +991,9 @@ def s_squad_stops():
     check("while you walked nobody stood in your way", state["squad_min"] > 55, round(state["squad_min"]))
     dx, dy = state["walk_dir"]
     n = math.hypot(dx, dy) or 1.0
-    behind_n = sum(1 for m in squad() if ((m.get_actor_location().x - p.x) * dx + (m.get_actor_location().y - p.y) * dy) / n < 60)
-    check("...they keep behind you (loose formation)", behind_n >= 5, behind_n)
+    pl = state["places"]
+    mean = [round(sum(x[i] for x in pl) / len(pl), 1) for i in range(3)]
+    check("they walk round you: some ahead, some beside you, some behind (on average, of six)", mean[0] >= 1.2 and mean[2] >= 1.0 and mean[1] >= 0.8, mean)
     far = [round((a.get_actor_location() - m.get_actor_location()).length()) for m in squad() for a in slung(m)]
     check("...and their rifles came along on their backs", far and max(far) < 130 and rifles_on_backs(squad())[0],
           (max(far) if far else far, rifles_on_backs(squad())[1]))
@@ -1003,6 +1037,9 @@ def s_can_board():
     h = heli().get_actor_location()
     inside = [round(dist2d(m.get_actor_location(), h)) for m in squad()[1:]]
     check("five of them climb in", all(d < 270 for d in inside), inside)
+    sits = [on_bench(m) for m in squad()[1:]]
+    check("...and sit on the bench, each in their own seat", all(prop(m, "SitStage") == 2 for m in squad()[1:]) and all(s < 25 for s in sits) and
+          min(dist2d(a.get_actor_location(), b.get_actor_location()) for i, a in enumerate(squad()[1:]) for b in squad()[2 + i:]) > 55, sits)
     check("Kade waits at the door: 'In you get, doc'", said("In you get") and
           dist2d(squad()[0].get_actor_location(), h) < 450, round(dist2d(squad()[0].get_actor_location(), h)))
     check("'Climb into the helicopter [E]'", "Climb into the helicopter" in objective(), objective())
@@ -1060,7 +1097,7 @@ def s_run2_start():
 
 
 def s_run2_landed():
-    if not prop(director(), "bLanded"):
+    if not prop(director(), "bLanded") or frozen():
         return AGAIN
     tp(-1150, 25)
     state["t_out"] = game_time()
@@ -1253,7 +1290,7 @@ def watch():
 IN_HALL = (lambda: bool(prop(director(), "bInHall")))
 
 RUN1 = [
-    (0.5, s_ready), (1.0, s_start_checks), (0.2, s_landed), (1.0, s_climb_out), (0.1, s_greeted), (0.1, s_greet_line),
+    (0.5, s_ready), (1.0, s_start_checks), (0.1, s_guards_out), (0.2, s_landed), (1.0, s_climb_out), (0.1, s_greeted), (0.1, s_greet_line),
     (0.1, s_escort_moving), (0.1, s_fall_behind), (1.5, s_escort_waits), (0.1, s_cant_wander),
     (0.1, follow_until("s_follow_deck", lambda: stage() >= 2)), (0.5, s_deck_done),
     (0.2, s_ride_down), (0.2, s_down),

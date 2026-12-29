@@ -3,7 +3,10 @@
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GrifinikStoryAnim.h"
 
@@ -17,6 +20,19 @@ namespace
 	const TArray<FViewKey> SitView = {{0, 0, -44}, {1, 0, -40}, {2.2f, 0, -10}, {4, 0, -10}};
 	const TArray<FViewKey> GetUpView = {{0, 0, -10}, {0.6f, 2, -46}, {1.35f, -12, -64}, {2, -2, -66}, {2.8f, 0, -60},
 		{3.45f, -4, -76}, {4, 0, -76}, {4.6f, 0, -66}, {5.2f, 0, -22}, {5.8f, 0, 0}, {6, 0, 0}};
+	// (steeper than in the JSON: between the black bars the picture is so low that the hands would be under its edge. The
+	// pistol is 65 to 80 degrees down from your eyes while you hold it, and stays a little below the middle)
+	const TArray<FViewKey> TakeView = {{0, 0, -8}, {0.7f, -4, -40}, {1.5f, -6, -58}, {2.4f, -2, -71}, {4.4f, -2, -72},
+		{5.1f, -8, -72}, {5.7f, -8, -60}, {6.9f, -8, -61}, {7.35f, 27, -32}, {8.1f, 27, -32}, {8.8f, 8, -24}, {9.7f, 0, -6}, {10.2f, 0, 0}};
+
+	// taking the pistol (ArtSource/Anims/story_anims.json, take_pistol): where your mesh stands, seen from the guard's
+	// (cm ahead of him, cm to his left), how far you are turned to the right of him, how the pistol lies in his left hand
+	constexpr double TakeAhead = 43.0, TakeLeft = 80.0, TakeTurn = 97.0;
+	const FVector PistolPlace(10.825, -2.483, -7.365);
+	const FQuat PistolTurn(-0.97806, -0.0266, 0.20108, 0.04744);
+	const FName HisHand(TEXT("hand_l")), MyHand(TEXT("ik_hand_gun")), PistolName(TEXT("HisPistol"));
+	constexpr float ApproachTime = 0.5f, PistolIsMineAt = 4.4f;    // (seconds)
+	constexpr double TakeMouse = 12.0;                             // so far the mouse may turn your view (degrees)
 
 	/** How far down you can look before you would see into your own collar (your body has no head), measured in pictures:
 	 *  straight ahead it is clean to -65 degrees; over your shoulder the opening comes into view much earlier. */
@@ -182,6 +198,14 @@ void UGrifinikSceneView::Fall()
 	LastScript = Rest;
 	bLooking = false;
 
+	ShowFallBody();
+	SetStage(EGrifinikScene::Fall, TEXT("A_FP_Fall"), false, 0.08f);
+}
+
+/** Your body in the scene: it can leave the place where you stand, and it wears what your normal body wears. */
+void UGrifinikSceneView::ShowFallBody()
+{
+	ACharacter* Me = Cast<ACharacter>(GetOwner());
 	if (!FallBody)
 	{
 		FallBody = NewObject<USkeletalMeshComponent>(Me, TEXT("FallBody"));
@@ -196,7 +220,56 @@ void UGrifinikSceneView::Fall()
 	FallBody->SetSkeletalMeshAsset(OwnBody->GetSkeletalMeshAsset());
 	FallBody->SetVisibility(true);
 	OwnBody->SetVisibility(false, false);
-	SetStage(EGrifinikScene::Fall, TEXT("A_FP_Fall"), false, 0.08f);
+}
+
+void UGrifinikSceneView::PutPistolInHand(USkeletalMeshComponent* Guard)
+{
+	AActor* Him = Guard ? Guard->GetOwner() : nullptr;
+	if (!Him || FindObjectFast<UStaticMeshComponent>(Him, PistolName))
+	{
+		return;
+	}
+	UStaticMeshComponent* Gun = NewObject<UStaticMeshComponent>(Him, PistolName);
+	Gun->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Env/Items/SM_Pistol_Guard.SM_Pistol_Guard")));
+	Gun->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Gun->SetupAttachment(Guard, HisHand);
+	Gun->SetRelativeLocationAndRotation(PistolPlace, PistolTurn);
+	Gun->RegisterComponent();
+}
+
+void UGrifinikSceneView::TakePistol(USkeletalMeshComponent* InGuard)
+{
+	HoldStill();
+	ACharacter* Me = Cast<ACharacter>(GetOwner());
+	if (Stage != EGrifinikScene::Stand || !InGuard || !Me)
+	{
+		return;
+	}
+	if (Me->IsCrouched())
+	{
+		Me->UnCrouch();
+		Me->GetCharacterMovement()->UnCrouch(false);     // (at once: while you are locked it would wait)
+	}
+	PutPistolInHand(InGuard);
+	Guard = InGuard;
+	Pistol = FindObjectFast<UStaticMeshComponent>(Guard->GetOwner(), PistolName);
+	bPistolIsMine = false;
+	// your place: your mesh stands there (it is a bit behind the middle of your capsule)
+	const FRotator His(0.0, Guard->GetOwner()->GetActorRotation().Yaw, 0.0);
+	const FRotator Mine(0.0, FRotator::NormalizeAxis(His.Yaw + TakeTurn), 0.0);
+	const FVector Feet = Guard->GetComponentLocation() + His.RotateVector(FVector(TakeAhead, -TakeLeft, 0.0));
+	FromPlace = Me->GetActorLocation();
+	ToPlace = Feet - Mine.RotateVector(Me->GetMesh()->GetRelativeLocation());
+	FromYaw = BodyYaw;
+	BodyYaw = Mine.Yaw;
+	// your own look goes over to him on the way
+	const FRotator Now = Me->GetControlRotation();
+	Rest = FVector2D(FMath::FindDeltaAngleDegrees(BodyYaw, Now.Yaw), FRotator::NormalizeAxis(Now.Pitch));
+	LastScript = Rest;
+	bLooking = false;
+	Stage = EGrifinikScene::Approach;
+	StageTime = 0.0f;
+	StageLength = ApproachTime;
 }
 
 void UGrifinikSceneView::GetUp()
@@ -224,6 +297,10 @@ void UGrifinikSceneView::Finish()
 	{
 		FallBody->SetVisibility(false);
 	}
+	if (Pistol && bPistolIsMine)
+	{
+		Pistol->SetVisibility(false);     // (from now on it is the one in your normal hands)
+	}
 	if (Me->GetMesh()->GetAnimClass() != MeshAnimClass)
 	{
 		Me->GetMesh()->SetAnimInstanceClass(MeshAnimClass);
@@ -250,6 +327,10 @@ FVector2D UGrifinikSceneView::Script() const
 		return ViewAt(SitView, StageTime);
 	case EGrifinikScene::GetUp:
 		return ViewAt(GetUpView, StageTime);
+	case EGrifinikScene::Approach:
+		return FMath::Lerp(Rest, ViewAt(TakeView, 0.0f), FMath::SmoothStep(0.0f, 1.0f, StageTime / StageLength));
+	case EGrifinikScene::Take:
+		return ViewAt(TakeView, StageTime);
 	default:
 		return FVector2D::ZeroVector;
 	}
@@ -270,16 +351,28 @@ void UGrifinikSceneView::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 		LookTime += DeltaTime;
 	}
 
+	const bool bTaking = Stage == EGrifinikScene::Approach || Stage == EGrifinikScene::Take;
+	if (Stage == EGrifinikScene::Approach)
+	{
+		const float A = FMath::SmoothStep(0.0f, 1.0f, StageTime / StageLength);
+		Me->SetActorLocationAndRotation(FMath::Lerp(FromPlace, ToPlace, A),
+			FRotator(0.0, FromYaw + FMath::FindDeltaAngleDegrees(FromYaw, BodyYaw) * A, 0.0));
+	}
+
 	// ---- the view: its own movement + the mouse (within limits that move softly)
 	const FRotator Now = Mind->GetControlRotation();
 	FVector2D Mouse(FMath::FindDeltaAngleDegrees(BodyYaw, Now.Yaw) - LastScript.X, FRotator::NormalizeAxis(Now.Pitch) - LastScript.Y);
 	const FVector2D Own = Script();
-	const FVector2D Want = Stage == EGrifinikScene::Stand ? FVector2D(-150.0, 150.0)
+	const FVector2D Want = bTaking ? FVector2D(-TakeMouse, TakeMouse) : Stage == EGrifinikScene::Stand ? FVector2D(-150.0, 150.0)
 		: Stage == EGrifinikScene::GetUp ? FVector2D(-35.0, 35.0) : FVector2D(-95.0, 80.0);
 	const double Speed = 70.0 * DeltaTime;
 	YawLimit.X = FMath::FInterpConstantTo(YawLimit.X, Want.X, 1.0, Speed);
 	YawLimit.Y = FMath::FInterpConstantTo(YawLimit.Y, Want.Y, 1.0, Speed);
 	Mouse.X = FMath::Clamp(Mouse.X, YawLimit.X, YawLimit.Y);
+	if (bTaking)
+	{
+		Mouse.Y = FMath::Clamp(Mouse.Y, -TakeMouse, TakeMouse);
+	}
 	// down: never into your own collar. While you look back you lean over your shoulder, that is further down than you
 	// could look by yourself; sitting and getting up the view is never lower than the movement itself wants it
 	double Lowest = -65.0;
@@ -287,7 +380,7 @@ void UGrifinikSceneView::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	{
 		Lowest = FMath::Lerp(LowestLook(Own.X + Mouse.X), LookFloor, double(LookWeight()));
 	}
-	else if (Stage == EGrifinikScene::GetUp)
+	else if (Stage == EGrifinikScene::GetUp || bTaking)
 	{
 		Lowest = FMath::Min(Own.Y, LowestAhead);
 	}
@@ -302,12 +395,14 @@ void UGrifinikSceneView::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	const FTransform Neck = OwnBody->GetSocketTransform(Camera->GetAttachSocketName());
 	const FVector Standing = Neck.TransformPosition(CameraPlace) + Ahead * (LookLean * Lean) + FVector(0.0, 0.0, LookRise * Lean);
 	FVector Eyes = Standing;
-	if (IsDown() && FallBody)
+	if (OnSceneBody() && FallBody)
 	{
-		const bool bUpAgain = Stage == EGrifinikScene::GetUp && StageTime > StageLength - 0.35f;
+		const bool bUpAgain = (Stage == EGrifinikScene::GetUp || Stage == EGrifinikScene::Take) && StageTime > StageLength - 0.35f;
 		DownWeight = FMath::FInterpConstantTo(DownWeight, bUpAgain ? 0.0f : 1.0f, DeltaTime, bUpAgain ? 3.0f : 10.0f);
 		// (level, not along the view: when the chin drops to the chest the eyes would dip into your own collar)
-		const FVector Down = FallBody->GetSocketLocation(HeadBone) + FVector(0.0, 0.0, EyesUp) + Ahead.GetSafeNormal2D() * EyesAhead;
+		// (beside the guard: along the view, the animation is made for that; level you would be in front of his helmet)
+		const FVector Down = FallBody->GetSocketLocation(HeadBone) + FVector(0.0, 0.0, EyesUp)
+			+ (Stage == EGrifinikScene::Take ? Ahead * 9.0 : Ahead.GetSafeNormal2D() * EyesAhead);
 		Eyes = FMath::Lerp(Standing, Down, FMath::SmoothStep(0.0f, 1.0f, DownWeight));
 	}
 	Camera->SetWorldLocation(Eyes);
@@ -321,7 +416,21 @@ void UGrifinikSceneView::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	{
 		SetStage(EGrifinikScene::Sit, TEXT("A_FP_Sit"), true, 0.2f);
 	}
-	else if (Stage == EGrifinikScene::GetUp && StageTime >= StageLength)
+	else if (Stage == EGrifinikScene::Approach && StageTime >= StageLength)
+	{
+		ShowFallBody();
+		DownWeight = 0.0f;
+		SetStage(EGrifinikScene::Take, TEXT("A_FP_TakePistol"), false, 0.0f);
+		UGrifinikStoryLibrary::PlaySmooth(Guard, LoadObject<UAnimSequence>(nullptr,
+			TEXT("/Game/Characters/Anims/A_Guard_GunTaken.A_Guard_GunTaken")), false, 0.1f);
+	}
+	else if (Stage == EGrifinikScene::Take && Pistol && !bPistolIsMine && StageTime >= PistolIsMineAt)
+	{
+		// (up to this moment both places are the same)
+		bPistolIsMine = true;
+		Pistol->AttachToComponent(FallBody, FAttachmentTransformRules::SnapToTargetNotIncludingScale, MyHand);
+	}
+	else if ((Stage == EGrifinikScene::GetUp || Stage == EGrifinikScene::Take) && StageTime >= StageLength)
 	{
 		Finish();
 	}

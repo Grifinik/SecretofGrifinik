@@ -481,7 +481,7 @@ def s_start_checks():
     feet = body(e).get_world_location().z
     check("the mannequins stand on the floor", abs(feet) < 5, f"feet at z {feet:.1f}")
     gs, gg = body(actor("Grifinik")).get_world_scale().z, body(actor("Girl_SubjectG")).get_world_scale().z
-    check("Grifinik is the tallest (x1.22), the girl small (x0.74)", abs(gs - 1.22) < 0.01 and abs(gg - 0.74) < 0.01,
+    check("Grifinik is the tallest (x1.22), the girl a teenager (x0.865: 157 cm)", abs(gs - 1.22) < 0.01 and abs(gg - 0.865) < 0.001,
           f"{gs:.2f} / {gg:.2f}")
     armed = soldiers() + lift_soldiers() + end_soldiers()
     check("the grey soldiers carry rifles (rifle poses), the guards do not",
@@ -1643,9 +1643,11 @@ def s_pistol_setup():
           g not in prop(director(), "Fallen"), prop(g, "SeenAt"))
     ux, uy = t.x - gl.x, t.y - gl.y
     n = max(1.0, (ux * ux + uy * uy) ** 0.5)
-    state["pistol_dir"] = (ux / n, uy / n)
+    state["pistol_dir"] = (ux / n, uy / n)   # from him into the corridor (he sits against the wall)
+    check("he sits against the wall, his pistol in his hand (no rag doll)", prop(g, "bSlumped") is True and prop(g, "bOwnAnim") is True and
+          pistol_in_hand(g) is not None, (prop(g, "bSlumped"), prop(g, "bOwnAnim")))
     near = [(x, y) for _t, x, y in state["walk"]["trail"] if 300 < math.dist((x, y), (gl.x, gl.y)) < 550]
-    x, y = near[-1] if near else (gl.x - ux / n * 60, gl.y - uy / n * 60)
+    x, y = near[-1] if near else (gl.x + ux / n * 270, gl.y + uy / n * 270)
     tp(x, y)   # on the girl's trail, a few steps before him: nothing happens yet
     state["t_pistol"] = game_time()
     state["items0"] = items()
@@ -1656,16 +1658,55 @@ def s_pistol_walk_up():
         return
     check("a few steps away from him nothing happens yet", prop(director(), "bPistolTaken") is False)
     gl, (ux, uy) = actor("Guard_Slumped_Pistol").get_actor_location(), state["pistol_dir"]
-    tp(gl.x - ux * 60, gl.y - uy * 60)   # walk up to him: at his feet
+    tp(gl.x + ux * 130, gl.y + uy * 130)   # walk up to him: at his feet
+
+
+def pistol_in_hand(g):
+    """The pistol that hangs in the slumped guard's hand (GrifinikSceneView.PutPistolInHand)."""
+    return next((c for c in g.get_components_by_class(unreal.StaticMeshComponent) if c.get_name() == "HisPistol"), None)
 
 
 def s_pistol_scene():
     d = director()
     if not prop(d, "bPistolTaken"):
         return AGAIN
-    _t, cine, frz, lie = state.get("pistol_at") or (0, prop(hud(), "bCinematic"), frozen(), prop(player(), "LieTarget"))
-    check("walk up to him: the short scene starts by itself - you kneel, the camera on him, body locked",
-          cine is True and frz and lie < -30, (lie, "walking past on their trail" if "pistol_at" in state else "walked up"))
+    _t, cine, frz, _lie = state.get("pistol_at") or (0, prop(hud(), "bCinematic"), frozen(), 0)
+    check("walk up to him: the short scene starts by itself, black bars, body locked", cine is True and frz,
+          "walking past on their trail" if "pistol_at" in state else "walked up")
+    speed(1.0)
+    state["take"], state["watch_take"] = [], True
+
+
+def watch_take():
+    """The scene itself, frame by frame: where your eyes, your hand and the pistol are."""
+    v, g = unreal.GrifinikSceneView.of(player()), actor("Guard_Slumped_Pistol")
+    gun_, me_ = v.get_scene_pistol(), v.get_fall_body() or player().mesh
+    if v.get_stage() != unreal.GrifinikScene.TAKE or not gun_:
+        return
+    q, hand, cam = gun_.get_world_location(), me_.get_socket_location("ik_hand_gun"), pc().player_camera_manager
+    eye, to = cam.get_camera_location(), cam.get_camera_rotation().get_forward_vector()
+    see, head = q - eye, body(g).get_socket_location("head")
+    off = math.degrees(math.acos(max(-1.0, min(1.0, (see.x * to.x + see.y * to.y + see.z * to.z) / see.length()))))
+    state["take"].append((v.get_stage_time(), (q.x, q.y, q.z), (q - hand).length(), off, prop(g, "CollectStage"), (eye - head).length()))
+
+
+def s_pistol_taken():
+    if prop(director(), "bTakingPistol"):
+        return AGAIN
+    state["watch_take"] = False
+    if state.get("take_error"):
+        check("the pistol watcher ran without errors", False, state["take_error"])
+    speed(FAST)
+    t = state["take"]
+    hold = [x for x in t if 2.4 <= x[0] <= 4.3]
+    check("you kneel at his side and open his fingers: the pistol lies still in his hand and near the middle of your view",
+          len(hold) > 20 and max(math.dist(x[1], hold[0][1]) for x in hold) < 1.0 and max(x[3] for x in hold) < 25,
+          f"{len(t)} frames, up to {max([x[3] for x in hold] or [99]):.0f} degrees off the middle")
+    jump = max([math.dist(a[1], c[1]) for a, c in zip(t, t[1:]) if 4.2 <= a[0] <= 4.6 and c[0] - a[0] < 0.05] or [99])
+    late = [x[2] for x in t if x[0] > 4.6]
+    check("...then it is in your hand, without a jump", late and max(late) < 0.5 and jump < 4.0, f"biggest step {jump:.1f} cm in one frame")
+    check("your eyes never come too close to his helmet", min(x[5] for x in t) > 30, f"{min(x[5] for x in t):.0f} cm")
+    check("he does not glow before you are done", all(x[4] == 0 for x in t) and t[-1][0] > 9.8, f"{t[-1][0]:.1f} s")
 
 
 def s_pistol_after():
@@ -1840,6 +1881,12 @@ def s_wait_greet():
     check("SCP-682 crawls out of the broken chamber", prop(director(), "bMonsterOut") is True and m.y > -4450, m)
     check("the girl greets it warmly, right next to it", dist2d(g, m) < 450 and
           hidden(actor("Girl_SubjectG")) is False, round(dist2d(g, m)))
+    girl = actor("Girl_SubjectG")
+    hits = [unreal.SystemLibrary.capsule_trace_single_by_profile(world(), unreal.Vector(g.x + dx, g.y + dy, 98), unreal.Vector(g.x - dx, g.y - dy, 98),
+                                                                 34.0, 88.0, "Pawn", False, [m_ for m_ in (actor("Grifinik"), actor("SCP-682"))],
+                                                                 unreal.DrawDebugTrace.NONE, True) for dx, dy in ((0, 130), (0, -130))]
+    check("you can't walk through the girl", all(h and girl in h.to_tuple() for h in hits), [bool(h) for h in hits])
+    check("on the way here she looked back at you now and then, not all the time", 4 <= prop(girl, "Glances") <= 40, prop(girl, "Glances"))
 
 
 def s_wait_sniff():
@@ -2247,8 +2294,10 @@ def s_walk_to_heli():
     pl = player().get_actor_location()
     check("...and you are standing outside, not in the elevator", pl.x > 4600 and prop(player(), "bRunning") is False and
           prop(player(), "LieTarget") > -10, (round(pl.x), round(pl.y), prop(player(), "LieTarget")))
-    check("answered: they lead you to the helicopter", "helicopter" in objective().lower() and
-          all(prop(s, "bMoving") for s in lift_soldiers()), objective())
+    ls = lift_soldiers()
+    check("answered: they walk you to the helicopter, two ahead of you and one behind", "helicopter" in objective().lower() and
+          [prop(s, "bPace") for s in ls] == [True, True, False] and prop(ls[2], "bFollowLeader") is True and prop(ls[2], "LeaderActor") == player(),
+          (objective(), [prop(s, "bPace") for s in ls]))
     heli = actor("Helicopter").get_actor_location()
     state["heli_d0"] = [dist2d(s.get_actor_location(), heli) for s in lift_soldiers()]
     t = actor("Trigger_Beat6_Helicopter").get_actor_location()
@@ -2476,7 +2525,7 @@ RUN1 = [
     (0.2, s_lost_setup), (0.2, s_lost_wait), *maze_doors(),
     (0.2, s_gate_try), (0.3, s_gate_walk), (0.2, s_gate_said),
     (0.2, s_dead_far_setup), (0.3, s_dead_far_seen), (0.2, s_dead_far_gone),
-    (0.2, s_pistol_setup), (1.0, s_pistol_walk_up), (0.2, s_pistol_scene),
+    (0.2, s_pistol_setup), (1.0, s_pistol_walk_up), (0.0, s_pistol_scene), (0.0, s_pistol_taken),
     (0.5, s_pistol_after), (0.2, s_notebook_open), *use_at("Item_lighter", 82.0, "the lighter"), (0.3, s_item_taken),
     (0.2, s_pockets_full), (0.2, s_follow_to_682),
     (1.5, s_spy_placed), (0.2, s_wait_glass), (0.2, s_wait_greet), (0.2, s_wait_sniff), (0.1, s_wait_run),
@@ -2587,7 +2636,8 @@ def tick(dt):
                                               ("watch_revival", watch_revival, "rev_error"),
                                               ("watch_pools", watch_pools, "pool_error"),
                                               ("watch_room", watch_room, "room_error"),
-                                              ("watch_walk", watch_walk, "walk_error")):
+                                              ("watch_walk", watch_walk, "walk_error"),
+                                              ("watch_take", watch_take, "take_error")):
                     if state.get(key):
                         try:
                             watcher()

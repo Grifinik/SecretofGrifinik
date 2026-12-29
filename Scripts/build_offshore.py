@@ -241,7 +241,7 @@ BOARD_SQUAD = ("Kade: Mount up!", SQUAD, 2.5)
 BOARD_INVITE = ("Kade: In you get, doc. Mind your head.", SQUAD, 3.5)
 BOARDED = [("You climb in. Kade drags the door shut, and the deck drops away into the rain.", W, 4.5),
            ("Lukas: Welcome to the family, doc.", SQUAD, 3.0)]
-HELI_START = ("Kade: The chopper's on the pad, doc. Lead the way - we're right behind you.", SQUAD, 4.5)
+HELI_START = ("Kade: The chopper's on the pad, doc. Stay between us.", SQUAD, 4.5)
 
 # ---------------------------------------------------------------------------
 # The cliffhanger. After the map's flight to the abandoned city the camera dives down into a short teaser, its own
@@ -2397,12 +2397,17 @@ def build_people_and_gameplay(targets, shutter):
     # does not fit across the hangar, and its rotor (standing still, blades in an X) stays inside the walls)
     parked = spawn_own("BP_OffshoreHeli", (150, 1650, 0), 180.0, "Helicopter_Parked", "Hangar")
     setp(parked, RotorSpeed=0.0)
+    for c in parked.get_components_by_class(unreal.SkeletalMeshComponent):
+        c.set_visibility(False)      # (nobody sits in the parked one)
     door_point = talk_point("Talk_HeliDoor", (DOOR_IN[0] + 20, DOOR_IN[1], 140), (1.4, 1.9, 2.2), HELI_TOPIC,
                             "[E] Climb into the helicopter")
-    # your two escorts wait by the helipad
+    # your two escorts: they fly in with you, get out first and wait for you by the helipad (patch_blueprints.py, crew())
     # (only seen with rifles if you refused the phone: the front one is calm, the one behind you aims at you)
-    esc_a = person("Escort_Front", (-1100, -150, FZ), 180.0, "Squaddie", "Soldier", bCalm=True)
-    esc_b = person("Escort_Back", (-1100, 200, FZ), 180.0, "Squaddie", "Soldier")
+    def way_out(seat_x, spot):
+        return [V(*heli_world(seat_x, -30.0, 55.0 + FZ)), V(*heli_world(24.0, 0.0, 55.0 + FZ)), V(*heli_world(24.0, 112.0, 55.0 + FZ)),
+                V(*heli_world(24.0, 190.0, FZ)), V(*spot, FZ)]
+    esc_a = person("Escort_Front", (-1100, -150, FZ), 180.0, "Squaddie", "Soldier", bCalm=True, RouteB=way_out(55.0, (-1100, -150)))
+    esc_b = person("Escort_Back", (-1100, 200, FZ), 180.0, "Squaddie", "Soldier", RouteB=way_out(130.0, (-1100, 200)))
     # soldiers training behind the fence, an instructor, two at the target line
     trainees = [person(f"Trainee{i}", (x, y, FZ), -90.0, "Squaddie", "Soldier", rifle=False, folder="People/Training")
                 for i, (x, y) in enumerate(((-300, -1300), (100, -1500), (300, -1250), (-100, -1700)))]

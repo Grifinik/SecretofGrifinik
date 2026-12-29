@@ -8,6 +8,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "Engine/StaticMeshActor.h"
 #include "Kismet/GameplayStatics.h"
 
 namespace
@@ -148,6 +149,14 @@ void UGrifinikStoryAnim::SetRate(float Rate)
 	if (Tracks.Num() > 0)
 	{
 		Tracks.Last().Rate = Rate;
+	}
+}
+
+void UGrifinikStoryAnim::Skip(float Seconds)
+{
+	if (Tracks.Num() > 0 && Tracks.Last().Anim)
+	{
+		Tracks.Last().Time = FMath::Fmod(Tracks.Last().Time + Seconds, double(Tracks.Last().Anim->GetPlayLength()));
 	}
 }
 
@@ -329,6 +338,40 @@ void UGrifinikStoryLibrary::KeepSolid(UPrimitiveComponent* Shape)
 	if (bNow != bIs)
 	{
 		Shape->SetCollisionResponseToChannel(ECC_Pawn, bNow ? ECR_Block : ECR_Overlap);
+	}
+}
+
+void UGrifinikStoryLibrary::SeatIn(AActor* Who, const AActor* Vehicle, FVector Place, float Yaw)
+{
+	if (Who && Vehicle)
+	{
+		const FTransform At = Vehicle->GetActorTransform();
+		Who->SetActorLocationAndRotation(At.TransformPosition(Place), At.GetRotation() * FRotator(0.0f, Yaw, 0.0f).Quaternion(),
+			false, nullptr, ETeleportType::TeleportPhysics);
+	}
+}
+
+void UGrifinikStoryLibrary::SkipAhead(USkeletalMeshComponent* Body, float Seconds)
+{
+	if (UGrifinikStoryAnim* Story = StoryAnim(Body))
+	{
+		Story->Skip(Seconds);
+	}
+}
+
+void UGrifinikStoryLibrary::HideCarried(AActor* Who, bool bHide)
+{
+	TArray<AActor*> Carried;
+	if (Who)
+	{
+		Who->GetAttachedActors(Carried);
+	}
+	for (AActor* Thing : Carried)
+	{
+		if (Cast<AStaticMeshActor>(Thing))
+		{
+			Thing->SetActorHiddenInGame(bHide);
+		}
 	}
 }
 

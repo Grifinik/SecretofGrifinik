@@ -44,7 +44,7 @@ PLAYER_BP = "/Game/Breakout/Blueprints/BP_BreakoutPlayer"
 PROJ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 REPORT = os.path.join(PROJ, "Saved", "import_characters_report.txt")
 
-PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | cloth | names and T_<Name>_<Texture>, with commas
+PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | mesh_<Name> | cloth | names and T_<Name>_<Texture>, with commas
 NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist", "Grifinik", "General", "Girl")
 TWO_SIDED = NAMES   # single layers of cloth (coat fronts, loose flaps, collars) show from inside too
 HAIR = ("Scientist", "General", "Girl")   # these have a second slot M_<Name>_HairEyes and <Name>_Hair_Eyes.png
@@ -511,7 +511,7 @@ def main():
         try:
             if PHASE == "all" or name in PHASE.split(","):
                 character(name, d, src, manny)
-            elif "meshes" in PHASE.split(",") or ("fp" in PHASE.split(",") and name in FIRST_PERSON):
+            elif "meshes" in PHASE.split(",") or f"mesh_{name}" in PHASE.split(",") or ("fp" in PHASE.split(",") and name in FIRST_PERSON):
                 # the textures and materials are there already
                 mats = {m: unreal.load_asset(f"{d}/{m}") for m in
                         [f"M_{name}_v2"] + ([f"M_{name}_HairEyes"] if name in HAIR else []) +
@@ -522,7 +522,7 @@ def main():
                     MEL.recompile_material(body)
                     EAL.save_loaded_asset(body, only_if_is_dirty=False)
                     log(f"material M_{name}_v2: two-sided {name in TWO_SIDED}")
-                if "meshes" in PHASE.split(","):
+                if "meshes" in PHASE.split(",") or f"mesh_{name}" in PHASE.split(","):
                     import_classic(f"SKM_{name}_v2", d, src, manny, mats)
                 if name in FIRST_PERSON:
                     import_classic(f"SKM_{name}_v2_FP", d, src, manny, mats)
