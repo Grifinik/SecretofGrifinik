@@ -44,7 +44,7 @@ void UGrifinikNotebook::NotebookSpot(APlayerController* Controller, int32 SizeX,
 	{
 		const int32 Column = n >= 6 ? 1 : 0;
 		const float Left = X - (80 + Column * 440), Top = Y - (64 + (n - Column * 6) * 92);
-		if (Left >= -6.0f && Left < 426.0f && Top >= -4.0f && Top < 86.0f)
+		if (Left >= -6.0f && Left < 416.0f && Top >= -4.0f && Top < 86.0f)
 		{
 			Index = n;
 			bLeave = Left >= 322.0f && Top < 26.0f;

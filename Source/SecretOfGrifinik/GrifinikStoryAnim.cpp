@@ -197,6 +197,17 @@ void UGrifinikStoryAnim::NativeUpdateAnimation(float DeltaSeconds)
 	}
 }
 
+void UGrifinikStoryAnim::OwnerMoved(USceneComponent* Root, EUpdateTransformFlags, ETeleportType)
+{
+	USkeletalMeshComponent* Body = GetSkelMeshComponent();
+	if (bHasBodyYaw && Root && Body && Body != Root && !Body->IsSimulatingPhysics())
+	{
+		// (written directly: the root has turned but its children have not been moved yet - they are right after this - so
+		// for SetRelativeRotation the body would still point the right way, and it would do nothing)
+		Body->SetRelativeRotation_Direct(FRotator(0.0f, FRotator::NormalizeAxis(BodyYaw - Root->GetComponentRotation().Yaw) - 90.0f, 0.0f));
+	}
+}
+
 // ------------------------------------------------------------------------------------------------ for the Blueprints
 
 void UGrifinikStoryLibrary::PlaySmooth(USkeletalMeshComponent* Body, UAnimSequenceBase* Anim, bool bLoop, float Fade)
@@ -241,6 +252,10 @@ float UGrifinikStoryLibrary::TurnBody(USkeletalMeshComponent* Body, float MaxRat
 	if (!Story || !Owner || !World || Body->IsSimulatingPhysics())
 	{
 		return 0.0f;
+	}
+	if (!Story->bHasBodyYaw && Owner->GetRootComponent())
+	{
+		Owner->GetRootComponent()->TransformUpdated.AddUObject(Story, &UGrifinikStoryAnim::OwnerMoved);
 	}
 	const float Dt = World->GetDeltaSeconds();
 	const float Want = Owner->GetActorRotation().Yaw;

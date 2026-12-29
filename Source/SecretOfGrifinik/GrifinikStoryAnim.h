@@ -7,6 +7,7 @@
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
+#include "Components/SceneComponent.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "GrifinikStoryAnim.generated.h"
 
@@ -78,6 +79,8 @@ public:
 
 	/** Where the body itself points (world yaw), and how fast it is turning (degrees per second). */
 	bool bHasBodyYaw = false;
+	/** Somebody turned the actor (perhaps after its own tick): the body stays as it is and follows in TurnBody. */
+	void OwnerMoved(USceneComponent* Root, EUpdateTransformFlags Flags, ETeleportType Teleport);
 	float BodyYaw = 0.0f;
 	float BodyRate = 0.0f;
 	FVector LastPlace = FVector::ZeroVector;

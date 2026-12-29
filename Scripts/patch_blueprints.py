@@ -373,11 +373,12 @@ def calm():
         low = play % (f"/Game/Characters/Anims/{new}", new)
         pad = "\n" + " " * (12 if "Idle" in new else 14)
         pairs.append((f"(if _returnvalue{pad[:-2]}{aim}", f"(if _returnvalue{pad[:-2]}(if (`self.bCalm`){pad}{low}{pad}(else{pad}  {aim}))"))
-    edit(s, "AnimTick",
-         ("(if (not (== _returnvalue_3 (`self.CurAnim`)))\n",
-          "(if (or (not (== _returnvalue_3 (`self.CurAnim`))) (!= (`self.bCalm`) (`self.bCalmNow`)))\n"
-          "      (set `self.bCalmNow` (`self.bCalm`))\n"),
-         *pairs)
+    if "`self.LookTick`" not in T.read_dsl(s, "AnimTick"):      # (the step "turning" writes the whole function again)
+        edit(s, "AnimTick",
+             ("(if (not (== _returnvalue_3 (`self.CurAnim`)))\n",
+              "(if (or (not (== _returnvalue_3 (`self.CurAnim`))) (!= (`self.bCalm`) (`self.bCalmNow`)))\n"
+              "      (set `self.bCalmNow` (`self.bCalm`))\n"),
+             *pairs)
     d = L.load_bp("BP_StoryDirector")
     appear = f"  (for _array_element (`self.EndSoldiers`)\n    (`{ACTOR}.Appear` _array_element"
     edit(d, "EventGraph/AfterCall", (appear + "))", appear + f")\n    (set `{ACTOR}.bCalm` _array_element (`self.bAnswered`)))"))
@@ -723,7 +724,8 @@ STOP_FAR, STOP_NEAR = 420.0, 320.0   # the guard stops when you are further away
 LOOK_AFTER, TURN_AFTER = 0.5, 1.8    # ...looks back over his shoulder after this long, and turns round after that long (s)
 CLING = (45.0, -21.0, 28.0)          # where the girl stands: cm to your left, cm ahead of your mesh, degrees turned right
 KNEEL = (72.0, -48.0, 86.0)          # (ArtSource/Anims/story_anims.json, stands_at)
-LOOK_BACK = "-125.0 -40.0 1.0 1.8 0.9 24.0 9.0"   # yaw, pitch, turn (s), stay (s), back (s), lean (cm), rise (cm)
+LOOK_BACK = "-102.0 -57.0 1.0 1.8 0.9 50.0 26.0"  # yaw, pitch, turn (s), stay (s), back (s), lean (cm), rise (cm): you
+# bend over your own shoulder, far enough to see her face and her hand on your sleeve
 
 
 def asset(path):
@@ -757,8 +759,8 @@ def notebook():
   (if (and (== Thing 15) (`{PLAYER}.bFlashlightOn` _me))
     (`self.DrawText` "switched on" {REDPEN} X Y null 1.0)))""")
     line = "(`self.DrawLine` (+ X %s) (+ Y %s) (+ X %s) (+ Y %s) " + PENCIL + " 2.0)"
-    frame = [(-8, -5, 424, -3), (424, -3, 422, 85), (422, 85, -6, 87), (-6, 87, -8, -5),
-             (-5, -7, 421, -6), (426, -6, 425, 83), (425, 88, -9, 85), (-9, 84, -5, -7)]     # (drawn twice, by hand)
+    frame = [(-8, -5, 412, -3), (412, -3, 410, 85), (410, 85, -6, 87), (-6, 87, -8, -5),
+             (-5, -7, 409, -6), (414, -6, 413, 83), (413, 88, -9, 85), (-9, 84, -5, -7)]     # (drawn twice, by hand)
     lines = "\n  ".join(line % tuple(float(v) for v in f) for f in frame)
     write(h, "DrawHover", f"(fn `DrawHover`\n  (params (X) (Y))\n  {lines})")
     text = "(`KismetMathLibrary.Conv_IntToDouble` (+ %s %d))"
@@ -768,23 +770,23 @@ def notebook():
              "\"[3] leave it\" :`true` \"[2] leave it\") :`true` \"[1] leave it\") ")
     edit(h, "DrawNotebook",
          ('"TAB closes.  1 2 3: leave a found thing behind."',
-          '"Click a thing to use it or to put it away.  leave it (or 1 2 3): leave it behind.  TAB or Esc closes."'),
+          '"Click a thing to use it or put it away.  Click \'leave it\' (or press 1 2 3) to leave it behind.  TAB or Esc closes."'),
          ("  (for _index_3 (range " + items + ")\n",
           f"  (bind (_spot _corner _onpage) (`GrifinikNotebook.NotebookSpot` {PC0} SizeX SizeY {items}))\n"
           "  (set `self.HoverItem` _spot)\n  (set `self.bHoverLeave` _corner)\n  (set `self.bHoverPage` _onpage)\n"
-          "  (for _index_3 (range " + items + ")\n"),
+          "  (for _index_3 (range " + items + ")\n", "`GrifinikNotebook.NotebookSpot`"),
          ("    (if (== _output 6)\n      (for _index_5",
           f"    (if (== _index_3 (`self.HoverItem`))\n      (`self.DrawHover` self {text % (ex, 0)} {text % (ey, 0)}))\n"
           f"    (`self.DrawTag` self _output {text % (ex, 322)} {text % (ey, 4)})\n"
-          "    (if (== _output 6)\n      (for _index_5"),
+          "    (if (== _output 6)\n      (for _index_5", "(`self.DrawHover` self"),
          (leave + "(struct :`R` 0.75 :`G` 0.15 :`B` 0.15 :`A` 0.7)",
-          leave + "(select `LinearColor` (and (`self.bHoverLeave`) (== _index_3 (`self.HoverItem`))) "
-          f":`false` (struct :`R` 0.75 :`G` 0.15 :`B` 0.15 :`A` 0.7) :`true` (struct :`R` 1.0 :`G` 0.05 :`B` 0.05 :`A` 1.0))"))
+          leave + "(select `bool` (and (`self.bHoverLeave`) (== _index_3 (`self.HoverItem`))) "
+          f":`false` (struct :`R` 0.75 :`G` 0.15 :`B` 0.15 :`A` 0.7) :`true` (struct :`R` 1.0 :`G` 0.05 :`B` 0.05 :`A` 1.0))", "(`self.bHoverLeave`) (== "))
     note = "  (if (`self.bNotebook`)\n    (`self.DrawNotebook` self SizeX SizeY))"
     edit(h, "EventGraph/self.ReceiveDrawHUD",
          (note, f"  (if (< {NOW} (`self.HintEnd`))\n    (`self.DrawText` (`self.HintText`) (struct :`R` 1.0 :`G` 0.9 :`B` 0.5 :`A` 1.0) "
-                "(/ (- SizeX (`self.GetTextSize` (`self.HintText`) null 1.3)) 2) "
-                f"(`KismetMathLibrary.Conv_IntToDouble` (/ (* SizeY 7) 10)) null 1.3))\n{note}"))
+                "(/ (- SizeX (`self.GetTextSize` (`self.HintText`) null 1.6)) 2) "
+                f"(`KismetMathLibrary.Conv_IntToDouble` (/ (* SizeY 7) 10)) null 1.6))\n{note}", "(`self.GetTextSize` (`self.HintText`)"))
     L.compile_bp(h)
 
     write(p, "TakeInHand", f"""(fn `TakeInHand`
@@ -839,18 +841,18 @@ def notebook():
     (bind _hud {myhud})
     (`{hud}.ShowNotebook` _hud (`self.bNotebookOpen`))
     (`GrifinikNotebook.SetNotebookMouse` {PC0} (`self.bNotebookOpen`))))""")
-    edit(p, "EventGraph/EnhancedInput|/Game/Breakout/Input/IA_Fire",
-         ("    (`self.Fire`)", "    (if (`self.bNotebookOpen`)\n      (`self.NotebookClick`)\n      (else\n        (`self.Fire`)))"))
+    aiming = "  (if (and (`self.bAiming`) (not (`self.bFrozen`)))\n    (if (`self.bNoShoot`)"      # (no aiming while it is open)
+    edit(p, "Fire", (aiming, "  (if (`self.bNotebookOpen`)\n    (`self.NotebookClick` self))\n" + aiming))
     edit(p, "AimStart", ("(not (`self.bFrozen`))", "(and (not (`self.bFrozen`)) (not (`self.bNotebookOpen`)))"))
     edit(p, "Freeze", ("  (set `self.bFrozen` On)\n", "  (set `self.bFrozen` On)\n  (if On\n    (`self.CloseNotebook` self))\n"))
-    edit(p, "RespawnAt", ("  (`self.K2_SetActorLocation`", "  (`self.CloseNotebook` self)\n  (`self.K2_SetActorLocation`"))
+    edit(p, "RespawnAt", ("  (`self.K2_SetActorLocation`", "  (`self.CloseNotebook` self)\n  (`self.K2_SetActorLocation`", "(`self.CloseNotebook` self)"))
     usable = "(or (== Id 6) (or (== Id 15) (or (== Id 16) (== Id 18))))"
     edit(p, "ApplyItem", ("  (if (== Id 6)\n", f"""  (if (and (not (`self.bToldNotebook`)) {usable})
     (set `self.bToldNotebook` true)
     (bind _hud {myhud})
     (`{hud}.ShowHint` _hud "TAB: notebook - click a thing to use it" 9.0))
   (if (== Id 6)
-"""))
+""", "(set `self.bToldNotebook` true)"))
     return [h, p]
 
 
@@ -871,7 +873,7 @@ def dissolve():
     bend = "(.z _driftfrom) (+ (.z _returnvalue) 30.0) _returnvalue_9)"
     edit(a, "EffectsTick",
          ("(`self.SetGlow` self (select `bool` (> _output_get 1.0) :`false` _output_get :`true` 1.0))",
-          f"(`self.SetGlow` self (+ 0.05 (* 0.5 (`KismetMathLibrary.FClamp` (/ _output_get {DISSOLVE}) 0.0 1.0))))"),
+          f"(`self.SetGlow` self (+ 0.05 (* 0.5 (`KismetMathLibrary.FClamp` (/ _output_get {DISSOLVE})))))"),
          ("(if (> _output_get 1.2)\n", f"(if (> _output_get {DISSOLVE})\n"),
          ("(`KismetMathLibrary.Lerp` " + bend, "(+ (`KismetMathLibrary.Lerp` " + bend + " (* 60.0 (`KismetMathLibrary.Sin` (* 3.14159 _returnvalue_9))))"),
          ("(`self.SetGlow` self (- 1.0 (* 0.6 _returnvalue_9)))", "(`self.SetGlow` self (- 0.55 (* 0.25 _returnvalue_9)))"))
@@ -974,7 +976,7 @@ def turning():
     # whoever faces somebody looks at them too, and nobody walks sideways: first the turn, then the way
     edit(a, "FaceActor", ("(params (Target :type \"Actor Object Reference\"))\n", "(params (Target :type \"Actor Object Reference\"))\n  (`self.LookFor` self Target 5.0)\n"))
     edit(a, "StepTo", ("(`KismetMathLibrary.VInterpTo_Constant` _returnvalue Target DeltaSeconds Speed)",
-                       "(`KismetMathLibrary.VInterpTo_Constant` _returnvalue Target DeltaSeconds (* Speed (`KismetMathLibrary.FClamp` (- 1.6 (/ (`self.TurnLeft`) 60.0)) 0.0 1.0)))"))
+                       "(`KismetMathLibrary.VInterpTo_Constant` _returnvalue Target DeltaSeconds (* Speed (`KismetMathLibrary.FClamp` (- 1.6 (/ (`self.TurnLeft`) 60.0)))))"))
     edit(a, "Wander", ("  (set `self.bWander` true)", "  (set `self.bWander` true)\n  (`self.LookFor` self Face 9999.0)"))
     edit(a, "StopWander", ("  (set `self.bWander` false)\n", "  (set `self.bWander` false)\n  (set `self.LookTill` 0.0)\n"))
     L.compile_bp(a)
@@ -983,7 +985,7 @@ def turning():
     guard = "(`self.Escort`)"
     write(d, "EscortWait", f"""(fn `EscortWait`
   (bind _far (`KismetMathLibrary.Vector_Distance` {HERE % guard} {HERE % ME}))
-  (bind _odd (== (% (`self.Calls`) 2) 1))
+  (bind _odd (== (`KismetMathLibrary.Percent_IntInt` (`self.Calls`) 2) 1))
   (set `{ACTOR}.bPaused` {guard} (> _far (select `bool` (`{ACTOR}.bPaused` {guard}) :`false` {STOP_FAR} :`true` {STOP_NEAR})))
   (if (`{ACTOR}.bPaused` {guard})
     (if (<= (`self.EscortStop`) 0.0)
@@ -1049,14 +1051,14 @@ def girls_room():
     thud = '  (`GameplayStatics.PlaySound2D` "/Game/Breakout/Audio/S_Thud.S_Thud")\n'
     spot = HERE % "(`self.GirlSpot`)"
     edit(d, "EventGraph/GuardsArrive",
-         ("  (`self.PlacePlayer` self)\n", f"  (`self.PlacePlayer` self)\n  (`{SCENE}.HoldStill` {view})\n  (`{ACTOR}.LookFor` {girl} {ME} 600.0)\n"),
-         (move + wait(3.9), move + go("_sleeve", CLING) + wait(3.9)),
+         ("  (`self.PlacePlayer` self)\n", f"  (`self.PlacePlayer` self)\n  (`{SCENE}.HoldStill` {view})\n  (`{ACTOR}.LookFor` {girl} {ME} 600.0)\n", f"(`{SCENE}.HoldStill`"),
+         (move + wait(3.9), move + go("_place", CLING) + wait(3.9)),
          (sleeve + wait(4.9), sleeve + f"  (`self.GirlStands` self {CLING[0]} {CLING[1]} {CLING[2]})\n" + own("A_Girl_Cling", "true", 0.4)
-          + wait(0.5) + f"  (`{SCENE}.LookBack` {view} {LOOK_BACK})\n" + wait(4.4)),
+          + wait(0.5) + f"  (`{SCENE}.LookBack` {view} {LOOK_BACK})\n" + wait(4.4), f"(`{SCENE}.LookBack`"),
          (face, face + f"  (`{ACTOR}.StopOwn` {girl})\n  (`{ACTOR}.GoTo` {girl} {spot} 130.0)\n"),
          (lift, lift + f"  (`{ACTOR}.FaceActor` {girl} {grif})\n  (`{ACTOR}.LookFor` {girl} {grif} 12.0)\n"),
          (thrown + thud + "  (`self.PlayerLie` self true)\n  (`self.Startle` self)\n" + wait("4.0"),
-          thrown + f"  (`{SCENE}.Fall` {view})\n" + wait(0.56) + thud + "  (`self.Startle` self)\n" + wait(3.44)))
+          thrown + f"  (`{SCENE}.Fall` {view})\n" + wait(0.56) + thud + "  (`self.Startle` self)\n" + wait(3.44), f"(`{SCENE}.Fall`"))
     glow = f"  (for _array_element{{}} (`self.Soldiers`)\n    (`{ACTOR}.SetGlow` _array_element{{}} {{}}))\n"
     embers = "  " + say("The bodies begin to glow - a warm, orange light, like embers.", WHITE, 4.5) + "\n"
     out = "  " + say("The light goes out... but a haze of orange sparks stays around them.", WHITE, 5.0) + "\n"
@@ -1080,20 +1082,22 @@ def girls_room():
     nod = "  " + say("Grifinik looks down at you for a long moment. Then he nods, once.", PURPLE, 4.5) + "\n"
     edit(d, "EventGraph/Revival",
          (f"  (`{ACTOR}.StartRoute` (`self.Girl`) 1 120.0 false)\n" + wait("2.0") + you + kneels + wait(4.5),
-          go("_side", KNEEL) + wait("2.0") + f"  (`self.GirlStands` self {KNEEL[0]} {KNEEL[1]} {KNEEL[2]})\n"
+          go("_place", KNEEL) + wait("2.0") + f"  (`self.GirlStands` self {KNEEL[0]} {KNEEL[1]} {KNEEL[2]})\n"
           + own("A_Girl_Kneel_In", "false", 0.3) + kneels + wait(1.3) + own("A_Girl_Kneel", "true", 0.2) + wait(3.2)),
          (nod + wait("5.0"), nod + f"  (`{ACTOR}.LookFor` {grif} {ME} 6.0)\n" + wait(3.8) + own("A_Girl_Kneel_Out", "false", 0.25)
           + wait(1.2) + f"  (`{ACTOR}.StopOwn` {girl})\n"))
-    edit(d, "EventGraph/GetUp", ("  (`self.PlayerLie` self false)\n" + wait("6.0"), f"  (`{SCENE}.GetUp` {view})\n" + wait(6.3)))
+    edit(d, "EventGraph/GetUp", ("  (`self.PlayerLie` self false)\n" + wait("6.0"), f"  (`{SCENE}.GetUp` {view})\n" + wait(6.3), f"(`{SCENE}.GetUp`"))
     L.compile_bp(d)
     # whatever gives you the controls back gives you your normal body and view back too
     edit(p, "Freeze", ("    (else\n      (`CharacterMovementComponent.SetMovementMode`",
-                       f"    (else\n      (`{SCENE}.Finish` (`{SCENE}.Of` self))\n      (`CharacterMovementComponent.SetMovementMode`"))
-    edit(p, "RespawnAt", ("  (`self.CloseNotebook` self)\n", f"  (`self.CloseNotebook` self)\n  (`{SCENE}.Finish` (`{SCENE}.Of` self))\n"))
+                       f"    (else\n      (`{SCENE}.Finish` (`{SCENE}.Of` self))\n      (`CharacterMovementComponent.SetMovementMode`",
+                       f"(`{SCENE}.Finish`"))
+    edit(p, "RespawnAt", ("  (`self.CloseNotebook` self)\n", f"  (`self.CloseNotebook` self)\n  (`{SCENE}.Finish` (`{SCENE}.Of` self))\n",
+                          f"(`{SCENE}.Finish`"))
     return [p, d]
 
 
-LOOK_DOWN = -58.0       # (degrees) below this your tie or the vest would cover the gun
+LOOK_DOWN = -62.0       # (degrees; the push back is soft) from about -70 your tie or the vest would cover the gun
 
 
 def look_down():
@@ -1101,7 +1105,7 @@ def look_down():
     back softly, so it is a soft stop and not a wall."""
     p = L.load_bp("BP_BreakoutPlayer")
     pitch = "(`KismetMathLibrary.NormalizeAxis` (.pitch _returnvalue))"
-    push = f"(* (`KismetMathLibrary.FMax` (- {LOOK_DOWN} {pitch}) 0.0) (`KismetMathLibrary.FClamp` (* DeltaSeconds 9.0) 0.0 1.0))"
+    push = f"(* (`KismetMathLibrary.FMax` (- {LOOK_DOWN} {pitch})) (`KismetMathLibrary.FClamp` (* DeltaSeconds 14.0)))"
     rand = "(`KismetMathLibrary.RandomFloatInRange` (- _returnvalue_5) _returnvalue_5)"
     edit(p, "AimTick", (f"(`KismetMathLibrary.MakeRotator` 0.0 (+ (.pitch _returnvalue) {rand})",
                         f"(`KismetMathLibrary.MakeRotator` 0.0 (+ (+ {pitch} {push}) {rand})"))

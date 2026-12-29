@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "GrifinikSceneView.generated.h"
 
 class ACharacter;
@@ -63,6 +64,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Grifinik|Scene")
 	USkeletalMeshComponent* GetFallBody() const { return FallBody; }
 
+	/** From the head bone of the falling body to the eyes (cm): up, and level in the direction you look. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grifinik|Scene")
+	float EyesUp = 7.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grifinik|Scene")
+	float EyesAhead = 13.0f;
+
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* Tick) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
@@ -88,6 +96,7 @@ private:
 	float BodyYaw = 0.0f;
 	bool bYawBefore = true;
 	bool bOwnBodyShown = true;
+	EFirstPersonPrimitiveType KindBefore = EFirstPersonPrimitiveType::None;
 	FVector CameraPlace = FVector::ZeroVector;       // where the camera sits on the normal body (relative)
 	float DownWeight = 0.0f;                         // 0 = the camera on the normal body, 1 = on the falling one
 

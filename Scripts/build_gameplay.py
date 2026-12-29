@@ -402,7 +402,7 @@ ITEM_ID = {k: i for i, (k, *_r) in enumerate(ITEMS)}
 START_ITEMS = ["coat", "nametag", "pen", "notebook"]
 NOTEBOOK_FULL_LINE = "You (to yourself): My pockets are full. I'd have to leave something behind first."
 NOTEBOOK_TITLE = "NOTEBOOK  -  what I have on me"
-NOTEBOOK_HELP = "TAB closes.  1 2 3: leave a found thing behind."
+NOTEBOOK_HELP = "Click a thing to use it or put it away.  Click 'leave it' (or press 1 2 3) to leave it behind.  TAB or Esc closes."
 # Big things in the rooms that you can only look at (BP_Pickup with ItemId -1): the level gives each its line.
 
 # The pistol: one magazine, nothing more anywhere. Hold the right mouse button to raise it, left mouse to fire.

@@ -10,7 +10,6 @@
 namespace
 {
 	const FName HeadBone(TEXT("head"));
-	constexpr float EyesUp = 7.0f, EyesAhead = 9.0f;     // from the head bone of the falling body to the eyes (cm)
 
 	/** Where the view goes by itself: seconds, degrees up (ArtSource/Anims/story_anims.json, view_time_yaw_pitch). */
 	struct FViewKey { float Time, Yaw, Pitch; };
@@ -81,7 +80,12 @@ void UGrifinikSceneView::HoldStill()
 	bOwnBodyShown = OwnBody->IsVisible();
 	bYawBefore = Me->bUseControllerRotationYaw;
 	Me->bUseControllerRotationYaw = false;
-	BodyYaw = Me->GetActorRotation().Yaw;
+	// (whoever put you here may have turned only your view: the body stands where you look)
+	BodyYaw = Me->GetControlRotation().Yaw;
+	Me->SetActorRotation(FRotator(0.0, BodyYaw, 0.0));
+	// drawn like everything else, not in the first-person size: over your own shoulder it would cover the girl
+	KindBefore = OwnBody->FirstPersonPrimitiveType;
+	OwnBody->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::None);
 	LastScript = Rest = FVector2D::ZeroVector;
 	YawLimit = FVector2D(-110.0, 110.0);
 	bLooking = false;
@@ -178,6 +182,7 @@ void UGrifinikSceneView::Finish()
 	Me->bUseControllerRotationYaw = bYawBefore;
 	Camera->SetRelativeLocation(CameraPlace);
 	OwnBody->SetVisibility(bOwnBodyShown, false);
+	OwnBody->SetFirstPersonPrimitiveType(KindBefore);
 	if (FallBody)
 	{
 		FallBody->SetVisibility(false);
@@ -254,7 +259,8 @@ void UGrifinikSceneView::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	{
 		const bool bUpAgain = Stage == EGrifinikScene::GetUp && StageTime > StageLength - 0.35f;
 		DownWeight = FMath::FInterpConstantTo(DownWeight, bUpAgain ? 0.0f : 1.0f, DeltaTime, bUpAgain ? 3.0f : 10.0f);
-		const FVector Down = FallBody->GetSocketLocation(HeadBone) + FVector(0.0, 0.0, EyesUp) + Ahead * EyesAhead;
+		// (level, not along the view: when the chin drops to the chest the eyes would dip into your own collar)
+		const FVector Down = FallBody->GetSocketLocation(HeadBone) + FVector(0.0, 0.0, EyesUp) + Ahead.GetSafeNormal2D() * EyesAhead;
 		Eyes = FMath::Lerp(Standing, Down, FMath::SmoothStep(0.0f, 1.0f, DownWeight));
 	}
 	Camera->SetWorldLocation(Eyes);
