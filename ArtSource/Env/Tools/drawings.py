@@ -1,8 +1,9 @@
-# five crayon drawings of a child (own work): T_Decal_Drawing_0..4
+# five crayon drawings of a child (own work): drawings/crayon_0..4.png. Since she is 16-17, drawings/sketch.py fades 0, 2 and 3
+# (from when she was little) and draws the pencil ones; it writes T_Decal_Drawing_0..8. drawings/wall.json = where they hang.
 import numpy as np
 from PIL import Image,ImageDraw
 from scipy.ndimage import gaussian_filter as gf
-O='/home/user/SecretofGrifinik/ArtSource/Env/Decals/'; W,H=560,684
+O='/home/user/SecretofGrifinik/ArtSource/Env/Tools/drawings/'; W,H=560,684
 K=(28,28,34);OR=(236,120,18);GR=(60,170,70);RD=(196,34,28);BL=(52,92,190);BR=(120,74,40);YE=(240,196,40);PK=(226,150,150);GY=(120,120,126)
 def make(n,fn):
     rng=np.random.default_rng(40+n); im=np.ones((H,W,3))*np.array([214,206,186])/255.; tooth=gf(rng.random((H,W)),.8); tooth=(tooth-tooth.min())/(tooth.max()-tooth.min())
@@ -35,7 +36,7 @@ def make(n,fn):
     fn(dict(line=line,scrib=scrib,circ=circ,hero=hero,girl=girl,ground=ground,rng=rng))
     im[:]=np.clip(im,0,1); a=np.ones((H,W)); e=np.minimum.reduce([np.arange(W)[None]*np.ones((H,1)),np.arange(H)[:,None]*np.ones((1,W)),W-1-np.arange(W)[None]*np.ones((H,1)),H-1-np.arange(H)[:,None]*np.ones((1,W))]); a=(e>4+3*gf(rng.random((H,W)),6)*2).astype(float); im*=(.78+.22*np.clip(e/40,0,1))[...,None]
     for cx in(W*.5,): t=(abs(np.arange(W)[None]-cx)<34)*(np.arange(H)[:,None]<30+rng.random()*6); im[:]=np.where(t[...,None],im*.35+np.array([.72,.7,.58])*.62,im)
-    P=512; x=Image.fromarray((np.dstack([im,a])*255).astype('u1'),'RGBA').resize((P,P),Image.LANCZOS); x.save(O+f'T_Decal_Drawing_{n}_BC.png'); Image.new('L',(64,64),215).save(O+f'T_Decal_Drawing_{n}_R.png'); return x.resize((280,342))
+    P=512; x=Image.fromarray((np.dstack([im,a])*255).astype('u1'),'RGBA').resize((P,P),Image.LANCZOS); x.save(O+f'crayon_{n}.png'); return x.resize((280,342))
 def d0(f): f['ground'](); f['hero'](220,610,430); f['girl'](392,610,175); [f['line']([(470+np.cos(t)*34,90+np.sin(t)*34),(470+np.cos(t)*62,90+np.sin(t)*62)],YE,7) for t in np.linspace(0,5.6,8)]; f['circ'](470,90,26,YE,9)
 def d1(f):   # everything that follows him
     f['hero'](280,560,300); [f['line']([(280+np.cos(t)*(170+30*np.sin(9*t)),390+np.sin(t)*(215+20*np.sin(7*t))) for t in np.linspace(k,k+5.9,46)],OR,6,.7,1) for k in(0,.4,.9)]

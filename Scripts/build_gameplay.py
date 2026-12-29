@@ -240,8 +240,10 @@ GIRL_AGAIN = [("She holds on to your sleeve and says nothing.", W, 3.0)]
 GIRL_SKIP_CHOICES = ("Talk to her", "Skip the conversation (you have heard it before)")
 GIRL_SKIPPED = [("You talk for a while. She holds on to your sleeve the whole time.", W, 4.0)]
 CHOICE_TITLE = "Ask her (press 1, 2 or 3):"
-LOOK_DRAWINGS = [("Crayon drawings cover the wall. The same tall black figure in every one.", W, 4.5),
-                 ("Tiny orange dots float around him. Dozens of them.", W, 3.5),
+LOOK_DRAWINGS = [("Pencil drawings cover the wall. The same tall black figure, again and again.", W, 4.0),
+                 ("Tiny orange dots float around him. The only colour she uses.", W, 3.5),
+                 ("Lower down, faded crayon pictures. She was little when they brought her here.", W, 4.5),
+                 ("One of the new ones is you, tired at your desk, behind the glass.", W, 4.0),
                  ("Girl: He doesn't like it when I draw his face.", GIRL, 3.5)]
 LOOK_BED = [("A narrow bed. The blanket is folded perfectly, as if nobody ever sleeps in it.", W, 4.5),
             ("Girl: I don't sleep. I wait.", GIRL, 3.0)]
