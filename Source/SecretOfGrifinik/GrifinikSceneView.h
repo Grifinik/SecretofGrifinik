@@ -1,6 +1,7 @@
 // The player's view and body in two scenes. In the girl's room: you look back at the girl on your sleeve, the blast throws
 // you on your butt, you sit there and see your own legs, and at the end you get up. Beside the dead guard: you kneel down
-// and take the pistol out of his hand. The view moves by itself; what the player does with the mouse is added to it.
+// and take the pistol out of his hand. In Mission 2: you give it to the soldier on the deck, and you climb into the
+// helicopter and sit down. The view moves by itself; what the player does with the mouse is added to it.
 // Finish() always gives back the normal body, camera and controls.
 
 #pragma once
@@ -24,8 +25,11 @@ enum class EGrifinikScene : uint8
 	Fall,
 	Sit,
 	GetUp,
-	Approach,  // you step to your place beside the guard...
-	Take       // ...kneel down and take the pistol out of his hand
+	Approach,  // you step to your place (beside the guard, in front of the soldier, at the helicopter's door)...
+	Take,      // ...kneel down and take the pistol out of his hand
+	HandOver,  // ...hold your pistol out to the soldier, who takes it
+	Climb,     // ...climb into the helicopter and sit down by its door
+	Seat       // you sit there until Finish()
 };
 
 UCLASS()
@@ -64,6 +68,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
 	void TakePistol(USkeletalMeshComponent* Guard);
 
+	/** You step to your place in front of this soldier (0.6 s), take the pistol out of your coat and hold it out, and he takes
+	 *  it and puts it away (4.8 s). Then the normal game goes on by itself. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
+	void HandOver(USkeletalMeshComponent* Soldier);
+
+	/** You step to the helicopter's door, climb in (5.8 s) and sit on the seat beside it; you stay there until Finish(). */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
+	void ClimbIn(AActor* Helicopter);
+
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
 	void Finish();
 
@@ -80,6 +93,10 @@ public:
 	/** The pistol in the scene with the guard: in his hand first, then in yours. */
 	UFUNCTION(BlueprintPure, Category = "Grifinik|Scene")
 	UStaticMeshComponent* GetScenePistol() const { return Pistol; }
+
+	/** The pistol you hand to the soldier: seen only between your coat and his hip. */
+	UFUNCTION(BlueprintPure, Category = "Grifinik|Scene")
+	UStaticMeshComponent* GetHandedPistol() const { return Handed; }
 
 	/** Seconds since this part of the scene began. */
 	UFUNCTION(BlueprintPure, Category = "Grifinik|Scene")
@@ -110,7 +127,11 @@ private:
 	void ShowFallBody();
 
 	/** The camera sits on the body of the scene, not on the normal one. */
-	bool OnSceneBody() const { return IsDown() || Stage == EGrifinikScene::Take; }
+	bool OnSceneBody() const { return IsDown() || Stage >= EGrifinikScene::Take; }
+
+	/** You step to this place (your mesh's origin on the floor) and turn to Yaw; then the scene Then begins. */
+	bool StepTo(const FVector& Feet, double Yaw, EGrifinikScene Then, float Seconds);
+	void BeginScene();
 
 	UPROPERTY(Transient)
 	TObjectPtr<USkeletalMeshComponent> FallBody;
@@ -130,6 +151,14 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Pistol;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Handed;         // the pistol you give to the soldier
+
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> Vehicle;                      // the helicopter you climb into
+
+	EGrifinikScene Next = EGrifinikScene::Take;      // what comes after the approach
+	FVector HeldEyes = FVector::ZeroVector;          // where your eyes were when you put your hand on the door
 	bool bPistolIsMine = false;
 	FVector FromPlace = FVector::ZeroVector;         // your way to the place beside him
 	FVector ToPlace = FVector::ZeroVector;

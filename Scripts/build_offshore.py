@@ -13,7 +13,8 @@ The story: the scared Foundation scientist (you) is flown to the faction's offsh
 Two soldiers walk you across the deck (soldiers training in the rain), down an elevator, to the command hall where
 the faction's head waits with his elite soldiers. He talks (you pick the questions, keys 1 2 3), gives you six of
 his best soldiers and sends you to the armory (vest, earpiece, flashlight, pistol, magazines, rifle; a firing range
-with pop-up targets). In the hangar you meet your squad; they follow you to the helicopter, you climb in: the end.
+with pop-up targets). On the deck one of the soldiers takes the pistol you brought from Mission 1. In the hangar, between
+armoured cars and gun racks, you meet your squad; they walk ahead of you to the helicopter and climb in, and you last: the end.
 
 What it makes:
   Blueprints BP_OffshoreDirector  the mission script (reads the player's PendingChoice / PendingTopic mailbox)
@@ -29,6 +30,7 @@ Debug Start (BP_OffshoreDirector "OffshoreDirector" in the level, Details panel)
   PhoneOverride  0 what Mission 1 saved   1 you answered the phone   2 you refused it
 """
 
+import json
 import math
 import random
 import os
@@ -98,7 +100,6 @@ def heli_world(lx, ly, z):
 
 DOOR_OUT = heli_world(-25.0, 250.0, FZ)          # just outside its door
 DOOR_IN = heli_world(-25.0, 95.0, 55.0 + FZ)     # in the doorway
-SEATS = [heli_world(x, -38.0, 55.0 + FZ) for x in (-170.0, -95.0, -20.0, 55.0, 130.0)]   # by the left bench
 KADE_SEAT = heli_world(-170.0, 62.0, 55.0 + FZ)  # behind the door
 PLAYER_SEAT = heli_world(SEAT_LOCAL[0], SEAT_LOCAL[1], SEAT_LOCAL[2])
 
@@ -239,7 +240,7 @@ BANTER1 = [("Lukas: First flight with us in this weather? Don't look down. Or do
 BANTER2 = [("Bronn: Rain's good. Nobody hears you coming.", SQUAD, 3.5)]
 BOARD_SQUAD = ("Kade: Mount up!", SQUAD, 2.5)
 BOARD_INVITE = ("Kade: In you get, doc. Mind your head.", SQUAD, 3.5)
-BOARDED = [("You climb in. Kade drags the door shut, and the deck drops away into the rain.", W, 4.5),
+BOARDED = [("Kade drags the door shut, and the deck drops away into the rain.", W, 4.5),
            ("Lukas: Welcome to the family, doc.", SQUAD, 3.0)]
 HELI_START = ("Kade: The chopper's on the pad, doc. We'll take the lead.", SQUAD, 4.5)
 
@@ -1298,6 +1299,7 @@ def build_director(d):
     (bind fm (Utilities|Array|Get(acopy) (@GetSquad) fi))
     {sa('StopWander', 'fm')}
     {sa('StartFollowBehind', 'fm', f':Leader {PLAYER} :Side (Utilities|Array|Get(acopy) (@GetFollowSide) fi) :Back (Utilities|Array|Get(acopy) (@GetFollowBack) fi) :Speed {SQUAD_SPEED}')}))""")
+    # (your squad boards when you are BOARD_FROM from the pad, one after the other: patch_blueprints.py, aboard(), BoardTick)
     L.write_graph(d, "SquadTick", f"""(fn SquadTick ()
   (bind qp (Transformation|GetActorLocation {PLAYER}))
   (if (== (@GetStage) 12)
@@ -1378,6 +1380,8 @@ def build_director(d):
         return f"(@PlacePlayer {hall_spots.format(i)} {hall_yaw.format(i)})"
 
     vglow = f"(Rendering|Components|Light|SetIntensity (@GetVillainGlow) {{0}})"
+    # (since 29 Dec patch_blueprints.py writes these three events again: GreetEscorts, the soldier takes your pistol, in
+    # house_rules(); BoardSquad and Board, everybody climbs into the helicopter, in aboard())
     L.write_graph(d, "EventGraph", f"""(event EventBeginPlay
   {wait(0.1)}
   (bind bpl (Utilities|Casting|CastToBP_BreakoutPlayer {PLAYER})
@@ -2102,7 +2106,9 @@ def build_deck():
             D, shape=L.SPHERE, collision="NoCollision", solid=False)
     point_light("Light_Pad_Green1", (hx, hy + 760, 60), 350, 700, (60, 255, 90), folder="Lights/Deck")
     point_light("Light_Pad_Green2", (hx, hy - 760, 60), 350, 700, (60, 255, 90), folder="Lights/Deck")
-    sign("HELIDECK", (hx + 780, hy - 560, 2), -90.0, 70.0, (200, 200, 190), plate=False)
+    # painted on the deck beside the way to the pad; you read it from there (its top points to the training area)
+    sign("HELIDECK", (hx + 870, hy - 330, 1.5), 90.0, 70.0, (200, 200, 190), plate=False).set_actor_rotation(
+        unreal.Rotator(roll=0.0, pitch=90.0, yaw=90.0), False)
 
     # the deck's edges: railings; the helipad area is open to the sea on three sides
     railing("Rail_West", (-2600, -2200), (-2600, 2200))
@@ -2400,14 +2406,14 @@ def check_route(name, pts, margin=25.0):
 def build_people_and_gameplay(targets, shutter):
     zi = DZ + FZ
     P = "People"
-    # the helicopter (lands with you, flies off, comes back for the squad) and a second one parked in the hangar
+    # the helicopter (lands with you, flies off, comes back for the squad)
     heli = spawn_own("BP_OffshoreHeli", (HP[0], HP[1], 0), HELI_YAW, "Helicopter", "Gameplay")
-    # (along the hangar's back wall, nose west, its open door toward where your squad stands: the 14.6 m helicopter
-    # does not fit across the hangar, and its rotor (standing still, blades in an X) stays inside the walls)
-    parked = spawn_own("BP_OffshoreHeli", (150, 1650, 0), 180.0, "Helicopter_Parked", "Hangar")
-    setp(parked, RotorSpeed=0.0)
-    for c in parked.get_components_by_class(unreal.SkeletalMeshComponent):
-        c.set_visibility(False)      # (nobody sits in the parked one)
+    # (in the hangar stand two armoured cars, gun racks and rifle crates: ArtSource/Env/Tools/hangar.py. Nobody's way may
+    # go through them)
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ArtSource", "Env", "placement.json"), encoding="utf-8") as f:
+        for b in json.load(f)["offshore"]["solid"]:
+            (x, y, z), (sx, sy, sz) = b["loc"], b["size"] if round(b["yaw"] / 90.0) % 2 == 0 else (b["size"][1], b["size"][0], b["size"][2])
+            SOLIDS.append((x - sx / 2, y - sy / 2, x + sx / 2, y + sy / 2, z - sz / 2, z + sz / 2, f"{b['group']} box at ({x:.0f}, {y:.0f})"))
     door_point = talk_point("Talk_HeliDoor", (DOOR_IN[0] + 20, DOOR_IN[1], 140), (1.4, 1.9, 2.2), HELI_TOPIC,
                             "[E] Climb into the helicopter")
     # your two escorts: they fly in with you, get out first and wait for you by the helipad (patch_blueprints.py, crew())
@@ -2441,7 +2447,7 @@ def build_people_and_gameplay(targets, shutter):
     # (x -600 to 400), over the deck, and to a place of their own in a half circle at the helicopter's door, where they wait
     # for you; your way to the door (from the hangar, over (-700, 150)) stays free
     ahead = {i: [V(x, y, FZ) for x, y in pts] for i, pts in {
-        2: ((-130, 610), (-520, 400), (-1010, 420)),       # Bronn
+        2: ((-130, 610), (-640, 575), (-1010, 420)),       # Bronn (round the crate at (-500, 450))
         5: ((-60, 610), (-470, 330), (-1170, 330)),        # Lukas
         4: ((-90, 610), (-430, 370), (-1030, 235)),        # Ash
         1: ((110, 610), (-300, 170), (-820, -110), (-1200, -330)),    # Mira
@@ -2450,10 +2456,8 @@ def build_people_and_gameplay(targets, shutter):
     squad = []
     for i, (name, role, _intro, _again) in enumerate(SQUAD_PEOPLE):
         x, y = line[i]
-        seat = SEATS[i - 1] if i > 0 else None
-        board = [V(*DOOR_OUT[:2], FZ), V(*DOOR_IN), V(*seat)] if seat else [V(DOOR_OUT[0] + 40, DOOR_OUT[1] + 150, FZ)]
-        if seat:
-            board[0] = V(DOOR_OUT[0] + 60, DOOR_OUT[1] + (i - 3) * 50, FZ)
+        # (straight to the ground in front of the helicopter's door, where they climb in: GrifinikBoarding.cpp)
+        board = [V(*heli_world(2.0, 300.0, FZ)), V(*heli_world(2.0, 160.0, FZ))]
         # (relaxed, rifles slung on their backs: they are your squad, they don't aim at you while they say hello)
         m = person(f"Squad_{name}", (x, y, FZ), -90.0, name, name, scale=scales[i], quinn=name in ("Mira", "Ash"),
                    rifle=False, slung=True, folder="People/Squad", RouteA=board, RouteB=ahead.get(i, []))

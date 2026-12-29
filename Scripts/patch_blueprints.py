@@ -792,6 +792,7 @@ def glass():
 
 STORY, SCENE = "GrifinikStoryLibrary", "GrifinikSceneView"
 PC0 = "(`GameplayStatics.GetPlayerController` 0)"
+BOARD = "GrifinikBoarding"
 BODY = "(`self.Body`)"
 ANIMS = "/Game/Characters/Anims"
 INK, PENCIL, REDPEN = ("(struct :`R` 0.06 :`G` 0.08 :`B` 0.22 :`A` 1.0)", "(struct :`R` 0.22 :`G` 0.22 :`B` 0.25 :`A` 0.75)",
@@ -1388,7 +1389,8 @@ def squad():
          (SQUAD_GOAL_OLD, SQUAD_GOAL))
     # the soldier who leads you over the platform keeps your pace, too
     guide = "    (set `%s.bPaused` (`self.EscortA`) _returnvalue_3)\n" % ACTOR
-    edit(d, "GuideTick", (guide, guide + f"    (`{ACTOR}.PaceFor` (`self.EscortA`) {GUIDE_GAP})\n"))
+    if guide in T.read_dsl(d, "GuideTick"):   # (line() has written it anew since then)
+        edit(d, "GuideTick", (guide, guide + f"    (`{ACTOR}.PaceFor` (`self.EscortA`) {GUIDE_GAP})\n"))
     # (at your pace you are at the elevator sooner: the talking has to fit, and the last line is never lost)
     edit(d, "EventGraph/GreetEscorts", (f"(set `self.BusyUntil` (+ {NOW} 15.0))",
                                         f"(set `self.BusyUntil` (+ {NOW} (select `bool` (`self.bRefused`) :`false` 9.6 :`true` 12.4)))"))
@@ -1423,7 +1425,8 @@ def crew():
     the way out your squad sits on the benches."""
     a = L.load_bp("BP_StoryActor")
     anim_class = unreal.AnimSequence.static_class()
-    fresh(a, [("SitStage", "int"), ("SitPlace", "Vector"), ("SitYaw", "float"), ("SitAnim", anim_class), ("bSitRifle", "bool")],
+    fresh(a, [("SitStage", "int"), ("SitPlace", "Vector"), ("SitYaw", "float"), ("SitAnim", anim_class), ("bSitRifle", "bool"),
+              ("Ride", unreal.Actor.static_class())],
           [("SitNow", [("Anim", anim_class), ("Skip", "float"), ("Rifle", "bool")], []),
            ("SitAtEnd", [("Place", "Vector"), ("Yaw", "float"), ("Anim", anim_class), ("Rifle", "bool")], []),
            ("SitTick", [], []), ("GetOff", [], [])])
@@ -1447,11 +1450,17 @@ def crew():
   (set `self.SitStage` 1))""")
     write(a, "SitTick", f"""(fn `SitTick`
   (if (and (== (`self.SitStage`) 1) (not (`self.bMoving`)))
-    (set `self.SitStage` 2)
-    (`self.PlayOwn` self (`self.SitAnim`) true 0.5)
-    (`{STORY}.SkipAhead` {BODY} (`KismetMathLibrary.RandomFloatInRange` 0.0 6.0))
-    (`{STORY}.HideCarried` self true)
-    {gun % '(`self.bSitRifle`)'})
+    (if (`KismetSystemLibrary.IsValid` (`self.Ride`))
+      (if (`{BOARD}.IsDoorFree` (`self.Ride`))
+        (set `self.SitStage` 3)
+        (set `self.bOwnAnim` true)
+        (`{BOARD}.ClimbIn` self {BODY} (`self.Gun`) (`self.bSitRifle`) (`self.Ride`) (`self.SitPlace`) (`self.SitYaw`) (`self.SitAnim`) (`KismetMathLibrary.RandomFloatInRange` 0.0 6.0)))
+      (else
+        (set `self.SitStage` 2)
+        (`self.PlayOwn` self (`self.SitAnim`) true 0.5)
+        (`{STORY}.SkipAhead` {BODY} (`KismetMathLibrary.RandomFloatInRange` 0.0 6.0))
+        (`{STORY}.HideCarried` self true)
+        {gun % '(`self.bSitRifle`)'})))
   (if (== (`self.SitStage`) 2)
     (`self.K2_SetActorLocationAndRotation` (`KismetMathLibrary.VInterpTo_Constant` (`self.K2_GetActorLocation`) (`self.SitPlace`) (`GameplayStatics.GetWorldDeltaSeconds`) 130.0) (`KismetMathLibrary.MakeRotator` 0.0 0.0 (`self.SitYaw`)) false true)))""")
     write(a, "GetOff", f"""(fn `GetOff`
@@ -1512,7 +1521,11 @@ def crew():
          (free + slower + goal + slam + "  (`KismetSystemLibrary.Delay` 4.4)\n",
           slower + slam + f"  (`KismetSystemLibrary.Delay` 0.4)\n  (`{ACTOR}.GetOff` {front})\n  (`KismetSystemLibrary.Delay` 1.0)\n"
           f"  (`{ACTOR}.GetOff` {back})\n  (`KismetSystemLibrary.Delay` 2.6)\n" + free + goal, f"(`{ACTOR}.GetOff` {back})"))
-    # ---- the way out: your squad sits down
+    # ---- the way out, how it was first: your squad sits down (aboard() writes these two events anew)
+    if f"(`{BOARD}.ClimbIn`" in T.read_dsl(a, "SitTick") and f"(`{SCENE}.ClimbIn`" in T.read_dsl(d, "EventGraph/Board"):
+        L.compile_bp(d)
+        L.EAL.save_loaded_asset(d, only_if_is_dirty=False)
+        return [a]
     seats = "".join(f"  (`{ACTOR}.SitAtEnd` (`|GetArrayItem` (`self.Squad`) {i}) {on_pad(BENCH_X[i - 1], BENCH_Y)} {HELI_TURN + 90.0} "
                     f"{asset(f'{ANIMS}/{move}')} {'false' if move == 'A_Sit_Rest' else 'true'})\n" for i, move in SQUAD_SIT.items())
     wait = "  (`KismetSystemLibrary.Delay` 5.5)\n"
@@ -1720,20 +1733,20 @@ def steady():
 
 OLD_PISTOL, OLD_ROUNDS = 6, 3        # the pistol from Mission 1 (its number in ITEMS), and what is left in it
 NO_PISTOL = "pistol_missed"          # what the save remembers when you left the dead guard's pistol where it was
-IN_FRONT = 105.0                     # the soldier who takes it stands this far in front of you (cm)
+IN_FRONT = 85.0                      # the soldier who takes it stops this far in front of you (cm); you step to him
 
 
 def house_rules():
     """You land on the platform with the dead guard's pistol from Mission 1, and the soldier in front takes it before you walk
     on: the armory has better ones. Whoever never took it in Mission 1 has none to give (a save from before counts as if you
-    had). Later checkpoints: it is gone already. HandOver is the moment for the two animations."""
+    had). Later checkpoints: it is gone already. You hold it out, he takes it (GrifinikSceneView.HandOver, 5.4 s)."""
     s = L.load_bp("BP_StoryDirector")
     flag = f"  (`GrifinikProgressLibrary.SetStoryFlag` \"{NO_PISTOL}\" %s)\n"
     for event, point in (("Intro", "night_shift"), ("Shove", "girls_room")):
         there = f'  (`GrifinikProgressLibrary.ReachCheckpoint` "breakout" "{point}")\n'
         edit(s, f"EventGraph/{event}", (there, there + flag % "(not (`self.bPistolTaken`))"))
     taken = "    (set `self.bPistolTaken` true)\n"
-    edit(s, "EventGraph/TakePistol", (taken, taken + "  " + flag % "false"))
+    edit(s, "EventGraph/TakePistol", (taken, taken + "  " + flag % "false", f'SetStoryFlag` "{NO_PISTOL}")'))
     L.compile_bp(s)
 
     d = unreal.load_asset("/Game/Offshore/Blueprints/BP_OffshoreDirector")
@@ -1761,19 +1774,25 @@ def house_rules():
         return f"{pad}(`KismetSystemLibrary.Delay` {t})\n"
     p4, p6 = "    ", "      "
     at_you = (f"(`KismetMathLibrary.Add_VectorVector` {HERE % ME} (`KismetMathLibrary.Multiply_VectorFloat` "
-              f"(`KismetMathLibrary.GetUnitDirectionVector` {HERE % ME} {HERE % front}) {IN_FRONT}))")
+              f"(`KismetMathLibrary.GetDirectionUnitVector` {HERE % ME} {HERE % front}) {IN_FRONT}))")
     scene = ("  (if (`self.bOldPistol`)\n"
-             f"    (set `self.BusyUntil` (+ (`self.BusyUntil`) (select `bool` (`self.bRefused`) :`false` 4.6 :`true` 7.2)))\n"
+             f"    (set `self.BusyUntil` (+ (`self.BusyUntil`) (select `bool` (`self.bRefused`) :`false` 11.6 :`true` 9.9)))\n"
              f"    (`self.PlayerFreeze` self true)\n"
              f"    (`{ACTOR}.GoTo` {front} {at_you} 150.0)\n"
              f"    (if (`self.bRefused`)\n"
-             f"      {say('Soldier: The pistol. Slowly.', soldier, 2.6)}\n"
-             f"      (else\n        {say('Soldier: Your sidearm, doctor. House rules. The armory has a better one for you.', soldier, 4.4)}))\n"
+             f"      {say('Soldier: Gun. Now. Slowly.', soldier, 2.6)}\n"
+             f"      (else\n        {say('Soldier: One thing first, doctor. Your pistol. House rules.', soldier, 4.2)}))\n"
              + wait(2.2, p4) +
              f"    (`{ACTOR}.FaceActor` {front} {ME})\n"
+             + wait(0.5, p4) +
+             # (yours is put away first: in the scene it comes out of your coat)
              f"    (`self.LosePistol` self)\n"
-             + wait(2.4, p4) +
-             f"    (if (`self.bRefused`)\n      {say('You: It only had a few rounds left anyway.', WHITE, 3.0)}\n" + wait(2.6, p6).rstrip("\n") + ")\n"
+             f"    (set `{ACTOR}.bOwnAnim` {front} true)\n"
+             f"    (`{SCENE}.HandOver` (`{SCENE}.Of` {ME}) (`{ACTOR}.Body` {front}))\n"
+             + wait(5.6, p4) +
+             f"    (`{ACTOR}.StopOwn` {front})\n"
+             f"    (if (`self.bRefused`)\n      {say('Soldier: Good.', soldier, 1.4)}\n" + wait(1.6, p6) +
+             f"      (else\n        {say('Soldier: Thank you. You will not need it here.', soldier, 3.1)}\n" + wait(3.3, p6 + "  ").rstrip("\n") + "))\n"
              f"    (`self.PlayerFreeze` self false))\n")
     go = "  (`self.LineGo` self (`self.RouteDeck`) true)\n"
     edit(d, "EventGraph/GreetEscorts", (go, scene + go, "(`self.LosePistol` self)"))
@@ -1782,13 +1801,85 @@ def house_rules():
     return [s]
 
 
+BOARD_FROM = 1000.0                  # they begin to climb in when you are this close to the middle of the helipad (cm)
+BOARD_PACE = 185.0                   # their way from where they waited to the helicopter's door (cm/s)
+
+
+def aboard():
+    """The way out. When you come near, your squad climbs into the helicopter, one after the other, and sits down
+    (GrifinikBoarding; their way to the door is RouteA from build_offshore.py). You are the last: you climb in yourself and
+    sit down by the door (GrifinikSceneView.ClimbIn)."""
+    d = unreal.load_asset("/Game/Offshore/Blueprints/BP_OffshoreDirector")
+    fresh(d, [], [("BoardTick", [], [])])
+    heli, squad_ = "(`self.Heli`)", "(`self.Squad`)"
+    orange = "(struct :`R` 0.95 :`G` 0.78 :`B` 0.5 :`A` 1.0)"
+    seats = ""
+    for i in range(6):
+        who = f"(`|GetArrayItem` {squad_} {i})"
+        move = SQUAD_SIT.get(i, "A_Sit_Rest")
+        place = on_pad(BENCH_X[i - 1], BENCH_Y) if i else on_pad(*KADE_AT)
+        seats += (f"  (`{ACTOR}.SitAtEnd` {who} {place} {HELI_TURN + 90.0 if i else 180.0} {asset(f'{ANIMS}/{move}')} {'false' if move == 'A_Sit_Rest' else 'true'})\n"
+                  f"  (set `{ACTOR}.SitStage` {who} 0)\n  (set `{ACTOR}.Ride` {who} {heli})\n  (`{BOARD}.Join` {heli} {who})\n")
+    write(d, "EventGraph/BoardSquad", f"""(event `BoardSquad`
+  (`self.Objective` self "")
+  (set `self.bSquadFollowing` false)
+  {say("Kade: Mount up!", orange, 2.5)}
+{seats.rstrip()}
+  (`KismetSystemLibrary.Delay` 3.0)
+  (if (not (`self.bBanter2`))
+    (set `self.bBanter2` true)
+    (`self.Banter2` self)))""")
+    who = f"(`|GetArrayItem` {squad_} _next)"
+    write(d, "BoardTick", f"""(fn `BoardTick`
+  (bind _next (`{BOARD}.NextOne` {heli} {BOARD_PACE}))
+  (if (>= _next 0)
+    (`{ACTOR}.StopWander` {who})
+    (`{ACTOR}.StopFollow` {who})
+    (`{ACTOR}.StartRoute` {who} 0 {BOARD_PACE} false)
+    (set `{ACTOR}.SitStage` {who} 1))
+  (if (and (not (`self.bCanBoard`)) (== (`{BOARD}.CountSeated` {heli}) 6))
+    (set `self.bCanBoard` true)
+    {say("Kade: In you get, doc. Mind your head.", orange, 3.5)}
+    (`self.SetActorEnableCollision` (`self.HeliDoorPoint`) true)
+    (`self.Objective` self "Climb into the helicopter [E]")))""")
+    text = T.read_dsl(d, "SquadTick")
+    if "BoardTick" not in text:
+        for old, new in ((" 760.0)", f" {BOARD_FROM})"), ("(fn `SquadTick`\n", "(fn `SquadTick`\n  (if (== (`self.Stage`) 14)\n    (`self.BoardTick` self))\n")):
+            if text.count(old) != 1:
+                raise RuntimeError(f"SquadTick: {text.count(old)} times instead of once: {old}\n{text}")
+            text = text.replace(old, new)
+        write(d, "SquadTick", text)
+        log(T.read_dsl(d, "SquadTick"))
+    write(d, "EventGraph/Board", f"""(event `Board`
+  (`self.Objective` self "")
+  (set `self.bCanBoard` false)
+  (`GrifinikProgressLibrary.MarkMissionComplete` "offshore")
+  (`self.PlayerFreeze` self true)
+  (`self.SetActorEnableCollision` (`self.HeliDoorPoint`) false)
+  (`{SCENE}.ClimbIn` (`{SCENE}.Of` {ME}) {heli})
+  (`KismetSystemLibrary.Delay` 5.2)
+  (set `{HELICOPTERS[0]}.RotorSpeed` {heli} 340.0)
+  {say("Kade drags the door shut, and the deck drops away into the rain.", WHITE, 4.5)}
+  (`KismetSystemLibrary.Delay` 4.9)
+  (`self.Fade` self 0.0 1.0 2.5)
+  {say("Lukas: Welcome to the family, doc.", orange, 3.0)}
+  (`KismetSystemLibrary.Delay` 3.4)
+  (`self.Objective` self "")
+  (`self.BigText` self "END OF MISSION 2 - THE ASSIGNMENT" 30.0)
+  (`KismetSystemLibrary.Delay` 6.5)
+  (`GrifinikProgressLibrary.OpenWorldMap`))""")
+    L.compile_bp(d)
+    L.EAL.save_loaded_asset(d, only_if_is_dirty=False)
+    return []
+
+
 def main():
     try:
         with L.tool_raising_exceptions():
             touched = []
             steps = (weapons, small_things, rain, targets, beast, graphs, hands, way_home, calm, lightning,
                      fear_legs, hiding, glass, notebook, dissolve, turning, girls_room, look_down,
-                     people, pistol, squad, crew, drawings, manners, line, steady, house_rules)
+                     people, pistol, squad, crew, drawings, manners, line, steady, house_rules, aboard)
             only = os.environ.get("BREAKOUT_PHASE", "all").split(",")   # -Phase hiding,glass: only these steps
             for step in [f for f in steps if "all" in only or f.__name__ in only]:
                 touched += step()

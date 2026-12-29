@@ -2,12 +2,14 @@
 
 A robot player sprints into every kind of person from three sides, walks through doorways where somebody stands, stands in
 the way of people who walk, and goes to the helicopter with the squad (walking, running ahead, standing in the hangar's big
-door, leaving as the last one: nobody may walk into a wall). aim1 and aim2 measure how much the gun moves. In Mission 2 it walks in line with the soldiers
+door, leaving as the last one: nobody may walk into a wall). climb: everybody climbs into the helicopter, you too; hand_over:
+the soldier takes your pistol. aim1 and aim2 measure how much the gun moves. In Mission 2 it walks in line with the soldiers
 (line; line_refused: you did not pick up the phone) and tries to run off to every side. It checks that you never get into anybody, that they
 step aside, look at you and go back to their place, that nobody pushes you, and that nobody ends up in a wall or in
 somebody else. The director's own story stands still meanwhile. Writes Saved/test_people_report.txt.
 
-Run:  .\\Scripts\\run_build.ps1 test_people -TimeoutSec 400 -Phase mission1        (or mission2, squad, chase, line, line_refused, aim1, aim2, no_pistol)
+Run:  .\\Scripts\\run_build.ps1 test_people -TimeoutSec 400 -Phase mission1        (or mission2, squad, chase, line, line_refused, aim1, aim2, no_pistol,
+      hand_over, hand_over_refused, climb)
 """
 
 import math
@@ -361,7 +363,7 @@ def mission2():
 
 NAMES = ("Kade", "Mira", "Bronn", "Teo", "Ash", "Lukas")
 HANGAR_LINE = ((780, 1130), (600, 1320), (420, 1320), (960, 1320), (1140, 1320), (780, 1320))   # where they line up (build_offshore.py)
-YOUR_WAY = [(700, 960), (200, 850), (0, 640), (-330, 300), (-680, 150)]     # out of the hangar, almost to the helicopter
+YOUR_WAY = [(700, 960), (200, 850), (0, 640), (-330, 300), (-470, 230)]     # out of the hangar; 10 m from the pad they would board
 THE_DOOR = (-1250.0, 25.0)                                               # outside the helicopter's door
 
 
@@ -509,6 +511,180 @@ def squad():
     yield from go([(-900, 110)], WALK, w)
     yield from until(lambda: prop(d, "bCanBoard"), 40.0)
     check("everybody gets into the helicopter, and you can board", prop(d, "bCanBoard"), [prop(a, "SitStage") for a in people])
+
+
+# ---------------------------------------------------------------------------
+# The two scenes of Mission 2: the soldier takes your pistol; everybody climbs into the helicopter
+# ---------------------------------------------------------------------------
+VIEW = unreal.GrifinikSceneView
+NORM = unreal.MathLibrary.normalize_axis
+
+
+def stage():
+    return str(VIEW.of(me()).get_stage()).split(".")[-1].split(":")[0].strip("<> ")
+
+
+def eyes():
+    c = GS.get_player_camera_manager(world(), 0)
+    r = c.get_camera_rotation()
+    return c.get_camera_location(), r.yaw, r.pitch
+
+
+class Eyes:
+    """How far your eyes jump and how fast your view turns, from one picture to the next."""
+    def __init__(self):
+        self.last, self.jump, self.turn, self.where = None, 0.0, 0.0, ""
+
+    def __call__(self):
+        p, yaw, pitch = eyes()
+        if self.last:
+            t = max(0.004, now() - self.last[0])
+            fast = (p - self.last[1]).length() / t
+            turn = abs(NORM(yaw - self.last[2])) / t
+            if fast > self.jump:
+                self.jump, self.where = fast, f"{stage()} {VIEW.of(me()).get_stage_time():.2f}: {(p - self.last[1]).length():.1f} cm in {now() - self.last[0]:.3f} s"
+            self.turn = max(self.turn, turn)
+        self.last = (now(), p, yaw)
+
+
+def bone(a, name):
+    return a.get_component_by_class(unreal.SkeletalMeshComponent).get_socket_location(name)
+
+
+def hand_over(refused=False):
+    """The soldier in front takes the pistol from Mission 1."""
+    d, a, s = actor("OffshoreDirector"), actor("Escort_Front"), VIEW.of(me())
+    yield from until(lambda: prop(d, "bLanding"), 30.0)
+    GS.set_global_time_dilation(world(), 6.0)
+    yield from until(lambda: prop(d, "bLanded") and not prop(me(), "bFrozen"), 90.0)
+    GS.set_global_time_dilation(world(), 1.0)
+    check("you refused the call" if refused else "you answered the call", bool(prop(d, "bRefused")) == refused)
+    put_me(-1150, 25, 100)
+    first = "Gun. Now. Slowly." if refused else "One thing first, doctor. Your pistol. House rules."
+    after = "Soldier: Good." if refused else "Thank you. You will not need it here."
+    yield from until(lambda: listen() or stage() == "APPROACH", 20.0)
+    check(f"the soldier in front comes to you: '{first}'", any(first in t for _t, t in told) and prop(me(), "bFrozen"), [t for _t, t in told])
+    begin = at(me())
+    check("your own pistol is put away for it", prop(me(), "Weapon") == 0 and 6 not in list(prop(me(), "Items")))
+    yield from until(lambda: stage() == "HAND_OVER", 3.0)
+    mine, his = me().get_editor_property("mesh").get_world_location(), a.get_component_by_class(unreal.SkeletalMeshComponent).get_world_location()
+    f, r = a.get_actor_forward_vector(), a.get_actor_right_vector()
+    m = mine - his
+    turned = abs(NORM(me().get_actor_rotation().yaw - a.get_actor_rotation().yaw))
+    check("you stand face to face, 92 cm apart", abs(m.x * f.x + m.y * f.y - 92.0) < 2 and abs(m.x * r.x + m.y * r.y + 4.0) < 2 and turned > 178,
+          (round(m.x * f.x + m.y * f.y), round(m.x * r.x + m.y * r.y), round(turned)))
+    check("...you made a small step, not a slide", d2(begin, at(me())) < 80, round(d2(begin, at(me()))))
+    see, seen, far, near, low = Eyes(), [], 0.0, 1e9, 1e9
+    gun = s.get_handed_pistol()
+    while stage() == "HAND_OVER":
+        see()
+        t = s.get_stage_time()
+        if gun.is_visible():
+            seen.append(t)
+            g = gun.get_world_location()
+            if 2.5 < t < 3.55:
+                far = max(far, (g - bone(a, "hand_l")).length())
+            if 1.3 < t < 2.2:
+                near = min(near, (g - bone(a, "hand_l")).length())
+                low = min(low, abs(NORM(eyes()[1] - math.degrees(math.atan2(g.y - eyes()[0].y, g.x - eyes()[0].x)))))
+        yield
+        listen()
+    check("you see the pistol from your coat to his hip", seen and seen[0] < 1.05 and 3.5 < seen[-1] < 3.7, (round(seen[0], 2), round(seen[-1], 2)) if seen else None)
+    check("...he has it in his left hand", far < 16, (round(near), round(far)))
+    check("...in the middle of your view while you hold it out", low < 12, round(low))
+    check("your eyes never jump", see.jump < 220 and see.turn < 260, (round(see.jump), see.where, round(see.turn)))
+    yield from until(listen, 1.0)
+    check(f"then: '{after}'", any(after in t for _t, t in told), [t for _t, t in told][-2:])
+    yield from until(lambda: listen() or not prop(me(), "bFrozen"), 6.0)
+    cam = me().get_component_by_class(unreal.CameraComponent)
+    check("you can walk again, with your normal body and without a pistol", not prop(me(), "bFrozen") and stage() == "NONE" and not gun.is_visible()
+          and cam.get_attach_parent().is_visible() and prop(me(), "Weapon") == 0 and bool(prop(d, "bHandedOver")), stage())
+    yield from until(lambda: listen() or LINE.in_line(me()), 5.0)
+    check("...the line starts, and he leads you like before", LINE.in_line(me()) and not prop(a, "bOwnAnim"))
+    p = at(a)
+    yield from along(Way([at(a)] + list(prop(d, "RouteDeck"))), lambda: d2(at(a), p) > 200, 8.0, [], True)
+    check("...he walks", d2(at(a), p) > 200, round(d2(at(a), p)))
+
+
+def climb():
+    """At the helicopter: the squad climbs in one after the other, then you."""
+    d, s = actor("OffshoreDirector"), VIEW.of(me())
+    yield from until(lambda: prop(d, "bLanding"), 30.0)
+    TL.set_variable(d, "bLanding", "False")
+    d.call_method("StartHeli")
+    yield from wait(0.2)
+    d.call_method("PlayerFreeze", (False,))
+    d.call_method("Cinematic", (False,))
+    people = [actor(f"Squad_{n}") for n in NAMES]
+    heli = actor("Helicopter")
+    places = [list(prop(a, "RouteB"))[-1] for a in people]
+    put_me(-350, 330, 100)
+    yield from until(lambda: all(d2(at(a), p) < 60.0 and not prop(a, "bMoving") for a, p in zip(people, places)), 25.0)
+    check("they wait for you at the helicopter, nobody is in it yet", prop(d, "Stage") == 13 and not any(prop(a, "SitStage") for a in people), [prop(a, "SitStage") for a in people])
+
+    # ---- you come near
+    put_me(-560, 250, 100)
+    yield from until(lambda: prop(d, "Stage") == 14, 3.0)
+    t0, began, last, fast, close, came = now(), {}, {}, {}, 1e9, 0.0
+    way = [(-900, 110), (-1215, 60)]
+    while now() - t0 < 40.0 and not prop(d, "bCanBoard"):
+        q = at(me())
+        if way:
+            r = math.dist(way[0], (q.x, q.y))
+            if r < 60:
+                way.pop(0)
+                came = now() - t0
+            else:
+                walk((way[0][0] - q.x) / r, (way[0][1] - q.y) / r, WALK)
+        for n, a in zip(NAMES, people):
+            if prop(a, "SitStage") == 3 and n not in began:
+                began[n] = now() - t0
+            hip = bone(a, "pelvis")
+            if n in last:
+                fast[n] = max(fast.get(n, 0.0), (hip - last[n][1]).length() / max(0.004, now() - last[n][0]))
+            last[n] = (now(), hip)
+        yield
+        listen()
+    ready_, order = now() - t0, sorted(began, key=began.get)
+    gaps = [round(began[b] - began[a], 1) for a, b in zip(order, order[1:])]
+    check("they climb in one after the other, Kade last", len(began) == 6 and order[-1] == "Kade" and min(gaps) > 1.1, (order, gaps))
+    check("nobody jumps to a seat: their bodies move smoothly", max(fast.values()) < 620, {n: round(v) for n, v in fast.items()})
+    seats = [round(d2(at(a), prop(a, "SitPlace"))) for a in people]
+    h = heli.get_actor_location()
+    check("all six sit in the helicopter", all(x < 3 for x in seats) and all(d2(at(a), h) < 270 for a in people), seats)
+    check("...each in a seat of their own", min(d2(at(a), at(b)) for i, a in enumerate(people) for b in people[i + 1:]) > 55)
+    check("Kade: 'In you get, doc'", any("In you get, doc" in t for _t, t in told))
+    check("you don't wait long at the door", came > 0 and ready_ - came < 9.5, (round(came, 1), round(ready_, 1)))
+
+    # ---- you
+    yield from until(lambda: not way or listen(), 1.0)
+    put_me(-1215, 60, 100)
+    me().get_controller().set_control_rotation(unreal.Rotator(roll=0.0, pitch=0.0, yaw=175.0))
+    yield from wait(0.3)
+    TL.set_variable(me(), "PendingTopic", "30")
+    yield from until(lambda: stage() == "APPROACH", 3.0)
+    see, pushed, seat, far, low = Eyes(), 0, None, 0.0, 1e9
+    floor = 55.0
+    while now() - t0 < 80.0 and stage() in ("APPROACH", "CLIMB"):
+        see()
+        if stage() == "CLIMB" and 1.2 < s.get_stage_time() < 2.4:     # the mouse pulls to the side the whole time
+            pc = me().get_controller()
+            r = pc.get_control_rotation()
+            pc.set_control_rotation(unreal.Rotator(roll=0.0, pitch=r.pitch, yaw=r.yaw + 3.0))
+            pushed += 1
+        yield
+    check("you climb in and sit down", stage() == "SEAT" and pushed > 10, stage())
+    check("your eyes never jump, and the view turns round only once", see.jump < 330 and see.turn < 420, (round(see.jump), see.where, round(see.turn)))
+    yield from wait(1.5)
+    p, yaw, pitch = eyes()
+    mesh = s.get_fall_body()
+    hip = mesh.get_socket_location("pelvis")
+    check("you sit: your eyes are 110 to 135 cm above the cabin's floor, on the seat by the door", 110 < p.z - floor < 135 and d2(hip, V(-1500 + 36, 40, 0)) < 25,
+          (round(p.z - floor), round(hip.x), round(hip.y)))
+    check("...and look out of the door", abs(NORM(yaw)) < 40, round(NORM(yaw)))
+    check("nobody sits in your lap", min((bone(a, "pelvis") - hip).length() for a in people) > 60, round(min((bone(a, "pelvis") - hip).length() for a in people)))
+    yield from until(lambda: listen() or any("Kade drags the door shut" in t for _t, t in told), 6.0)
+    check("'Kade drags the door shut, and the deck drops away into the rain.'", any("Kade drags the door shut" in t for _t, t in told))
 
 
 # ---------------------------------------------------------------------------
@@ -695,7 +871,7 @@ def line(refused=False):
     GS.set_global_time_dilation(world(), 1.0)
     check("you refused the call" if refused else "you answered the call", bool(prop(d, "bRefused")) == refused)
     put_me(-1150, 25, 100)
-    yield from until(lambda: listen() or LINE.in_line(me()), 20.0)
+    yield from until(lambda: listen() or LINE.in_line(me()), 26.0)
     text = str(prop(me().get_controller().get_hud(), "ObjectiveText"))
     check("on the deck the line starts, and the objective says so", LINE.in_line(me()) and "stay in line" in text, text)
     spot = at(me())
@@ -819,7 +995,7 @@ def no_pistol():
         listen()
         held += bool(prop(me(), "bFrozen"))
     text = " | ".join(s for _t, s in told)
-    check("...no scene and no word about a pistol, you walk in line at once", LINE.in_line(me()) and not held and "sidearm" not in text and not prop(d, "bHandedOver"),
+    check("...no scene and no word about a pistol, you walk in line at once", LINE.in_line(me()) and not held and "pistol" not in text and not prop(d, "bHandedOver"),
           (round(now() - t0, 1), held, text[:160]))
 
 
@@ -835,7 +1011,7 @@ def finish():
     try:
         LES.editor_request_end_play()
         ctx["director"].set_editor_property("DebugStart", 0)
-        if PHASE.startswith("line"):
+        if PHASE.startswith(("line", "hand_over")):
             ctx["director"].set_editor_property("PhoneOverride", 0)
     except Exception:  # noqa: BLE001
         pass
@@ -856,16 +1032,16 @@ def tick(_dt):
             name = "StoryDirector" if MISSION1 else "OffshoreDirector"
             d = [a for a in EAS.get_all_level_actors() if a.get_actor_label() == name][0]
             ctx["director"] = d
-            if PHASE.startswith("line"):
-                d.set_editor_property("PhoneOverride", 2 if PHASE == "line_refused" else 1)
-            elif PHASE not in ("squad", "aim1", "aim2", "no_pistol"):
+            if PHASE.startswith(("line", "hand_over")):
+                d.set_editor_property("PhoneOverride", 2 if PHASE.endswith("refused") else 1)
+            elif PHASE not in ("squad", "aim1", "aim2", "no_pistol", "climb"):
                 d.set_editor_property("DebugStart", 2 if MISSION1 else 3)   # only for this test, the level is not saved
             LES.editor_request_begin_play()
             ctx["phase"] = "wait"
         elif ctx["phase"] == "wait":
             if LES.is_in_play_in_editor() and world() is not None and me() is not None:
                 ctx["phase"], ctx["gen"] = "run", {"mission1": mission1, "chase": mission1, "mission2": mission2, "squad": squad, "aim1": aim, "aim2": aim, "no_pistol": no_pistol, "line": line,
-                                                              "line_refused": lambda: line(True)}[PHASE]()
+                                                              "line_refused": lambda: line(True), "hand_over": hand_over, "hand_over_refused": lambda: hand_over(True), "climb": climb}[PHASE]()
         elif ctx["phase"] == "run":
             next(ctx["gen"])
     except StopIteration:

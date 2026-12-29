@@ -277,7 +277,7 @@ def on_back(m):
     if not r:
         return None
     d = r[0].get_actor_location() - m.get_actor_location()
-    f = m.get_actor_forward_vector()
+    f = m.get_component_by_class(unreal.SkeletalMeshComponent).get_right_vector()    # the way the body faces: it turns after the actor
     box = r[0].static_mesh_component.get_editor_property("static_mesh").get_bounding_box()   # (a cube or the real rifle)
     return (round(-(d.x * f.x + d.y * f.y)), round(d.z), round(r[0].get_actor_scale3d().x * (box.max.x - box.min.x)))
 
@@ -527,13 +527,13 @@ def s_greet_line():
 def s_house_rules():
     """The soldier in front comes to you and takes the pistol from Mission 1."""
     d, ea = director(), escort_a()
-    if not prop(d, "bHandedOver"):
+    if str(unreal.GrifinikSceneView.of(player()).get_handed_pistol()) == "None" and not in_line():
         state["rules"] = (round(dist2d(ea.get_actor_location(), ploc())), round(yaw_to(ea, player())), frozen())
         return AGAIN
     refused = prop(d, "bRefused")
     near, turned, held = state["rules"]
-    check("the soldier in front comes to you: " + ("'The pistol. Slowly.'" if refused else "'Your sidearm, doctor. House rules...'"),
-          said("The pistol. Slowly." if refused else "Your sidearm, doctor. House rules. The armory has a better one for you.") and 80 < near < 160 and held,
+    check("the soldier in front comes to you: " + ("'Gun. Now. Slowly.'" if refused else "'One thing first, doctor. Your pistol. House rules.'"),
+          said("Gun. Now. Slowly." if refused else "One thing first, doctor. Your pistol. House rules.") and 60 < near < 130 and held,
           state["rules"])
     check("...and your pistol is gone", 6 not in items() and prop(player(), "Weapon") == 0, (items(), prop(player(), "Weapon")))
 
@@ -543,7 +543,7 @@ def s_escort_moving():
         return AGAIN
     check("...then you can walk again", not frozen())
     if prop(director(), "bRefused"):
-        check("refused: you say 'It only had a few rounds left anyway.'", said("It only had a few rounds left anyway"))
+        check("refused: 'Soldier: Good.'", said("Soldier: Good."))
         return None
     check("the soldier in front leads you across the deck", True)
     eb = escort_b()
@@ -1002,7 +1002,7 @@ def s_following():
     check("the hangar door rolls up", float(prop(director(), "ShutterT")) > 0.0)
     check("'Follow your squad to the helicopter'", "Follow your squad" in objective(), objective())
     speed(1.0)
-    state["walk"] = [(800, 900), (500, 900), (200, 820), (0, 560), (-200, 380), (-450, 240), (-650, 160)]
+    state["walk"] = [(800, 900), (500, 900), (200, 820), (0, 560), (-200, 380), (-450, 240)]     # (they board when you are 10 m from the pad's middle)
     state["walk_i"] = 0
     state["walk_pos"] = (800.0, 900.0)
     state["squad_min"] = 99999.0
@@ -1044,7 +1044,7 @@ def s_squad_stops():
     p = ploc()
     ds = [round(dist2d(m.get_actor_location(), p)) for m in squad()]
     check("you stop: they wait for you", not any(prop(m, "bMoving") and not prop(m, "bPaused") for m in squad()), [prop(m, "bMoving") for m in squad()])
-    check("...ahead of you at the helicopter, never on top of you", all(90 < d < 800 for d in ds), ds)
+    check("...ahead of you at the helicopter, never on top of you", all(90 < d < 1000 for d in ds), ds)
     check("while you walked nobody stood in your way", state["squad_min"] > 55, round(state["squad_min"]))
     dx, dy = state["walk_dir"]
     n = math.hypot(dx, dy) or 1.0
@@ -1095,13 +1095,12 @@ def s_can_board():
     if game_time() - state.setdefault("t_sit", game_time()) < 2.5:   # (the last one is still sitting down)
         return AGAIN
     h = heli().get_actor_location()
-    inside = [round(dist2d(m.get_actor_location(), h)) for m in squad()[1:]]
-    check("five of them climb in", all(d < 270 for d in inside), inside)
+    inside = [round(dist2d(m.get_actor_location(), h)) for m in squad()]
+    check("all six climb in", all(d < 270 for d in inside), inside)
     sits = [on_bench(m) for m in squad()[1:]]
-    check("...and sit on the bench, each in their own seat", all(prop(m, "SitStage") == 2 for m in squad()[1:]) and all(s < 25 for s in sits) and
+    check("...and sit on the bench, each in their own seat", all(prop(m, "SitStage") == 3 for m in squad()) and all(s < 25 for s in sits) and
           min(dist2d(a.get_actor_location(), b.get_actor_location()) for i, a in enumerate(squad()[1:]) for b in squad()[2 + i:]) > 55, sits)
-    check("Kade waits at the door: 'In you get, doc'", said("In you get") and
-          dist2d(squad()[0].get_actor_location(), h) < 450, round(dist2d(squad()[0].get_actor_location(), h)))
+    check("Kade, from his seat behind the door: 'In you get, doc'", said("In you get"))
     check("'Climb into the helicopter [E]'", "Climb into the helicopter" in objective(), objective())
     tp(-1215, 25)
     speed(1.0)
@@ -1111,7 +1110,8 @@ def s_can_board():
 def s_end_card():
     if not any("END OF MISSION 2" in b for b in state["bigtexts"]):
         return AGAIN
-    check("you climb in: 'END OF MISSION 2 - THE ASSIGNMENT'", True)
+    check("you climb in and sit: 'END OF MISSION 2 - THE ASSIGNMENT'", "SEAT" in str(unreal.GrifinikSceneView.of(player()).get_stage()),
+          unreal.GrifinikSceneView.of(player()).get_stage())
     check("'Welcome to the family, doc'", said("Welcome to the family"))
     p = map_progress()
     check("the save: Mission 2 complete (Continue shows 'To be continued')", p[1] == "offshore" and p[4], p)

@@ -54,7 +54,7 @@ Or step by step:
 .\Scripts\run_build.ps1 test_offshore -WithRHI -Offscreen -TimeoutSec 7200   # optional: plays Mission 2
 .\Scripts\run_build.ps1 build_menu -WithRHI -Offscreen
 .\Scripts\run_build.ps1 test_menu -WithRHI -Offscreen -TimeoutSec 7200       # optional: plays the menu
-.\Scripts\run_build.ps1 test_people -Phase mission1 -TimeoutSec 400       # optional: nobody can be walked through, nobody blocks you (also mission2, squad, line, line_refused)
+.\Scripts\run_build.ps1 test_people -Phase mission1 -TimeoutSec 400       # optional: nobody can be walked through, nobody blocks you (also mission2, squad, line, line_refused, hand_over, hand_over_refused, climb, aim1, aim2, no_pistol)
 .\Scripts\run_build.ps1 preview_levels -WithRHI -Offscreen -TimeoutSec 7200  # optional: pictures of every area
 ```
 

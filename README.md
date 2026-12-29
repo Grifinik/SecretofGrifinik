@@ -142,6 +142,7 @@ What the C++ does (all in `Source/SecretOfGrifinik`):
 | `GrifinikMenuWidget` | The menu on the left, the Settings page and the "Are you sure?" questions (also used for the pause menu) |
 | `GrifinikSettings` | Settings (`Settings.sav`), and the look modifier that applies mouse sensitivity and invert Y |
 | `GrifinikEscort` | Mission 2: the soldiers and you walk in one line (how far you can step out of it, and how the two keep their distance) |
+| `GrifinikBoarding` | Mission 2: your squad climbs into the helicopter, one after the other, and sits down |
 | `GrifinikPause` | The pause menu in every mission (P), and the fade in when a mission opens from the map |
 | `GrifinikTestLibrary` | Helpers for the automatic play tests |
 
