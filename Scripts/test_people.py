@@ -435,7 +435,8 @@ def squad():
     d.call_method("Cinematic", (False,))
     people = [actor(f"Squad_{n}") for n in NAMES]
     places = [list(prop(a, "RouteB"))[-1] for a in people]
-    there = lambda: all(d2(at(a), p) < 60.0 and not prop(a, "bMoving") for a, p in zip(people, places))
+    # (at their place, or half a step before it, because you stand far behind them)
+    there = lambda: all(d2(at(a), p) < 60.0 and (prop(a, "bPaused") or not prop(a, "bMoving")) for a, p in zip(people, places))
     out = lambda a: at(a).y < 680.0
 
     hangs = {n: sorted(str(t.get_attach_parent_socket_name()) for t in a.get_attached_actors() if t.get_actor_label().startswith(f"Squad_{n}_"))
@@ -443,13 +444,18 @@ def squad():
     check("everybody's rifle and strap hang on their back itself, not in the air behind them", all(h == ["spine_05", "spine_05"] for h in hangs.values()), hangs)
 
     # ---- you go on from the save: everybody is outside already, nobody walks back to the door
-    w, north, began = Watch(people), -9999.0, max(at(a).y for a in people)
+    w, north, best, back = Watch(people), -9999.0, [1e9] * 6, [0.0] * 6
     end = now() + 6.0
     while now() < end:
         yield
         w()
         north = max([north] + [at(a).y for a in people])
-    check("from the save: they set off, and nobody goes back to the hangar", prop(d, "SquadOff") == 6 and north < began + 5.0, (prop(d, "SquadOff"), round(began), round(north)))
+        for i, (a, p) in enumerate(zip(people, places)):
+            best[i] = min(best[i], d2(at(a), p))
+            back[i] = max(back[i], d2(at(a), p) - best[i])
+    # (whoever still waits for their turn steps aside, 75 cm, for the ones who walk past)
+    check("from the save: they set off, and nobody goes back to the hangar", prop(d, "SquadOff") == 6 and north < 680.0 and max(back) < 100.0,
+          (prop(d, "SquadOff"), round(north), [round(b) for b in back]))
 
     # ---- you walk straight to the helicopter, as fast as you walk
     yield from line_up(d, people, 800, 1000)
