@@ -3,7 +3,8 @@ aiming ones). Every frame of the aiming animation is turned part of the way towa
 head goes back to the normal standing pose, and the left hand is put back exactly where it holds the rifle.
 
     .\\Scripts\\rebuild_all.ps1 -Only calm
-writes /Game/Characters/Anims/A_Rifle_Calm_Idle and A_Rifle_Calm_Walk (used by BP_StoryActor's AnimTick when bCalm is on).
+writes /Game/Characters/Anims/A_Rifle_Calm_Idle and A_Rifle_Calm_Walk (used by BP_StoryActor's AnimTick when bCalm is on),
+and A_Rifle_Calm_Walk_Left, _Right and _Bwd (stepping aside for you: GrifinikManners.cpp).
 """
 import math
 import os
@@ -18,7 +19,8 @@ import bo_lib as L  # noqa: E402
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "make_calm_anims_report.txt")
 RIFLE = "/Game/Characters/Mannequins/Anims/Rifle"
 OUT = "/Game/Characters/Anims"
-JOBS = {"A_Rifle_Calm_Idle": f"{RIFLE}/MF_Rifle_Idle_ADS", "A_Rifle_Calm_Walk": f"{RIFLE}/Walk/MF_Rifle_Walk_Fwd"}
+JOBS = {"A_Rifle_Calm_Idle": f"{RIFLE}/MF_Rifle_Idle_ADS", "A_Rifle_Calm_Walk": f"{RIFLE}/Walk/MF_Rifle_Walk_Fwd",
+        **{f"A_Rifle_Calm_Walk_{w}": f"{RIFLE}/Walk/MF_Rifle_Walk_{w}" for w in ("Left", "Right", "Bwd")}}
 AHEAD, DOWN = f"{RIFLE}/AIM/MM_Rifle_Idle_ADS_AO_CC", f"{RIFLE}/AIM/MM_Rifle_Idle_ADS_AO_CD"
 STAND = "/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle"
 ARMS, SPINE = 0.55, 0.12     # how far toward "straight down" the arms and the back go (1 = all the way)
@@ -171,7 +173,8 @@ def main():
     turn = {n: qnorm(qmul(down[n][0], qinv(ahead[n][0]))) for n in order}
     still = (0.0, 0.0, 0.0, 1.0)
 
-    for name, src in JOBS.items():
+    only = os.environ.get("BREAKOUT_PHASE", "all").split(",")      # -Phase A_Rifle_Calm_Walk_Left: only this one
+    for name, src in [j for j in JOBS.items() if "all" in only or j[0] in only]:
         source = unreal.load_asset(src)
         path = f"{OUT}/{name}"
         if unreal.EditorAssetLibrary.does_asset_exist(path):

@@ -1991,7 +1991,7 @@ def person(label, loc, yaw, group, name, scale=1.0, rifle=True, quinn=False, fol
     a.set_actor_scale3d(vec(0.55, 0.55, 1.8))
     smc = a.static_mesh_component
     smc.set_material(0, mat("MI_Black"))
-    smc.set_collision_profile_name("OverlapAllDynamic")   # story characters never block you
+    smc.set_collision_profile_name("OverlapAllDynamic")   # (solid for you in the game: GrifinikManners.cpp)
     for c in a.get_components_by_class(unreal.StaticMeshComponent):
         if c.get_name().startswith("Head"):
             c.set_collision_profile_name("NoCollision")

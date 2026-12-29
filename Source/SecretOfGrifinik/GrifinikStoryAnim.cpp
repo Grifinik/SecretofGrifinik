@@ -4,12 +4,10 @@
 #include "Animation/AnimationPoseData.h"
 #include "AnimationRuntime.h"
 #include "Camera/CameraComponent.h"
-#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Engine/StaticMeshActor.h"
-#include "Kismet/GameplayStatics.h"
 
 namespace
 {
@@ -320,25 +318,6 @@ bool UGrifinikStoryLibrary::FallMeetsWall(const USkeletalMeshComponent* Body)
 		}
 	}
 	return false;
-}
-
-void UGrifinikStoryLibrary::KeepSolid(UPrimitiveComponent* Shape)
-{
-	const AActor* Who = Shape ? Shape->GetOwner() : nullptr;
-	const ACharacter* You = Who ? UGameplayStatics::GetPlayerCharacter(Who, 0) : nullptr;
-	if (!You || !You->GetCapsuleComponent())
-	{
-		return;
-	}
-	const bool bIs = Shape->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block;
-	const double Radius = 50.0 * Shape->GetComponentScale().X;     // (the engine's cylinder is 1 m wide)
-	const double Room = FVector::Dist2D(Who->GetActorLocation(), You->GetActorLocation())
-		- You->GetCapsuleComponent()->GetScaledCapsuleRadius() - Radius;
-	const bool bNow = !Who->IsHidden() && Room > (bIs ? -3.0 : 1.0);
-	if (bNow != bIs)
-	{
-		Shape->SetCollisionResponseToChannel(ECC_Pawn, bNow ? ECR_Block : ECR_Overlap);
-	}
 }
 
 void UGrifinikStoryLibrary::SeatIn(AActor* Who, const AActor* Vehicle, FVector Place, float Yaw)

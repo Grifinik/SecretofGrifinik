@@ -1339,7 +1339,7 @@ def story_actor(bp_name, label, loc, scale, material, yaw=0.0, shape=None, head=
     if shape:
         smc.set_static_mesh(mesh(shape))
     smc.set_material(0, material)
-    smc.set_collision_profile_name("OverlapAllDynamic")   # scripted characters never block the player
+    smc.set_collision_profile_name("OverlapAllDynamic")   # (solid for you in the game: GrifinikManners.cpp)
     h = head_of(a)
     if h:
         h.set_collision_profile_name("NoCollision")

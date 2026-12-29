@@ -1201,7 +1201,7 @@ def assets_phase():
     L.set_props(head, static_mesh=unreal.load_asset(L.SPHERE), relative_location=vec(0, 0, 62),
                 absolute_scale=True, relative_scale3d=vec(0.42, 0.42, 0.42))
     head.set_material(0, unreal.load_asset(mat("MI_Skin")))
-    head.set_collision_profile_name("NoCollision")   # scripted characters never block the player
+    head.set_collision_profile_name("NoCollision")   # (their cylinder is what blocks you: GrifinikManners.cpp)
     # The body: a template mannequin, shown instead of the cylinder when bUseBody is set (the level script picks
     # Manny or Quinn, the group's tinted materials and the size). Feet at the bottom of the cylinder, facing +X.
     body = L.add_comp(sa, unreal.SkeletalMeshComponent, "Body")

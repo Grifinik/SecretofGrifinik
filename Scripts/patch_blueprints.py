@@ -1244,8 +1244,6 @@ def people():
     (else
       (set `self.PaceStop` 0.0))))""")
     write(a, "LifeTick", f"""(fn `LifeTick`
-  (if (`self.bSolid`)
-    (`{STORY}.KeepSolid` (`self.StaticMeshComponent`)))
   (if (and (`self.bGlances`) (> {NOW} (`self.NextGlance`)))
     (set `self.NextGlance` (+ {NOW} (`KismetMathLibrary.RandomFloatInRange` 12.0 25.0)))
     (if (> {NOW} (`self.LookTill`))
@@ -1517,6 +1515,39 @@ def crew():
     return [a]
 
 
+def manners():
+    """Nobody can be walked through any more: guards, soldiers, the General and his people, your squad and the girl are solid.
+    They have manners: whoever walks goes round you, whoever stands in your way steps aside when you push, looks at you and
+    goes back afterwards (GrifinikManners.cpp). Grifinik and SCP-682 have their own rules."""
+    a = L.load_bp("BP_StoryActor")
+    fresh(a, [("bAside", "bool")], [("MannersTick", [("DeltaSeconds", "float")], [])])
+    walks = "(or (`self.bFollowLeader`) (or (`self.bWander`) (and (`self.bMoving`) (not (`self.bPaused`)))))"
+    down = "(or (or (`self.bDead`) (`self.bSinking`)) (or (> (`self.CollectStage`) 0) (or (`self.bSlumped`) (> (`self.SitStage`) 1))))"
+    write(a, "MannersTick", f"""(fn `MannersTick`
+  (params (DeltaSeconds))
+  (if (`self.bSolid`)
+    (bind _aside (`GrifinikManners.MindYou` self {BODY} (`self.StaticMeshComponent`) {walks} (`self.bOwnAnim`) {down} (== (`self.AnimSet`) 1) (`self.bCalm`) DeltaSeconds))
+    (if (and (`self.bAside`) (not _aside))
+      (set `self.CurAnim` 0))
+    (set `self.bAside` _aside)
+    (if _aside
+      (`self.LookFor` self {ME} 1.0))))""")
+    move = "  (`self.MoveTick` self DeltaSeconds)\n"
+    edit(a, "EventGraph/self.ReceiveTick", (move, move + "  (`self.MannersTick` self DeltaSeconds)\n"))
+    own = "(and (not (`self.bOwnAnim`)) (or (!= (`self.NextAnim`)"
+    rate = "    (if (not (`self.bOwnAnim`))\n      (`GrifinikStoryLibrary.SetSmoothRate`"
+    edit(a, "AnimTick", (own, own.replace("(not (`self.bOwnAnim`))", "(not (or (`self.bOwnAnim`) (`self.bAside`)))")),
+         (rate, rate.replace("(not (`self.bOwnAnim`))", "(not (or (`self.bOwnAnim`) (`self.bAside`)))")))
+    near = "  (return (< (`KismetMathLibrary.Vector_Distance` (`self.K2_GetActorLocation`) Target) 8.0))"
+    edit(a, "StepTo", (near, "  (return (or (< (`KismetMathLibrary.Vector_Distance` (`self.K2_GetActorLocation`) Target) 8.0) (`GrifinikManners.CloseEnough` self Target)))"))
+    L.compile_bp(a)
+    for name in ("BP_Guard", "BP_Soldier", "BP_Girl"):
+        b = L.load_bp(name)
+        L.compile_bp(b)
+        L.set_defaults(b, {"bSolid": True})
+    return [a] + [L.load_bp(n) for n in ("BP_Guard", "BP_Soldier", "BP_Girl")]
+
+
 def drawings():
     """The girl is 16 or 17: she draws with a pencil now. The crayon pictures low on the wall are from when she was little,
     so you see how many years she has been in here. (The pictures: ArtSource/Env/Tools/drawings.py.)"""
@@ -1543,7 +1574,7 @@ def main():
             touched = []
             steps = (weapons, small_things, rain, targets, beast, graphs, hands, way_home, calm, lightning,
                      fear_legs, hiding, glass, notebook, dissolve, turning, girls_room, look_down,
-                     people, pistol, squad, crew, drawings)
+                     people, pistol, squad, crew, drawings, manners)
             only = os.environ.get("BREAKOUT_PHASE", "all").split(",")   # -Phase hiding,glass: only these steps
             for step in [f for f in steps if "all" in only or f.__name__ in only]:
                 touched += step()
