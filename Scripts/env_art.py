@@ -265,5 +265,7 @@ def dress(level, director=None):
     if gone:
         log(f"  {len(gone)} labels of placement.json are not in the level (run ArtSource/Env/Tools again?): "
             f"{sorted(gone)[:12]}")
+        if len(gone) > 8:      # (then the numbers in the labels have moved, and whole rooms stay gray boxes)
+            err(f"level art ({level}): {len(gone)} pieces lost their models, the labels changed: {sorted(gone)[:12]}")
     if missing:
         err(f"level art not imported: {sorted(missing)}")

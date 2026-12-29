@@ -891,20 +891,29 @@ def build_room_props():
     shapes = {"cube": L.CUBE, "cyl": L.CYLINDER}
     avoid = dead_elsewhere_spots()
     all_doors = [e for room in MAZE_ROOMS for e in room[7]]
-    n = 0
-    for zn, _sign, kind, c0, c1, r0, r1, _doors in MAZE_ROOMS:
+    n, left_out = 0, []      # (n counts on through all rooms; a piece that is left out keeps its number: placement.json
+    #                          knows every piece by its label, with other numbers the models stay gray boxes)
+    for zn, _sign, kind, c0, c1, r0, r1, doors in MAZE_ROOMS:
         if ROOM_DOORS.get(zn, ("",))[0] == "locked" or kind not in ROOM_KINDS:
             continue
         walls, skip, (g0, g1), mid, every = ROOM_KINDS[kind]
         rng = random.Random(sum((i + 1) * ord(ch) for i, ch in enumerate(zn)))
         x0, x1, y0, y1 = room_rect(c0, c1, r0, r1)
-        # (also the doorways that belong to the room next door: a cabinet stood in the one to the changing room, in the chase)
-        dpts = [doorway(a, b)[0] for a, b in all_doors if any(c0 <= c <= c1 and r0 <= r <= r1 for c, r in (a, b))]
+        dpts = [doorway(a, b)[0] for a, b in doors]
+        # (the doorways that belong to the room next door: a cabinet stood in the one to the changing room, in the chase)
+        theirs = [doorway(a, b)[0] for a, b in all_doors if (a, b) not in doors and
+                  any(c0 <= c <= c1 and r0 <= r <= r1 for c, r in (a, b))]
         f = f"Props/Rooms/{zn}"
 
         def free(x, y, half):
             return all(math.dist((x, y), q) > DOOR_CLEAR + half for q in dpts) and \
                 all(math.dist((x, y), q) > 120 + half for q in avoid)
+
+        def in_their_way(x, y, half):
+            if all(math.dist((x, y), q) > DOOR_CLEAR + half for q in theirs):
+                return False
+            left_out.append(f"{zn}_{n:03d}")
+            return True
 
         for (sx, sy), (ux, uy), (nx, ny), length in (((x0, y1), (1, 0), (0, -1), x1 - x0), ((x0, y0), (1, 0), (0, 1), x1 - x0),
                                                      ((x0, y0), (0, 1), (1, 0), y1 - y0), ((x1, y0), (0, 1), (-1, 0), y1 - y0)):
@@ -916,8 +925,9 @@ def build_room_props():
                 if pos + along > length - WALL_INSET:
                     break
                 ax, ay = sx + ux * (pos + along / 2), sy + uy * (pos + along / 2)
-                if rng.random() >= skip and free(ax + nx * depth / 2, ay + ny * depth / 2, max(along, depth) / 2):
-                    for name, off, dist, z, size, m in item:
+                spot = (ax + nx * depth / 2, ay + ny * depth / 2, max(along, depth) / 2)
+                if rng.random() >= skip and free(*spot):
+                    for name, off, dist, z, size, m in (() if in_their_way(*spot) else item):
                         box(f"{zn}_{name}_{n:03d}", (ax + ux * off + nx * (T / 2 + 2 + dist), ay + uy * off + ny * (T / 2 + 2 + dist), z),
                             size, keys[m], f, yaw=facing(ux, uy))
                     n += 1
@@ -938,12 +948,13 @@ def build_room_props():
                     mx, my = cx(c), cy(r)
                     if not free(mx, my, 160):
                         continue
-                    for name, oa, oc, z, (sa, sc, sh), m, shape in mid_parts(mid, rng):
+                    parts = mid_parts(mid, rng)
+                    for name, oa, oc, z, (sa, sc, sh), m, shape in (() if in_their_way(mx, my, 160) else parts):
                         px, py = (mx + oa, my + oc) if long_x else (mx - oc, my + oa)
                         box(f"{zn}_{name}_{n:03d}", (px, py, z), (sa, sc, sh), keys[m], f, shape=shapes[shape],
                             yaw=0.0 if long_x else 90.0)
                     n += 1
-    log(f"furniture in the new rooms: {n} pieces")
+    log(f"furniture in the new rooms: {n} pieces, {len(left_out)} left out in front of a doorway of the room next door: {left_out}")
 
 # ---------------------------------------------------------------------------
 # Fallen Foundation guards (props: body + head + blood)
