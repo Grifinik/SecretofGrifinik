@@ -473,9 +473,9 @@ def legs(on):
                                                  unreal.PropertyAccessChangeNotifyMode.NEVER)
 
 
-def runner(sprint, stops):
+def runner(sprint, stops, clumsy=0.0):
     """Runs through the cells like a player, on its own legs (so it gets out of breath): corner to corner; `stops` = how
-    long it stands still at every fourth corner (s)."""
+    long it stands still at every fourth corner (s); `clumsy` = what it loses at every single corner (s)."""
     def fn():
         p, m = player(), actor("SCP-682")
         t = now()
@@ -494,6 +494,11 @@ def runner(sprint, stops):
             if not st["chased"]:
                 st["chased"], st["snaps0"] = True, prop(m, "Snaps")
             st["gaps"].append(d2(m.get_actor_location(), p.get_actor_location()))
+            if st["gaps"][-1] <= min(st["gaps"]):
+                a, b = p.get_actor_location(), m.get_actor_location()
+                st["near_at"] = f"corner {st['way']}, you {a.x:.0f} {a.y:.0f}, it {b.x:.0f} {b.y:.0f}"
+            if 2 <= st["way"] <= 9:      # (in the zigzag of the cells: how far it stays behind you, along the row of cells)
+                st["behind"] = min(st["behind"], m.get_actor_location().x - p.get_actor_location().x)
             st["snaps"] = prop(m, "Snaps") - st["snaps0"]
         if said("slams you to the floor") or st.get("ran", 0.0) > 30.0:
             return None
@@ -514,10 +519,12 @@ def runner(sprint, stops):
             st["way"] += 1
             if stops and st["way"] % 4 == 0:
                 st["stand"] = t + stops      # a mistake: stuck at the door for a moment
+            elif clumsy:
+                st["stand"] = t + clumsy     # (a person overshoots the door a little and has to turn back)
         GS.get_player_controller(world(), 0).set_control_rotation(unreal.Rotator(roll=0.0, pitch=-5.0, yaw=math.degrees(math.atan2(dy, dx))))
         p.add_movement_input(unreal.Vector(dx / max(n, 1.0), dy / max(n, 1.0), 0.0), 1.0)
         return AGAIN
-    fn.__name__ = f"s_run_{'sprint' if sprint else 'walk'}_{stops}"
+    fn.__name__ = f"s_run_{'sprint' if sprint else 'walk'}_{stops or clumsy}"
     return fn
 
 
@@ -536,7 +543,7 @@ def s_caught_walking():
 def tale():
     """What the chase was like."""
     g = sorted(st["gaps"])
-    return (f"{st['ran']:.1f} s on the way, breath left {100 * st['breath']:.0f} %, out of breath {st.get('empty', 'never')}, 682: closest {g[0]:.0f}, "
+    return (f"{st['ran']:.1f} s on the way, breath left {100 * st['breath']:.0f} %, out of breath {st.get('empty', 'never')}, 682: closest {g[0]:.0f} ({st.get('near_at')}), "
             f"half of the time under {g[len(g) // 2]:.0f}, farthest {g[-1]:.0f} cm, snapped {st['snaps']} times; way {st['way']}, {len(g)} frames")
 
 
@@ -544,7 +551,7 @@ def fresh_chase():
     legs(False)
     for k in ("empty", "ran", "stand"):
         st.pop(k, None)
-    st["way"], st["chase_t"], st["gaps"], st["chased"] = 0, None, [], False
+    st["way"], st["chase_t"], st["gaps"], st["chased"], st["behind"], st["snaps"] = 0, None, [], False, 9999.0, 0
 
 
 def s_ran_from_the_first():
@@ -554,6 +561,11 @@ def s_ran_from_the_first():
     check("...at the lobby you are nearly out of breath (a little is left)", 0.02 < st["breath"] < 0.16 and "empty" not in st, f"{100 * st['breath']:.0f} %")
     check("...and it is right behind you the whole way (its jaws are 2 m before its middle), and snaps at you", 380 < g[len(g) // 2] < 760 and
           st["snaps"] >= 2, tale())
+    once_more()
+
+
+def once_more():
+    """Everything back to the start of the chase."""
     actor("SCP-682").call_method("ReturnHome")
     actor("Trigger_Beat3").call_method("Rearm")
     lines.clear()
@@ -567,6 +579,15 @@ def s_second_chase():
         return AGAIN
     p = player()
     check("the second chase: fast again", prop(p, "bFearLegs") is True and abs(prop(p, "Sprint Speed") - FEAR_SPRINT) < 1)
+
+
+def s_clumsy():      # (this run ends at the last corner too, so the chase can start again)
+    legs(False)
+    check("a clumsy run (half a second lost at every corner): you still get away", not said("slams you to the floor") and
+          st["way"] >= len(WAY) - 1, tale())
+    check("...because it stays behind you: it never bursts into the cell you have to go through next", 150 < st["behind"] < 9999,
+          f"at least {st['behind']:.0f} cm behind you along the cells")
+    once_more()
 
 
 def s_got_away():
@@ -591,6 +612,7 @@ if PHASE in ("all", "rest", "glass"):
               (0.2, s_setup_far_end), (0.0, s_far_end), (0.0, s_taken("from the far end"))]
 if PHASE in ("all", "rest", "glass", "chase"):
     STEPS += [(0.2, s_scene), (0.0, s_scene_glass), (0.0, s_chase_starts), (0.0, runner(True, 0.0)), (0.0, s_ran_from_the_first),
+              (0.2, s_second_chase), (0.0, runner(True, 0.0, 0.5)), (0.0, s_clumsy),
               (0.2, s_second_chase), (0.0, runner(False, 0.0)), (0.5, s_caught_walking),
               (0.2, s_second_chase), (0.0, runner(True, 1.0)), (0.1, s_got_away)]
 ctx = {"phase": "load", "t": 0.0, "i": 0, "started": time.time(), "step": None, "game": None, "handle": None}

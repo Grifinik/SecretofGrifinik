@@ -473,6 +473,9 @@ RUNNING, MERCY, HEAD_START = 400.0, 1.6, 1.2   # you run (cm/s); it holds back t
 # SCP-682 behind you (its middle; its jaws are 2 m nearer): it comes up fast from far away and stays about 6 m behind you
 FAR, FAR_PACE, NEAR, NEAR_PACE = 760.0, 1150.0, 620.0, 860.0        # (cm, cm/s)
 CREEP, HOLD_NEAR, HOLD_CLOSE = 360.0, 560.0, 60.0   # nearer: you walk or stand; you run (6.2 m, 4.3 m behind you)
+# Through the cells it bursts straight on along the middle row, and your zigzag crosses that row in every cell. So while you
+# run it waits this far behind you along the row (cm): it breaks through the wall beside you, never into the cell ahead
+IN_THE_CELLS, BESIDE = 2, 330.0      # (the piece of ChasePath through the cells)
 BEAT_CALM, BEAT_FAST = 1.0, 0.5      # your heart in the chase: seconds from beat to beat, rested and out of breath
 TOO_CLOSE = 700.0                    # fear hides you this close to Grifinik or the girl (cm; it was 400)
 TOO_CLOSE_NOW = 560.0                # ...and this close to her at once, without the short pause after hiding
@@ -515,7 +518,8 @@ def fear_legs():
     """While SCP-682 is after you (from its roar until the staff lobby) you sprint faster, and your breath just about lasts to
     the lobby. Out of breath you stagger on: slower, with its jaws right behind you, but still fast enough. Right behind you it
     holds back as long as you run (and for a moment after, so a bump at a door doesn't cost your life). When you walk or stand
-    still it gets you. The first time it snaps at you before it comes after you. You feel its steps, it roars and snaps at you
+    still it gets you. In the cells it stays behind you too: it never cuts you off. The first time it snaps at you before it
+    comes after you. You feel its steps, it roars and snaps at you
     on the way, and the shorter your breath, the louder it is, and your heart with it."""
     p, d = L.load_bp("BP_BreakoutPlayer"), L.load_bp("BP_StoryDirector")
     fresh(p, [("bFearLegs", "bool"), ("NextBeat", "float"), ("LastBreath", "float")], [("FearLegs", [("On", "bool")], [])])
@@ -579,6 +583,10 @@ def fear_legs():
                 f"(select `bool` (> _returnvalue_4 430.0) :`false` {HOLD_CLOSE} :`true` {near}))")
     first = (1100.0, 820.0, 650.0, 430.0)   # (how it was before)
 
+    def beside(x):
+        return (f"(select `bool` (and (== _chaseindex {IN_THE_CELLS}) (and (> (`self.Mercy`) 0.0) "
+                f"(< (- (.x _returnvalue_2) (.x _returnvalue)) {BESIDE}))) :`false` {x})")
+
     def paced(x):
         return f"(bind _returnvalue_5 (select `bool` (> (`self.HeadUntil`) {clock}) :`false` {x}))"
     write(m, "ChaseNoise", f"""(fn `ChaseNoise`
@@ -597,7 +605,8 @@ def fear_legs():
     you = f"(/ (`KismetMathLibrary.Vector_Distance` _returnvalue (`self.LastYou`)) ({fmax} DeltaSeconds 0.001))"
     renumber(m, "CustomTick", ("(> _returnvalue_4 900.0)", f"(> _returnvalue_4 {FAR})"), (":`true` 800.0)", f":`true` {NEAR_PACE})"))
     edit(m, "CustomTick",
-         ((f"(bind _returnvalue_5 {pace('300.0', *first)})", paced(pace(hold("150.0"), *first))), paced(pace(hold(HOLD_NEAR)))),
+         ((f"(bind _returnvalue_5 {pace('300.0', *first)})", paced(pace(hold("150.0"), *first)), paced(pace(hold(HOLD_NEAR)))),
+          paced(beside(pace(hold(HOLD_NEAR))))),
          ("  (`self.BeastTick` self DeltaSeconds)\n", "  (`self.BeastTick` self DeltaSeconds)\n  (`self.ChaseNoise` self _returnvalue_4)\n"),
          (back, f"  (set `self.Mercy` (select `bool` (> {you} {RUNNING}) :`false` ({fmax} (- (`self.Mercy`) DeltaSeconds)) :`true` {MERCY}))\n"
                 f"  (set `self.LastYou` _returnvalue)\n{back}"),

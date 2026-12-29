@@ -440,7 +440,7 @@ PISTOL_GUARD_AFTER = [("As you stand up, his body begins to glow - and then he i
 # straight through the walls between them (build_breakout.py: CHASE_CELLS, SmashWalls).
 CHASE_FAST = 820.0          # 682 far behind you: it catches up quickly
 CHASE_MID = 430.0
-CHASE_CREEP = 300.0         # right behind you (now 360 when you walk or stand, 150 / 60 while you run: patch_blueprints.py, fear_legs)
+CHASE_CREEP = 300.0         # right behind you (now 360 when you walk or stand, 560 / 60 while you run, and it never cuts you off in the cells: patch_blueprints.py, fear_legs)
 CHASE_FAR, CHASE_NEAR = 1100.0, 650.0
 CATCH_RANGE = 230.0
 SMASH_RANGE = 320.0         # 682 this close to a scripted wall: it bursts
