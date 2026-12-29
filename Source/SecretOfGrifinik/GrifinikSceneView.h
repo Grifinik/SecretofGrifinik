@@ -97,6 +97,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grifinik|Scene")
 	float EyesAhead = 13.0f;
 
+	/** Looking back at the girl: how much darker the picture gets (stops of exposure). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grifinik|Scene")
+	float LookDarker = 1.6f;
+
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* Tick) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 

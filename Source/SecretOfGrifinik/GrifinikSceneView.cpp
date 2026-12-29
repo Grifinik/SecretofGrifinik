@@ -36,8 +36,8 @@ namespace
 
 	/** How far down you can look before you would see into your own collar (your body has no head), measured in pictures:
 	 *  straight ahead it is clean to -65 degrees; over your shoulder the opening comes into view much earlier. */
-	constexpr double LowestAhead = -56.0, LowestAside = -24.0;     // (degrees)
-	constexpr double AheadUntil = 55.0, AsideFrom = 100.0;         // ...this far turned from your chest (degrees)
+	constexpr double LowestAhead = -56.0, LowestAside = -8.0;      // (degrees)
+	constexpr double AheadUntil = 45.0, AsideFrom = 95.0;         // ...this far turned from your chest (degrees)
 	constexpr double SoftStop = 5.0;                               // the stop gives way this much (degrees)
 
 	double LowestLook(double Turn)
@@ -291,6 +291,7 @@ void UGrifinikSceneView::Finish()
 	bLooking = false;
 	Me->bUseControllerRotationYaw = bYawBefore;
 	Camera->SetRelativeLocation(CameraPlace);
+	Camera->PostProcessSettings.bOverride_AutoExposureBias = false;
 	OwnBody->SetVisibility(bOwnBodyShown, false);
 	OwnBody->SetFirstPersonPrimitiveType(KindBefore);
 	if (FallBody)
@@ -363,7 +364,7 @@ void UGrifinikSceneView::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	const FRotator Now = Mind->GetControlRotation();
 	FVector2D Mouse(FMath::FindDeltaAngleDegrees(BodyYaw, Now.Yaw) - LastScript.X, FRotator::NormalizeAxis(Now.Pitch) - LastScript.Y);
 	const FVector2D Own = Script();
-	const FVector2D Want = bTaking ? FVector2D(-TakeMouse, TakeMouse) : Stage == EGrifinikScene::Stand ? FVector2D(-150.0, 150.0)
+	const FVector2D Want = bTaking ? FVector2D(-TakeMouse, TakeMouse) : Stage == EGrifinikScene::Stand ? FVector2D(-120.0, 120.0)
 		: Stage == EGrifinikScene::GetUp ? FVector2D(-35.0, 35.0) : FVector2D(-95.0, 80.0);
 	const double Speed = 70.0 * DeltaTime;
 	YawLimit.X = FMath::FInterpConstantTo(YawLimit.X, Want.X, 1.0, Speed);
@@ -406,6 +407,9 @@ void UGrifinikSceneView::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 		Eyes = FMath::Lerp(Standing, Down, FMath::SmoothStep(0.0f, 1.0f, DownWeight));
 	}
 	Camera->SetWorldLocation(Eyes);
+	// (she stands right under the lamp in a dark room: the eye would open too far and her face would be white. 1 = as usual)
+	Camera->PostProcessSettings.bOverride_AutoExposureBias = Lean > 0.0f;
+	Camera->PostProcessSettings.AutoExposureBias = 1.0f - LookDarker * Lean;
 
 	if (bLooking && LookTime > LookIn + LookHold + LookOut)
 	{

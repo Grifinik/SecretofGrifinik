@@ -789,7 +789,7 @@ STOP_FAR, STOP_NEAR = 420.0, 320.0   # the guard stops when you are further away
 LOOK_AFTER, TURN_AFTER = 0.5, 1.8    # ...looks back over his shoulder after this long, and turns round after that long (s)
 CLING = (56.0, -15.0, 42.0)          # where the girl stands: cm to your left, cm ahead of your mesh, degrees turned right
 KNEEL = (72.0, -48.0, 86.0)          # (ArtSource/Anims/story_anims.json, stands_at)
-LOOK_BACK = "-100.0 -28.0 1.0 1.8 0.9 24.0 12.0"  # yaw, pitch, turn (s), stay (s), back (s), lean (cm), rise (cm): you
+LOOK_BACK = "-100.0 -40.0 1.0 1.8 0.9 24.0 12.0"  # yaw, pitch, turn (s), stay (s), back (s), lean (cm), rise (cm): you
 # bend over your own shoulder, far enough to see her face and her hand on your sleeve
 
 
@@ -1121,7 +1121,7 @@ def girls_room():
     # (she was a little girl first: other places beside you, and another look over your shoulder)
     renumber(d, "EventGraph/GuardsArrive", ("(`self.BesideYou` self 45.0 -21.0)", f"(`self.BesideYou` self {CLING[0]} {CLING[1]})"),
              ("(`self.GirlStands` self 45.0 -21.0 28.0)", f"(`self.GirlStands` self {CLING[0]} {CLING[1]} {CLING[2]})"),
-             ("-102.0 -57.0 1.0 1.8 0.9 50.0 26.0", LOOK_BACK), (f"{girl} {ME} 600.0)", f"{girl} {ME} 4.0)"))
+             ("-102.0 -57.0 1.0 1.8 0.9 50.0 26.0", LOOK_BACK), ("-100.0 -28.0 1.0 1.8 0.9 24.0 12.0", LOOK_BACK), (f"{girl} {ME} 600.0)", f"{girl} {ME} 4.0)"))
     edit(d, "EventGraph/GuardsArrive",
          ("  (`self.PlacePlayer` self)\n", f"  (`self.PlacePlayer` self)\n  (`{SCENE}.HoldStill` {view})\n  (`{ACTOR}.LookFor` {girl} {ME} 4.0)\n", f"(`{SCENE}.HoldStill`"),
          (move + wait(3.9), move + go("_place", CLING) + wait(3.9)),
@@ -1373,6 +1373,7 @@ HELICOPTERS = ("/Game/Offshore/Blueprints/BP_OffshoreHeli", "/Game/Breakout/Blue
 HELI_AT, HELI_TURN = (-1500.0, 0.0), -90.0   # on the pad (HP, HELI_YAW in build_offshore.py)
 CABIN = 55.0
 COCKPIT = {"Pilot": (303.0, -43.0, "A_Pilot", 0.0), "Copilot": (303.0, 43.0, "A_Copilot", 3.1)}
+COCKPIT_LIGHT = 4.0                  # (candela)
 PILOT_LEAN = 7.5                     # they lean a little to the console between them: you see them past their seats (degrees)
 BENCH_Y, BENCH_X = -85.5, (-170.0, -95.0, -20.0, 55.0, 130.0)
 KADE_AT = (-172.0, 85.5)             # the small bench behind the door
@@ -1444,6 +1445,11 @@ def crew():
                         animation_mode=unreal.AnimationMode.ANIMATION_SINGLE_NODE,
                         animation_data=unreal.SingleAnimationPlayData(anim_to_play=unreal.load_asset(f"{ANIMS}/{move}"), saved_looping=True,
                                                                       saved_playing=True, saved_position=skip, saved_play_rate=1.0))
+        # (a small lamp above the console between them, or you would not see them from the dark cabin at night)
+        lamp = comp(h, "CockpitLight") or L.add_comp(h, unreal.PointLightComponent, "CockpitLight")
+        L.set_props(lamp, relative_location=vec(262.0, 0.0, 236.0), intensity_units=unreal.LightUnits.CANDELAS, intensity=COCKPIT_LIGHT,
+                    attenuation_radius=170.0, source_radius=3.0, light_color=unreal.Color(r=190, g=235, b=215), cast_shadows=False,
+                    mobility=unreal.ComponentMobility.MOVABLE)
         L.compile_bp(h)
         L.EAL.save_loaded_asset(h, only_if_is_dirty=False)
         log(f"{h.get_name()}: pilot and co-pilot")

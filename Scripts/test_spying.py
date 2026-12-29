@@ -481,6 +481,8 @@ def runner(sprint, stops):
         t = now()
         if st["chase_t"] is None:
             st["chase_t"] = t
+            if stops:
+                st["stand"] = t + 1.5            # (and you need a moment before you run at all)
             return AGAIN
         dt, st["chase_t"] = t - st["chase_t"], t
         if prop(p, "bFearLegs"):
@@ -572,7 +574,7 @@ def s_got_away():
         return AGAIN
     g = st["gaps"]
     legs(False)
-    check("a worse run, three stops of a second: less breath left than on the clean run, and you still get away", not said("slams you to the floor") and
+    check("a worse run (1.5 s until you run at all, three stops of a second): less breath left than on the clean run, and you still get away", not said("slams you to the floor") and
           len(g) > 20 and min(g) > 230 and st["breath"] < st["clean"], tale())
     p = player()
     check("in the staff lobby your legs are normal again", prop(p, "bFearLegs") is False and

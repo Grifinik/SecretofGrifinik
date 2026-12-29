@@ -604,11 +604,17 @@ def s_crouch_check():
     check("crouch: character crouches", prop(p, "is_crouched") is True)
     check("crouch: camera goes down", drop > 40, f"{drop:.0f} cm")
     p.call_method("StopCrouch")
+    r = pc().get_control_rotation()
+    pc().set_control_rotation(unreal.Rotator(roll=0.0, pitch=-85.0, yaw=r.yaw))     # you try to look straight down
 
 
 def s_uncrouch_check():
     check("crouch: stands up again", prop(player(), "is_crouched") is False and abs(cam_z() - state["cam0"]) < 3,
           f"{cam_z():.0f} vs {state['cam0']:.0f}")
+    r = pc().get_control_rotation()
+    low = unreal.MathLibrary.normalize_axis(r.pitch)
+    check("looking down stops before you see into your own collar", -62.0 < low < -50.0, f"{low:.0f} degrees")
+    pc().set_control_rotation(unreal.Rotator(roll=0.0, pitch=0.0, yaw=r.yaw))
     speed(FAST)
 
 
@@ -2529,7 +2535,8 @@ RUN1 = [
     (0.5, s_pistol_after), (0.2, s_notebook_open), *use_at("Item_lighter", 82.0, "the lighter"), (0.3, s_item_taken),
     (0.2, s_pockets_full), (0.2, s_follow_to_682),
     (1.5, s_spy_placed), (0.2, s_wait_glass), (0.2, s_wait_greet), (0.2, s_wait_sniff), (0.1, s_wait_run),
-    (0.1, s_chase_on), (2.7, chase_moves("chase: 682 snaps at you, then runs at you")),
+    (0.1, s_chase_on), (2.0, chase_moves("chase: 682 snaps at you, then runs at you")),   # (after 2.6 s it would have you)
+   
     (0.1, s_get_caught), (1.0, s_after_caught),
     (0.3, s_aim_girl), (0.3, s_refuse_girl), (0.2, s_aim_682), (0.0, s_shoot_682), (0.3, s_after_shot),
     (0.5, s_chase_again), (2.0, s_after_chase_again), (0.1, s_wait_out),
