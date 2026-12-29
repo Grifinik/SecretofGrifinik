@@ -44,7 +44,7 @@ PLAYER_BP = "/Game/Breakout/Blueprints/BP_BreakoutPlayer"
 PROJ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 REPORT = os.path.join(PROJ, "Saved", "import_characters_report.txt")
 
-PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | names and T_<Name>_<Texture>, with commas
+PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | cloth | names and T_<Name>_<Texture>, with commas
 NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist", "Grifinik", "General", "Girl")
 TWO_SIDED = NAMES   # single layers of cloth (coat fronts, loose flaps, collars) show from inside too
 HAIR = ("Scientist", "General", "Girl")   # these have a second slot M_<Name>_HairEyes and <Name>_Hair_Eyes.png
@@ -57,6 +57,8 @@ TEXTURES = [("BaseColor", "colour", 4096), ("Normal", "normal", 4096), ("Roughne
             ("Metallic", "mask", 1024), ("AO", "mask", 1024), ("Emissive", "colour", 1024)]
 LODS = 4                 # 100 %, 50 %, 25 %, 12.5 % of the triangles
 EMISSIVE_STRENGTH = 4.0
+# cloth and gloves shine less than Unreal's usual 0.5: under a bright lamp it made your own dark sleeves pale grey
+SPECULAR = {"Squad": 0.2}
 # small differences between the squad members (multiplied with the texture's colour)
 SQUAD_TINTS = {"Kade": (1.0, 0.92, 0.84), "Mira": (0.92, 0.97, 1.0), "Bronn": (0.86, 0.80, 0.72),
                "Teo": (0.84, 0.92, 1.06), "Ash": (0.88, 1.0, 0.86), "Lukas": (1.10, 1.04, 0.90)}
@@ -147,6 +149,17 @@ def constant(m, value, y):
     return c
 
 
+def less_shine(m, name):
+    MP = unreal.MaterialProperty
+    if name in SPECULAR:
+        c = MEL.get_material_property_input_node(m, MP.MP_SPECULAR)
+        if c is None:
+            c = constant(m, SPECULAR[name], 600)
+            MEL.connect_material_property(c, "", MP.MP_SPECULAR)
+        c.set_editor_property("r", SPECULAR[name])
+        log(f"material {m.get_name()}: specular {SPECULAR[name]}")
+
+
 def body_material(name, d, tex, called=None):
     MP = unreal.MaterialProperty
     called = called or f"M_{name}_v2"
@@ -173,6 +186,7 @@ def body_material(name, d, tex, called=None):
     MEL.connect_material_property(sample(m, tex["Normal"], ST.SAMPLERTYPE_NORMAL, 500), "RGB", MP.MP_NORMAL)
     MEL.connect_material_property(sample(m, tex["AO"], ST.SAMPLERTYPE_MASKS, 750), "R", MP.MP_AMBIENT_OCCLUSION)
     MEL.connect_material_property(glow, "", MP.MP_EMISSIVE_COLOR)
+    less_shine(m, name)
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m, only_if_is_dirty=False)
     log(f"material {called}")
@@ -512,6 +526,11 @@ def main():
                     import_classic(f"SKM_{name}_v2", d, src, manny, mats)
                 if name in FIRST_PERSON:
                     import_classic(f"SKM_{name}_v2_FP", d, src, manny, mats)
+            if "cloth" in PHASE.split(",") and name in SPECULAR:
+                m = unreal.load_asset(f"{d}/M_{name}_v2")
+                less_shine(m, name)
+                MEL.recompile_material(m)
+                EAL.save_loaded_asset(m, only_if_is_dirty=False)
             for t, kind, size in TEXTURES:
                 if f"T_{name}_{t}" in PHASE.split(","):
                     import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind, size)

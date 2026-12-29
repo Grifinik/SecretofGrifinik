@@ -786,7 +786,10 @@ def notebook():
     edit(h, "EventGraph/self.ReceiveDrawHUD",
          (note, f"  (if (< {NOW} (`self.HintEnd`))\n    (`self.DrawText` (`self.HintText`) (struct :`R` 1.0 :`G` 0.9 :`B` 0.5 :`A` 1.0) "
                 "(/ (- SizeX (`self.GetTextSize` (`self.HintText`) null 1.6)) 2) "
-                f"(`KismetMathLibrary.Conv_IntToDouble` (/ (* SizeY 7) 10)) null 1.6))\n{note}", "(`self.GetTextSize` (`self.HintText`)"))
+                f"(`KismetMathLibrary.Conv_IntToDouble` (/ (* SizeY 7) 10)) null 1.6))\n{note}", "(`self.GetTextSize` (`self.HintText`)"),
+         # what you say about a thing stands right under the open notebook: in a small window the paper covered it
+         ("(`KismetMathLibrary.Conv_IntToDouble` (/ (* SizeY 4) 5))", "(`KismetMathLibrary.Conv_IntToDouble` (select `bool` (`self.bNotebook`) :`false` (/ (* SizeY 4) 5) :`true` (`KismetMathLibrary.Min` (- SizeY 30) (+ (/ SizeY 2) 338))))",
+          "(+ (/ SizeY 2) 338)"))
     L.compile_bp(h)
 
     write(p, "TakeInHand", f"""(fn `TakeInHand`

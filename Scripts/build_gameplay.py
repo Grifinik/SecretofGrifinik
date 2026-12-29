@@ -1661,7 +1661,7 @@ def graphs_phase():
     (HUD|DrawText :Text (@GetChoiceC) :TextColor "{YOU}" :ScreenX qx :ScreenY (+ qy 120) :Scale 1.45))
   (if (< (Utilities|Time|GetGameTimeinSeconds) (@GetSubtitleEnd))
     (bind (sw sh) (HUD|GetTextSize :Text (@GetSubtitleText) :Scale 1.6))
-    (HUD|DrawText :Text (@GetSubtitleText) :TextColor (@GetSubtitleColor) :ScreenX (/ (- SizeX sw) 2) :ScreenY (/ (* SizeY 4) 5) :Scale 1.6))
+    (HUD|DrawText :Text (@GetSubtitleText) :TextColor (@GetSubtitleColor) :ScreenX (/ (- SizeX sw) 2) :ScreenY (select (@GetbNotebook) (select (> SizeY 736) (+ (/ SizeY 2) 338) (- SizeY 30)) (/ (* SizeY 4) 5)) :Scale 1.6))
   (if (< (Utilities|Time|GetGameTimeinSeconds) (@GetBigTextEnd))
     (bind (bw bh) (HUD|GetTextSize :Text (@GetBigText) :Scale 3.0))
     (HUD|DrawText :Text (@GetBigText) :TextColor "{color(1, 1, 1)}" :ScreenX (/ (- SizeX bw) 2) :ScreenY (/ (* SizeY 2) 5) :Scale 3.0))

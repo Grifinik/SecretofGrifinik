@@ -2212,6 +2212,21 @@ def build_cabin(z, label):
     sign("ELEVATOR", (lx - 165, ly, z + 330), 180.0, 30.0)
 
 
+def room_exposure(name, room, z0, z1, darkest, folder, blend=200.0):
+    """The eyes don't get used to the dark below this in one room (EV100; higher = the room looks darker)."""
+    x0, y0, x1, y1 = room
+    v = spawn(unreal.PostProcessVolume, ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), 0.0, name, folder)
+    o, e = v.get_actor_bounds(False)
+    if min(e.x, e.y, e.z) < 1.0:
+        err(f"{name} has no size")
+    else:
+        v.set_actor_scale3d(vec((x1 - x0) / 2 / e.x, (y1 - y0) / 2 / e.y, (z1 - z0) / 2 / e.z))
+    s = v.get_editor_property("settings")
+    s.set_editor_property("override_auto_exposure_min_brightness", True)
+    s.set_editor_property("auto_exposure_min_brightness", darkest)
+    setp(v, unbound=False, priority=1.0, blend_radius=blend, settings=s)
+
+
 def build_interior():
     z0 = DZ
     wallm, floor, ceil, hallw = mat("MI_InWall"), mat("MI_InFloor"), mat("MI_Ceil"), mat("MI_HallWall")
@@ -2270,19 +2285,14 @@ def build_interior():
     spot_light("Light_HallGeneral", (-1800, -260, z0 + 530), (-2280, 0, z0 + 130), 450, 1100, 26, (255, 226, 196), True,
                "Lights/Hall")
     # the eyes must not get used to the dark in here: it would turn the General's black coat gray and his face white
-    dark = spawn(unreal.PostProcessVolume, ((hx0 + hx1) / 2, 0, (z0 + hz1) / 2), 0.0, "PostProcess_Hall", "Lights/Hall")
-    o, e = dark.get_actor_bounds(False)
-    if min(e.x, e.y, e.z) < 1.0:
-        err("PostProcess_Hall has no size")
-    else:
-        dark.set_actor_scale3d(vec((hx1 - hx0) / 2 / e.x, (hy1 - hy0) / 2 / e.y, (hz1 - z0) / 2 / e.z))
-    s = dark.get_editor_property("settings")
-    s.set_editor_property("override_auto_exposure_min_brightness", True)
-    s.set_editor_property("auto_exposure_min_brightness", 2.8)
-    setp(dark, unbound=False, priority=1.0, blend_radius=200.0, settings=s)
+    room_exposure("PostProcess_Hall", (hx0, hy0, hx1, hy1), z0, hz1, 2.8, "Lights/Hall")
 
     # the armory (counter with your gear, racks) and the firing range next to it
     ax0, ay0, ax1, ay1 = ARMORY
+    # white walls close to the lamps: with the platform's exposure they went almost white and your dark sleeves pale grey
+    # (measured on the screen: walls 118 -> 200, sleeve 66 -> 150 of 255); at least one stop darker
+    for name, room, darkest in (("PostProcess_Armory", ARMORY, 3.0), ("PostProcess_Range", RANGE, 2.2)):
+        room_exposure(name, room, z0, z0 + 400, darkest, "Lights/Armory", blend=100.0)
     A = "Armory"
     wall("Arm_W", (ax0, ay0), (ax0, ay1), z0, z0 + 400, wallm, folder=A)
     wall("Arm_E", (ax1, RANGE[1]), (ax1, ay1), z0, z0 + 400, wallm, folder=A)
