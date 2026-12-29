@@ -12,6 +12,7 @@
 #include "GrifinikStoryAnim.generated.h"
 
 class UAnimSequenceBase;
+class UPrimitiveComponent;
 class USkeletalMeshComponent;
 
 /** One animation that is playing. The newest lies on top and fades in over the ones below it. */
@@ -129,6 +130,12 @@ public:
 	 *  False once the body is limp. */
 	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation")
 	static bool FallMeetsWall(const USkeletalMeshComponent* Body);
+
+	/** The player can't walk through this person: Shape (their upright cylinder) blocks the player. It lets the player
+	 *  through while the two already overlap (a scene put them close, or the person walked into you), so nobody gets
+	 *  stuck, and blocks again once they are apart. Call it every frame. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
+	static void KeepSolid(UPrimitiveComponent* Shape);
 
 	/** Where the head is turned right now, against the body (degrees, + = to the right). */
 	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation")

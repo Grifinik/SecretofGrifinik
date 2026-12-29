@@ -1864,7 +1864,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     girl = story_actor("BP_Girl", "Girl_SubjectG", (2200, 500, 75), (0.45, 0.45, 1.5), mat("MI_Girl"), 180.0,
                        head=skin, DisplayName="Girl", MoveSpeed=230.0, bSweepRoute=False,
                        RouteA=leader_route(), RouteB=[V(2235, 610, 75)])
-    give_body(girl, "Girl", 0.74, quinn=True)   # 137 cm, about nine years old
+    give_body(girl, "Girl", 0.848, quinn=True)   # 157 cm: she is 16 or 17
     # Grifinik waits invisible just inside the door, behind where the soldiers will stand
     grif = story_actor("BP_Grifinik", "Grifinik", (2300, 250, 110), (0.6, 0.6, 2.2), mat("MI_Grifinik"), 90.0,
                        head=mat("MI_Grifinik"), DisplayName="Grifinik", MoveSpeed=230.0, bSweepRoute=False,
@@ -1930,8 +1930,8 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     # the pistol's shots (a Visibility trace) hit it
     monster.static_mesh_component.set_collision_response_to_channel(unreal.CollisionChannel.ECC_VISIBILITY,
                                                                     unreal.CollisionResponseType.ECR_BLOCK)
-    # where you hide and watch the 682 scene (west end of the chamber, looking east along the glass)
-    spy_spot = spawn(unreal.TargetPoint, (cx(19), cy(20), 100), 0.0, "SpySpot", "Story")
+    # where you hide and watch the 682 scene: right behind the crate (SpyCover_Crate), looking east along the glass over it
+    spy_spot = spawn(unreal.TargetPoint, (cx(19) + 14, cy(20) + 140, 100), 0.0, "SpySpot", "Story")
     # the chase: a shutter cuts the corridor off, so you run through the holding cells, the maintenance room and
     # the changing room into the staff lobby while 682 bursts through the walls between the cells. Once you are
     # in the lobby it nearly gets you, turns back, and its tail brings the ceiling down in the doorway.

@@ -165,13 +165,16 @@ COLOR = "(`MeshComponent.SetVectorParameterValueOnMaterials`"
 def edit(bp, scope, *pairs):
     """Changes pieces of one graph (or of one event: "EventGraph/Name"). Every (old, new) must be there exactly once;
     a piece that is new already stays. Reads the graph again afterwards to see that the changes are in it.
-    (old, new, seen): Unreal reads the new piece back as "seen" (it numbers its _returnvalue names again)."""
+    (old, new, seen): Unreal reads the new piece back as "seen" (it numbers its _returnvalue names again).
+    old may be a tuple: the first text, or what an earlier version of this script made of it."""
     text = before = T.read_dsl(bp, scope)
     where = f"{bp.get_name()}.{scope}"
     pairs = [(p[0], p[1], p[-1]) for p in pairs]
     for old, new, seen in pairs:
         if text.count(seen) == 1:
             continue
+        if isinstance(old, tuple):
+            old = next((o for o in old if text.count(o) == 1), old[0])
         if text.count(old) != 1:
             raise RuntimeError(f"{where}: {text.count(old)} times in the graph instead of once: {old}")
         text = text.replace(old, new)
@@ -452,12 +455,18 @@ HERE = "(`self.K2_GetActorLocation` %s)"
 RED, WHITE = "(struct :`R` 1.0 :`G` 0.25 :`B` 0.2 :`A` 1.0)", "(struct :`R` 0.95 :`G` 0.95 :`B` 0.95 :`A` 1.0)"
 PURPLE = "(struct :`R` 0.8 :`G` 0.5 :`B` 1.0 :`A` 1.0)"
 FEAR_SPRINT, SPRINT = 720.0, 600.0   # how fast you sprint while SCP-682 is after you, and otherwise (cm/s)
+FEAR_TIME = 13.6                     # ...and how long your breath lasts then (s): a clean run to the staff lobby takes about 12.5
+STAGGER, TIRED = 430.0, 120.0        # out of breath: you stagger on this fast in the chase, and otherwise (cm/s)
 RUNNING, MERCY, HEAD_START = 400.0, 1.6, 1.2   # you run (cm/s); it holds back this long after that (s); it snaps at you first (s)
-CREEP, HOLD_NEAR, HOLD_CLOSE = 360.0, 150.0, 60.0   # 682 right behind you: you walk or stand; you run (6.5 m, 4.3 m behind you)
+# SCP-682 behind you (its middle; its jaws are 2 m nearer): it comes up fast from far away and stays about 6 m behind you
+FAR, FAR_PACE, NEAR, NEAR_PACE = 900.0, 1150.0, 620.0, 800.0        # (cm, cm/s)
+CREEP, HOLD_NEAR, HOLD_CLOSE = 360.0, 560.0, 60.0   # nearer: you walk or stand; you run (6.2 m, 4.3 m behind you)
+BEAT_CALM, BEAT_FAST = 1.0, 0.5      # your heart in the chase: seconds from beat to beat, rested and out of breath
 TOO_CLOSE = 700.0                    # fear hides you this close to Grifinik or the girl (cm; it was 400)
 TOO_CLOSE_NOW = 560.0                # ...and this close to her at once, without the short pause after hiding
 KEEP_OFF = 350.0                     # your run into cover never passes closer to one of them than this
 HEAR = 1100.0                        # you hear them talk this far away (it was 800)
+SPY_ROW = -4000.0                    # the middle of SCP-682's corridor (y; build_breakout.py, row 20)
 PAST_SPOT = 650.0                    # both are this far past SpySpot: the 682 scene takes over as soon as you are in its corridor
 GLASS_PACE = 140.0                   # they walk the rest of the way to the glass this fast (cm/s) while you watch
 GLASS_WAIT = 14.0                    # ...and are put there after this long (s)
@@ -491,47 +500,86 @@ def me(call, *args):
 
 
 def fear_legs():
-    """While SCP-682 is after you (from its roar until the staff lobby) you sprint faster and never run out of breath. Right
-    behind you it holds back as long as you run (and for a moment after, so a bump at a door doesn't cost your life). When you
-    walk or stand still it gets you. The first time it snaps at you before it comes after you."""
+    """While SCP-682 is after you (from its roar until the staff lobby) you sprint faster, and your breath just about lasts to
+    the lobby. Out of breath you stagger on: slower, with its jaws right behind you, but still fast enough. Right behind you it
+    holds back as long as you run (and for a moment after, so a bump at a door doesn't cost your life). When you walk or stand
+    still it gets you. The first time it snaps at you before it comes after you. You feel its steps, it roars and snaps at you
+    on the way, and the shorter your breath, the louder it is, and your heart with it."""
     p, d = L.load_bp("BP_BreakoutPlayer"), L.load_bp("BP_StoryDirector")
-    fresh(p, [("bFearLegs", "bool")], [("FearLegs", [("On", "bool")], [])])
+    fresh(p, [("bFearLegs", "bool"), ("NextBeat", "float")], [("FearLegs", [("On", "bool")], [])])
     write(p, "FearLegs", f"""(fn `FearLegs`
   (params (On))
   (set `self.bFearLegs` On)
   (set `self.Sprint Speed` (select `bool` On :`false` {SPRINT} :`true` {FEAR_SPRINT}))
+  (set `self.Sprint Time` (select `bool` On :`false` 9.0 :`true` {FEAR_TIME}))
+  (set `self.Recovering Walk Speed` (select `bool` On :`false` {TIRED} :`true` {STAGGER}))
   (set `self.Sprint Meter` (`self.Sprint Time`))
   (set `self.Recovering` false)
   (set `CharacterMovementComponent.MaxWalkSpeed` (`self.CharacterMovement`) (select `bool` (`self.Wants to Sprint`) :`false` (`self.Walk Speed`) :`true` (`self.Sprint Speed`))))""")
     fear = "  (`self.FearTick` self DeltaSeconds)"
-    edit(p, "EventGraph/self.ReceiveTick", (fear + ")", fear + "\n  (if (`self.bFearLegs`)\n    (set `self.Sprint Meter` (`self.Sprint Time`))))"))
+    # (the first version filled the bar again all the time: you could run without end, and it was not scary)
+    endless = fear + "\n  (if (`self.bFearLegs`)\n    (set `self.Sprint Meter` (`self.Sprint Time`))))"
+    if endless in T.read_dsl(p, "EventGraph/self.ReceiveTick"):
+        edit(p, "EventGraph/self.ReceiveTick", (endless, fear + ")"))
+    breath = "(/ (`self.Sprint Meter`) (`self.Sprint Time`))"   # 1 = rested, 0 = out of breath
+    edit(p, "FearTick",
+         ("  (if (and (> _output_get 0.25) (> _returnvalue (`self.NextFearShake`)))",
+          f"  (if (`self.bFearLegs`)\n    (set `self.Fear` (`KismetMathLibrary.FMax` (`self.Fear`) (- 1.0 (* 0.5 {breath}))))\n"
+          f"    (if (> _returnvalue (`self.NextBeat`))\n      (set `self.NextBeat` (+ _returnvalue (+ {BEAT_FAST} (* {BEAT_CALM - BEAT_FAST:.2f} {breath}))))\n"
+          f"      (`GameplayStatics.PlaySound2D` {asset('/Game/Breakout/Audio/S_Heartbeat')} (- 0.9 (* 0.5 {breath})))))\n"
+          "  (if (and (> _output_get 0.25) (> _returnvalue (`self.NextFearShake`)))", "(> _returnvalue (`self.NextBeat`))"),
+         ("(set `self.NextBreath` (+ _returnvalue 3.4))",
+          f"(set `self.NextBreath` (+ _returnvalue (select `bool` (`self.bFearLegs`) :`false` 3.4 :`true` (+ 1.5 (* 1.9 {breath})))))",
+          "(select `bool` (`self.bFearLegs`) :`false` 3.4"))
     L.compile_bp(p)
     fresh(d, (), [("PlayerFearLegs", [("On", "bool")], [])])
     write(d, "PlayerFearLegs", f"(fn `PlayerFearLegs`\n  (params (On))\n  {me('FearLegs', 'On')})")
     run = "RUN! Through the cells - sprint with SHIFT!"
-    faster = run + " Fear drives your legs faster than ever."
+    faster = run + " Your breath will only just last!"
+    endless_words = run + " Fear drives your legs faster than ever."
     legs = "  (`self.PlayerFearLegs` self %s)\n"
     edit(d, "EventGraph/Chase",
-         (say(run, RED, 4.0), say(faster, RED, 4.5)),
+         ((say(run, RED, 4.0), say(endless_words, RED, 4.5)), say(faster, RED, 4.5)),
          ("(event `Chase`\n", "(event `Chase`\n" + legs % "true"))
     freeze = "  (`self.PlayerFreeze` self false)\n"
     edit(d, glass_scene(d),
-         (say(run, RED, 3.5), say(faster, RED, 4.5)),
+         ((say(run, RED, 3.5), say(endless_words, RED, 4.5)), say(faster, RED, 4.5)),
          (freeze, legs % "true" + freeze))
     edit(d, "EventGraph/NearMiss", ("  (`self.Cinematic` self true)\n", legs % "false" + "  (`self.Cinematic` self true)\n"))
     edit(d, "OnPlayerCaught", ("(fn `OnPlayerCaught`\n", "(fn `OnPlayerCaught`\n" + legs % "false"))
 
     m = L.load_bp("BP_SCP682")
-    fresh(m, [("Mercy", "float"), ("LastYou", "Vector"), ("HeadUntil", "float")])
+    fresh(m, [("Mercy", "float"), ("LastYou", "Vector"), ("HeadUntil", "float"), ("NextStep", "float"), ("NextSnap", "float"),
+              ("Snaps", "int")], [("ChaseNoise", [("Far", "float")], [])])
     clock, fmax, back = "(`KismetSystemLibrary.GetGameTimeInSeconds`)", "`KismetMathLibrary.FMax`", "  (if (> (`self.BackLeft`) 0.0)\n"
-    pace = ("(select `bool` (> _returnvalue_4 1100.0) :`false` (select `bool` (> _returnvalue_4 650.0) :`false` %s :`true` 430.0)"
-            " :`true` 820.0)")
-    near = (f"(select `bool` (> (`self.Mercy`) 0.0) :`false` {CREEP} :`true` "
-            f"(select `bool` (> _returnvalue_4 430.0) :`false` {HOLD_CLOSE} :`true` {HOLD_NEAR}))")
+    def pace(near, far=FAR, far_pace=FAR_PACE, mid=NEAR, mid_pace=NEAR_PACE):
+        return (f"(select `bool` (> _returnvalue_4 {far}) :`false` (select `bool` (> _returnvalue_4 {mid}) :`false` {near} :`true` {mid_pace})"
+                f" :`true` {far_pace})")
+
+    def hold(near):
+        return (f"(select `bool` (> (`self.Mercy`) 0.0) :`false` {CREEP} :`true` "
+                f"(select `bool` (> _returnvalue_4 430.0) :`false` {HOLD_CLOSE} :`true` {near}))")
+    first = (1100.0, 820.0, 650.0, 430.0)   # (how it was before)
+
+    def paced(x):
+        return f"(bind _returnvalue_5 (select `bool` (> (`self.HeadUntil`) {clock}) :`false` {x}))"
+    write(m, "ChaseNoise", f"""(fn `ChaseNoise`
+  (params (Far))
+  (bind _near (`KismetMathLibrary.FClamp` (- 1.25 (/ Far 1600.0)) 0.0 1.0))
+  (if (and (`self.bChasing`) (> {clock} (`self.HeadUntil`)))
+    (if (and (> {clock} (`self.NextStep`)) (> (`self.BeastSpeed`) 200.0))
+      (set `self.NextStep` (+ {clock} 0.44))
+      (`GameplayStatics.PlaySound2D` {asset('/Game/Breakout/Audio/S_Thud')} (* 0.55 _near))
+      (`GameplayStatics.PlayWorldCameraShake` "/Game/Breakout/Blueprints/BP_FearShake.BP_FearShake_C" (`self.K2_GetActorLocation`) 450.0 1800.0))
+    (if (and (> {clock} (`self.NextSnap`)) (< Far 760.0))
+      (set `self.NextSnap` (+ {clock} (`KismetMathLibrary.RandomFloatInRange` 2.8 4.4)))
+      (set `self.Snaps` (+ (`self.Snaps`) 1))
+      (`self.PlayOnce` self 2)
+      (`GameplayStatics.PlaySound2D` {asset('/Game/Breakout/Audio/S_Roar')} (* 0.7 _near)))))""")
     you = f"(/ (`KismetMathLibrary.Vector_Distance` _returnvalue (`self.LastYou`)) ({fmax} DeltaSeconds 0.001))"
     edit(m, "CustomTick",
-         (f"(bind _returnvalue_5 {pace % '300.0'})",
-          f"(bind _returnvalue_5 (select `bool` (> (`self.HeadUntil`) {clock}) :`false` {pace % near}))"),
+         ((f"(bind _returnvalue_5 {pace('300.0', *first)})", paced(pace(hold("150.0"), *first))), paced(pace(hold(HOLD_NEAR)))),
+         ("  (`self.BeastTick` self DeltaSeconds)\n", "  (`self.BeastTick` self DeltaSeconds)\n  (`self.ChaseNoise` self _returnvalue_4)\n"),
          (back, f"  (set `self.Mercy` (select `bool` (> {you} {RUNNING}) :`false` ({fmax} (- (`self.Mercy`) DeltaSeconds)) :`true` {MERCY}))\n"
                 f"  (set `self.LastYou` _returnvalue)\n{back}"))
     edit(m, "StartChase",
@@ -631,7 +679,7 @@ def glass():
     moving = f"(`{ACTOR}.bMoving` (`self.Grifinik`))"
 
     def row(who, wide):
-        return f"(< (`KismetMathLibrary.Abs` (- (.y {who}) (.y _spy))) {wide})"
+        return f"(< (`KismetMathLibrary.Abs` (- (.y {who}) {SPY_ROW})) {wide})"
 
     write(d, "SpyReady", f"""(fn `SpyReady`
   (params (Loc))
@@ -1034,7 +1082,7 @@ def girls_room():
   (params (Left) (Ahead) (Turn))
   (bind _place (`self.BesideYou` self Left Ahead))
   (`{ACTOR}.Stand` {girl} _place (+ (.yaw (`self.K2_GetActorRotation` {ME})) Turn))
-  (`{ACTOR}.LookFor` {girl} {ME} 600.0))""")
+  (`{ACTOR}.LookFor` {girl} {ME} (select `bool` (> Turn 60.0) :`false` 7.0 :`true` 14.0)))""")   # (then only now and then: people())
     view = f"(`{SCENE}.Of` {ME})"
 
     def own(name, loop, fade):
@@ -1054,7 +1102,7 @@ def girls_room():
     thud = '  (`GameplayStatics.PlaySound2D` "/Game/Breakout/Audio/S_Thud.S_Thud")\n'
     spot = HERE % "(`self.GirlSpot`)"
     edit(d, "EventGraph/GuardsArrive",
-         ("  (`self.PlacePlayer` self)\n", f"  (`self.PlacePlayer` self)\n  (`{SCENE}.HoldStill` {view})\n  (`{ACTOR}.LookFor` {girl} {ME} 600.0)\n", f"(`{SCENE}.HoldStill`"),
+         ("  (`self.PlacePlayer` self)\n", f"  (`self.PlacePlayer` self)\n  (`{SCENE}.HoldStill` {view})\n  (`{ACTOR}.LookFor` {girl} {ME} 4.0)\n", f"(`{SCENE}.HoldStill`"),
          (move + wait(3.9), move + go("_place", CLING) + wait(3.9)),
          (sleeve + wait(4.9), sleeve + f"  (`self.GirlStands` self {CLING[0]} {CLING[1]} {CLING[2]})\n" + own("A_Girl_Cling", "true", 0.4)
           + wait(0.5) + f"  (`{SCENE}.LookBack` {view} {LOOK_BACK})\n" + wait(4.4), f"(`{SCENE}.LookBack`"),
@@ -1100,20 +1148,154 @@ def girls_room():
     return [p, d]
 
 
-LOOK_DOWN = -62.0       # (degrees; the push back is soft) from about -70 your tie or the vest would cover the gun
-
-
 def look_down():
-    """While you aim you can't look straight down any more: your chest would be in front of the gun. The view is pushed
-    back softly, so it is a soft stop and not a wall."""
+    """You can't look straight down any more: your body has no head, so you would see into your own collar. A soft stop, always,
+    not only while you aim (GrifinikSceneView: KeepLookUp; in a scene, where only your head turns, it does it itself)."""
     p = L.load_bp("BP_BreakoutPlayer")
+    level = "  (`self.LevelCamera` self)\n"
+    edit(p, "EventGraph/self.ReceiveTick", (level, level + f"  (`{SCENE}.KeepLookUp` self DeltaSeconds)\n"))
+    # (the first version: only while you aimed)
     pitch = "(`KismetMathLibrary.NormalizeAxis` (.pitch _returnvalue))"
-    push = f"(* (`KismetMathLibrary.FMax` (- {LOOK_DOWN} {pitch})) (`KismetMathLibrary.FClamp` (* DeltaSeconds 14.0)))"
-    rand = "(`KismetMathLibrary.RandomFloatInRange` (- _returnvalue_5) _returnvalue_5)"
-    edit(p, "AimTick", (f"(`KismetMathLibrary.MakeRotator` 0.0 (+ (.pitch _returnvalue) {rand})",
-                        f"(`KismetMathLibrary.MakeRotator` 0.0 (+ (+ {pitch} {push}) {rand})"))
+    push = f"(* (`KismetMathLibrary.FMax` (- -62.0 {pitch})) (`KismetMathLibrary.FClamp` (* DeltaSeconds 14.0)))"
+    if push in T.read_dsl(p, "AimTick"):
+        edit(p, "AimTick", (f"(+ {pitch} {push})", "(.pitch _returnvalue)", "(+ (.pitch _returnvalue)"))
     L.compile_bp(p)
     return [p]
+
+
+# ---------------------------------------------------------------------------
+# After Alex's second play (29 Dec 2026, noon)
+# ---------------------------------------------------------------------------
+WALK = 170.0                         # you walk this fast (cm/s; build_gameplay.py WALK_SPEED)
+PACE_MIN, PACE_MAX = 135.0, 215.0    # whoever walks ahead of you walks as fast as you do, a bit slower or faster to keep the gap
+ESCORT_GAP, GUIDE_GAP = 260.0, 290.0   # how far ahead of you the guard and the soldiers on the platform like to be (cm)
+
+
+def people():
+    """Nobody walks through the girl any more (she lets you out where a scene has put you too close). She looks where she goes,
+    and only now and then back at you. Whoever walks ahead of you keeps your pace."""
+    a, d = L.load_bp("BP_StoryActor"), L.load_bp("BP_StoryDirector")
+    fresh(a, [("bSolid", "bool"), ("bGlances", "bool"), ("NextGlance", "float"), ("Glances", "int"), ("bPace", "bool"),
+              ("PaceGap", "float"), ("PaceStop", "float")],
+          [("LifeTick", [], []), ("PaceFor", [("Gap", "float")], []), ("PaceTick", [], []), ("WalkAhead", [("Route", "int"), ("Gap", "float")], [])])
+    here = "(`self.K2_GetActorLocation`)"
+    far = f"(`KismetMathLibrary.Vector_Distance` {here} {HERE % ME})"
+    write(a, "PaceFor", f"""(fn `PaceFor`
+  (params (Gap))
+  (set `self.MoveSpeed` (`KismetMathLibrary.FClamp` (+ {WALK} (* 0.4 (- Gap {far}))) {PACE_MIN} {PACE_MAX})))""")
+    write(a, "WalkAhead", """(fn `WalkAhead`
+  (params (Route) (Gap))
+  (set `self.PaceGap` Gap)
+  (set `self.PaceStop` 0.0)
+  (set `self.bFollowLeader` false)
+  (`self.StartRoute` self Route 170.0 false)
+  (set `self.bPace` true))""")
+    write(a, "PaceTick", f"""(fn `PaceTick`
+  (bind _end (`|GetArrayItem` (`self.Waypoints`) (`KismetArrayLibrary.Array_LastIndex` (`self.Waypoints`))))
+  (bind _far {far})
+  (bind _you (`KismetMathLibrary.Vector_Distance` {HERE % ME} _end))
+  (bind _i (`KismetMathLibrary.Vector_Distance` {here} _end))
+  (if (< _you (- _i 60.0))
+    (set `self.bPaused` false)
+    (set `self.MoveSpeed` 240.0)
+    (else
+      (`self.PaceFor` self (`self.PaceGap`))
+      (set `self.bPaused` (> _far (+ (`self.PaceGap`) (select `bool` (`self.bPaused`) :`false` 330.0 :`true` 170.0))))))
+  (if (`self.bPaused`)
+    (if (<= (`self.PaceStop`) 0.0)
+      (set `self.PaceStop` {NOW}))
+    (`self.LookFor` self {ME} 0.4)
+    (if (> {NOW} (+ (`self.PaceStop`) {TURN_AFTER}))
+      (`self.FaceActor` self {ME}))
+    (else
+      (set `self.PaceStop` 0.0))))""")
+    write(a, "LifeTick", f"""(fn `LifeTick`
+  (if (`self.bSolid`)
+    (`{STORY}.KeepSolid` (`self.StaticMeshComponent`)))
+  (if (and (`self.bGlances`) (> {NOW} (`self.NextGlance`)))
+    (set `self.NextGlance` (+ {NOW} (`KismetMathLibrary.RandomFloatInRange` 12.0 25.0)))
+    (if (> {NOW} (`self.LookTill`))
+      (set `self.Glances` (+ (`self.Glances`) 1))
+      (`self.LookFor` self {ME} (`KismetMathLibrary.RandomFloatInRange` 1.4 2.6))))
+  (if (and (`self.bPace`) (and (`self.bMoving`) (not (`self.bFollowLeader`))))
+    (`self.PaceTick` self)))""")
+    # (any other route ends the walk ahead of you)
+    edit(a, "StartRoute", ("  (set `self.bPaused` false)\n", "  (set `self.bPaused` false)\n  (set `self.bPace` false)\n"))
+    side = "  (`self.SideTick` self DeltaSeconds)\n"
+    edit(a, "EventGraph/self.ReceiveTick", (side, "  (`self.LifeTick` self)\n" + side))
+    L.compile_bp(a)
+    g = L.load_bp("BP_Girl")
+    L.compile_bp(g)
+    L.set_defaults(g, {"bSolid": True, "bGlances": True})
+
+    guard = "(`self.Escort`)"
+    wait = "  (if (`%s.bPaused` %s)\n    (if (<= (`self.EscortStop`) 0.0)" % (ACTOR, guard)
+    edit(d, "EscortWait", (wait, f"  (`{ACTOR}.PaceFor` {guard} {ESCORT_GAP})\n" + wait))
+    # the soldiers who walk you from the elevator to the helicopter: two ahead, one behind you
+    one = f"(`{ACTOR}.StartRoute` _array_element_3 0 150.0 false)"
+    text = T.read_dsl(d, "EventGraph/EndingAnswer")
+    if one in text:
+        a0 = text.index("  (for _array_element_3 (`self.LiftSoldiers`)")
+        b0 = text.index(one) + len(one) + 1
+        lift = "(`|GetArrayItem` (`self.LiftSoldiers`)%s)"
+        text = (text[:a0] + "  (for _array_element_3 (`self.LiftSoldiers`)\n"
+                f"    (`{ACTOR}.StopWander` _array_element_3))\n"
+                f"  (`{ACTOR}.WalkAhead` {lift % ''} 0 260.0)\n  (`{ACTOR}.WalkAhead` {lift % ' 1'} 0 400.0)\n"
+                f"  (`{ACTOR}.StartFollowBehind` {lift % ' 2'} {ME} 70.0 230.0 {WALK})" + text[b0:])
+        write(d, "EventGraph/EndingAnswer", text)
+    L.compile_bp(d)
+    return [a, g, d]
+
+
+SQUAD_AHEAD = {0: 300.0, 4: 480.0}   # Kade and Ash walk ahead of you: how far (cm)
+SQUAD_WITH = {1: (-165.0, 40.0), 3: (175.0, 130.0), 2: (75.0, 400.0), 5: (-105.0, 560.0)}   # Mira, Teo beside you, Bronn, Lukas behind
+SQUAD_DELAY = {0: 0.0, 4: 0.7, 1: 1.1, 3: 1.9, 2: 2.4, 5: 3.1}   # ...and they don't all set off at once (s)
+
+
+def squad():
+    """On the way to the helicopter your squad walks round you: two ahead, two beside you, two behind. Nobody waits in a row
+    for your back to move."""
+    d = unreal.load_asset("/Game/Offshore/Blueprints/BP_OffshoreDirector")
+    fresh(d, [("SquadFrom", "float"), ("SquadOff", "int")], [("SquadJoin", [("Who", "int")], []), ("SquadLeave", [], [])])
+    who = "(`|GetArrayItem` (`self.Squad`) Who)"
+    chain = ""
+    for i, gap in SQUAD_AHEAD.items():
+        chain += f"  (if (== Who {i})\n    (`{ACTOR}.WalkAhead` _who 1 {gap}))\n"
+    for i, (side, back) in SQUAD_WITH.items():
+        chain += f"  (if (== Who {i})\n    (`{ACTOR}.StartFollowBehind` _who {ME} {side} {back} 175.0))\n"
+    write(d, "SquadJoin", f"""(fn `SquadJoin`
+  (params (Who))
+  (bind _who {who})
+  (`{ACTOR}.StopWander` _who)
+{chain.rstrip()})""")
+    order = sorted(SQUAD_DELAY, key=SQUAD_DELAY.get)
+    steps = "".join(f"  (if (and (== (`self.SquadOff`) {n}) (> {NOW} (+ (`self.SquadFrom`) {SQUAD_DELAY[i]})))\n"
+                    f"    (set `self.SquadOff` {n + 1})\n    (`self.SquadJoin` self {i}))\n" for n, i in enumerate(order))
+    write(d, "SquadLeave", f"(fn `SquadLeave`\n{steps.rstrip()})")
+    write(d, "SquadFollow", f"""(fn `SquadFollow`
+  (set `self.bSquadFollowing` true)
+  (set `self.SquadOff` 0)
+  (set `self.SquadFrom` {NOW}))""")
+    catch = "    (`self.CatchUpTick` self)\n"
+    edit(d, "SquadTick", (catch, "    (`self.SquadLeave` self)\n" + catch))
+    # (the ones ahead of you never jump: they are where they should be)
+    edit(d, "CatchUpTick", ("(if (> _returnvalue_4 1500.0)",
+                            f"(if (and (> _returnvalue_4 1500.0) (`{ACTOR}.bFollowLeader` _output))"))
+    orange = "(struct :`R` 0.95 :`G` 0.78 :`B` 0.5 :`A` 1.0)"
+    edit(d, "EventGraph/SquadReady",
+         (say("Kade: Squad - on the doctor. Loose formation, give him room. Move.", orange, 4.0),
+          say("Kade: Squad - around the doctor. Ash and I take the front. Move.", orange, 4.0)),
+         ("Walk to the helicopter on the helipad - your squad follows you", "Walk to the helicopter on the helipad with your squad"))
+    edit(d, "EventGraph/StartHeli",
+         (say("Kade: The chopper's on the pad, doc. Lead the way - we're right behind you.", orange, 4.5),
+          say("Kade: The chopper's on the pad, doc. Stay between us.", orange, 4.5)),
+         ("Walk to the helicopter on the helipad - your squad follows you", "Walk to the helicopter on the helipad with your squad"))
+    # the soldier who leads you over the platform keeps your pace, too
+    guide = "    (set `%s.bPaused` (`self.EscortA`) _returnvalue_3)\n" % ACTOR
+    edit(d, "GuideTick", (guide, guide + f"    (`{ACTOR}.PaceFor` (`self.EscortA`) {GUIDE_GAP})\n"))
+    L.compile_bp(d)
+    L.EAL.save_loaded_asset(d, only_if_is_dirty=False)
+    return []   # (saved here: Mission 2 has a folder of its own)
 
 
 def main():
@@ -1121,7 +1303,8 @@ def main():
         with L.tool_raising_exceptions():
             touched = []
             steps = (weapons, small_things, rain, targets, beast, graphs, hands, way_home, calm, lightning,
-                     fear_legs, hiding, glass, notebook, dissolve, turning, girls_room, look_down)
+                     fear_legs, hiding, glass, notebook, dissolve, turning, girls_room, look_down,
+                     people, squad)
             only = os.environ.get("BREAKOUT_PHASE", "all").split(",")   # -Phase hiding,glass: only these steps
             for step in [f for f in steps if "all" in only or f.__name__ in only]:
                 touched += step()

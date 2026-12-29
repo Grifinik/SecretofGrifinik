@@ -2423,6 +2423,8 @@ def build_people_and_gameplay(targets, shutter):
     # your squad, lined up in the hangar (Kade a step in front)
     line = {0: (780, 1130), 1: (600, 1320), 2: (420, 1320), 3: (960, 1320), 4: (1140, 1320), 5: (780, 1320)}
     scales = {0: 1.03, 1: 0.97, 2: 1.1, 3: 1.0, 4: 0.96, 5: 1.0}
+    # Kade and Ash walk ahead of you to the helicopter (patch_blueprints.py, squad()): out of the big door, over the deck
+    ahead = {0: [V(20, 610, FZ), V(-420, 290, FZ), V(-1090, 170, FZ)], 4: [V(90, 590, FZ), V(-560, 190, FZ), V(-1130, -140, FZ)]}
     squad = []
     for i, (name, role, _intro, _again) in enumerate(SQUAD_PEOPLE):
         x, y = line[i]
@@ -2432,7 +2434,7 @@ def build_people_and_gameplay(targets, shutter):
             board[0] = V(DOOR_OUT[0] + 60, DOOR_OUT[1] + (i - 3) * 50, FZ)
         # (relaxed, rifles slung on their backs: they are your squad, they don't aim at you while they say hello)
         m = person(f"Squad_{name}", (x, y, FZ), -90.0, name, name, scale=scales[i], quinn=name in ("Mira", "Ash"),
-                   rifle=False, slung=True, folder="People/Squad", RouteA=board)
+                   rifle=False, slung=True, folder="People/Squad", RouteA=board, RouteB=ahead.get(i, []))
         talk_point(f"Talk_{name}", (x, y, FZ), (0.7, 0.7, 1.8), SQUAD_TOPIC + i,
                    f"{name.upper()} - {role}   [E] Talk", attach_to=m)
         squad.append(m)
@@ -2477,10 +2479,14 @@ def build_people_and_gameplay(targets, shutter):
     for m in squad:
         pts = m.get_editor_property("RouteA")
         check_route(m.get_actor_label() + " boarding", [(p.x, p.y, p.z) for p in pts[:1]] + [(p.x, p.y, FZ) for p in pts[:1]])
+        way = m.get_editor_property("RouteB")
+        if way:
+            at = m.get_actor_location()
+            check_route(m.get_actor_label() + " ahead of you", [(at.x, at.y, at.z)] + [(p.x, p.y, p.z) for p in way])
 
     starts = [V(-1450, 40, 152), V(-580, 0, DZ + 100), V(480, 60, DZ + 100), V(800, 520, 100), V(650, 420, 100)]
     start_yaws = [0.0, 180.0, -50.0, 90.0, 180.0]
-    heli_spots = [V(820, 470, FZ), V(980, 300, FZ), V(1150, 450, FZ), V(980, 560, FZ), V(1200, 250, FZ), V(840, 300, FZ)]
+    heli_spots = [V(390, 500, FZ), V(790, 570, FZ), V(1000, 430, FZ), V(800, 280, FZ), V(180, 330, FZ), V(1150, 330, FZ)]
     d = spawn_own("BP_OffshoreDirector", (0, 0, 300), 0.0, "OffshoreDirector", "Gameplay")
     hf = (-6500.0, 2600.0, 1500.0)
     setp(d, Heli=heli, HeliDoorPoint=door_point, EscortA=esc_a, EscortB=esc_b, Villain=villain, Instructor=instructor,

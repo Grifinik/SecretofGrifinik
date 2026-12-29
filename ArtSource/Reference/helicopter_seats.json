@@ -1,0 +1,9 @@
+{
+ "note": "BP_OffshoreHeli, its own space (cm): x forward (nose), y right, z up; the ground under the skids is z 0. From ArtSource/Helicopter/scripts/heli_interior.py (Blender y = -y here). Yaw: 0 looks to the nose, 90 to the right side (open door).",
+ "floor_z": 55.0,
+ "ceiling_z_about": 262.0,
+ "bench_left": {"seats_x": [-170, -95, -20, 55, 130], "y_middle": -78, "faces_yaw": 90, "pan": {"top_z": 94.5, "front_edge_y": -57, "back_edge_y": -99, "width": 66}, "backrest": {"front_y": -101.5, "z_from": 107, "z_to": 169, "upright": true}, "front_tube": {"y": -57, "z": 90, "radius": 1.8}, "harness_straps_x_offsets": [-13, 13]},
+ "bench_right_behind_door": {"seats_x": [-172], "x_from": -222, "x_to": -122, "y_middle": 78, "faces_yaw": -90, "pan": {"top_z": 94.5, "front_edge_y": 57, "back_edge_y": 99}, "backrest": {"front_y": 101.5, "z_from": 107, "z_to": 169, "upright": true}, "room_for": "two narrow (100 cm)"},
+ "jump_seat_player": {"x": -40, "y_middle": 36, "faces_yaw": 90, "pan": {"top_z": 94.5, "front_edge_y": 56, "back_edge_y": 16, "width": 58}, "pole": {"x": -40, "y": 11, "radius": 2.5}, "player_eye": [-40, 40, 212]},
+ "cockpit": {"seats_y": [-45, 45], "faces_yaw": 0, "pan": {"middle_x": 302, "x_from": 278, "x_to": 326, "top_z": 101.5, "width": 48}, "backrest": {"front_x_at_z105": 288, "front_x_at_z145": 279, "front_x_at_z185": 271, "leans_back_deg": 12, "width": 50}, "headrest": {"front_x": 268, "z": 194}, "side_panels": {"y_offset": 27, "x_from": 269, "x_to": 321, "top_z": 130}, "cyclic": {"foot": [334, 55], "grip_x": 340.5, "grip_z_from": 115.5, "grip_z_to": 126.5, "y": "seat y"}, "collective": {"y_offset_outward": 30, "points_xz": [[270, 82], [300, 92], [318, 94]], "radius": 1.8}, "pedals": "none in the model", "console": {"x_from": 297, "x_to": 375, "y_half": 14, "top_z": 113}}
+}

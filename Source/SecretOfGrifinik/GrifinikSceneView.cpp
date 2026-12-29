@@ -18,6 +18,24 @@ namespace
 	const TArray<FViewKey> GetUpView = {{0, 0, -10}, {0.6f, 2, -46}, {1.35f, -12, -64}, {2, -2, -66}, {2.8f, 0, -60},
 		{3.45f, -4, -76}, {4, 0, -76}, {4.6f, 0, -66}, {5.2f, 0, -22}, {5.8f, 0, 0}, {6, 0, 0}};
 
+	/** How far down you can look before you would see into your own collar (your body has no head), measured in pictures:
+	 *  straight ahead it is clean to -65 degrees; over your shoulder the opening comes into view much earlier. */
+	constexpr double LowestAhead = -56.0, LowestAside = -24.0;     // (degrees)
+	constexpr double AheadUntil = 55.0, AsideFrom = 100.0;         // ...this far turned from your chest (degrees)
+	constexpr double SoftStop = 5.0;                               // the stop gives way this much (degrees)
+
+	double LowestLook(double Turn)
+	{
+		return FMath::Lerp(LowestAhead, LowestAside, FMath::SmoothStep(AheadUntil, AsideFrom, FMath::Abs(Turn)));
+	}
+
+	/** The pitch after the soft stop: below Lowest it is pushed back, more than SoftStop below it never gets. */
+	double StopSoftly(double Pitch, double Lowest, float DeltaTime)
+	{
+		return Pitch >= Lowest ? Pitch
+			: FMath::Max(Pitch + (Lowest - Pitch) * FMath::Min(1.0, DeltaTime * 12.0), Lowest - SoftStop);
+	}
+
 	FVector2D ViewAt(const TArray<FViewKey>& Keys, float Time)
 	{
 		if (Time <= Keys[0].Time)
@@ -101,6 +119,7 @@ void UGrifinikSceneView::LookBack(float Yaw, float Pitch, float In, float Hold, 
 	}
 	const FRotator Now = Cast<ACharacter>(GetOwner())->GetControlRotation();
 	LookTurn = FVector2D(Yaw - FMath::FindDeltaAngleDegrees(BodyYaw, Now.Yaw), Pitch - FRotator::NormalizeAxis(Now.Pitch));
+	LookFloor = FMath::Min(double(Pitch), LowestAhead);
 	LookIn = FMath::Max(In, 0.05f);
 	LookHold = Hold;
 	LookOut = FMath::Max(Out, 0.05f);
@@ -108,6 +127,24 @@ void UGrifinikSceneView::LookBack(float Yaw, float Pitch, float In, float Hold, 
 	LookRise = Rise;
 	LookTime = 0.0f;
 	bLooking = true;
+}
+
+void UGrifinikSceneView::KeepLookUp(AActor* Player, float DeltaSeconds)
+{
+	const ACharacter* Me = Cast<ACharacter>(Player);
+	AController* Mind = Me ? Me->GetController() : nullptr;
+	const UGrifinikSceneView* View = Me ? Me->FindComponentByClass<UGrifinikSceneView>() : nullptr;
+	if (!Mind || (View && View->Stage != EGrifinikScene::None))
+	{
+		return;     // (a scene looks after the view itself)
+	}
+	const FRotator Now = Mind->GetControlRotation();
+	const double Pitch = FRotator::NormalizeAxis(Now.Pitch);
+	const double Stop = StopSoftly(Pitch, LowestAhead, DeltaSeconds);
+	if (Stop != Pitch)
+	{
+		Mind->SetControlRotation(FRotator(Stop, Now.Yaw, Now.Roll));
+	}
 }
 
 float UGrifinikSceneView::LookWeight() const
@@ -243,8 +280,18 @@ void UGrifinikSceneView::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	YawLimit.X = FMath::FInterpConstantTo(YawLimit.X, Want.X, 1.0, Speed);
 	YawLimit.Y = FMath::FInterpConstantTo(YawLimit.Y, Want.Y, 1.0, Speed);
 	Mouse.X = FMath::Clamp(Mouse.X, YawLimit.X, YawLimit.Y);
-	const double Lowest = Stage == EGrifinikScene::Stand || Stage == EGrifinikScene::GetUp ? -80.0 : -65.0;
-	const double Pitch = FMath::Clamp(Own.Y + Mouse.Y, Lowest, IsDown() ? 50.0 : 70.0);
+	// down: never into your own collar. While you look back you lean over your shoulder, that is further down than you
+	// could look by yourself; sitting and getting up the view is never lower than the movement itself wants it
+	double Lowest = -65.0;
+	if (Stage == EGrifinikScene::Stand)
+	{
+		Lowest = FMath::Lerp(LowestLook(Own.X + Mouse.X), LookFloor, double(LookWeight()));
+	}
+	else if (Stage == EGrifinikScene::GetUp)
+	{
+		Lowest = FMath::Min(Own.Y, LowestAhead);
+	}
+	const double Pitch = FMath::Min(StopSoftly(Own.Y + Mouse.Y, Lowest, DeltaTime), IsDown() ? 50.0 : 70.0);
 	LastScript = Own;
 	const FRotator View(Pitch, BodyYaw + Own.X + Mouse.X, 0.0);
 	Mind->SetControlRotation(View);

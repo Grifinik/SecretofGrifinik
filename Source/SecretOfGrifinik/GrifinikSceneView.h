@@ -64,6 +64,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Grifinik|Scene")
 	USkeletalMeshComponent* GetFallBody() const { return FallBody; }
 
+	/** You never look so far down that you would see into your own collar (your body has no head): a soft stop. Call it
+	 *  every frame; during a scene the scene does it itself. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
+	static void KeepLookUp(AActor* Player, float DeltaSeconds);
+
 	/** From the head bone of the falling body to the eyes (cm): up, and level in the direction you look. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grifinik|Scene")
 	float EyesUp = 7.0f;
@@ -107,5 +112,6 @@ private:
 	bool bLooking = false;
 	float LookTime = 0.0f, LookIn = 1.0f, LookHold = 1.0f, LookOut = 1.0f, LookLean = 0.0f, LookRise = 0.0f;
 	FVector2D LookTurn = FVector2D::ZeroVector;
+	double LookFloor = -56.0;                        // how far down the look back goes (degrees)
 	float LookWeight() const;
 };
