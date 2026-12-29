@@ -261,6 +261,11 @@ def armour_only_without_body(g):
     write(g, "ExtraSetup", "\n".join(lines))
 
 
+def glass_scene(d):
+    """The event with the scene at SCP-682's glass: it was the end of Free682, glass() makes it an event of its own."""
+    return "EventGraph/GlassScene" if "(event `GlassScene`" in T.read_dsl(d, "") else "EventGraph/Free682"
+
+
 def graphs():
     """The changed graphs of patch_blueprints_graphs.md, in 5.9's graph language. Returns the Blueprints it touched."""
     p = L.load_bp("BP_BreakoutPlayer")
@@ -310,7 +315,7 @@ def graphs():
     scare = "  (`self.Scare` self 1.0)\n"
     teeth = "Its lips slide back from rows of teeth.\" (struct :`R` 0.95 :`G` 0.95 :`B` 0.95 :`A` 1.0) 3.0)\n"
     face = f"  (`{ACTOR}.FaceActor` (`self.Monster`) (`GameplayStatics.GetPlayerCharacter` 0))\n"
-    edit(d, "EventGraph/Free682",
+    edit(d, glass_scene(d),
          (f"{sniff} 0.9)\n", f"{sniff} 0.9)\n{play(1)}"),
          (f"{sniff})\n{scare}", f"{sniff})\n{play(1)}{scare}"),
          (teeth + wait("3.0"), teeth + wait("2.4") + play(3) + wait("0.6")))
@@ -437,11 +442,681 @@ def hands():
     return [p]
 
 
+# ---------------------------------------------------------------------------
+# After Alex's first play of Mission 1 (29 Dec 2026)
+# ---------------------------------------------------------------------------
+PLAYER = "/Game/Breakout/Blueprints/BP_BreakoutPlayer"
+ME = "(`GameplayStatics.GetPlayerCharacter` 0)"
+HERE = "(`self.K2_GetActorLocation` %s)"
+RED, WHITE = "(struct :`R` 1.0 :`G` 0.25 :`B` 0.2 :`A` 1.0)", "(struct :`R` 0.95 :`G` 0.95 :`B` 0.95 :`A` 1.0)"
+PURPLE = "(struct :`R` 0.8 :`G` 0.5 :`B` 1.0 :`A` 1.0)"
+FEAR_SPRINT, SPRINT = 720.0, 600.0   # how fast you sprint while SCP-682 is after you, and otherwise (cm/s)
+RUNNING, MERCY, HEAD_START = 400.0, 1.6, 1.2   # you run (cm/s); it holds back this long after that (s); it snaps at you first (s)
+CREEP, HOLD_NEAR, HOLD_CLOSE = 360.0, 150.0, 60.0   # 682 right behind you: you walk or stand; you run (6.5 m, 4.3 m behind you)
+TOO_CLOSE = 700.0                    # fear hides you this close to Grifinik or the girl (cm; it was 400)
+TOO_CLOSE_NOW = 560.0                # ...and this close to her at once, without the short pause after hiding
+KEEP_OFF = 350.0                     # your run into cover never passes closer to one of them than this
+HEAR = 1100.0                        # you hear them talk this far away (it was 800)
+PAST_SPOT = 650.0                    # both are this far past SpySpot: the 682 scene takes over as soon as you are in its corridor
+GLASS_PACE = 140.0                   # they walk the rest of the way to the glass this fast (cm/s) while you watch
+GLASS_WAIT = 14.0                    # ...and are put there after this long (s)
+
+
+def fresh(bp, variables=(), functions=()):
+    """Adds the variables (name, type) and functions (name, inputs, outputs) that are not there yet."""
+    cdo, new = L.BT.get_default_object(bp), False
+    for n, t in variables:
+        try:
+            cdo.get_editor_property(n)
+        except Exception:  # noqa: BLE001
+            L.add_var(bp, n, t)
+            new = True
+    have = T.read_dsl(bp, "")
+    for n, inputs, outputs in functions:
+        if f"(fn `{n}`" not in have:
+            L.add_fn(bp, n, inputs, outputs)
+            new = True
+    if new:
+        L.compile_bp(bp)
+
+
+def say(text, color, seconds):
+    return f'(`self.SayLine` self "{text}" {color} {seconds})'
+
+
+def me(call, *args):
+    """Calls a function of the player's Blueprint (one line, for the end of a function)."""
+    return f"(bind _me (cast `{PLAYER}` {ME}))\n  (`{PLAYER}.{call}` _me{''.join(' ' + a for a in args)})"
+
+
+def fear_legs():
+    """While SCP-682 is after you (from its roar until the staff lobby) you sprint faster and never run out of breath. Right
+    behind you it holds back as long as you run (and for a moment after, so a bump at a door doesn't cost your life). When you
+    walk or stand still it gets you. The first time it snaps at you before it comes after you."""
+    p, d = L.load_bp("BP_BreakoutPlayer"), L.load_bp("BP_StoryDirector")
+    fresh(p, [("bFearLegs", "bool")], [("FearLegs", [("On", "bool")], [])])
+    write(p, "FearLegs", f"""(fn `FearLegs`
+  (params (On))
+  (set `self.bFearLegs` On)
+  (set `self.Sprint Speed` (select `bool` On :`false` {SPRINT} :`true` {FEAR_SPRINT}))
+  (set `self.Sprint Meter` (`self.Sprint Time`))
+  (set `self.Recovering` false)
+  (set `CharacterMovementComponent.MaxWalkSpeed` (`self.CharacterMovement`) (select `bool` (`self.Wants to Sprint`) :`false` (`self.Walk Speed`) :`true` (`self.Sprint Speed`))))""")
+    fear = "  (`self.FearTick` self DeltaSeconds)"
+    edit(p, "EventGraph/self.ReceiveTick", (fear + ")", fear + "\n  (if (`self.bFearLegs`)\n    (set `self.Sprint Meter` (`self.Sprint Time`))))"))
+    L.compile_bp(p)
+    fresh(d, (), [("PlayerFearLegs", [("On", "bool")], [])])
+    write(d, "PlayerFearLegs", f"(fn `PlayerFearLegs`\n  (params (On))\n  {me('FearLegs', 'On')})")
+    run = "RUN! Through the cells - sprint with SHIFT!"
+    faster = run + " Fear drives your legs faster than ever."
+    legs = "  (`self.PlayerFearLegs` self %s)\n"
+    edit(d, "EventGraph/Chase",
+         (say(run, RED, 4.0), say(faster, RED, 4.5)),
+         ("(event `Chase`\n", "(event `Chase`\n" + legs % "true"))
+    freeze = "  (`self.PlayerFreeze` self false)\n"
+    edit(d, glass_scene(d),
+         (say(run, RED, 3.5), say(faster, RED, 4.5)),
+         (freeze, legs % "true" + freeze))
+    edit(d, "EventGraph/NearMiss", ("  (`self.Cinematic` self true)\n", legs % "false" + "  (`self.Cinematic` self true)\n"))
+    edit(d, "OnPlayerCaught", ("(fn `OnPlayerCaught`\n", "(fn `OnPlayerCaught`\n" + legs % "false"))
+
+    m = L.load_bp("BP_SCP682")
+    fresh(m, [("Mercy", "float"), ("LastYou", "Vector"), ("HeadUntil", "float")])
+    clock, fmax, back = "(`KismetSystemLibrary.GetGameTimeInSeconds`)", "`KismetMathLibrary.FMax`", "  (if (> (`self.BackLeft`) 0.0)\n"
+    pace = ("(select `bool` (> _returnvalue_4 1100.0) :`false` (select `bool` (> _returnvalue_4 650.0) :`false` %s :`true` 430.0)"
+            " :`true` 820.0)")
+    near = (f"(select `bool` (> (`self.Mercy`) 0.0) :`false` {CREEP} :`true` "
+            f"(select `bool` (> _returnvalue_4 430.0) :`false` {HOLD_CLOSE} :`true` {HOLD_NEAR}))")
+    you = f"(/ (`KismetMathLibrary.Vector_Distance` _returnvalue (`self.LastYou`)) ({fmax} DeltaSeconds 0.001))"
+    edit(m, "CustomTick",
+         (f"(bind _returnvalue_5 {pace % '300.0'})",
+          f"(bind _returnvalue_5 (select `bool` (> (`self.HeadUntil`) {clock}) :`false` {pace % near}))"),
+         (back, f"  (set `self.Mercy` (select `bool` (> {you} {RUNNING}) :`false` ({fmax} (- (`self.Mercy`) DeltaSeconds)) :`true` {MERCY}))\n"
+                f"  (set `self.LastYou` _returnvalue)\n{back}"))
+    edit(m, "StartChase",
+         ("  (set `self.BeastUntil` 0.0)\n",
+          f"  (set `self.BeastUntil` 0.0)\n  (set `self.HeadUntil` (select `bool` Exit :`false` (+ {clock} {HEAD_START})))\n"),
+         ("  (`self.Appear` self))", "  (`self.Appear` self)\n  (if (not Exit)\n    (`self.PlayOnce` self 2)))"))
+    L.compile_bp(m)
+    return [p, d, m]
+
+
+def hiding():
+    """Fear hides you from 7 m away, and it never carries you to a place in front of Grifinik: not to a spot ahead of him
+    or the girl while you are behind them, and never along a path that comes close to one of them."""
+    d = L.load_bp("BP_StoryDirector")
+    fresh(d, [("bPathOk", "bool")], [("HidePathOk", [("Index", "int"), ("From", "Vector"), ("Behind", "bool")], [("Ok", "bool")])])
+    if L.BT.get_default_object(d).get_editor_property("WalkTalkRange") != HEAR:
+        L.set_defaults(d, {"WalkTalkRange": HEAR})
+    grif, girl = HERE % "(`self.Grifinik`)", HERE % "(`self.Girl`)"
+    near = "(`KismetMathLibrary.Vector_Distance` _returnvalue_3 %s)"
+    apart = "(`KismetMathLibrary.Vector_Distance` %s %s)"
+    edit(d, "CheckTooClose", ("(< _returnvalue 400.0)", f"(< _returnvalue {TOO_CLOSE})"),
+         (f"(< {apart % (girl, 'Loc')} 400.0)", f"(< {apart % (girl, 'Loc')} {TOO_CLOSE})"))
+
+    def way(who):   # how close the run (from you over A, B and C to the spot) comes to one of them
+        legs = [f"(`KismetMathLibrary.GetPointDistanceToSegment` {who} {a} {b})"
+                for a, b in (("From", "_a"), ("_a", "_b"), ("_b", "_c"), ("_c", "_spot"))]
+        low = "(`KismetMathLibrary.FMin` %s %s)"
+        return low % (low % (legs[0], legs[1]), low % (legs[2], legs[3]))
+
+    def keep(who):   # (you may already be closer than KEEP_OFF: then it must not get much closer)
+        return f"(`KismetMathLibrary.FMin` {KEEP_OFF} (* 0.9 {apart % ('From', who)}))"
+
+    write(d, "HidePathOk", f"""(fn `HidePathOk`
+  (params (Index) (From) (Behind))
+  (returns (Ok))
+  (bind _spot {HERE % '(`|GetArrayItem` (`self.HideSpots`) Index)'})
+  (bind _a (`|GetArrayItem` (`self.HideRunA`) Index))
+  (bind _b (`|GetArrayItem` (`self.HideRunB`) Index))
+  (bind _c (`|GetArrayItem` (`self.HideRunC`) Index))
+  (bind _grif {grif})
+  (bind _girl {girl})
+  (set `self.bPathOk` (and (>= {way('_grif')} {keep('_grif')}) (>= {way('_girl')} {keep('_girl')})))
+  (if (and Behind (`self.bPathOk`))
+    (bind _aheada (`self.PlayerAhead` self _a))
+    (bind _aheadspot (`self.PlayerAhead` self _spot))
+    (set `self.bPathOk` (not (or _aheada _aheadspot))))
+  (return (`self.bPathOk`)))""")
+    write(d, "HideAtNearest", f"""(fn `HideAtNearest`
+  (bind _returnvalue {HERE % ME})
+  (bind _returnvalue_2 {grif})
+  (bind _hidespots (`self.HideSpots`))
+  (bind _bestindex (`self.BestIndex`))
+  (set `self.BestScore` 10000000.0)
+  (set `self.bHasBest` false)
+  (bind _ahead (`self.PlayerAhead` self _returnvalue))
+  (for _index (range (`KismetArrayLibrary.Array_Length` _hidespots))
+    (bind _returnvalue_3 {HERE % '(`|GetArrayItem` _hidespots _index)'})
+    (bind _output (`|GetArrayItem` (`self.HideRunA`) _index))
+    (if (or (and (> {near % '_returnvalue_2'} 450.0) (> {near % girl} 450.0)) (< {near % '_returnvalue'} 180.0))
+      (bind _seen (`self.SeenFrom` self _returnvalue_2 _returnvalue_3))
+      (bind _score (+ (+ {apart % ('_returnvalue', '_output')} {apart % ('_output', '_returnvalue_3')}) (select `bool` _seen :`false` 0.0 :`true` 2500.0)))
+      (if (< _score (`self.BestScore`))
+        (bind _ok (`self.HidePathOk` self _index _returnvalue (not _ahead)))
+        (if _ok
+          (bind _clear (`self.ClearLine` self _returnvalue (`KismetMathLibrary.MakeVector` (.x _output) (.y _output) (.z _returnvalue))))
+          (if _clear
+            (set `self.BestScore` _score)
+            (set `self.BestIndex` _index)
+            (set `self.bHasBest` true))))))
+  (set `self.HideFrom` _returnvalue)
+  (if (not (`self.bHasBest`))
+    (`self.PlayerCower` self true)
+    (else
+      (set `self.HideFrom` (`|GetArrayItem` (`self.HideRunA`) _bestindex))
+      (set `self.BestSpot` (`|GetArrayItem` _hidespots _bestindex))
+      (`KismetArrayLibrary.Array_Clear` (`self.RunTmp`))
+      (`KismetArrayLibrary.Array_Add` (`self.RunTmp`) (`|GetArrayItem` (`self.HideRunA`) _bestindex))
+      (`KismetArrayLibrary.Array_Add` (`self.RunTmp`) (`|GetArrayItem` (`self.HideRunB`) _bestindex))
+      (`KismetArrayLibrary.Array_Add` (`self.RunTmp`) (`|GetArrayItem` (`self.HideRunC`) _bestindex))
+      (`KismetArrayLibrary.Array_Add` (`self.RunTmp`) {HERE % '(`self.BestSpot`)'})
+      (bind _me (cast `{PLAYER}` {ME}))
+      (`{PLAYER}.StartRun` _me (`self.RunTmp`) _returnvalue_2))))""")
+    # (the hint "Sneak up..." no longer switches the fear off: that is how you could walk up to them at the glass)
+    edit(d, "FollowTick", ("(elif (and (> _returnvalue (`self.NextOverwhelm`)) (not (`self.bSpyHinted`)))",
+                           f"(elif (or (> _returnvalue (`self.NextOverwhelm`)) (< _returnvalue_4 {TOO_CLOSE_NOW}))"))
+    return [d]
+
+
+def glass():
+    """SCP-682's glass: the scene takes over as soon as you are in its corridor (row 20) and both of them are well past
+    SpySpot. You run behind the crate by yourself, they walk on to the glass, then it goes on as before (GlassScene).
+    Nobody gets past SpySpot: whoever turns up further on is put there while the screen is dark."""
+    d = L.load_bp("BP_StoryDirector")
+    fresh(d, [("SpyStage", "int"), ("SpyUntil", "float"), ("SpySecs", "float"), ("bSpyWalk", "bool")],
+          [("SpyReady", [("Loc", "Vector")], [("Ready", "bool")]), ("SpyTick", [], []), ("PlaceLeaders", [], [])])
+    grif, girl, spy = (HERE % f"(`self.{n}`)" for n in ("Grifinik", "Girl", "SpySpot"))
+    moving = f"(`{ACTOR}.bMoving` (`self.Grifinik`))"
+
+    def row(who, wide):
+        return f"(< (`KismetMathLibrary.Abs` (- (.y {who}) (.y _spy))) {wide})"
+
+    write(d, "SpyReady", f"""(fn `SpyReady`
+  (params (Loc))
+  (returns (Ready))
+  (bind _spy {spy})
+  (bind _girl {girl})
+  (bind _grif {grif})
+  (bind _past (- (`KismetMathLibrary.FMin` (.x _girl) (.x _grif)) (.x _spy)))
+  (bind _gone (and (> _past {PAST_SPOT}) (and {row('_girl', 300.0)} {row('_grif', 300.0)})))
+  (bind _here (and {row('Loc', 240.0)} (> (.x Loc) (- (.x _spy) 1820.0))))
+  (return (and _here (or _gone (> (.x Loc) (+ (.x _spy) 60.0))))))""")
+    write(d, "SpyRun", f"""(fn `SpyRun`
+  (returns (Secs))
+  (bind _p {HERE % ME})
+  (bind _spy {spy})
+  (bind _column (and (and (< (.x _p) 9120.0) (> (.x _p) 8680.0)) (and (> (.y _p) -3760.0) (< (.y _p) -2580.0))))
+  (bind _row (and {row('_p', 240.0)} (and (> (.x _p) 8350.0) (< (.x _p) (+ (.x _spy) 60.0)))))
+  (bind _corner (`KismetMathLibrary.MakeVector` (select `bool` _column :`false` (.x _p) :`true` 8900.0) (.y _spy) (.z _p)))
+  (set `self.bSpyWalk` (or _column _row))
+  (set `self.SpySecs` (select `bool` (`self.bSpyWalk`) :`false` 0.8 :`true` (+ 0.3 (/ (+ {'(`KismetMathLibrary.Vector_Distance` _p _corner)'} {'(`KismetMathLibrary.Vector_Distance` _corner _spy)'}) 650.0))))
+  (set `self.SpyFadeAlpha` (select `bool` (`self.bSpyWalk`) :`false` 1.0 :`true` 0.0))
+  (`KismetArrayLibrary.Array_Clear` (`self.RunTmp`))
+  (`KismetArrayLibrary.Array_Add` (`self.RunTmp`) _corner)
+  (`KismetArrayLibrary.Array_Add` (`self.RunTmp`) _spy)
+  (if (`self.bSpyWalk`)
+    (bind _me (cast `{PLAYER}` {ME}))
+    (`{PLAYER}.StartRun` _me (`self.RunTmp`) (`KismetMathLibrary.MakeVector` (+ (.x _spy) 1000.0) (.y _spy) (.z _spy)))
+    (else
+      (`self.Fade` self 0.0 1.0 0.6)))
+  (return (`self.SpySecs`)))""")
+    write(d, "PlaceLeaders", f"""(fn `PlaceLeaders`
+  (bind _way (`{ACTOR}.Waypoints` (`self.Grifinik`)))
+  (bind _end (`|GetArrayItem` _way (`KismetArrayLibrary.Array_LastIndex` _way)))
+  (set `{ACTOR}.bMoving` (`self.Grifinik`) false)
+  (`self.K2_SetActorLocation` (`self.Grifinik`) (`KismetMathLibrary.MakeVector` (.x _end) (.y _end) (.z {grif})) false true)
+  (`self.K2_SetActorLocation` (`self.Girl`) (`KismetMathLibrary.MakeVector` (.x _end) (- (.y _end) 70.0) (.z {girl})) false true))""")
+    text = T.read_dsl(d, "EventGraph/Free682")
+    stand = "  " + say("Grifinik and the girl stand at the glass wall of SCP-682's chamber.", PURPLE, 4.5) + "\n"
+    if stand in text:   # the second half of the scene becomes an event of its own
+        faces = "".join(f"  (`{ACTOR}.FaceActor` (`self.{n}`) (`self.ChamberGlass`))\n" for n in ("Grifinik", "Girl"))
+        write(d, "EventGraph/GlassScene", f"(event `GlassScene`\n  (`{ACTOR}.StopFollow` (`self.Girl`))\n{faces}"
+              + text[text.index(stand):])
+        L.compile_bp(d)
+    pace = "".join(f"  (set `{ACTOR}.MoveSpeed` (`self.{n}`) {GLASS_PACE})\n" for n in ("Grifinik", "Girl"))
+    write(d, "EventGraph/Free682", f"""(event `Free682`
+  (set `self.bWalkTalk` false)
+  (`self.SetGates` self false)
+  (set `self.bHiding` false)
+  (`self.Objective` self "")
+  (`self.Cinematic` self true)
+  (`self.PlayerFreeze` self true)
+  (`self.HoldLeaders` self 0.0)
+{pace}  (bind _secs (`self.SpyRun` self))
+  (`KismetSystemLibrary.Delay` _secs)
+  (`self.PlaceSpy` self)
+  (if (> (`self.SpyFadeAlpha`) 0.5)
+    (`self.PlaceLeaders` self)
+    (`self.Fade` self 1.0 0.0 1.0))
+  {say("You press yourself against the wall and hold your breath.", WHITE, 4.0)}
+  (`KismetSystemLibrary.Delay` 4.3)
+  (if {moving}
+    {say("Grifinik and the girl walk on, to the wall of glass at the end of the corridor.", PURPLE, 4.5)})
+  (set `self.SpyUntil` (+ {NOW} {GLASS_WAIT}))
+  (set `self.SpyStage` 1))""")
+    L.compile_bp(d)
+    write(d, "SpyTick", f"""(fn `SpyTick`
+  (if (and (== (`self.SpyStage`) 1) (or (not {moving}) (> {NOW} (`self.SpyUntil`))))
+    (set `self.SpyStage` 2)
+    (if {moving}
+      (`self.PlaceLeaders` self))
+    (`self.GlassScene` self)))""")
+    gate = "  (`self.GateTick` self)"
+    edit(d, "EventGraph/self.ReceiveTick", (gate + ")", gate + "\n  (`self.SpyTick` self))"))
+    pad = "    "
+    old = (f"(if (and (and (not {moving}) (< (`KismetMathLibrary.Vector_Distance` _returnvalue_3 {spy}) 380.0)) (not (`self.bHiding`)))")
+    edit(d, "FollowTick", (pad + old, f"{pad}(bind _ready (`self.SpyReady` self _returnvalue_3))\n{pad}(if (and _ready (not (`self.bHiding`)))"))
+    return [d]
+
+
+STORY, SCENE = "GrifinikStoryLibrary", "GrifinikSceneView"
+PC0 = "(`GameplayStatics.GetPlayerController` 0)"
+BODY = "(`self.Body`)"
+ANIMS = "/Game/Characters/Anims"
+INK, PENCIL, REDPEN = ("(struct :`R` 0.06 :`G` 0.08 :`B` 0.22 :`A` 1.0)", "(struct :`R` 0.22 :`G` 0.22 :`B` 0.25 :`A` 0.75)",
+                       "(struct :`R` 0.75 :`G` 0.15 :`B` 0.15 :`A` 1.0)")
+YOURS = "(struct :`R` 0.95 :`G` 0.9 :`B` 0.75 :`A` 1.0)"
+GUARD_BLUE = "(struct :`R` 0.5 :`G` 0.65 :`B` 1.0 :`A` 1.0)"
+DISSOLVE = 4.5                       # a dead body takes this long to fall apart into sparks (s)
+STOP_FAR, STOP_NEAR = 420.0, 320.0   # the guard stops when you are further away than this, and goes on when closer than that
+LOOK_AFTER, TURN_AFTER = 0.5, 1.8    # ...looks back over his shoulder after this long, and turns round after that long (s)
+CLING = (45.0, -21.0, 28.0)          # where the girl stands: cm to your left, cm ahead of your mesh, degrees turned right
+KNEEL = (72.0, -48.0, 86.0)          # (ArtSource/Anims/story_anims.json, stands_at)
+LOOK_BACK = "-125.0 -40.0 1.0 1.8 0.9 24.0 9.0"   # yaw, pitch, turn (s), stay (s), back (s), lean (cm), rise (cm)
+
+
+def asset(path):
+    if unreal.load_asset(path) is None:
+        raise RuntimeError(f"{path} is missing")
+    return f'"{path}.{path.split("/")[-1]}"'
+
+
+def notebook():
+    """The notebook with the mouse: click a thing to take it in your hand, put it away, switch it on or leave it behind."""
+    p, h = L.load_bp("BP_BreakoutPlayer"), L.load_bp("BP_BreakoutHUD")
+    hud = "/Game/Breakout/Blueprints/BP_BreakoutHUD"
+    myhud = f"(cast `{hud}` (`PlayerController.GetHUD` {PC0}))"
+    fresh(h, [("HoverItem", "int"), ("bHoverLeave", "bool"), ("bHoverPage", "bool"), ("HintText", "string"), ("HintEnd", "float")],
+          [("ShowHint", [("Text", "string"), ("Duration", "float")], []),
+           ("DrawTag", [("Thing", "int"), ("X", "float"), ("Y", "float")], []),
+           ("DrawHover", [("X", "float"), ("Y", "float")], [])])
+    fresh(p, [("bToldNotebook", "bool")],
+          [("UseThing", [("Index", "int")], []), ("NotebookClick", [], []), ("CloseNotebook", [], []),
+           ("TakeInHand", [("Which", "int"), ("Taken", "string"), ("Away", "string")], []), ("LeaveThing", [("Index", "int")], [])])
+    write(h, "ShowHint", f"""(fn `ShowHint`
+  (params (Text) (Duration))
+  (set `self.HintText` Text)
+  (set `self.HintEnd` (+ {NOW} Duration)))""")
+    write(h, "DrawTag", f"""(fn `DrawTag`
+  (params (Thing) (X) (Y))
+  (bind _me (cast `{PLAYER}` {ME}))
+  (bind _gun (`{PLAYER}.Weapon` _me))
+  (if (or (and (== Thing 6) (== _gun 1)) (or (and (== Thing 16) (== _gun 2)) (and (== Thing 18) (== _gun 3))))
+    (`self.DrawText` "in your hand" {REDPEN} X Y null 1.0))
+  (if (and (== Thing 15) (`{PLAYER}.bFlashlightOn` _me))
+    (`self.DrawText` "switched on" {REDPEN} X Y null 1.0)))""")
+    line = "(`self.DrawLine` (+ X %s) (+ Y %s) (+ X %s) (+ Y %s) " + PENCIL + " 2.0)"
+    frame = [(-8, -5, 424, -3), (424, -3, 422, 85), (422, 85, -6, 87), (-6, 87, -8, -5),
+             (-5, -7, 421, -6), (426, -6, 425, 83), (425, 88, -9, 85), (-9, 84, -5, -7)]     # (drawn twice, by hand)
+    lines = "\n  ".join(line % tuple(float(v) for v in f) for f in frame)
+    write(h, "DrawHover", f"(fn `DrawHover`\n  (params (X) (Y))\n  {lines})")
+    text = "(`KismetMathLibrary.Conv_IntToDouble` (+ %s %d))"
+    ex, ey = "_returnvalue_6", "_returnvalue_7"
+    items = "(`KismetArrayLibrary.Array_Length` _items)"
+    leave = ("(`self.DrawText` (select `bool` (== (`self.DropCount`) 1) :`false` (select `bool` (== (`self.DropCount`) 2) :`false` "
+             "\"[3] leave it\" :`true` \"[2] leave it\") :`true` \"[1] leave it\") ")
+    edit(h, "DrawNotebook",
+         ('"TAB closes.  1 2 3: leave a found thing behind."',
+          '"Click a thing to use it or to put it away.  leave it (or 1 2 3): leave it behind.  TAB or Esc closes."'),
+         ("  (for _index_3 (range " + items + ")\n",
+          f"  (bind (_spot _corner _onpage) (`GrifinikNotebook.NotebookSpot` {PC0} SizeX SizeY {items}))\n"
+          "  (set `self.HoverItem` _spot)\n  (set `self.bHoverLeave` _corner)\n  (set `self.bHoverPage` _onpage)\n"
+          "  (for _index_3 (range " + items + ")\n"),
+         ("    (if (== _output 6)\n      (for _index_5",
+          f"    (if (== _index_3 (`self.HoverItem`))\n      (`self.DrawHover` self {text % (ex, 0)} {text % (ey, 0)}))\n"
+          f"    (`self.DrawTag` self _output {text % (ex, 322)} {text % (ey, 4)})\n"
+          "    (if (== _output 6)\n      (for _index_5"),
+         (leave + "(struct :`R` 0.75 :`G` 0.15 :`B` 0.15 :`A` 0.7)",
+          leave + "(select `LinearColor` (and (`self.bHoverLeave`) (== _index_3 (`self.HoverItem`))) "
+          f":`false` (struct :`R` 0.75 :`G` 0.15 :`B` 0.15 :`A` 0.7) :`true` (struct :`R` 1.0 :`G` 0.05 :`B` 0.05 :`A` 1.0))"))
+    note = "  (if (`self.bNotebook`)\n    (`self.DrawNotebook` self SizeX SizeY))"
+    edit(h, "EventGraph/self.ReceiveDrawHUD",
+         (note, f"  (if (< {NOW} (`self.HintEnd`))\n    (`self.DrawText` (`self.HintText`) (struct :`R` 1.0 :`G` 0.9 :`B` 0.5 :`A` 1.0) "
+                "(/ (- SizeX (`self.GetTextSize` (`self.HintText`) null 1.3)) 2) "
+                f"(`KismetMathLibrary.Conv_IntToDouble` (/ (* SizeY 7) 10)) null 1.3))\n{note}"))
+    L.compile_bp(h)
+
+    write(p, "TakeInHand", f"""(fn `TakeInHand`
+  (params (Which) (Taken) (Away))
+  (bind _held (== (`self.Weapon`) Which))
+  (set `self.Weapon` (select `bool` _held :`false` Which :`true` 0))
+  (`self.AimStop` self)
+  (`GameplayStatics.PlaySound2D` "/Game/Breakout/Audio/S_Click.S_Click" 0.5)
+  (`self.SayLine` self (select `bool` _held :`false` Taken :`true` Away) {YOURS} 3.0))""")
+    write(p, "UseThing", f"""(fn `UseThing`
+  (params (Index))
+  (bind _id (`|GetArrayItem` (`self.Items`) Index))
+  (bind _hud {myhud})
+  (if (== _id 6)
+    (`self.TakeInHand` self 1 "The pistol is in your hand. Hold the right mouse button to raise it." "You put the pistol away.")
+    (elif (== _id 16)
+      (`self.TakeInHand` self 2 "The sidearm is in your hand. Hold the right mouse button to raise it." "You put the sidearm away.")
+      (elif (== _id 18)
+        (`self.TakeInHand` self 3 "The rifle is in your hands. Hold the right mouse button to raise it." "You let the rifle hang.")
+        (elif (== _id 15)
+          (`self.ToggleFlashlight` self)
+          (elif (== _id 17)
+            (`self.SayLine` self "Magazines for your guns. R loads a new one." {YOURS} 3.0)
+            (else
+              (`self.SayLine` self (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`|GetArrayItem` (`{hud}.ItemNote1` _hud) _id) " ") (`|GetArrayItem` (`{hud}.ItemNote2` _hud) _id)) {YOURS} 3.5))))))))""")
+    write(p, "LeaveThing", """(fn `LeaveThing`
+  (params (Index))
+  (set `self.DropTmp` 0)
+  (for _index (range (+ Index 1)))
+    (if (== (`|GetArrayItem` (`self.ItemKinds`) (`|GetArrayItem` (`self.Items`) _index)) 2)
+      (set `self.DropTmp` (+ (`self.DropTmp`) 1))))
+  (bind _n (`self.DropTmp`))
+  (`self.DropRoomItem` self _n))""".replace("(+ Index 1)))\n", "(+ Index 1))\n"))
+    write(p, "NotebookClick", f"""(fn `NotebookClick`
+  (bind _hud {myhud})
+  (bind _thing (`{hud}.HoverItem` _hud))
+  (if (and (>= _thing 0) (< _thing (`KismetArrayLibrary.Array_Length` (`self.Items`))))
+    (if (and (`{hud}.bHoverLeave` _hud) (== (`|GetArrayItem` (`self.ItemKinds`) (`|GetArrayItem` (`self.Items`) _thing)) 2))
+      (`self.LeaveThing` self _thing)
+      (else
+        (`self.UseThing` self _thing)))
+    (elif (not (`{hud}.bHoverPage` _hud))
+      (`self.CloseNotebook` self))))""")
+    write(p, "CloseNotebook", """(fn `CloseNotebook`
+  (if (`self.bNotebookOpen`)
+    (`self.ToggleNotebook` self)))""")
+    write(p, "ToggleNotebook", f"""(fn `ToggleNotebook`
+  (if (or (`self.bNotebookOpen`) (not (`self.bFrozen`)))
+    (set `self.bNotebookOpen` (not (`self.bNotebookOpen`)))
+    (if (`self.bNotebookOpen`)
+      (`self.AimStop` self))
+    (bind _hud {myhud})
+    (`{hud}.ShowNotebook` _hud (`self.bNotebookOpen`))
+    (`GrifinikNotebook.SetNotebookMouse` {PC0} (`self.bNotebookOpen`))))""")
+    edit(p, "EventGraph/EnhancedInput|/Game/Breakout/Input/IA_Fire",
+         ("    (`self.Fire`)", "    (if (`self.bNotebookOpen`)\n      (`self.NotebookClick`)\n      (else\n        (`self.Fire`)))"))
+    edit(p, "AimStart", ("(not (`self.bFrozen`))", "(and (not (`self.bFrozen`)) (not (`self.bNotebookOpen`)))"))
+    edit(p, "Freeze", ("  (set `self.bFrozen` On)\n", "  (set `self.bFrozen` On)\n  (if On\n    (`self.CloseNotebook` self))\n"))
+    edit(p, "RespawnAt", ("  (`self.K2_SetActorLocation`", "  (`self.CloseNotebook` self)\n  (`self.K2_SetActorLocation`"))
+    usable = "(or (== Id 6) (or (== Id 15) (or (== Id 16) (== Id 18))))"
+    edit(p, "ApplyItem", ("  (if (== Id 6)\n", f"""  (if (and (not (`self.bToldNotebook`)) {usable})
+    (set `self.bToldNotebook` true)
+    (bind _hud {myhud})
+    (`{hud}.ShowHint` _hud "TAB: notebook - click a thing to use it" 9.0))
+  (if (== Id 6)
+"""))
+    return [h, p]
+
+
+def dissolve():
+    """The dead take a few seconds to fall apart into sparks (Source: GrifinikSoul), and the sparks fly to Grifinik."""
+    a, d = L.load_bp("BP_StoryActor"), L.load_bp("BP_StoryDirector")
+    write(a, "Collect", f"""(fn `Collect`
+  (params (By))
+  (set `self.CollectBy` By)
+  (set `self.CollectT` 0.0)
+  (set `self.CollectStage` 1)
+  (`self.SetAura` self true)
+  (`self.SetGlow` self 0.05)
+  (bind _far (* (`KismetMathLibrary.Vector_Distance` (`self.K2_GetActorLocation`) (`self.K2_GetActorLocation` By)) 0.00111111))
+  (`GrifinikSoul.Dissolve` self {BODY} By {DISSOLVE} (`KismetMathLibrary.FClamp` _far 2.0 4.0)))""")
+    edit(a, "Absorb", ("  (`self.SetGlow` self 1.0)\n", "  (`self.SetGlow` self 0.55)\n"),
+         ("(select `bool` (< _returnvalue 1.6) :`false` _returnvalue :`true` 1.6)", "(select `bool` (< _returnvalue 2.0) :`false` _returnvalue :`true` 2.0)"))
+    bend = "(.z _driftfrom) (+ (.z _returnvalue) 30.0) _returnvalue_9)"
+    edit(a, "EffectsTick",
+         ("(`self.SetGlow` self (select `bool` (> _output_get 1.0) :`false` _output_get :`true` 1.0))",
+          f"(`self.SetGlow` self (+ 0.05 (* 0.5 (`KismetMathLibrary.FClamp` (/ _output_get {DISSOLVE}) 0.0 1.0))))"),
+         ("(if (> _output_get 1.2)\n", f"(if (> _output_get {DISSOLVE})\n"),
+         ("(`KismetMathLibrary.Lerp` " + bend, "(+ (`KismetMathLibrary.Lerp` " + bend + " (* 60.0 (`KismetMathLibrary.Sin` (* 3.14159 _returnvalue_9))))"),
+         ("(`self.SetGlow` self (- 1.0 (* 0.6 _returnvalue_9)))", "(`self.SetGlow` self (- 0.55 (* 0.25 _returnvalue_9)))"))
+    L.compile_bp(a)
+    edit(d, "AbsorbSoldier", (f"(`{ACTOR}.Absorb` ", f"(`{ACTOR}.Collect` "))
+    return [a, d]
+
+
+def turning():
+    """People turn like people: the body follows softly with small steps, one animation fades into the next, head and chest
+    look at whoever they face (Source: GrifinikStoryAnim). The guard looks back over his shoulder when you stop."""
+    a, d = L.load_bp("BP_StoryActor"), L.load_bp("BP_StoryDirector")
+    actor_class, anim_class = unreal.Actor.static_class(), unreal.AnimSequence.static_class()
+    fresh(a, [("LookWho", actor_class), ("LookTill", "float"), ("TurnLeft", "float"), ("bTurnStep", "bool"),
+              ("NextAnim", "int"), ("bOwnAnim", "bool")],
+          [("LookFor", [("Who", actor_class), ("Seconds", "float")], []), ("LookTick", [], []), ("PlayFall", [], []),
+           ("PlayOwn", [("Anim", anim_class), ("Loop", "bool"), ("Fade", "float")], []), ("StopOwn", [], []),
+           ("GoTo", [("Place", "Vector"), ("Speed", "float")], []), ("Stand", [("Place", "Vector"), ("Yaw", "float")], [])])
+    write(a, "LookFor", f"""(fn `LookFor`
+  (params (Who) (Seconds))
+  (set `self.LookWho` Who)
+  (set `self.LookTill` (+ {NOW} Seconds)))""")
+    write(a, "LookTick", f"""(fn `LookTick`
+  (if (and (`KismetSystemLibrary.IsValid` (`self.LookWho`)) (< {NOW} (`self.LookTill`)))
+    (`{STORY}.LookAtActor` {BODY} (`self.LookWho`))
+    (else
+      (`{STORY}.LookAtActor` {BODY}))))""")
+    write(a, "PlayOwn", f"""(fn `PlayOwn`
+  (params (Anim) (Loop) (Fade))
+  (set `self.bOwnAnim` true)
+  (`{STORY}.PlaySmooth` {BODY} Anim Loop Fade)
+  (`{STORY}.SetSmoothRate` {BODY} 1.0))""")
+    write(a, "StopOwn", "(fn `StopOwn`\n  (set `self.bOwnAnim` false)\n  (set `self.CurAnim` 0))")
+    write(a, "GoTo", """(fn `GoTo`
+  (params (Place) (Speed))
+  (`KismetArrayLibrary.Array_Clear` (`self.Waypoints`))
+  (`KismetArrayLibrary.Array_Add` (`self.Waypoints`) (`KismetMathLibrary.MakeVector` (.x Place) (.y Place) (.z (`self.K2_GetActorLocation`))))
+  (set `self.WpIndex` 0)
+  (set `self.MoveSpeed` Speed)
+  (set `self.bHideAtEnd` false)
+  (set `self.bPaused` false)
+  (set `self.bWander` false)
+  (set `self.bMoving` true))""")
+    write(a, "Stand", """(fn `Stand`
+  (params (Place) (Yaw))
+  (set `self.bMoving` false)
+  (`self.K2_SetActorLocationAndRotation` (`KismetMathLibrary.MakeVector` (.x Place) (.y Place) (.z (`self.K2_GetActorLocation`))) (`KismetMathLibrary.MakeRotator` 0.0 0.0 Yaw) false))""")
+    dead = "/Game/Characters/Mannequins/Anims/Death/MM_Death_%s_01"
+
+    def play(path, loop, fade):
+        return f"(`{STORY}.PlaySmooth` {BODY} {asset(path)} {loop} {fade})"
+    write(a, "PlayFall", f"""(fn `PlayFall`
+  (bind _way (`self.DeathAnim`))
+  (`{STORY}.LookAtActor` {BODY})
+  (set `self.RagdollAt` (+ {NOW} 1.0))
+  (if (== _way 1)
+    {play(dead % "Back", "false", 0.12)}
+    (elif (== _way 2)
+      {play(dead % "Left", "false", 0.12)}
+      (elif (== _way 3)
+        {play(dead % "Right", "false", 0.12)}
+        (else
+          {play(dead % "Front", "false", 0.12)})))))""")
+    edit(a, "Fall", ("(`self.PlayDeath` self false)", "(`self.PlayFall` self)"))
+    m = "/Game/Characters/Mannequins/Anims"
+
+    def three(calm, rifle, free, fade, pad):
+        i = "\n" + " " * pad
+        return (f"(if _rifle{i}  (if (`self.bCalm`){i}    {play(calm, 'true', fade)}{i}    (else{i}      {play(rifle, 'true', fade)})){i}"
+                f"  (else{i}    {play(free, 'true', fade)}))")
+    write(a, "AnimTick", f"""(fn `AnimTick`
+  (bind _rifle (== (`self.AnimSet`) 1))
+  (bind _speed (select `bool` (`self.bFollowLeader`) :`false` (`self.MoveSpeed`) :`true` (`self.CurSpeed`)))
+  (bind _moving (select `bool` (`self.bFollowLeader`) :`false` (and (`self.bMoving`) (not (`self.bPaused`))) :`true` (and (`self.bStepping`) (not (`self.bPaused`)))))
+  (bind _walk (and _moving (< (`self.TurnLeft`) 75.0)))
+  (if (and (`self.bUseBody`) (not (`self.bDead`)))
+    (set `self.TurnLeft` (`{STORY}.TurnBody` {BODY} 170.0))
+    (set `self.bTurnStep` (> (`self.TurnLeft`) (select `bool` (`self.bTurnStep`) :`false` 25.0 :`true` 6.0)))
+    (set `self.NextAnim` (select `bool` _walk :`false` (select `bool` (`self.bTurnStep`) :`false` 1 :`true` 4) :`true` (select `bool` (> _speed (* 250.0 (`self.BodyScale`))) :`false` 2 :`true` 3)))
+    (`self.LookTick` self)
+    (if (and (not (`self.bOwnAnim`)) (or (!= (`self.NextAnim`) (`self.CurAnim`)) (!= (`self.bCalm`) (`self.bCalmNow`))))
+      (set `self.bCalmNow` (`self.bCalm`))
+      (set `self.CurAnim` (`self.NextAnim`))
+      (if (== (`self.CurAnim`) 1)
+        {three(ANIMS + "/A_Rifle_Calm_Idle", m + "/Rifle/MF_Rifle_Idle_ADS", m + "/Unarmed/MM_Idle", 0.3, 8)}
+        (elif (== (`self.CurAnim`) 2)
+          {three(ANIMS + "/A_Rifle_Calm_Walk", m + "/Rifle/Walk/MF_Rifle_Walk_Fwd", m + "/Unarmed/Walk/MF_Unarmed_Walk_Fwd", 0.25, 10)}
+          (elif (== (`self.CurAnim`) 4)
+            {three(ANIMS + "/A_Rifle_Calm_Step", ANIMS + "/A_Rifle_Step", ANIMS + "/A_Step", 0.2, 12)}
+            (elif _rifle
+              {play(m + "/Rifle/Jog/MF_Rifle_Jog_Fwd", "true", 0.25)}
+              (else
+                {play(m + "/Unarmed/Jog/MF_Unarmed_Jog_Fwd", "true", 0.25)}))))))
+    (if (not (`self.bOwnAnim`))
+      (`{STORY}.SetSmoothRate` {BODY} (select `bool` (or (== (`self.CurAnim`) 2) (== (`self.CurAnim`) 3)) :`false` 1.0 :`true` (/ _speed (* (select `bool` (== (`self.CurAnim`) 3) :`false` 160.0 :`true` 380.0) (`self.BodyScale`))))))
+    (elif (and (`self.bDead`) (and (not (`self.bRagdoll`)) (> {NOW} (`self.RagdollAt`))))
+      (`self.Ragdoll` self)
+      (elif (and (`self.bRagdoll`) (and (not (`self.bBloodPlaced`)) (> {NOW} (+ (`self.RagdollAt`) 2.0))))
+        (`self.PlaceBlood` self)))))""")
+    # whoever faces somebody looks at them too, and nobody walks sideways: first the turn, then the way
+    edit(a, "FaceActor", ("(params (Target :type \"Actor Object Reference\"))\n", "(params (Target :type \"Actor Object Reference\"))\n  (`self.LookFor` self Target 5.0)\n"))
+    edit(a, "StepTo", ("(`KismetMathLibrary.VInterpTo_Constant` _returnvalue Target DeltaSeconds Speed)",
+                       "(`KismetMathLibrary.VInterpTo_Constant` _returnvalue Target DeltaSeconds (* Speed (`KismetMathLibrary.FClamp` (- 1.6 (/ (`self.TurnLeft`) 60.0)) 0.0 1.0)))"))
+    edit(a, "Wander", ("  (set `self.bWander` true)", "  (set `self.bWander` true)\n  (`self.LookFor` self Face 9999.0)"))
+    edit(a, "StopWander", ("  (set `self.bWander` false)\n", "  (set `self.bWander` false)\n  (set `self.LookTill` 0.0)\n"))
+    L.compile_bp(a)
+
+    fresh(d, [("EscortStop", "float"), ("NextCall", "float"), ("Calls", "int")], [("EscortWait", [], [])])
+    guard = "(`self.Escort`)"
+    write(d, "EscortWait", f"""(fn `EscortWait`
+  (bind _far (`KismetMathLibrary.Vector_Distance` {HERE % guard} {HERE % ME}))
+  (bind _odd (== (% (`self.Calls`) 2) 1))
+  (set `{ACTOR}.bPaused` {guard} (> _far (select `bool` (`{ACTOR}.bPaused` {guard}) :`false` {STOP_FAR} :`true` {STOP_NEAR})))
+  (if (`{ACTOR}.bPaused` {guard})
+    (if (<= (`self.EscortStop`) 0.0)
+      (set `self.EscortStop` {NOW})
+      (set `self.NextCall` (`KismetMathLibrary.FMax` (`self.NextCall`) (+ {NOW} 4.0))))
+    (if (> {NOW} (+ (`self.EscortStop`) {LOOK_AFTER}))
+      (`{ACTOR}.LookFor` {guard} {ME} 0.4))
+    (if (> {NOW} (+ (`self.EscortStop`) {TURN_AFTER}))
+      (`{ACTOR}.FaceActor` {guard} {ME}))
+    (if (> {NOW} (`self.NextCall`))
+      (set `self.NextCall` (+ {NOW} 12.0))
+      (`self.SayLine` self (select `bool` _odd :`false` "Guard: You coming, doc?" :`true` "Guard: This way, doc.") {GUARD_BLUE} 2.5)
+      (set `self.Calls` (+ (`self.Calls`) 1)))
+    (else
+      (set `self.EscortStop` 0.0))))""")
+    far = "_returnvalue"
+    text = T.read_dsl(d, "EscortTick")
+    old = (f"    (set `{ACTOR}.bPaused` {guard} (> {far} 420.0))\n    (if (> {far} 420.0)\n"
+           f"      (`{ACTOR}.FaceActor` {guard} {ME})))")
+    if old in text:
+        head = text[text.index("  (bind _returnvalue "):text.index("  (bind _escortstage")]
+        text = text.replace(head, "").replace(old, "    (`self.EscortWait` self))")
+        write(d, "EscortTick", text)
+    return [a, d]
+
+
+def girls_room():
+    """The scene in the girl's room: she holds your sleeve and you look back at her, the blast throws you on your butt, you
+    see your own legs, she kneels beside you, and you get up (Source: GrifinikSceneView)."""
+    p, d = L.load_bp("BP_BreakoutPlayer"), L.load_bp("BP_StoryDirector")
+    girl, grif = "(`self.Girl`)", "(`self.Grifinik`)"
+    fresh(d, (), [("BesideYou", [("Left", "float"), ("Ahead", "float")], [("Place", "Vector")]),
+                  ("GirlStands", [("Left", "float"), ("Ahead", "float"), ("Turn", "float")], [])])
+    write(d, "BesideYou", f"""(fn `BesideYou`
+  (params (Left) (Ahead))
+  (returns (Place))
+  (bind _me {HERE % ME})
+  (bind _facing (`self.K2_GetActorRotation` {ME}))
+  (bind _ahead (`KismetMathLibrary.GetForwardVector` _facing))
+  (bind _right (`KismetMathLibrary.GetRightVector` _facing))
+  (return (`KismetMathLibrary.MakeVector` (- (+ (.x _me) (* (.x _ahead) (- Ahead 20.0))) (* (.x _right) Left)) (- (+ (.y _me) (* (.y _ahead) (- Ahead 20.0))) (* (.y _right) Left)) (.z _me))))""")
+    write(d, "GirlStands", f"""(fn `GirlStands`
+  (params (Left) (Ahead) (Turn))
+  (bind _place (`self.BesideYou` self Left Ahead))
+  (`{ACTOR}.Stand` {girl} _place (+ (.yaw (`self.K2_GetActorRotation` {ME})) Turn))
+  (`{ACTOR}.LookFor` {girl} {ME} 600.0))""")
+    view = f"(`{SCENE}.Of` {ME})"
+
+    def own(name, loop, fade):
+        return f"  (`{ACTOR}.PlayOwn` {girl} {asset(f'{ANIMS}/{name}')} {loop} {fade})\n"
+
+    def wait(t):
+        return f"  (`KismetSystemLibrary.Delay` {t})\n"
+
+    def go(name, spot):
+        return (f"  (bind {name} (`self.BesideYou` self {spot[0]} {spot[1]}))\n  (`{ACTOR}.GoTo` {girl} {name} 110.0)\n")
+    soldier = "(struct :`R` 1.0 :`G` 0.55 :`B` 0.45 :`A` 1.0)"
+    move = "  " + say("Soldier: We can. Move, or we move you.", soldier, 3.5) + "\n"
+    sleeve = "  " + say("Your knees are shaking. You step in front of her anyway. She holds on to your sleeve.", WHITE, 4.5) + "\n"
+    face = "  (`self.SoldiersFace` self (`self.Grifinik`))\n"
+    lift = "  " + say("Grifinik doesn't flinch. He doesn't say a word. He only lifts one hand.", PURPLE, 3.5) + "\n"
+    thrown = "  " + say("The air bursts outward and throws you off your feet.", WHITE, 3.5) + "\n"
+    thud = '  (`GameplayStatics.PlaySound2D` "/Game/Breakout/Audio/S_Thud.S_Thud")\n'
+    spot = HERE % "(`self.GirlSpot`)"
+    edit(d, "EventGraph/GuardsArrive",
+         ("  (`self.PlacePlayer` self)\n", f"  (`self.PlacePlayer` self)\n  (`{SCENE}.HoldStill` {view})\n  (`{ACTOR}.LookFor` {girl} {ME} 600.0)\n"),
+         (move + wait(3.9), move + go("_sleeve", CLING) + wait(3.9)),
+         (sleeve + wait(4.9), sleeve + f"  (`self.GirlStands` self {CLING[0]} {CLING[1]} {CLING[2]})\n" + own("A_Girl_Cling", "true", 0.4)
+          + wait(0.5) + f"  (`{SCENE}.LookBack` {view} {LOOK_BACK})\n" + wait(4.4)),
+         (face, face + f"  (`{ACTOR}.StopOwn` {girl})\n  (`{ACTOR}.GoTo` {girl} {spot} 130.0)\n"),
+         (lift, lift + f"  (`{ACTOR}.FaceActor` {girl} {grif})\n  (`{ACTOR}.LookFor` {girl} {grif} 12.0)\n"),
+         (thrown + thud + "  (`self.PlayerLie` self true)\n  (`self.Startle` self)\n" + wait("4.0"),
+          thrown + f"  (`{SCENE}.Fall` {view})\n" + wait(0.56) + thud + "  (`self.Startle` self)\n" + wait(3.44)))
+    glow = f"  (for _array_element{{}} (`self.Soldiers`)\n    (`{ACTOR}.SetGlow` _array_element{{}} {{}}))\n"
+    embers = "  " + say("The bodies begin to glow - a warm, orange light, like embers.", WHITE, 4.5) + "\n"
+    out = "  " + say("The light goes out... but a haze of orange sparks stays around them.", WHITE, 5.0) + "\n"
+    hand = "  " + say("Grifinik raises his hand. One by one, the bodies flare up... and are gone.", PURPLE, 5.0) + "\n"
+    drift = "  " + say("Their glow drifts through the air to Grifinik and gathers around him: a swarm of orange sparks. Only the blood is left.", WHITE, 6.0) + "\n"
+    text = T.read_dsl(d, "EventGraph/Revival")
+    if out in text:     # no flare any more: a faint glow, then they come apart slowly, one after the other
+        text = text.replace(glow.format("", "", "0.4"), glow.format("", "", "0.05"))
+        a, b = text.index(embers) + len(embers), text.index(hand)
+        text = (text[:a] + wait(2.5) + glow.format("_2", "_2", "0.1") + wait(3.0) + "  "
+                + say("Grifinik raises his hand. One by one, the bodies come apart: skin, cloth, steel, all of it turns to sparks.", PURPLE, 5.5)
+                + "\n" + text[b + len(hand):])
+        tail = wait(1.3) + wait(1.5) + drift
+        if text.count(tail) != 1:
+            raise RuntimeError("Revival: the end of the glow is not where it should be")
+        text = text.replace(tail, wait(5.0) + "  " + say("The sparks drift through the air to Grifinik and gather around him: a swarm of orange light. Only the blood is left.", WHITE, 6.0) + "\n")
+        text = text.replace("SetGlow` _array_element 0.4)", "SetGlow` _array_element 0.05)")
+        write(d, "EventGraph/Revival", text)
+    kneels = "  " + say("The girl kneels beside you. Her hand is cold.", WHITE, 4.0) + "\n"
+    you = f"  (`{ACTOR}.FaceActor` (`self.Girl`) {ME})\n"
+    nod = "  " + say("Grifinik looks down at you for a long moment. Then he nods, once.", PURPLE, 4.5) + "\n"
+    edit(d, "EventGraph/Revival",
+         (f"  (`{ACTOR}.StartRoute` (`self.Girl`) 1 120.0 false)\n" + wait("2.0") + you + kneels + wait(4.5),
+          go("_side", KNEEL) + wait("2.0") + f"  (`self.GirlStands` self {KNEEL[0]} {KNEEL[1]} {KNEEL[2]})\n"
+          + own("A_Girl_Kneel_In", "false", 0.3) + kneels + wait(1.3) + own("A_Girl_Kneel", "true", 0.2) + wait(3.2)),
+         (nod + wait("5.0"), nod + f"  (`{ACTOR}.LookFor` {grif} {ME} 6.0)\n" + wait(3.8) + own("A_Girl_Kneel_Out", "false", 0.25)
+          + wait(1.2) + f"  (`{ACTOR}.StopOwn` {girl})\n"))
+    edit(d, "EventGraph/GetUp", ("  (`self.PlayerLie` self false)\n" + wait("6.0"), f"  (`{SCENE}.GetUp` {view})\n" + wait(6.3)))
+    L.compile_bp(d)
+    # whatever gives you the controls back gives you your normal body and view back too
+    edit(p, "Freeze", ("    (else\n      (`CharacterMovementComponent.SetMovementMode`",
+                       f"    (else\n      (`{SCENE}.Finish` (`{SCENE}.Of` self))\n      (`CharacterMovementComponent.SetMovementMode`"))
+    edit(p, "RespawnAt", ("  (`self.CloseNotebook` self)\n", f"  (`self.CloseNotebook` self)\n  (`{SCENE}.Finish` (`{SCENE}.Of` self))\n"))
+    return [p, d]
+
+
+LOOK_DOWN = -58.0       # (degrees) below this your tie or the vest would cover the gun
+
+
+def look_down():
+    """While you aim you can't look straight down any more: your chest would be in front of the gun. The view is pushed
+    back softly, so it is a soft stop and not a wall."""
+    p = L.load_bp("BP_BreakoutPlayer")
+    pitch = "(`KismetMathLibrary.NormalizeAxis` (.pitch _returnvalue))"
+    push = f"(* (`KismetMathLibrary.FMax` (- {LOOK_DOWN} {pitch}) 0.0) (`KismetMathLibrary.FClamp` (* DeltaSeconds 9.0) 0.0 1.0))"
+    rand = "(`KismetMathLibrary.RandomFloatInRange` (- _returnvalue_5) _returnvalue_5)"
+    edit(p, "AimTick", (f"(`KismetMathLibrary.MakeRotator` 0.0 (+ (.pitch _returnvalue) {rand})",
+                        f"(`KismetMathLibrary.MakeRotator` 0.0 (+ (+ {pitch} {push}) {rand})"))
+    L.compile_bp(p)
+    return [p]
+
+
 def main():
     try:
         with L.tool_raising_exceptions():
             touched = []
-            for step in (weapons, small_things, rain, targets, beast, graphs, hands, way_home, calm, lightning):
+            steps = (weapons, small_things, rain, targets, beast, graphs, hands, way_home, calm, lightning,
+                     fear_legs, hiding, glass, notebook, dissolve, turning, girls_room, look_down)
+            only = os.environ.get("BREAKOUT_PHASE", "all").split(",")   # -Phase hiding,glass: only these steps
+            for step in [f for f in steps if "all" in only or f.__name__ in only]:
                 touched += step()
                 log(f"{step.__name__} done")
             for bp in dict.fromkeys(touched):

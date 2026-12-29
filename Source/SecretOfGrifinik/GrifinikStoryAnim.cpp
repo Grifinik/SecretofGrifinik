@@ -1,0 +1,299 @@
+#include "GrifinikStoryAnim.h"
+
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimationPoseData.h"
+#include "AnimationRuntime.h"
+#include "Camera/CameraComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+
+namespace
+{
+	constexpr float HeadMax = 70.0f;       // the neck and head turn this far (degrees)
+	constexpr float ChestMax = 30.0f;      // ...and the chest this far
+	constexpr float ChestShare = 0.35f;    // the chest takes this part of the turn
+	constexpr float LookSmooth = 0.16f;    // how softly the head follows (s)
+
+	UGrifinikStoryAnim* StoryAnim(const USkeletalMeshComponent* Body)
+	{
+		return Body ? Cast<UGrifinikStoryAnim>(Body->GetAnimInstance()) : nullptr;
+	}
+
+	/** The mannequin's mesh looks along its own +Y, its actor along +X. */
+	float YawInMesh(const FVector& Dir)
+	{
+		return FMath::RadiansToDegrees(FMath::Atan2(-Dir.X, Dir.Y));
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ the pose
+
+void FGrifinikStoryProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
+{
+	FAnimInstanceProxy::PreUpdate(InAnimInstance, DeltaSeconds);
+	const UGrifinikStoryAnim* Story = CastChecked<UGrifinikStoryAnim>(InAnimInstance);
+	Playing.Reset();
+	for (const FGrifinikTrack& T : Story->Tracks)
+	{
+		if (T.Anim)
+		{
+			Playing.Add({T.Anim.Get(), T.Time, FMath::SmoothStep(0.0f, 1.0f, T.Alpha), T.bLoop});
+		}
+	}
+	LookYaw = Story->LookYaw;
+	LookPitch = Story->LookPitch;
+}
+
+bool FGrifinikStoryProxy::Evaluate(FPoseContext& Output)
+{
+	if (Playing.Num() == 0)
+	{
+		Output.ResetToRefPose();
+		return true;
+	}
+	for (int32 i = 0; i < Playing.Num(); ++i)
+	{
+		const FPlaying& P = Playing[i];
+		const UAnimSequence* Sequence = Cast<UAnimSequence>(P.Anim);
+		const FAnimExtractContext Extract(P.Time, Sequence && Sequence->bEnableRootMotion, {}, P.bLoop);
+		if (i == 0)
+		{
+			FAnimationPoseData Pose(Output);
+			P.Anim->GetAnimationPose(Pose, Extract);
+		}
+		else
+		{
+			FPoseContext Next(Output);
+			FAnimationPoseData Pose(Output), NextPose(Next);
+			P.Anim->GetAnimationPose(NextPose, Extract);
+			FAnimationRuntime::BlendTwoPosesTogetherInPlace(Pose, NextPose, 1.0f - P.Weight);
+		}
+	}
+	Output.Pose.NormalizeRotations();
+
+	if (FMath::Abs(LookYaw) > 0.1f || FMath::Abs(LookPitch) > 0.1f)
+	{
+		const float Chest = FMath::Clamp(LookYaw * ChestShare, -ChestMax, ChestMax);
+		const float Head = FMath::Clamp(LookYaw - Chest, -HeadMax, HeadMax);
+		auto Turn = [](float Yaw) { return FQuat(FVector::UpVector, FMath::DegreesToRadians(Yaw)); };
+		for (const TCHAR* Bone : {TEXT("spine_03"), TEXT("spine_04"), TEXT("spine_05")})
+		{
+			TurnBone(Output, Bone, Turn(Chest / 3.0f));
+		}
+		// up and down round the axis across the direction the head looks by then
+		const FVector Ahead = Turn(Chest + Head).RotateVector(FVector::RightVector);
+		const FVector Across = FVector::CrossProduct(Ahead, FVector::UpVector);
+		const TPair<const TCHAR*, float> Neck[] = {{TEXT("neck_01"), 0.25f}, {TEXT("neck_02"), 0.25f}, {TEXT("head"), 0.5f}};
+		for (const TPair<const TCHAR*, float>& N : Neck)
+		{
+			TurnBone(Output, N.Key, FQuat(Across, FMath::DegreesToRadians(LookPitch * N.Value)) * Turn(Head * N.Value));
+		}
+	}
+	return true;
+}
+
+void FGrifinikStoryProxy::TurnBone(FPoseContext& Output, const TCHAR* Bone, const FQuat& Turn) const
+{
+	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+	const int32 Index = Bones.GetPoseBoneIndexForBoneName(FName(Bone));
+	if (Index == INDEX_NONE)
+	{
+		return;
+	}
+	const FCompactPoseBoneIndex Me = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Index));
+	if (!Me.IsValid())
+	{
+		return;
+	}
+	// the parent's rotation in the mesh: the turn is meant in the mesh's axes, the pose keeps it against the parent
+	FQuat Parent = FQuat::Identity;
+	for (FCompactPoseBoneIndex B = Bones.GetParentBoneIndex(Me); B.IsValid(); B = Bones.GetParentBoneIndex(B))
+	{
+		Parent = Output.Pose[B].GetRotation() * Parent;
+	}
+	FTransform& Local = Output.Pose[Me];
+	Local.SetRotation((Parent.Inverse() * Turn * Parent * Local.GetRotation()).GetNormalized());
+}
+
+// ------------------------------------------------------------------------------------------------ the instance
+
+FAnimInstanceProxy* UGrifinikStoryAnim::CreateAnimInstanceProxy()
+{
+	return new FGrifinikStoryProxy(this);
+}
+
+void UGrifinikStoryAnim::Play(UAnimSequenceBase* Anim, bool bLoop, float Fade)
+{
+	if (!Anim || (Tracks.Num() > 0 && Tracks.Last().Anim == Anim && Tracks.Last().bLoop == bLoop && bLoop))
+	{
+		return;
+	}
+	FGrifinikTrack T;
+	T.Anim = Anim;
+	T.bLoop = bLoop;
+	T.Fade = Fade;
+	T.Alpha = (Tracks.Num() == 0 || Fade <= 0.0f) ? 1.0f : 0.0f;
+	Tracks.Add(T);
+	if (Tracks.Num() > 4)
+	{
+		Tracks.RemoveAt(0);
+	}
+}
+
+void UGrifinikStoryAnim::SetRate(float Rate)
+{
+	if (Tracks.Num() > 0)
+	{
+		Tracks.Last().Rate = Rate;
+	}
+}
+
+UAnimSequenceBase* UGrifinikStoryAnim::GetAnimationAsset() const
+{
+	return Tracks.Num() > 0 ? Tracks.Last().Anim.Get() : nullptr;
+}
+
+void UGrifinikStoryAnim::NativeUpdateAnimation(float DeltaSeconds)
+{
+	Super::NativeUpdateAnimation(DeltaSeconds);
+	int32 Full = 0;
+	for (int32 i = 0; i < Tracks.Num(); ++i)
+	{
+		FGrifinikTrack& T = Tracks[i];
+		const double Length = T.Anim ? T.Anim->GetPlayLength() : 0.0;
+		T.Time += DeltaSeconds * T.Rate;
+		T.Time = T.bLoop && Length > 0.0 ? FMath::Fmod(T.Time, Length) : FMath::Clamp(T.Time, 0.0, Length);
+		T.Alpha = T.Fade > 0.0f ? FMath::Min(1.0f, T.Alpha + DeltaSeconds / T.Fade) : 1.0f;
+		if (T.Alpha >= 1.0f)
+		{
+			Full = i;   // everything below this one is covered
+		}
+	}
+	if (Full > 0)
+	{
+		Tracks.RemoveAt(0, Full);
+	}
+
+	float WantYaw = 0.0f, WantPitch = 0.0f;
+	const USkeletalMeshComponent* Body = GetSkelMeshComponent();
+	if (Body && LookTarget.IsValid())
+	{
+		const FVector Eyes = UGrifinikStoryLibrary::EyesOf(LookTarget.Get());
+		const FVector Dir = Body->GetComponentTransform().InverseTransformVectorNoScale(Eyes - Body->GetSocketLocation(TEXT("head")));
+		WantYaw = YawInMesh(Dir);
+		// straight behind: stay on the shoulder they already look over
+		if (FMath::Abs(WantYaw) > 140.0f && LookYaw * WantYaw < 0.0f)
+		{
+			WantYaw = -WantYaw;
+		}
+		WantYaw = FMath::Clamp(WantYaw, -(HeadMax + ChestMax), HeadMax + ChestMax);
+		WantPitch = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(Dir.Z, Dir.Size2D())), -40.0, 30.0);
+	}
+	if (DeltaSeconds > 0.0f)
+	{
+		FMath::CriticallyDampedSmoothing(LookYaw, LookYawRate, WantYaw, 0.0f, DeltaSeconds, LookSmooth);
+		FMath::CriticallyDampedSmoothing(LookPitch, LookPitchRate, WantPitch, 0.0f, DeltaSeconds, LookSmooth);
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ for the Blueprints
+
+void UGrifinikStoryLibrary::PlaySmooth(USkeletalMeshComponent* Body, UAnimSequenceBase* Anim, bool bLoop, float Fade)
+{
+	if (!Body || !Anim)
+	{
+		return;
+	}
+	UGrifinikStoryAnim* Story = StoryAnim(Body);
+	if (!Story)
+	{
+		Body->SetAnimInstanceClass(UGrifinikStoryAnim::StaticClass());
+		Story = StoryAnim(Body);
+	}
+	if (Story)
+	{
+		Story->Play(Anim, bLoop, Fade);
+	}
+}
+
+void UGrifinikStoryLibrary::SetSmoothRate(USkeletalMeshComponent* Body, float Rate)
+{
+	if (UGrifinikStoryAnim* Story = StoryAnim(Body))
+	{
+		Story->SetRate(Rate);
+	}
+}
+
+void UGrifinikStoryLibrary::LookAtActor(USkeletalMeshComponent* Body, AActor* Target)
+{
+	if (UGrifinikStoryAnim* Story = StoryAnim(Body))
+	{
+		Story->LookTarget = Target;
+	}
+}
+
+float UGrifinikStoryLibrary::TurnBody(USkeletalMeshComponent* Body, float MaxRate)
+{
+	UGrifinikStoryAnim* Story = StoryAnim(Body);
+	const AActor* Owner = Body ? Body->GetOwner() : nullptr;
+	const UWorld* World = Body ? Body->GetWorld() : nullptr;
+	if (!Story || !Owner || !World || Body->IsSimulatingPhysics())
+	{
+		return 0.0f;
+	}
+	const float Dt = World->GetDeltaSeconds();
+	const float Want = Owner->GetActorRotation().Yaw;
+	const FVector Place = Owner->GetActorLocation();
+	// the first time, while nobody can see them, and after a jump to another place: at once
+	if (!Story->bHasBodyYaw || Owner->IsHidden() || FVector::Dist(Place, Story->LastPlace) > 150.0f + 1000.0f * Dt)
+	{
+		Story->bHasBodyYaw = true;
+		Story->BodyYaw = Want;
+		Story->BodyRate = 0.0f;
+	}
+	Story->LastPlace = Place;
+	const float Left = FMath::FindDeltaAngleDegrees(Story->BodyYaw, Want);
+	const float WantRate = FMath::Clamp(Left * 5.0f, -MaxRate, MaxRate);
+	Story->BodyRate = FMath::FInterpConstantTo(Story->BodyRate, WantRate, Dt, 700.0f);
+	const float Step = FMath::Clamp(Story->BodyRate * Dt, -FMath::Abs(Left), FMath::Abs(Left));
+	Story->BodyYaw = FRotator::NormalizeAxis(Story->BodyYaw + Step);
+	Body->SetRelativeRotation(FRotator(0.0f, FRotator::NormalizeAxis(Story->BodyYaw - Want) - 90.0f, 0.0f));
+	return FMath::Abs(FMath::FindDeltaAngleDegrees(Story->BodyYaw, Want));
+}
+
+float UGrifinikStoryLibrary::BodyTurnLeft(const USkeletalMeshComponent* Body)
+{
+	const UGrifinikStoryAnim* Story = StoryAnim(Body);
+	return Story && Story->bHasBodyYaw && Body->GetOwner()
+		? FMath::Abs(FMath::FindDeltaAngleDegrees(Story->BodyYaw, Body->GetOwner()->GetActorRotation().Yaw)) : 0.0f;
+}
+
+float UGrifinikStoryLibrary::GetLookYaw(const USkeletalMeshComponent* Body)
+{
+	const UGrifinikStoryAnim* Story = StoryAnim(Body);
+	return Story ? Story->LookYaw : 0.0f;
+}
+
+FVector UGrifinikStoryLibrary::EyesOf(const AActor* Actor)
+{
+	if (!Actor)
+	{
+		return FVector::ZeroVector;
+	}
+	if (const APawn* Pawn = Cast<APawn>(Actor))
+	{
+		if (const UCameraComponent* Camera = Pawn->FindComponentByClass<UCameraComponent>())
+		{
+			return Camera->GetComponentLocation();
+		}
+	}
+	if (const USkeletalMeshComponent* Body = Actor->FindComponentByClass<USkeletalMeshComponent>())
+	{
+		if (Body->GetSkeletalMeshAsset() && Body->DoesSocketExist(TEXT("head")))
+		{
+			return Body->GetSocketLocation(TEXT("head")) + FVector(0.0, 0.0, 8.0);
+		}
+	}
+	return Actor->GetActorLocation() + FVector(0.0, 0.0, 60.0);
+}

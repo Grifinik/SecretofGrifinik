@@ -1,0 +1,102 @@
+// The player's view and body in the scene in the girl's room: you look back at the girl on your sleeve, the blast throws
+// you on your butt, you sit there and see your own legs, and at the end you get up. The view moves by itself; what the
+// player does with the mouse is added to it. Finish() always gives back the normal body, camera and controls.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "GrifinikSceneView.generated.h"
+
+class ACharacter;
+class UAnimSequence;
+class UCameraComponent;
+class USkeletalMeshComponent;
+
+UENUM(BlueprintType)
+enum class EGrifinikScene : uint8
+{
+	None,      // the normal game
+	Stand,     // your body stands still, only the view turns
+	Fall,
+	Sit,
+	GetUp
+};
+
+UCLASS()
+class SECRETOFGRIFINIK_API UGrifinikSceneView : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UGrifinikSceneView();
+
+	/** The scene view of the player (made the first time it is needed). */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
+	static UGrifinikSceneView* Of(AActor* Player);
+
+	/** From now on your body stays as it stands; the mouse only turns the view. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
+	void HoldStill();
+
+	/** The view turns by itself to Yaw / Pitch (degrees, seen from the body; - = left / down), stays, and comes back.
+	 *  Meanwhile you lean Lean cm that way and Rise cm up, to look over your own shoulder. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
+	void LookBack(float Yaw, float Pitch, float In, float Hold, float Out, float Lean, float Rise);
+
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
+	void Fall();
+
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
+	void GetUp();
+
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
+	void Finish();
+
+	UFUNCTION(BlueprintPure, Category = "Grifinik|Scene")
+	EGrifinikScene GetStage() const { return Stage; }
+
+	/** On the floor: thrown down, sitting, or still getting up. */
+	UFUNCTION(BlueprintPure, Category = "Grifinik|Scene")
+	bool IsDown() const { return Stage == EGrifinikScene::Fall || Stage == EGrifinikScene::Sit || Stage == EGrifinikScene::GetUp; }
+
+	UFUNCTION(BlueprintPure, Category = "Grifinik|Scene")
+	USkeletalMeshComponent* GetFallBody() const { return FallBody; }
+
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* Tick) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
+private:
+	void SetStage(EGrifinikScene NewStage, const TCHAR* AnimName, bool bLoop, float Fade);
+	FVector2D Script() const;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> FallBody;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> OwnBody;      // the first-person body (CamRig)
+
+	UPROPERTY(Transient)
+	TObjectPtr<UCameraComponent> Camera;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UClass> MeshAnimClass;
+
+	EGrifinikScene Stage = EGrifinikScene::None;
+	float StageTime = 0.0f;
+	float StageLength = 0.0f;
+	float BodyYaw = 0.0f;
+	bool bYawBefore = true;
+	bool bOwnBodyShown = true;
+	FVector CameraPlace = FVector::ZeroVector;       // where the camera sits on the normal body (relative)
+	float DownWeight = 0.0f;                         // 0 = the camera on the normal body, 1 = on the falling one
+
+	FVector2D LastScript = FVector2D::ZeroVector;    // the view's own movement so far (yaw, pitch)
+	FVector2D Rest = FVector2D::ZeroVector;          // what was left of the player's own look when the blast came
+	FVector2D YawLimit = FVector2D(-110.0, 110.0);
+
+	bool bLooking = false;
+	float LookTime = 0.0f, LookIn = 1.0f, LookHold = 1.0f, LookOut = 1.0f, LookLean = 0.0f, LookRise = 0.0f;
+	FVector2D LookTurn = FVector2D::ZeroVector;
+	float LookWeight() const;
+};

@@ -141,7 +141,7 @@ ROOM_MAX = 115.0
 ROOM_SOLDIER_STEP = 20.0     # the soldiers in her room only shift about one small step from where they stop
 
 # Following (spying on) Grifinik and the girl
-WALK_TALK_RANGE = 800.0      # you only hear them while you are this close (cm)
+WALK_TALK_RANGE = 1100.0     # you only hear them while you are this close (cm)
 ECHO_RANGE = 2600.0          # a bit further away you hear her voice echo, but not the words
 ECHO_EVERY = 22.0            # seconds between those echo hints
 # You can't outrun them: come closer than SPY_TOO_CLOSE to Grifinik or the girl, or get ahead of them on
@@ -149,7 +149,7 @@ ECHO_EVERY = 22.0            # seconds between those echo hints
 # the camera): your legs carry you into the nearest hiding spot (you run there, RUN_SPEED; no teleport) and you
 # stay there, crouched, until they have walked on past you (both further than HIDE_RELEASE, and you are
 # behind them again).
-SPY_TOO_CLOSE = 400.0
+SPY_TOO_CLOSE = 700.0        # (and you never run into a spot in front of them: patch_blueprints.py, hiding())
 SPY_AHEAD_RANGE = 1200.0
 HIDE_RELEASE = 1100.0
 HIDE_MIN = 3.0               # seconds you stay hidden at least...
@@ -440,13 +440,13 @@ PISTOL_GUARD_AFTER = [("As you stand up, his body begins to glow - and then he i
 # straight through the walls between them (build_breakout.py: CHASE_CELLS, SmashWalls).
 CHASE_FAST = 820.0          # 682 far behind you: it catches up quickly
 CHASE_MID = 430.0
-CHASE_CREEP = 300.0         # right behind you (you sprint at 600, so keep running)
+CHASE_CREEP = 300.0         # right behind you (now 360 when you walk or stand, 150 / 60 while you run: patch_blueprints.py, fear_legs)
 CHASE_FAR, CHASE_NEAR = 1100.0, 650.0
 CATCH_RANGE = 230.0
 SMASH_RANGE = 320.0         # 682 this close to a scripted wall: it bursts
 HOME_IN_RANGE = 430.0       # this close (in the same room) it comes straight at you
 SHUTTER_LINE = "Behind you, a lockdown shutter slams down across the corridor. The only way is through the cells!"
-CHASE_LINE = "RUN! Through the cells - sprint with SHIFT!"
+CHASE_LINE = "RUN! Through the cells - sprint with SHIFT! Fear drives your legs faster than ever."
 BACKUP_CARD_LINE = "On the floor between the lockers: another Level 3 keycard! Someone dropped it running."
 
 # The ending, outside: the service elevator comes up into a yard behind the facility. Open ground, cold night

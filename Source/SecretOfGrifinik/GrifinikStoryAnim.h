@@ -1,0 +1,131 @@
+// How the people of the story move: one animation fades into the next, the head and the chest turn toward what they look
+// at, and the body turns after the actor instead of snapping round. Used by BP_StoryActor (AnimTick) and by the player's
+// body in the scene in the girl's room.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimInstanceProxy.h"
+#include "Kismet/BlueprintFunctionLibrary.h"
+#include "GrifinikStoryAnim.generated.h"
+
+class UAnimSequenceBase;
+class USkeletalMeshComponent;
+
+/** One animation that is playing. The newest lies on top and fades in over the ones below it. */
+USTRUCT()
+struct FGrifinikTrack
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequenceBase> Anim = nullptr;
+
+	double Time = 0.0;
+	float Rate = 1.0f;
+	float Fade = 0.25f;     // how long it takes to fade in (s)
+	float Alpha = 0.0f;     // 0..1, how far it has faded in
+	bool bLoop = true;
+};
+
+/** The part that works out the pose (on another thread): it only sees copies. */
+USTRUCT()
+struct FGrifinikStoryProxy : public FAnimInstanceProxy
+{
+	GENERATED_BODY()
+
+	FGrifinikStoryProxy() {}
+	FGrifinikStoryProxy(UAnimInstance* Instance) : FAnimInstanceProxy(Instance) {}
+
+	virtual void PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds) override;
+	virtual bool Evaluate(FPoseContext& Output) override;
+
+private:
+	struct FPlaying
+	{
+		const UAnimSequenceBase* Anim;
+		double Time;
+		float Weight;
+		bool bLoop;
+	};
+	TArray<FPlaying, TInlineAllocator<4>> Playing;
+	float LookYaw = 0.0f;
+	float LookPitch = 0.0f;
+
+	void TurnBone(FPoseContext& Output, const TCHAR* Bone, const FQuat& Turn) const;
+};
+
+UCLASS(Transient, NotBlueprintable)
+class SECRETOFGRIFINIK_API UGrifinikStoryAnim : public UAnimInstance
+{
+	GENERATED_BODY()
+
+public:
+	void Play(UAnimSequenceBase* Anim, bool bLoop, float Fade);
+	void SetRate(float Rate);
+
+	/** The animation on top. (The play tests ask every body for it by this name.) */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
+	UAnimSequenceBase* GetAnimationAsset() const;
+
+	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
+
+	/** What the head looks at, and how far head and chest have turned toward it (degrees, + = to the right / up). */
+	TWeakObjectPtr<AActor> LookTarget;
+	float LookYaw = 0.0f;
+	float LookPitch = 0.0f;
+
+	/** Where the body itself points (world yaw), and how fast it is turning (degrees per second). */
+	bool bHasBodyYaw = false;
+	float BodyYaw = 0.0f;
+	float BodyRate = 0.0f;
+	FVector LastPlace = FVector::ZeroVector;
+
+protected:
+	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
+
+private:
+	friend struct FGrifinikStoryProxy;
+
+	UPROPERTY(Transient)
+	TArray<FGrifinikTrack> Tracks;
+
+	float LookYawRate = 0.0f;
+	float LookPitchRate = 0.0f;
+};
+
+UCLASS()
+class SECRETOFGRIFINIK_API UGrifinikStoryLibrary : public UBlueprintFunctionLibrary
+{
+	GENERATED_BODY()
+
+public:
+	/** Plays an animation on a body and fades it in over what it did before. The same animation again just goes on. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
+	static void PlaySmooth(USkeletalMeshComponent* Body, UAnimSequenceBase* Anim, bool bLoop, float Fade = 0.25f);
+
+	/** How fast the newest animation runs (1 = as made). */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
+	static void SetSmoothRate(USkeletalMeshComponent* Body, float Rate);
+
+	/** Head and chest turn softly toward this actor's eyes (none = back to straight ahead). */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
+	static void LookAtActor(USkeletalMeshComponent* Body, AActor* Target);
+
+	/** Turns the body after its actor: softly, at most MaxRate degrees per second. Call it every frame.
+	 *  Returns how far it still has to turn (0..180 degrees). */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
+	static float TurnBody(USkeletalMeshComponent* Body, float MaxRate = 170.0f);
+
+	/** How far the body still has to turn until it points where its actor points (0..180 degrees). */
+	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation")
+	static float BodyTurnLeft(const USkeletalMeshComponent* Body);
+
+	/** Where the head is turned right now, against the body (degrees, + = to the right). */
+	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation")
+	static float GetLookYaw(const USkeletalMeshComponent* Body);
+
+	/** Where an actor's eyes are: the player's camera, a story person's head, otherwise a bit above its middle. */
+	static FVector EyesOf(const AActor* Actor);
+};

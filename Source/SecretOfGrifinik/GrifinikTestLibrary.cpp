@@ -252,6 +252,21 @@ void UGrifinikTestLibrary::HoldGameKey(const UObject* WorldContextObject, FName 
 		FPlatformTime::Cycles64()));
 }
 
+void UGrifinikTestLibrary::MoveGameMouse(const UObject* WorldContextObject, int32 X, int32 Y)
+{
+	UWorld* W = WorldOf(WorldContextObject);
+	if (APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr)
+	{
+		PC->SetMouseLocation(X, Y);
+	}
+}
+
+bool UGrifinikTestLibrary::SetVariable(UObject* Object, FName Name, const FString& Value)
+{
+	const FProperty* Variable = Object ? Object->GetClass()->FindPropertyByName(Name) : nullptr;
+	return Variable && Variable->ImportText_InContainer(*Value, Object, Object, PPF_None) != nullptr;
+}
+
 bool UGrifinikTestLibrary::IsGameInputIgnored(const UObject* WorldContextObject)
 {
 	UWorld* W = WorldOf(WorldContextObject);

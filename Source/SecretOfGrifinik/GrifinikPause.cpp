@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GrifinikMenuGameMode.h"
 #include "GrifinikMenuWidget.h"
+#include "GrifinikNotebook.h"
 #include "GrifinikProgress.h"
 #include "GrifinikSettings.h"
 #include "GrifinikWorldData.h"
@@ -110,7 +111,12 @@ void UGrifinikPauseSubsystem::Tick(float DeltaTime)
 			(!GIsEditor && PC->WasInputKeyJustPressed(EKeys::Escape));
 		if (bPause)
 		{
-			OpenPauseMenu();
+			// Esc with the notebook open only closes the notebook (P closes it and pauses)
+			const bool bClosed = UGrifinikNotebook::CloseNotebook(PC->GetPawn());
+			if (!bClosed || !PC->WasInputKeyJustPressed(EKeys::Escape))
+			{
+				OpenPauseMenu();
+			}
 		}
 	}
 	else if (UGrifinikSettingsSubsystem* S = UGrifinikSettingsSubsystem::Get(World))

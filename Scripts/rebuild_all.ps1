@@ -32,6 +32,8 @@ $steps = @(
     @("people",      "import_characters", "all",    14400, $true),
     @("hands",       "import_hands",      "all",    3600,  $true),
     @("calm",        "make_calm_anims",   "all",    3600,  $false),
+    @("story",       "make_story_anims",  "all",    3600,  $false),
+    @("dissolve",    "make_dissolve",     "all",    3600,  $true),
     @("blueprints",  "patch_blueprints",  "all",    14400, $false),
     @("rain",        "build_offshore",    "rain",   14400, $true),
     @("level1",      "build_breakout",    "all",    14400, $true),

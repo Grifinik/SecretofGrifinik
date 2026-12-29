@@ -107,6 +107,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Test", meta = (WorldContext = "WorldContextObject"))
 	static void HoldGameKey(const UObject* WorldContextObject, FName KeyName, bool bDown);
 
+	/** Moves the mouse of the running game to a point of its window (pixels). */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Test", meta = (WorldContext = "WorldContextObject"))
+	static void MoveGameMouse(const UObject* WorldContextObject, int32 X, int32 Y);
+
+	/** Sets a variable of an object in the running game, also one that is private to its Blueprint. Value as in a config
+	 *  file: "True", "3.5", "(X=1,Y=2,Z=3)". False when there is no such variable or the value does not fit. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Test")
+	static bool SetVariable(UObject* Object, FName Name, const FString& Value);
+
 	/** True while the game window keeps the keyboard and the mouse from the game (a menu has them). */
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Test", meta = (WorldContext = "WorldContextObject"))
 	static bool IsGameInputIgnored(const UObject* WorldContextObject);

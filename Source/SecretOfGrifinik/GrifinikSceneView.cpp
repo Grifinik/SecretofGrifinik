@@ -1,0 +1,275 @@
+#include "GrifinikSceneView.h"
+
+#include "Animation/AnimSequence.h"
+#include "Camera/CameraComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
+#include "GrifinikStoryAnim.h"
+
+namespace
+{
+	const FName HeadBone(TEXT("head"));
+	constexpr float EyesUp = 7.0f, EyesAhead = 9.0f;     // from the head bone of the falling body to the eyes (cm)
+
+	/** Where the view goes by itself: seconds, degrees up (ArtSource/Anims/story_anims.json, view_time_yaw_pitch). */
+	struct FViewKey { float Time, Yaw, Pitch; };
+	const TArray<FViewKey> FallView = {{0, 0, 0}, {0.13f, 0, -14}, {0.36f, 0, 8}, {0.56f, 0, -10}, {0.85f, 0, -44}, {1.7f, 0, -44}};
+	const TArray<FViewKey> SitView = {{0, 0, -44}, {1, 0, -40}, {2.2f, 0, -10}, {4, 0, -10}};
+	const TArray<FViewKey> GetUpView = {{0, 0, -10}, {0.6f, 2, -46}, {1.35f, -12, -64}, {2, -2, -66}, {2.8f, 0, -60},
+		{3.45f, -4, -76}, {4, 0, -76}, {4.6f, 0, -66}, {5.2f, 0, -22}, {5.8f, 0, 0}, {6, 0, 0}};
+
+	FVector2D ViewAt(const TArray<FViewKey>& Keys, float Time)
+	{
+		if (Time <= Keys[0].Time)
+		{
+			return FVector2D(Keys[0].Yaw, Keys[0].Pitch);
+		}
+		for (int32 i = 1; i < Keys.Num(); ++i)
+		{
+			if (Time < Keys[i].Time)
+			{
+				const float A = FMath::SmoothStep(0.0f, 1.0f, (Time - Keys[i - 1].Time) / (Keys[i].Time - Keys[i - 1].Time));
+				return FVector2D(FMath::Lerp(Keys[i - 1].Yaw, Keys[i].Yaw, A), FMath::Lerp(Keys[i - 1].Pitch, Keys[i].Pitch, A));
+			}
+		}
+		return FVector2D(Keys.Last().Yaw, Keys.Last().Pitch);
+	}
+}
+
+UGrifinikSceneView::UGrifinikSceneView()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
+	PrimaryComponentTick.TickGroup = TG_PostPhysics;     // after the bodies have moved, before the camera is read
+}
+
+UGrifinikSceneView* UGrifinikSceneView::Of(AActor* Player)
+{
+	if (!Player)
+	{
+		return nullptr;
+	}
+	UGrifinikSceneView* View = Player->FindComponentByClass<UGrifinikSceneView>();
+	if (!View)
+	{
+		View = NewObject<UGrifinikSceneView>(Player, TEXT("SceneView"));
+		View->RegisterComponent();
+	}
+	return View;
+}
+
+void UGrifinikSceneView::HoldStill()
+{
+	ACharacter* Me = Cast<ACharacter>(GetOwner());
+	if (Stage != EGrifinikScene::None || !Me || !Me->GetController())
+	{
+		return;
+	}
+	Camera = Me->FindComponentByClass<UCameraComponent>();
+	OwnBody = Camera ? Cast<USkeletalMeshComponent>(Camera->GetAttachParent()) : nullptr;
+	if (!Camera || !OwnBody || !Me->GetMesh())
+	{
+		return;
+	}
+	Stage = EGrifinikScene::Stand;
+	StageTime = 0.0f;
+	StageLength = 0.0f;
+	DownWeight = 0.0f;
+	CameraPlace = Camera->GetRelativeLocation();
+	MeshAnimClass = Me->GetMesh()->GetAnimClass();
+	bOwnBodyShown = OwnBody->IsVisible();
+	bYawBefore = Me->bUseControllerRotationYaw;
+	Me->bUseControllerRotationYaw = false;
+	BodyYaw = Me->GetActorRotation().Yaw;
+	LastScript = Rest = FVector2D::ZeroVector;
+	YawLimit = FVector2D(-110.0, 110.0);
+	bLooking = false;
+	SetComponentTickEnabled(true);
+}
+
+void UGrifinikSceneView::LookBack(float Yaw, float Pitch, float In, float Hold, float Out, float Lean, float Rise)
+{
+	HoldStill();
+	if (Stage != EGrifinikScene::Stand)
+	{
+		return;
+	}
+	const FRotator Now = Cast<ACharacter>(GetOwner())->GetControlRotation();
+	LookTurn = FVector2D(Yaw - FMath::FindDeltaAngleDegrees(BodyYaw, Now.Yaw), Pitch - FRotator::NormalizeAxis(Now.Pitch));
+	LookIn = FMath::Max(In, 0.05f);
+	LookHold = Hold;
+	LookOut = FMath::Max(Out, 0.05f);
+	LookLean = Lean;
+	LookRise = Rise;
+	LookTime = 0.0f;
+	bLooking = true;
+}
+
+float UGrifinikSceneView::LookWeight() const
+{
+	if (!bLooking)
+	{
+		return 0.0f;
+	}
+	return LookTime < LookIn + LookHold ? FMath::SmoothStep(0.0f, 1.0f, LookTime / LookIn)
+		: 1.0f - FMath::SmoothStep(0.0f, 1.0f, (LookTime - LookIn - LookHold) / LookOut);
+}
+
+void UGrifinikSceneView::SetStage(EGrifinikScene NewStage, const TCHAR* AnimName, bool bLoop, float Fade)
+{
+	UAnimSequence* Anim = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/Characters/Anims/%s.%s"), AnimName, AnimName));
+	ACharacter* Me = Cast<ACharacter>(GetOwner());
+	Stage = NewStage;
+	StageTime = 0.0f;
+	StageLength = Anim ? Anim->GetPlayLength() : 0.5f;
+	UGrifinikStoryLibrary::PlaySmooth(FallBody, Anim, bLoop, Fade);
+	UGrifinikStoryLibrary::PlaySmooth(Me->GetMesh(), Anim, bLoop, Fade);     // (its shadow)
+}
+
+void UGrifinikSceneView::Fall()
+{
+	HoldStill();
+	ACharacter* Me = Cast<ACharacter>(GetOwner());
+	if (Stage != EGrifinikScene::Stand || !Me)
+	{
+		return;
+	}
+	// the look back ends here, and what is left of the player's own look goes to straight ahead with the blow
+	const FRotator Now = Me->GetControlRotation();
+	Rest = FVector2D(FMath::FindDeltaAngleDegrees(BodyYaw, Now.Yaw), FRotator::NormalizeAxis(Now.Pitch));
+	LastScript = Rest;
+	bLooking = false;
+
+	if (!FallBody)
+	{
+		FallBody = NewObject<USkeletalMeshComponent>(Me, TEXT("FallBody"));
+		FallBody->SetupAttachment(Me->GetMesh()->GetAttachParent());
+		FallBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		FallBody->SetOnlyOwnerSee(true);
+		FallBody->SetCastShadow(false);
+		FallBody->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		FallBody->RegisterComponent();
+	}
+	FallBody->SetRelativeTransform(Me->GetMesh()->GetRelativeTransform());
+	FallBody->SetSkeletalMeshAsset(OwnBody->GetSkeletalMeshAsset());
+	FallBody->SetVisibility(true);
+	OwnBody->SetVisibility(false, false);
+	SetStage(EGrifinikScene::Fall, TEXT("A_FP_Fall"), false, 0.08f);
+}
+
+void UGrifinikSceneView::GetUp()
+{
+	if (Stage == EGrifinikScene::Fall || Stage == EGrifinikScene::Sit)
+	{
+		SetStage(EGrifinikScene::GetUp, TEXT("A_FP_GetUp"), false, 0.35f);
+	}
+}
+
+void UGrifinikSceneView::Finish()
+{
+	ACharacter* Me = Cast<ACharacter>(GetOwner());
+	if (Stage == EGrifinikScene::None || !Me)
+	{
+		return;
+	}
+	Stage = EGrifinikScene::None;
+	bLooking = false;
+	Me->bUseControllerRotationYaw = bYawBefore;
+	Camera->SetRelativeLocation(CameraPlace);
+	OwnBody->SetVisibility(bOwnBodyShown, false);
+	if (FallBody)
+	{
+		FallBody->SetVisibility(false);
+	}
+	if (Me->GetMesh()->GetAnimClass() != MeshAnimClass)
+	{
+		Me->GetMesh()->SetAnimInstanceClass(MeshAnimClass);
+	}
+	SetComponentTickEnabled(false);
+}
+
+void UGrifinikSceneView::EndPlay(const EEndPlayReason::Type Reason)
+{
+	Stage = EGrifinikScene::None;
+	Super::EndPlay(Reason);
+}
+
+/** Where the view would be now without the mouse (degrees from the body: to the right, up). */
+FVector2D UGrifinikSceneView::Script() const
+{
+	switch (Stage)
+	{
+	case EGrifinikScene::Stand:
+		return LookTurn * LookWeight();
+	case EGrifinikScene::Fall:
+		return ViewAt(FallView, StageTime) + Rest * (1.0f - FMath::SmoothStep(0.0f, 1.0f, StageTime / 0.45f));
+	case EGrifinikScene::Sit:
+		return ViewAt(SitView, StageTime);
+	case EGrifinikScene::GetUp:
+		return ViewAt(GetUpView, StageTime);
+	default:
+		return FVector2D::ZeroVector;
+	}
+}
+
+void UGrifinikSceneView::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* Tick)
+{
+	Super::TickComponent(DeltaTime, TickType, Tick);
+	ACharacter* Me = Cast<ACharacter>(GetOwner());
+	AController* Mind = Me ? Me->GetController() : nullptr;
+	if (Stage == EGrifinikScene::None || !Mind || !Camera || !OwnBody)
+	{
+		return;
+	}
+	StageTime += DeltaTime;
+	if (bLooking)
+	{
+		LookTime += DeltaTime;
+	}
+
+	// ---- the view: its own movement + the mouse (within limits that move softly)
+	const FRotator Now = Mind->GetControlRotation();
+	FVector2D Mouse(FMath::FindDeltaAngleDegrees(BodyYaw, Now.Yaw) - LastScript.X, FRotator::NormalizeAxis(Now.Pitch) - LastScript.Y);
+	const FVector2D Own = Script();
+	const FVector2D Want = Stage == EGrifinikScene::Stand ? FVector2D(-150.0, 150.0)
+		: Stage == EGrifinikScene::GetUp ? FVector2D(-35.0, 35.0) : FVector2D(-95.0, 80.0);
+	const double Speed = 70.0 * DeltaTime;
+	YawLimit.X = FMath::FInterpConstantTo(YawLimit.X, Want.X, 1.0, Speed);
+	YawLimit.Y = FMath::FInterpConstantTo(YawLimit.Y, Want.Y, 1.0, Speed);
+	Mouse.X = FMath::Clamp(Mouse.X, YawLimit.X, YawLimit.Y);
+	const double Lowest = Stage == EGrifinikScene::Stand || Stage == EGrifinikScene::GetUp ? -80.0 : -65.0;
+	const double Pitch = FMath::Clamp(Own.Y + Mouse.Y, Lowest, IsDown() ? 50.0 : 70.0);
+	LastScript = Own;
+	const FRotator View(Pitch, BodyYaw + Own.X + Mouse.X, 0.0);
+	Mind->SetControlRotation(View);
+
+	// ---- the eyes: on the normal body, or on the one that falls, sits and gets up
+	const FVector Ahead = View.Vector();
+	const float Lean = LookWeight();
+	const FTransform Neck = OwnBody->GetSocketTransform(Camera->GetAttachSocketName());
+	const FVector Standing = Neck.TransformPosition(CameraPlace) + Ahead * (LookLean * Lean) + FVector(0.0, 0.0, LookRise * Lean);
+	FVector Eyes = Standing;
+	if (IsDown() && FallBody)
+	{
+		const bool bUpAgain = Stage == EGrifinikScene::GetUp && StageTime > StageLength - 0.35f;
+		DownWeight = FMath::FInterpConstantTo(DownWeight, bUpAgain ? 0.0f : 1.0f, DeltaTime, bUpAgain ? 3.0f : 10.0f);
+		const FVector Down = FallBody->GetSocketLocation(HeadBone) + FVector(0.0, 0.0, EyesUp) + Ahead * EyesAhead;
+		Eyes = FMath::Lerp(Standing, Down, FMath::SmoothStep(0.0f, 1.0f, DownWeight));
+	}
+	Camera->SetWorldLocation(Eyes);
+
+	if (bLooking && LookTime > LookIn + LookHold + LookOut)
+	{
+		bLooking = false;
+		LastScript = FVector2D::ZeroVector;
+	}
+	if (Stage == EGrifinikScene::Fall && StageTime >= StageLength)
+	{
+		SetStage(EGrifinikScene::Sit, TEXT("A_FP_Sit"), true, 0.2f);
+	}
+	else if (Stage == EGrifinikScene::GetUp && StageTime >= StageLength)
+	{
+		Finish();
+	}
+}
