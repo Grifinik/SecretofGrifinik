@@ -836,6 +836,8 @@ def s_after_room_talks():
     check("room: looked around and talked to her (3+ things)", n >= 3, n)
     check("room: she answers mysteriously", said("came early", state["t_room"]) and said("Girl:", state["t_room"]))
     check("room: drawings of a tall black figure with orange dots", said("orange dots", state["t_room"]))
+    check("...drawn with a pencil; the crayon pictures are from when she was little; and one is of you",
+          said("Pencil drawings", state["t_room"]) and said("She was little", state["t_room"]) and said("tired at your desk", state["t_room"]))
 
 
 def s_wait_soldiers():

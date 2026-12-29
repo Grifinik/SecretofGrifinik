@@ -1517,13 +1517,33 @@ def crew():
     return [a]
 
 
+def drawings():
+    """The girl is 16 or 17: she draws with a pencil now. The crayon pictures low on the wall are from when she was little,
+    so you see how many years she has been in here. (The pictures: ArtSource/Env/Tools/drawings.py.)"""
+    d, o = L.load_bp("BP_StoryDirector"), unreal.load_asset("/Game/Offshore/Blueprints/BP_OffshoreDirector")
+
+    def line(text, seconds):
+        return f"  {say(text, WHITE, seconds)}\n  (`KismetSystemLibrary.Delay` {seconds + 0.4:.1f})\n"
+    edit(d, "EventGraph/LookDrawings",
+         (line("Crayon drawings cover the wall. The same tall black figure in every one.", 4.5) +
+          line("Tiny orange dots float around him. Dozens of them.", 3.5),
+          line("Pencil drawings cover the wall. The same tall black figure, again and again.", 4.0) +
+          line("Tiny orange dots float around him. The only colour she uses.", 3.5) +
+          line("Lower down, faded crayon pictures. She was little when they brought her here.", 4.5) +
+          line("One of the new ones is you, tired at your desk, behind the glass.", 4.0)))
+    edit(o, "EventGraph/Answer", ("Coffee, crayons, the small things.", "Coffee, pencils, the small things."))
+    L.compile_bp(o)
+    L.EAL.save_loaded_asset(o, only_if_is_dirty=False)
+    return [d]
+
+
 def main():
     try:
         with L.tool_raising_exceptions():
             touched = []
             steps = (weapons, small_things, rain, targets, beast, graphs, hands, way_home, calm, lightning,
                      fear_legs, hiding, glass, notebook, dissolve, turning, girls_room, look_down,
-                     people, pistol, squad, crew)
+                     people, pistol, squad, crew, drawings)
             only = os.environ.get("BREAKOUT_PHASE", "all").split(",")   # -Phase hiding,glass: only these steps
             for step in [f for f in steps if "all" in only or f.__name__ in only]:
                 touched += step()
