@@ -13,7 +13,8 @@ What it plays:
      mission opens locked in the girl's room.
   3. Continue from "The staff lobby": the mission opens with your phone ringing.
   4. after the end of Mission 1: the map opens on the facility and shows the helicopter's flight out to the
-     offshore platform, the fog clears there, the card names Mission 2's start; Continue opens Mission 2 (and its
+     offshore platform, the fog clears there, the card names Mission 2's start. The map stays there until you choose
+     Continue or Main menu (Esc); the key that skips the flight chooses nothing. Continue opens Mission 2 (and its
      pause menu's Back to the map works); Continue from Mission 2's armory checkpoint; after the end of Mission 2
      the flight to the abandoned city, then the camera dives down into the teaser there (the squad jumps out of the
      helicopter, an explosion, rifles up, cut to black, TO BE CONTINUED) and it comes back to the map with
@@ -160,6 +161,11 @@ def settings():
 def applied():
     sens, inv, vol, scal = SL.get_applied_settings(world())
     return {"sens": round(sens, 2), "invert": bool(inv), "volume": round(vol, 2), "quality": scal}
+
+
+def blur():
+    """(motion blur in the settings, what the engine draws with)"""
+    return tuple(bool(x) for x in SL.get_motion_blur(world()))
 
 
 def actor(label):
@@ -370,7 +376,7 @@ def s_keys():
 def s_open_settings():
     key("Enter")
     check("Enter on Settings opens the settings page", page() == "Settings", page())
-    check("Settings has all the options", entries() == ["Graphics quality", "Window mode", "Resolution", "VSync",
+    check("Settings has all the options", entries() == ["Graphics quality", "Window mode", "Resolution", "VSync", "Motion blur",
                                                         "Mouse sensitivity", "Invert mouse Y", "Master volume", "BACK"],
           entries())
     check("graphics quality shows a level", value("Graphics quality") in ("Low", "Medium", "High", "Epic"),
@@ -395,6 +401,17 @@ def s_change_settings():
     state["new_quality"] = s0["quality"]
     TL.menu_hover(world(), "VSync")
     key("Enter")
+    check("motion blur is on at first", value("Motion blur") == "On" and blur() == (True, True), (value("Motion blur"), blur()))
+    TL.menu_hover(world(), "Motion blur")
+    key("Enter")
+    check("Enter switches motion blur off, and the game uses it at once", value("Motion blur") == "Off" and blur() == (False, False),
+          (value("Motion blur"), blur()))
+    TL.menu_hover(world(), "Graphics quality")
+    seen = []
+    for _ in range(4):      # (once round, back to the quality it was)
+        key("D")
+        seen.append((value("Graphics quality"), blur()[1]))
+    check("...and it stays off with every graphics quality", len(seen) == 4 and not any(b for _n, b in seen), seen)
     TL.menu_hover(world(), "Mouse sensitivity")
     for _ in range(3):
         key("D")
@@ -503,8 +520,14 @@ def s_shot_pause():
 def s_pause_settings():
     click("SETTINGS")
     ok = page() == "Settings"
-    vals = (value("Mouse sensitivity"), value("Invert mouse Y"), value("Master volume"))
-    check("Settings in the pause menu show the saved settings", ok and vals == ("1.3", "On", "80%"), (page(), vals))
+    vals = (value("Mouse sensitivity"), value("Invert mouse Y"), value("Master volume"), value("Motion blur"))
+    check("Settings in the pause menu show the saved settings", ok and vals == ("1.3", "On", "80%", "Off"), (page(), vals))
+    check("in the mission there is no motion blur either", blur() == (False, False), blur())
+    TL.menu_hover(world(), "Motion blur")
+    key("D")
+    on = blur()
+    key("A")
+    check("...and the pause menu switches it on and off", on == (True, True) and blur() == (False, False), (on, blur()))
     key("Escape")
     check("Esc goes back to the pause menu", page() == "Main" and TL.is_pause_menu_open(world()), page())
 
@@ -584,6 +607,7 @@ def s_settings_kept():
     s = settings()
     check("the settings are still there after a restart (read from Settings.sav)",
           (s["sens"], s["invert"], s["volume"], s["quality"]) == (1.3, True, 0.8, state["new_quality"]), s)
+    check("...motion blur too: still off", blur() == (False, False), blur())
 
 
 def s_continue_menu_room():
@@ -718,15 +742,53 @@ def s_reveal1_cleared():
     check_nothing_unvisited("during the flight", ["facility", "offshore"])
 
 
+M2_CARD = ["THE OFFSHORE PLATFORM", "The helipad", "THE ASSIGNMENT"]
+
+
+def s_stay():
+    if flow() != "Stay":
+        return AGAIN
+    state["n_stay"] = 0
+    check("then the map stays: two choices under the card, Continue and Main menu",
+          page() == "Map" and entries() == ["CONTINUE", "MAIN MENU"] and selected() == 0, (page(), entries(), selected()))
+    check("the flight is shown only once (the save forgets it)", PL.get_pending_reveal(world()) is None,
+          PL.get_pending_reveal(world()))
+    mark("stay")
+
+
+def s_stay_shot():
+    shot("10b_the_map_stays")
+
+
+def s_stay_lasts():
+    if since("stay") < 21.0:
+        state["n_stay"] += flow() != "Stay"
+        return AGAIN
+    d, _fov = cam_distance("offshore")
+    check("20 seconds later it is still there: close above the platform, with its card",
+          state["n_stay"] == 0 and flow() == "Stay" and d < 7000 and card() == M2_CARD, (flow(), round(d), card()))
+    check("...and the dotted line from the facility", TL.is_route_visible(world()))
+    check_nothing_unvisited("while the map stays", ["facility", "offshore"])
+    seq = []
+    for k in ("S", "S", "Down", "W"):
+        key(k)
+        seq.append(selected())
+    TL.menu_hover(world(), "MAIN MENU")
+    seq.append(selected())
+    check("...W / S, the arrows and the mouse choose", seq == [1, 0, 1, 0, 1], seq)
+    key("Escape")
+    check("Esc goes to the main menu: the camera pulls back", flow() == "FlyBack", flow())
+
+
 def s_reveal1_done():
     if flow() != "Overview":
         return AGAIN
     t = texts()
     check("then the menu comes back with Continue first", entries()[:1] == ["CONTINUE"] and selected() == 0, entries())
     check("Continue says: The Offshore Platform · The helipad", "The Offshore Platform  ·  The helipad" in t, t)
+    check("...and the whole menu with the game's title", entries() == ["CONTINUE", "NEW GAME", "SETTINGS", "QUIT"] and "GRIFINIK" in t,
+          (entries(), t))
     check("the platform has its marker now", "offshore" in markers(), markers())
-    check("the flight is shown only once (the save forgets it)", PL.get_pending_reveal(world()) is None,
-          PL.get_pending_reveal(world()))
     check_nothing_unvisited("after the flight", ["facility", "offshore"])
 
 
@@ -786,6 +848,41 @@ def s_m2_back_on_map():
     check("Mission 2: Back to the map opens the map right above the platform", d < 7000, round(d))
     c = card()
     check("... with the card of where you are", c == ["THE OFFSHORE PLATFORM", "The helipad", "THE ASSIGNMENT"], c)
+
+
+def s_m1_again():
+    PL.mark_mission_complete(world(), "breakout")
+    check("(test) Mission 1 marked complete once more", progress()["cp"] == "arrival", progress())
+
+
+def s_skip_reveal():
+    if since("reveal") < 1.2:
+        return AGAIN
+    check("(the flight is still on its way)", flow() == "Reveal", flow())
+    key("Enter")
+    key("Enter")            # (an impatient second press)
+    check("Enter skips the flight: the map stays, and nothing is chosen", flow() == "Stay" and page() == "Map", (flow(), page()))
+    mark("stay")
+
+
+def s_skipped_stays():
+    if since("stay") < 3.0:
+        return AGAIN
+    d, _fov = cam_distance("offshore")
+    check("...three seconds later still: above the platform, its card, both choices",
+          flow() == "Stay" and d < 7000 and card() == M2_CARD and entries() == ["CONTINUE", "MAIN MENU"], (flow(), round(d), card(), entries()))
+    check("...the fog is gone and the dotted line is there too", fog("offshore") < 0.3 and TL.is_route_visible(world()), round(fog("offshore"), 3))
+    check("a click on Main menu goes to the main menu", click("MAIN MENU") and flow() == "FlyBack", flow())
+
+
+def s_stay_continue():
+    if flow() != "Stay" or since("stay") < 2.0:
+        if flow() == "Reveal" and since("reveal") > 1.2:
+            key("Escape")
+            mark("stay")
+        return AGAIN
+    key("Enter")
+    check("Enter on Continue starts Mission 2 right from there", flow() == "FadeOut" and purpose() == "Continue", (flow(), purpose()))
 
 
 def s_fake_m2_armory():
@@ -1226,9 +1323,13 @@ RUN3 = [(0.5, s_fake_after_chase)] + restart(3) + [
     (0.5, s_continue_menu_lobby), (0.0, wait_flow("Hold")), (0.3, s_skip_space), (0.0, wait_mission(with_controls("Continue in the staff lobby", lobby_ready))),
 ]
 RUN4 = [(0.5, s_fake_m1_complete)] + restart_reveal(4) + [
-    (0.3, s_reveal1_start), (0.0, s_reveal1_route), (0.0, s_reveal1_card), (0.0, s_reveal1_cleared), (0.0, s_reveal1_done),
+    (0.3, s_reveal1_start), (0.0, s_reveal1_route), (0.0, s_reveal1_card), (0.0, s_reveal1_cleared),
+    (0.0, s_stay), (1.0, s_stay_shot), (0.0, s_stay_lasts), (0.0, s_reveal1_done),
     (0.5, s_continue_m2), (0.0, wait_flow("Hold", s_m2_card)), (0.0, wait_offshore(with_controls("Mission 2", s_m2_started))), (0.0, s_m2_pause),
-    (0.0, s_m2_back_on_map), (0.0, wait_flow("Overview")), (0.5, s_fake_m2_armory)] + restart(4) + [
+    (0.0, s_m2_back_on_map), (0.0, wait_flow("Overview")), (0.5, s_m1_again)] + restart_reveal(4) + [
+    (0.0, s_skip_reveal), (0.0, s_skipped_stays), (0.0, wait_flow("Overview")), (0.5, s_m1_again)] + restart_reveal(4) + [
+    (0.0, s_stay_continue), (0.0, wait_offshore(with_controls("Continue on the map after Mission 1", s_m2_started))),
+    (0.5, s_fake_m2_armory)] + restart(4) + [
     (0.5, s_continue_armory), (0.0, wait_flow("Hold")), (0.3, s_skip_armory_card), (0.0, wait_offshore(with_controls("Continue in Mission 2's armory", s_m2_armory_ready))),
     (0.5, s_fake_m2_complete)] + restart_reveal(4) + [
     (0.3, s_reveal2_start), (0.0, s_reveal2_card), (0.2, s_dive), (0.0, wait_teaser(s_teaser_start)),

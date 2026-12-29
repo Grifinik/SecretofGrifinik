@@ -192,9 +192,20 @@ void AGrifinikMenuPlayerController::OnMenuAction(FName Action)
 	const UGrifinikProgressSave* S = P ? P->GetProgress() : nullptr;
 	if (Action == TEXT("Continue"))
 	{
-		if (Flow == EGrifinikMenuFlow::Overview && P && P->HasGame())
+		if (Flow == EGrifinikMenuFlow::Stay)
+		{
+			LeaveStay(true);
+		}
+		else if (Flow == EGrifinikMenuFlow::Overview && P && P->HasGame())
 		{
 			StartFlight(S->bMissionComplete ? EGrifinikMenuPurpose::Epilogue : EGrifinikMenuPurpose::Continue, S->LocationId);
+		}
+	}
+	else if (Action == TEXT("MainMenu"))
+	{
+		if (Flow == EGrifinikMenuFlow::Stay)
+		{
+			LeaveStay(false);
 		}
 	}
 	else if (Action == TEXT("NewGame"))
@@ -411,10 +422,6 @@ void AGrifinikMenuPlayerController::FinishReveal()
 	}
 	Menu->SetSkipHint(false);
 	const bool bTeaser = EndTeaserMission(this) != nullptr;
-	if (!bTeaser)
-	{
-		Menu->HideCard(0.7f);
-	}
 	RefreshFromProgress(false);   // Continue now says where you are (the map is already right)
 	TargetLocation = RevealTo;
 	if (bTeaser)
@@ -425,6 +432,46 @@ void AGrifinikMenuPlayerController::FinishReveal()
 		bCardShown = bHadCard;
 		return;
 	}
+	EnterStay();
+}
+
+void AGrifinikMenuPlayerController::EnterStay()
+{
+	From = Current;
+	Flow = EGrifinikMenuFlow::Stay;
+	FlowTime = 0.0f;
+	if (!bRouteStarted)   // (skipped before the dotted line was drawn)
+	{
+		bRouteStarted = true;
+		Map->ShowRouteBetween(RevealFrom, RevealTo, 1.6f);
+	}
+	const FMapLocation* L = GrifinikWorld::FindLocation(RevealTo);
+	const UGrifinikProgressSubsystem* P = Progress(this);
+	const UGrifinikProgressSave* S = P ? P->GetProgress() : nullptr;
+	if (!bCardShown && L && S)
+	{
+		bCardShown = true;
+		const FGrifinikMission* M = GrifinikWorld::FindMission(S->MissionId);
+		Menu->ShowCard(L->Name, S->CheckpointTitle, M ? M->Title : FString());
+	}
+	Menu->ShowMapPage();
+	Menu->SetPanelShown(true);
+	Menu->SetInteractive(false);   // (a moment later: the key that skipped the flight must not choose anything)
+}
+
+void AGrifinikMenuPlayerController::LeaveStay(bool bToMission)
+{
+	Menu->SetInteractive(false);
+	if (bToMission)
+	{
+		Purpose = EGrifinikMenuPurpose::Continue;
+		Flow = EGrifinikMenuFlow::FadeOut;
+		FlowTime = 0.0f;
+		Menu->FadeTo(1.0f, 0.7f);
+		return;
+	}
+	Menu->SetPanelShown(false);
+	Menu->HideCard(0.6f);
 	StartFlyBack();
 }
 
@@ -517,6 +564,15 @@ FGrifinikCamPose AGrifinikMenuPlayerController::LocationPose(FName Location) con
 	P.Pitch = -63.0f;
 	P.Yaw = 14.0f;
 	P.Fov = 42.0f;
+	return P;
+}
+
+FGrifinikCamPose AGrifinikMenuPlayerController::StayPose(FName Location, float T) const
+{
+	FGrifinikCamPose P = LocationPose(Location);
+	P.Distance *= 0.96f * (1.0f + 0.02f * FMath::Sin(T * 2.0f * PI / 43.0f));
+	P.Yaw += 3.0f * FMath::Sin(T * 2.0f * PI / 67.0f);
+	P.Focus += FVector(90.0f * FMath::Sin(T * 2.0f * PI / 59.0f), 130.0f * FMath::Sin(T * 2.0f * PI / 49.0f), 0.0f);
 	return P;
 }
 
@@ -765,6 +821,15 @@ void AGrifinikMenuPlayerController::UpdateCamera(float DeltaSeconds)
 		}
 		break;
 	}
+
+	case EGrifinikMenuFlow::Stay:
+		// no end: only you decide when it goes on
+		Current = Blend(From, StayPose(RevealTo, FlowTime), FlowTime / 2.4f, 0.0f);
+		if (FlowTime > 0.5f && !Menu->IsInteractive())
+		{
+			Menu->SetInteractive(true);
+		}
+		break;
 	}
 	ApplyPose(Current);
 }

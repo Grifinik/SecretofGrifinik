@@ -38,6 +38,7 @@ enum class EGrifinikMenuFlow : uint8
 	FlyBack,        // the camera pulls back to the overview
 	ReturnIntro,    // back from a mission: starting at the place, then pulling back
 	Reveal,         // a mission was just finished: the flight from its place to the new one, the fog clears there
+	Stay,           // ...then the map waits above the new place for as long as you like: Continue or Main menu
 };
 
 UENUM()
@@ -107,6 +108,8 @@ private:
 	void OpenMission();
 	void StartReveal(FName InFrom, FName InTo);
 	void FinishReveal();
+	void EnterStay();
+	void LeaveStay(bool bToMission);
 	/** The camera high enough above two places to see the flight between them. */
 	FGrifinikCamPose TravelPose(FName A, FName B) const;
 	void UpdateCamera(float DeltaSeconds);
@@ -114,6 +117,8 @@ private:
 	void ApplyPose(const FGrifinikCamPose& Pose);
 	FGrifinikCamPose OverviewPose() const;
 	FGrifinikCamPose LocationPose(FName Location) const;
+	/** Close above a place, drifting very slowly without an end (T seconds since the camera got there). */
+	FGrifinikCamPose StayPose(FName Location, float T) const;
 	FGrifinikCamPose CurrentPose() const { return Current; }
 	static FGrifinikCamPose Blend(const FGrifinikCamPose& A, const FGrifinikCamPose& B, float T, float Arc);
 

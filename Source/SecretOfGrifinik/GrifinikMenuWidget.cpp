@@ -383,7 +383,8 @@ void UGrifinikMenuWidget::Build(EGrifinikMenuMode InMode)
 		TitleSmall->SetText(FText::FromString(TEXT("THE SECRET OF GRIFINIK")));
 	}
 	UImage* Accent = Solid(WidgetTree, Orange);
-	Panel->AddChildToVerticalBox(Sized(WidgetTree, Accent, 64.0f, 2.0f))->SetPadding(FMargin(4.0f, 14.0f, 0, 0));
+	TitleAccent = Sized(WidgetTree, Accent, 64.0f, 2.0f);
+	Panel->AddChildToVerticalBox(TitleAccent)->SetPadding(FMargin(4.0f, 14.0f, 0, 0));
 	Heading = Text(WidgetTree, TEXT(""), Font(13.0f, TEXT("Regular"), 600), TextFaint);
 	Panel->AddChildToVerticalBox(Heading)->SetPadding(FMargin(4.0f, 34.0f, 0, 0));
 	Question = Text(WidgetTree, TEXT(""), Font(17.0f, TEXT("Regular"), 20), FLinearColor(0.85f, 0.86f, 0.88f, 1.0f));
@@ -473,6 +474,7 @@ void UGrifinikMenuWidget::ShowMainPage()
 {
 	const FName Prev = Page;
 	Page = TEXT("Main");
+	SetPanelSmall(false);
 	Heading->SetText(FText::GetEmpty());
 	Heading->SetVisibility(ESlateVisibility::Collapsed);
 	Question->SetVisibility(ESlateVisibility::Collapsed);
@@ -508,6 +510,36 @@ void UGrifinikMenuWidget::ShowMainPage()
 	SetEntries(Defs, Sel);
 }
 
+void UGrifinikMenuWidget::SetPanelSmall(bool bSmall)
+{
+	const ESlateVisibility V = bSmall ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible;
+	for (UWidget* W : {static_cast<UWidget*>(TitleSmall.Get()), static_cast<UWidget*>(TitleBig.Get()), TitleAccent.Get()})
+	{
+		if (W)
+		{
+			W->SetVisibility(V);
+		}
+	}
+	if (UCanvasPanelSlot* S = Panel ? Cast<UCanvasPanelSlot>(Panel->Slot) : nullptr)
+	{
+		S->SetPosition(FVector2D(130.0f, bSmall ? 320.0f : -10.0f));
+	}
+}
+
+void UGrifinikMenuWidget::ShowMapPage()
+{
+	Page = TEXT("Map");
+	SetPanelSmall(true);
+	Heading->SetVisibility(ESlateVisibility::Collapsed);
+	Question->SetVisibility(ESlateVisibility::Collapsed);
+	const TArray<FEntryDef> Defs = {
+		{TEXT("Continue"), EGrifinikEntryKind::Button, TEXT("CONTINUE"), TEXT("")},
+		{TEXT("MainMenu"), EGrifinikEntryKind::Button, TEXT("MAIN MENU"), TEXT("")},
+	};
+	Hint->SetText(FText::FromString(TEXT("W / S   choose        ENTER   select        ESC   main menu")));
+	SetEntries(Defs, 0);
+}
+
 void UGrifinikMenuWidget::ShowSettingsPage()
 {
 	MainSelected = Selected;
@@ -520,6 +552,7 @@ void UGrifinikMenuWidget::ShowSettingsPage()
 		{TEXT("WindowMode"), EGrifinikEntryKind::Choice, TEXT("Window mode"), TEXT("")},
 		{TEXT("Resolution"), EGrifinikEntryKind::Choice, TEXT("Resolution"), TEXT("")},
 		{TEXT("VSync"), EGrifinikEntryKind::Choice, TEXT("VSync"), TEXT("")},
+		{TEXT("MotionBlur"), EGrifinikEntryKind::Choice, TEXT("Motion blur"), TEXT("")},
 		{TEXT("Sensitivity"), EGrifinikEntryKind::Slider, TEXT("Mouse sensitivity"), TEXT("")},
 		{TEXT("InvertY"), EGrifinikEntryKind::Choice, TEXT("Invert mouse Y"), TEXT("")},
 		{TEXT("Volume"), EGrifinikEntryKind::Slider, TEXT("Master volume"), TEXT("")},
@@ -577,6 +610,10 @@ void UGrifinikMenuWidget::RefreshValues()
 		{
 			E->SetValueText(S->GetVSync() ? TEXT("On") : TEXT("Off"));
 		}
+		else if (Id == TEXT("MotionBlur"))
+		{
+			E->SetValueText(S->GetMotionBlur() ? TEXT("On") : TEXT("Off"));
+		}
 		else if (Id == TEXT("InvertY"))
 		{
 			E->SetValueText(S->GetInvertMouseY() ? TEXT("On") : TEXT("Off"));
@@ -631,6 +668,10 @@ void UGrifinikMenuWidget::ApplySetting(FName Id, int32 Delta, float Fraction)
 	else if (Id == TEXT("VSync"))
 	{
 		S->SetVSync(!S->GetVSync());
+	}
+	else if (Id == TEXT("MotionBlur"))
+	{
+		S->SetMotionBlur(!S->GetMotionBlur());
 	}
 	else if (Id == TEXT("InvertY"))
 	{
@@ -888,6 +929,10 @@ void UGrifinikMenuWidget::GoBack()
 	{
 		ShowMainPage();
 	}
+	else if (Page == TEXT("Map"))
+	{
+		SendAction(TEXT("MainMenu"));
+	}
 	else if (Mode == EGrifinikMenuMode::Pause)
 	{
 		SendAction(TEXT("Resume"));
@@ -936,6 +981,11 @@ void UGrifinikMenuWidget::EntrySliderSet(int32 InIndex, float Fraction)
 
 FReply UGrifinikMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
+	// (Enter, Space and Esc count once each time you press them: held down they must not run on into the next page)
+	if (InKeyEvent.IsRepeat() && IsAny(InKeyEvent.GetKey(), {EKeys::Enter, EKeys::SpaceBar, EKeys::Escape, EKeys::BackSpace, EKeys::P}))
+	{
+		return FReply::Handled();
+	}
 	if (HandleKey(InKeyEvent.GetKey()))
 	{
 		return FReply::Handled();
@@ -969,7 +1019,7 @@ void UGrifinikMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaT
 	const float CardE = Ease(CardAmount);
 	if (Shade)
 	{
-		Shade->SetRenderOpacity(FMath::Max(P, CardE * 0.85f));
+		Shade->SetRenderOpacity(FMath::Max(Page == TEXT("Map") ? 0.0f : P, CardE * 0.85f));
 	}
 	if (Hint)
 	{

@@ -102,13 +102,15 @@ class SECRETOFGRIFINIK_API UGrifinikMenuWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** Called with an action name: Continue, NewGame, ConfirmNewGame, Settings, Quit, Resume, BackToMap, Skip, Back. */
+	/** Called with an action name: Continue, NewGame, ConfirmNewGame, MainMenu, Settings, Quit, Resume, BackToMap, Skip, Back. */
 	TFunction<void(FName)> OnAction;
 
 	void Build(EGrifinikMenuMode InMode);
 
 	// --- pages ---
 	void ShowMainPage();
+	/** After a mission the map waits: two small choices under the location card, Continue and Main menu. */
+	void ShowMapPage();
 	void ShowSettingsPage();
 	/** A question with two answers: the first does ConfirmAction, the second goes back. */
 	void ShowConfirmPage(const FString& Question, const FString& ConfirmLabel, FName ConfirmAction);
@@ -177,6 +179,8 @@ private:
 	};
 
 	void SetEntries(const TArray<FEntryDef>& Defs, int32 SelectIndex);
+	/** The panel with the game's title in the middle of the left side, or only its entries under the location card. */
+	void SetPanelSmall(bool bSmall);
 	void RefreshValues();
 	void ApplySetting(FName Id, int32 Delta, float Fraction = -1.0f);
 	void SendAction(FName Action);
@@ -218,6 +222,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> TitleBig;
+
+	UPROPERTY()
+	TObjectPtr<UWidget> TitleAccent;
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> Heading;

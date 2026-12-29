@@ -5,6 +5,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/GameUserSettings.h"
+#include "HAL/IConsoleManager.h"
 #include "InputActionValue.h"
 #include "Kismet/GameplayStatics.h"
 #include "Scalability.h"
@@ -42,6 +43,27 @@ void UGrifinikSettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection
 	LoadSettings();
 }
 
+// The engine's own override for the strength of the motion blur of every camera (-1 = as each picture wants it, 0 = none).
+// The graphics quality never touches it, so the setting stays when you change the quality.
+static IConsoleVariable* MotionBlurOverride()
+{
+	return IConsoleManager::Get().FindConsoleVariable(TEXT("r.MotionBlur.Amount"));
+}
+
+static void ApplyMotionBlur(bool bEnabled)
+{
+	if (IConsoleVariable* Amount = MotionBlurOverride())
+	{
+		Amount->Set(bEnabled ? -1.0f : 0.0f, ECVF_SetByGameSetting);
+	}
+}
+
+void UGrifinikSettingsSubsystem::Deinitialize()
+{
+	ApplyMotionBlur(true);   // (in the editor the setting must not outlive the game)
+	Super::Deinitialize();
+}
+
 void UGrifinikSettingsSubsystem::LoadSettings()
 {
 	Settings = nullptr;
@@ -57,6 +79,7 @@ void UGrifinikSettingsSubsystem::LoadSettings()
 	Settings->MasterVolume = FMath::Clamp(Settings->MasterVolume, 0.0f, 1.0f);
 	UGrifinikLookModifier::Sensitivity = Settings->MouseSensitivity;
 	UGrifinikLookModifier::bInvertY = Settings->bInvertMouseY;
+	ApplyMotionBlur(Settings->bMotionBlur);
 }
 
 void UGrifinikSettingsSubsystem::SaveSettings()
@@ -182,6 +205,16 @@ void UGrifinikSettingsSubsystem::SetInvertMouseY(bool bInvert)
 	}
 }
 
+void UGrifinikSettingsSubsystem::SetMotionBlur(bool bEnabled)
+{
+	if (Settings)
+	{
+		Settings->bMotionBlur = bEnabled;
+		ApplyMotionBlur(bEnabled);
+		SaveSettings();
+	}
+}
+
 void UGrifinikSettingsSubsystem::SetMasterVolume(float Value)
 {
 	if (Settings)
@@ -200,6 +233,7 @@ void UGrifinikSettingsSubsystem::ApplyRuntimeSettings(UWorld* World)
 	}
 	UGrifinikLookModifier::Sensitivity = Settings->MouseSensitivity;
 	UGrifinikLookModifier::bInvertY = Settings->bInvertMouseY;
+	ApplyMotionBlur(Settings->bMotionBlur);
 	FAudioDevice* Device = World ? World->GetAudioDeviceRaw() : nullptr;
 	if (!Device && GEngine)
 	{
@@ -282,6 +316,22 @@ void UGrifinikSettingsLibrary::GetAppliedSettings(const UObject* WorldContextObj
 	Volume = S ? S->GetAppliedVolume() : -1.0f;
 	// what the engine is rendering with right now (the view distance group follows the overall level)
 	ScalabilityLevel = Scalability::GetQualityLevels().ViewDistanceQuality;
+}
+
+void UGrifinikSettingsLibrary::SetMotionBlur(const UObject* WorldContextObject, bool bEnabled)
+{
+	if (UGrifinikSettingsSubsystem* S = UGrifinikSettingsSubsystem::Get(WorldContextObject))
+	{
+		S->SetMotionBlur(bEnabled);
+	}
+}
+
+void UGrifinikSettingsLibrary::GetMotionBlur(const UObject* WorldContextObject, bool& bEnabled, bool& bApplied)
+{
+	const UGrifinikSettingsSubsystem* S = UGrifinikSettingsSubsystem::Get(WorldContextObject);
+	bEnabled = !S || S->GetMotionBlur();
+	const IConsoleVariable* Amount = MotionBlurOverride();
+	bApplied = !Amount || Amount->GetFloat() < 0.0f;
 }
 
 void UGrifinikSettingsLibrary::ReloadSettings(const UObject* WorldContextObject)
