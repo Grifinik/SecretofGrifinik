@@ -326,6 +326,20 @@ def watch_anims():
         mode = "red" if prop(gr, "bHostile") else "green"
         if not w["visor"] or w["visor"][-1][0] != mode:
             w["visor"].append((mode,) + armour_look(gr))
+    if "guard_turn" in state:
+        watch_guard_turn()
+
+
+def watch_guard_turn():
+    """From the moment you fall behind: how fast the escort's body turns, how far he looks round, whether he steps."""
+    e, w = actor("Guard_Escort"), state["guard_turn"]
+    now, yaw = game_time(), body(e).get_world_rotation().yaw
+    if w["t"] and now > w["t"]:
+        w["fast"] = max(w["fast"], abs((yaw - w["yaw"] + 180) % 360 - 180) / (now - w["t"]))
+    w["t"], w["yaw"] = now, yaw
+    if prop(e, "bPaused"):
+        w["look"] = max(w["look"], abs(unreal.GrifinikStoryLibrary.get_look_yaw(body(e))))
+        w["steps"] = w["steps"] or prop(e, "CurAnim") == 4
 
 
 def visor_modes():
@@ -615,6 +629,7 @@ def s_wait_escort_moving():
 def s_fall_behind():
     tp(100, -500)
     state["e0"] = actor("Guard_Escort").get_actor_location()
+    state["guard_turn"] = {"t": 0.0, "yaw": 0.0, "fast": 0.0, "look": 0.0, "steps": False}
 
 
 def s_escort_waits():
@@ -635,20 +650,13 @@ def s_escort_waits():
     seen = state["anims"]["seen"].get("Guard_Escort", set())
     check("escort: walk animation while he walks, idle while he stands and waits", {(True, 2), (False, 1)} <= seen,
           sorted(seen))
-    state["guard_turn"] = {"t": game_time(), "yaw": body(e).get_world_rotation().yaw, "fast": 0.0, "look": 0.0, "steps": False}
 
 
 def s_escort_turns():
     """He stands with his back to you, looks over his shoulder first, and only then turns round, with small steps."""
-    e, w = actor("Guard_Escort"), state["guard_turn"]
-    now, yaw = game_time(), body(e).get_world_rotation().yaw
-    if now > w["t"]:
-        w["fast"] = max(w["fast"], abs((yaw - w["yaw"] + 180) % 360 - 180) / (now - w["t"]))
-    w["t"], w["yaw"] = now, yaw
-    w["look"] = max(w["look"], abs(unreal.GrifinikStoryLibrary.get_look_yaw(body(e))))
-    w["steps"] = w["steps"] or prop(e, "CurAnim") == 4
     if not said("You coming, doc?") and not said("This way, doc."):
         return AGAIN
+    e, w = actor("Guard_Escort"), state.pop("guard_turn")
     left = unreal.GrifinikStoryLibrary.body_turn_left(body(e))
     check("escort: he turns round to you softly, with small steps (never faster than a person)",
           w["fast"] < 260 and w["steps"] and left < 10, {**w, "left": round(left, 1)})
@@ -1216,13 +1224,15 @@ def s_wait_rise():
 
 
 def s_wait_risen():
+    if scene() == unreal.GrifinikScene.GET_UP:
+        state["rise_frozen"] = state.get("rise_frozen", True) and frozen()
     if abs(cam_z() - state["cam0"]) > 8 or scene() != unreal.GrifinikScene.NONE:
         return AGAIN
     check("you get up with your own hands and legs (animation)", state["rise_anim"] == "A_FP_GetUp", state["rise_anim"])
     b = unreal.GrifinikSceneView.of(player()).get_fall_body()
     check("...and then you have your normal body back", b.is_visible() is False and prop(player(), "use_controller_rotation_yaw"))
     el = game_time() - state["t_rise"]
-    check("scared: you get up slowly (3+ s), still unable to walk", el >= 3.0 and frozen(), f"{el:.1f}s")
+    check("scared: you get up slowly (3+ s), still unable to walk", el >= 3.0 and state["rise_frozen"], f"{el:.1f}s")
 
 
 def s_wait_getup():
@@ -1675,7 +1685,8 @@ def s_notebook_open():
     check("a click on the pistol puts it away, another click takes it in your hand", was == 1 and away == 0 and
           prop(p, "Weapon") == 1, (was, away, prop(p, "Weapon")))
     click(ITEM["coat"])
-    check("a click on something else tells you about it", said("Lots of pockets"))
+    check("a click on something else tells you about it", "Lots of pockets" in str(prop(hud(), "SubtitleText")),
+          prop(hud(), "SubtitleText"))
     click(None)
     check("a click on empty paper does nothing", prop(hud(), "bNotebook") is True)
     click(None, page=False)
@@ -2156,8 +2167,8 @@ def s_wait_lift_soldiers():
     check("answered: soldiers wait IN the elevator", all(hidden(s) is False for s in lift_soldiers()) and
           all(s.get_actor_location().x < 6700 for s in lift_soldiers()),
           [round(s.get_actor_location().x) for s in lift_soldiers()])
-    check("answered: they hold their rifles (rifle idle pose)",
-          all(prop(s, "CurAnim") in (1, 2) and gun(s).is_visible() for s in lift_soldiers()),
+    check("answered: they hold their rifles (standing, walking or turning round with small steps)",
+          all(prop(s, "CurAnim") in (1, 2, 4) and gun(s).is_visible() for s in lift_soldiers()),
           [prop(s, "CurAnim") for s in lift_soldiers()])
     check("...held low: they are calm", all(playing(s).startswith("A_Rifle_Calm") for s in lift_soldiers()),
           [playing(s) for s in lift_soldiers()])
@@ -2421,7 +2432,7 @@ def s_ending_ignore():
     check("ignored: you are knocked down", prop(player(), "LieTarget") < -100)
     check("ending: soldiers outside are moving, not frozen",
           all(prop(s, "bWander") for s in end_soldiers()))
-    check("ignored: their rifles are up", all(playing(s).startswith("MF_Rifle") for s in end_soldiers()),
+    check("ignored: their rifles are up", all(playing(s).startswith(("MF_Rifle", "A_Rifle_Step")) for s in end_soldiers()),
           sorted({playing(s) for s in end_soldiers()}))
 
 
