@@ -628,9 +628,13 @@ def climb():
     yield from until(lambda: all(d2(at(a), p) < 60.0 and not prop(a, "bMoving") for a, p in zip(people, places)), 25.0)
     check("they wait for you at the helicopter, nobody is in it yet", prop(d, "Stage") == 13 and not any(prop(a, "SitStage") for a in people), [prop(a, "SitStage") for a in people])
 
+    talk = lambda: sum(t.get_actor_enable_collision() for a in people for t in a.get_attached_actors() if t.get_actor_label().startswith("Talk_"))
+    could = talk()
     # ---- you come near
     put_me(-560, 250, 100)
     yield from until(lambda: prop(d, "Stage") == 14, 3.0)
+    yield from wait(0.1)
+    check("you can talk to them while they wait, not while they climb in", could == 6 and talk() == 0, (could, talk()))
     t0, began, last, fast, close, came = now(), {}, {}, {}, 1e9, 0.0
     way = [(-900, 110), (-1215, 60)]
     while now() - t0 < 40.0 and not prop(d, "bCanBoard"):

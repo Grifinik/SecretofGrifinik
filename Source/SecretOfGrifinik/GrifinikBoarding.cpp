@@ -40,6 +40,13 @@ void UGrifinikBoarding::Join(AActor* Helicopter, AActor* Who)
 	{
 		Order->People.Add(Who);
 		Order->Sent.Add(false);
+		// (no "[E] Talk" on somebody who climbs in: E is for the helicopter now)
+		TArray<AActor*> Carried;
+		Who->GetAttachedActors(Carried);
+		for (AActor* Thing : Carried)
+		{
+			Thing->SetActorEnableCollision(false);
+		}
 	}
 }
 
