@@ -97,7 +97,7 @@ def describe(label):
 # a scene: (map, debug start, [(seconds to wait, action)])
 def deck_steps():
     return [
-        (7.0, lambda: (describe("Helicopter"), describe("Helicopter_Parked"))),
+        (7.0, lambda: describe("Helicopter")),
         (0.1, lambda: (tp(-650, -1000), look_at(-1500, 0, 170))),
         (3.0, lambda: shot("M2_FlightDeck")),
         (0.1, lambda: (tp(-850, 330), look_at(-1420, 20, 160))),
@@ -106,8 +106,8 @@ def deck_steps():
         (3.0, lambda: shot("M2_Seat_Cockpit")),
         (0.1, lambda: look_at(-1040, 60, 140)),
         (2.0, lambda: shot("M2_Seat_Door")),
-        (0.1, lambda: (tp(1000, 1000), look_at(150, 1650, 170))),
-        (3.0, lambda: shot("M2_Hangar_Parked")),
+        (0.1, lambda: (tp(1000, 1000), look_at(-100, 1550, 110))),
+        (3.0, lambda: shot("M2_Hangar_Cars")),
     ]
 
 
