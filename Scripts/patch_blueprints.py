@@ -467,6 +467,8 @@ FEAR_SPRINT, SPRINT = 720.0, 600.0   # how fast you sprint while SCP-682 is afte
 FEAR_TIME = 14.0                     # ...and how long your breath lasts then (s): a perfect run to the staff lobby takes about 12.5
 FEAR_REST = 0.2                      # ...and what you get back when you stop (s of breath per second; otherwise 1)
 STAGGER, TIRED = 430.0, 120.0        # out of breath: you stagger on this fast in the chase, and otherwise (cm/s)
+CATCH, CATCH_RUNNING = 230.0, 150.0   # it has you this close (cm): you stand or walk; you run (in the zigzag you pass close to it)
+START_MERCY = 3.2                    # at the start it comes right up to you and snaps, but gives you this long to turn and run (s)
 RUNNING, MERCY, HEAD_START = 400.0, 1.6, 1.2   # you run (cm/s); it holds back this long after that (s); it snaps at you first (s)
 # SCP-682 behind you (its middle; its jaws are 2 m nearer): it comes up fast from far away and stays about 6 m behind you
 FAR, FAR_PACE, NEAR, NEAR_PACE = 760.0, 1150.0, 620.0, 860.0        # (cm, cm/s)
@@ -598,11 +600,13 @@ def fear_legs():
          ((f"(bind _returnvalue_5 {pace('300.0', *first)})", paced(pace(hold("150.0"), *first))), paced(pace(hold(HOLD_NEAR)))),
          ("  (`self.BeastTick` self DeltaSeconds)\n", "  (`self.BeastTick` self DeltaSeconds)\n  (`self.ChaseNoise` self _returnvalue_4)\n"),
          (back, f"  (set `self.Mercy` (select `bool` (> {you} {RUNNING}) :`false` ({fmax} (- (`self.Mercy`) DeltaSeconds)) :`true` {MERCY}))\n"
-                f"  (set `self.LastYou` _returnvalue)\n{back}"))
+                f"  (set `self.LastYou` _returnvalue)\n{back}"),
+         (f"(elif (< _returnvalue_4 {CATCH})", f"(elif (< _returnvalue_4 (select `bool` (> (`self.Mercy`) 0.0) :`false` {CATCH} :`true` {CATCH_RUNNING}))"))
     edit(m, "StartChase",
          ("  (set `self.BeastUntil` 0.0)\n",
           f"  (set `self.BeastUntil` 0.0)\n  (set `self.HeadUntil` (select `bool` Exit :`false` (+ {clock} {HEAD_START})))\n"),
-         ("  (`self.Appear` self))", "  (`self.Appear` self)\n  (if (not Exit)\n    (`self.PlayOnce` self 2)))"))
+         ("  (`self.Appear` self))", "  (`self.Appear` self)\n  (if (not Exit)\n    (`self.PlayOnce` self 2)))"),
+         (f"(+ {clock} {HEAD_START})))\n", f"(+ {clock} {HEAD_START})))\n  (set `self.Mercy` {START_MERCY})\n", "(set `self.Mercy`"))
     L.compile_bp(m)
     return [p, d, m]
 

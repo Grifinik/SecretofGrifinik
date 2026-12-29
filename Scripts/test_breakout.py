@@ -1992,8 +1992,9 @@ def chase_moves(name):
 
 
 def s_get_caught():
-    m = actor("SCP-682").get_actor_location()
-    tp(m.x - 150, m.y, 100)
+    if prop(actor("SCP-682"), "bChasing"):   # (you stood still: it may have you already)
+        m = actor("SCP-682").get_actor_location()
+        tp(m.x - 100, m.y, 100)
 
 
 def s_after_caught():
