@@ -165,7 +165,7 @@ QUESTIONS = [
         ("Outside the window, the storm throws waves against the platform's legs.", W, 3.5)]),
     ("Why am I here?", [
         (f"{VILLAIN}: Because she trusts you.", BOSS, 2.5),
-        (f"{VILLAIN}: You were kind to her. Coffee, crayons, the small things. You think nobody noticed? She noticed.", BOSS, 5.0),
+        (f"{VILLAIN}: You were kind to her. Coffee, pencils, the small things. You think nobody noticed? She noticed.", BOSS, 5.0),
         (f"{VILLAIN}: In all those years, she reached out to one person. When we find her, she will run from us... not from you.", BOSS, 5.5)]),
     ("Who was the man in armor?", [
         (f"{VILLAIN}: Grifinik. He calls himself a protector. Of what, he has never said.", BOSS, 4.5),

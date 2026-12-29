@@ -93,7 +93,5 @@ for (c,r),z in sorted(G.items()):
         dec('Cracks' if h('w2',c,r)%3 else 'Dirt','wall',cx(c)+dx*PW,cy(r)+dy*PW,180+q,yaw,230)
 for l,a in by.items():
     if re.match(r'SmashWall_\d$|ChamberDebris\d$',l): dec('Dirt','floor',a['loc'][0],a['loc'][1],0,h(l)%360,620); dec('Cracks','floor',a['loc'][0],a['loc'][1],0,h(l,2)%360,430)
-for l,a in by.items():   # the child's crayon drawings
-    if l.startswith('Drawing_'):
-        HI.append(l); m=re.match(r'Drawing_(\d)$',l)
-        if m: dec('Drawing_'+m[1],'wall',2590,a['loc'][1],a['loc'][2],90,45,55)
+HI+=[l for l in by if l.startswith('Drawing_')]   # the girl's drawings: pencil ones (1, 4-8), low down the old crayon ones (0, 2, 3)
+for n_,(y,z,w,h_) in json.load(open('/home/user/SecretofGrifinik/ArtSource/Env/Tools/drawings/wall.json')).items(): dec(n_,'wall',2590,y,z,90,w,h_)
