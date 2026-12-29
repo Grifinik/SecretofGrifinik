@@ -233,7 +233,7 @@ SQUAD_PEOPLE = [
      "Lukas: Want some gum? Helps with the flying."),
 ]
 SQUAD_READY = [("Kade: Right. That's everyone. The chopper's on the pad.", SQUAD, 3.5),
-               ("Kade: Squad - on the doctor. Loose formation, give him room. Move.", SQUAD, 4.0)]
+               ("Kade: Squad - we take the lead. Wait for the doctor. Move.", SQUAD, 4.0)]
 SHUTTER_LINE = ("With a groan, the big hangar door rolls up into the rain.", W, 3.5)
 BANTER1 = [("Lukas: First flight with us in this weather? Don't look down. Or do - the view's great.", SQUAD, 4.5)]
 BANTER2 = [("Bronn: Rain's good. Nobody hears you coming.", SQUAD, 3.5)]
@@ -241,7 +241,7 @@ BOARD_SQUAD = ("Kade: Mount up!", SQUAD, 2.5)
 BOARD_INVITE = ("Kade: In you get, doc. Mind your head.", SQUAD, 3.5)
 BOARDED = [("You climb in. Kade drags the door shut, and the deck drops away into the rain.", W, 4.5),
            ("Lukas: Welcome to the family, doc.", SQUAD, 3.0)]
-HELI_START = ("Kade: The chopper's on the pad, doc. Stay between us.", SQUAD, 4.5)
+HELI_START = ("Kade: The chopper's on the pad, doc. We'll take the lead.", SQUAD, 4.5)
 
 # ---------------------------------------------------------------------------
 # The cliffhanger. After the map's flight to the abandoned city the camera dives down into a short teaser, its own
@@ -718,7 +718,7 @@ def assets_phase():
                   ("LandT", "float"), ("bLanded", "bool"), ("LandedAt", "float"), ("bPilotHurried", "bool"),
                   ("bHeliLeaving", "bool"), ("LeaveT", "float"), ("bRotorOn", "bool"), ("bGuiding", "bool"),
                   ("bDeckLine1", "bool"), ("bDeckLine2", "bool"), ("bLiftWaiting", "bool"), ("LiftDZ", "float"),
-                  ("bRiderB", "bool"), ("Rides", "int"), ("bInHall", "bool"), ("bGreetDone", "bool"),
+                  ("bRiderB", "bool"), ("bLine", "bool"), ("bLineB", "bool"), ("bToldLine", "bool"), ("Rides", "int"), ("bInHall", "bool"), ("bGreetDone", "bool"),
                   ("bChoosing", "bool"), ("ChoiceDeadline", "float"), ("ChoiceRound", "int"), ("LastQuestion", "int"),
                   ("ChoiceA", "string"), ("ChoiceB", "string"), ("ChoiceC", "string"), ("bTalkDone", "bool"),
                   ("bArmoryEntered", "bool"), ("bBlockOn", "bool"), ("bArmoryDone", "bool"), ("NextQMLine", "float"),
@@ -737,6 +737,7 @@ def assets_phase():
            ("Shake", [], []), ("SetupWorld", [], []), ("EscortStyle", [], []),
            ("PlacePlayer", [("Loc", "Vector"), ("Yaw", "float")], []),
            ("GuideGo", [("Route", ("array", "Vector")), ("Speed", "float")], []), ("ShiftLift", [], []),
+           ("LineGo", [("Route", ("array", "Vector")), ("Both", "bool")], []), ("LineEnd", [], []), ("LineTick", [], []),
            ("AfterLift", [], []), ("HeliOnPad", [("On", "bool")], []), ("GiveGear", [], []),
            ("InRect", [("P", "Vector"), ("Min", "Vector"), ("Max", "Vector")], [("In", "bool")]),
            ("AllGear", [], [("All", "bool")]),
@@ -1119,6 +1120,8 @@ def build_director(d):
       (@SetbRotorOn false)
       (Rendering|SetActorHiddenInGame (@GetHeli) true))))""")
     # ---- the soldier leading you: waits (facing you) while you are far behind, not when you are ahead of him
+    # (since 29 Dec the soldiers and you walk in one line: LineGo, LineTick and LineEnd, this function, ShiftLift and the calls
+    # of GuideGo for the five walks are written by patch_blueprints.py, line())
     L.write_graph(d, "GuideTick", f"""(fn GuideTick ()
   (if (@GetbGuiding)
     (bind gp (Transformation|GetActorLocation {PLAYER}))
@@ -1162,17 +1165,17 @@ def build_director(d):
   (bind dz (@GetLiftDZ))
   (@SetRides (+ (@GetRides) 1))
   (bind sp (Transformation|GetActorLocation {PLAYER}))
-  (Transformation|SetActorLocation :self {PLAYER} :NewLocation (Math|Vector|MakeVector (.x sp) (.y sp) (+ (.z sp) dz)) :bTeleport true)
+  (@PlacePlayer (Math|Vector|MakeVector {LIFT[0] + 5} 0.0 (+ (.z sp) dz)) 180.0)
   (bind fz (select (> dz 0.0) {FZ} {DZ + FZ}))
   {sa('SetbMoving', ea, ':bMoving false')}
-  (Transformation|SetActorLocation :self {ea} :NewLocation (Math|Vector|MakeVector {LIFT[0] + 80} 75.0 fz) :bTeleport true)
+  (Transformation|SetActorLocation :self {ea} :NewLocation (Math|Vector|MakeVector {LIFT[0] - 105} 0.0 fz) :bTeleport true)
   (if (@GetbRiderB)
-    (Transformation|SetActorLocation :self {eb} :NewLocation (Math|Vector|MakeVector {LIFT[0] + 80} -75.0 fz) :bTeleport true)))""")
+    (Transformation|SetActorLocation :self {eb} :NewLocation (Math|Vector|MakeVector {LIFT[0] + 108} 0.0 fz) :bTeleport true)))""")
     L.write_graph(d, "AfterLift", f"""(fn AfterLift ()
   (if (< (@GetLiftDZ) 0.0)
     (@SetStage 3)
-    (@Objective "Follow the soldiers")
-    (@GuideGo (@GetRouteCorridor) {ESCORT_SPEED})
+    (@Objective "Follow the soldiers, stay in line")
+    (@LineGo (@GetRouteCorridor) true)
     (if (@GetbRefused)
       {say(*CORRIDOR_LINE_REFUSED)}
       (else {say(*CORRIDOR_LINE_ANSWERED)}))
@@ -1180,7 +1183,7 @@ def build_director(d):
       (@SetStage 10)
       (@HeliOnPad true)
       (@Objective "Follow the soldier to the hangar")
-      (@GuideGo (@GetRouteHangar) {ESCORT_SPEED}))))""")
+      (@LineGo (@GetRouteHangar) false))))""")
     L.write_graph(d, "HallTick", f"""(fn HallTick ()
   (bind hp (Transformation|GetActorLocation {PLAYER}))
   (if (and (and (>= (@GetStage) 3) (not (@GetbInHall))) (@InRect hp (@GetHallMin) (@GetHallMax)))
@@ -1458,9 +1461,8 @@ def build_director(d):
   (if (@GetbRefused)
     {talk(GREET_REFUSED[:1])}
     (else {talk(GREET_ANSWERED[:1])}))
-  (@GuideGo (@GetRouteDeck) {ESCORT_SPEED})
-  {sa('StartFollowBehind', eb, f':Leader {PLAYER} :Side 30.0 :Back (select (@GetbRefused) 140.0 210.0) :Speed 160.0')}
-  (@Objective "Follow the soldiers")
+  (@LineGo (@GetRouteDeck) true)
+  (@Objective "Follow the soldiers, stay in line")
   (if (@GetbRefused)
     {talk(GREET_REFUSED[1:])}
     (else {talk(GREET_ANSWERED[1:])}))
@@ -1510,6 +1512,7 @@ def build_director(d):
       (@BP_Door.OpenDoor :self (@GetHallDoor))
       {say(*AT_HALL_DOOR)}
       (@SetStage 4)
+      (Grifinik|FrontLeaves {PLAYER})
       (@GuideGo (@GetHallAside) 120.0)
       (elif (or (== gs 4) (== gs 5))
         {sa('FaceActor', ea, f':Target {vil}')}
@@ -1519,6 +1522,7 @@ def build_director(d):
           {sa('FaceActor', ea, f':Target {PLAYER}')}
           (Grifinik|ReachCheckpoint :Mission "offshore" :Checkpoint "armory")
           (@SetStage 7)
+          (@LineEnd)
           (@Objective "Go into the armory")
           {say(*AT_ARMORY)}
           (elif (== gs 8)
@@ -1532,6 +1536,7 @@ def build_director(d):
               (@BP_Door.SetLockState :self (@GetHangarDoor) :Locked false :Message "")
               (@BP_Door.OpenDoor :self (@GetHangarDoor))
               (@SetStage 11)
+              (@LineEnd)
               (@Objective "Go into the hangar")
               {say(*AT_HANGAR)}
               (@GuideGo (@GetHangarAside) 130.0)
@@ -1539,6 +1544,7 @@ def build_director(d):
                 {sa('FaceActor', ea, f':Target {PLAYER}')}))))))))
 (event Custom|HallEnter
   (Grifinik|ReachCheckpoint :Mission "offshore" :Checkpoint "villain_room")
+  (@LineEnd)
   {sa('StopFollow', eb)}
   (Utilities|Array|Clear (@GetTmpRoute))
   (Utilities|Array|Add (@GetTmpRoute) (@GetEscortBPost))
@@ -1609,7 +1615,7 @@ def build_director(d):
   (@SetbTalkDone true)
   (@PlayerFreeze false)
   (@SetStage 6)
-  (@GuideGo (@GetRouteArmory) {ESCORT_SPEED})
+  (@LineGo (@GetRouteArmory) false)
   (@Objective "Follow the soldier to the armory"))
 (event Custom|ArmoryEnter
   (@Objective "Take your gear from the counter [E]   (Tab: notebook)")
@@ -1621,7 +1627,7 @@ def build_director(d):
   {sa('FaceActor', ea, f':Target {PLAYER}')}
   {say(*ARMORY_EXIT)}
   (@Objective "Follow the soldier")
-  (@GuideGo (@GetRouteToLift) {ESCORT_SPEED}))
+  (@LineGo (@GetRouteToLift) false))
 (event Custom|QMTalk
   {sa('FaceActor', '(@GetQuartermaster)', f':Target {PLAYER}')}
   (if (@GetbArmoryDone)
@@ -1648,7 +1654,7 @@ def build_director(d):
   {wait(3.0)}
   {talk(SQUAD_READY[1:])}
   (@SquadFollow)
-  (@Objective "Walk to the helicopter on the helipad - your squad follows you"))
+  (@Objective "Follow your squad to the helicopter on the helipad"))
 (event Custom|Banter1
   {talk(BANTER1)})
 (event Custom|Banter2
@@ -1759,7 +1765,7 @@ def build_director(d):
   (@SetStage 13)
   (@SquadFollow)
   (@Fade 1.0 0.0 2.0)
-  (@Objective "Walk to the helicopter on the helipad - your squad follows you")
+  (@Objective "Follow your squad to the helicopter on the helipad")
   {wait(1.0)}
   {say(*HELI_START)})""")
     L.compile_bp(d)
@@ -2431,8 +2437,16 @@ def build_people_and_gameplay(targets, shutter):
     # your squad, lined up in the hangar (Kade a step in front)
     line = {0: (780, 1130), 1: (600, 1320), 2: (420, 1320), 3: (960, 1320), 4: (1140, 1320), 5: (780, 1320)}
     scales = {0: 1.03, 1: 0.97, 2: 1.1, 3: 1.0, 4: 0.96, 5: 1.0}
-    # Kade and Ash walk ahead of you to the helicopter (patch_blueprints.py, squad()): out of the big door, over the deck
-    ahead = {0: [V(20, 610, FZ), V(-420, 290, FZ), V(-1090, 170, FZ)], 4: [V(90, 590, FZ), V(-560, 190, FZ), V(-1130, -140, FZ)]}
+    # they all walk ahead of you to the helicopter (patch_blueprints.py, squad()), in two loose columns: through the big door
+    # (x -600 to 400), over the deck, and to a place of their own in a half circle at the helicopter's door, where they wait
+    # for you; your way to the door (from the hangar, over (-700, 150)) stays free
+    ahead = {i: [V(x, y, FZ) for x, y in pts] for i, pts in {
+        2: ((-130, 610), (-520, 400), (-1010, 420)),       # Bronn
+        5: ((-60, 610), (-470, 330), (-1170, 330)),        # Lukas
+        4: ((-90, 610), (-430, 370), (-1030, 235)),        # Ash
+        1: ((110, 610), (-300, 170), (-820, -110), (-1200, -330)),    # Mira
+        3: ((60, 610), (-340, 120), (-780, -60), (-1080, -250)),      # Teo
+        0: ((90, 610), (-330, 200), (-800, 10), (-1020, -110))}.items()}   # Kade
     squad = []
     for i, (name, role, _intro, _again) in enumerate(SQUAD_PEOPLE):
         x, y = line[i]
