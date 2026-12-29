@@ -1273,6 +1273,15 @@ def s_wait_getup():
     check("scared: the fear fades again once it's quiet", prop(player(), "Fear") < 0.5, prop(player(), "Fear"))
 
 
+def blocked_by(person):
+    """Somebody as big as you goes through this person, from the front and from behind: does the person stop them?"""
+    q, f = person.get_actor_location(), person.get_actor_forward_vector()
+    hits = [unreal.SystemLibrary.capsule_trace_single_by_profile(
+        world(), unreal.Vector(q.x + f.x * far, q.y + f.y * far, 98), unreal.Vector(q.x - f.x * far, q.y - f.y * far, 98), 34.0, 88.0, "Pawn",
+        False, [actor("Grifinik"), actor("SCP-682")], unreal.DrawDebugTrace.NONE, True) for far in (130, -130)]
+    return [bool(h and person in h.to_tuple()) for h in hits]
+
+
 def s_wait_held():
     """Past the Wing C door they walk on until they are well out of your sight, then wait there for you."""
     dr, g = director(), state["walk"]["girl"]
@@ -1282,6 +1291,7 @@ def s_wait_held():
     check("...but they only walk on until you cannot see them any more, and wait there out of sight",
           prop(dr, "bHeldBack") is True and prop(dr, "HeldCount") >= 1 and prop(state["walk"]["grif"], "bPaused") is True and
           not sees_them(), (prop(dr, "bHeldBack"), prop(dr, "HeldCount"), round(d)))
+    check("you can't walk through the girl", not frozen() and all(blocked_by(g)), (frozen(), blocked_by(g)))
 
 
 def s_after_getup():
@@ -1890,10 +1900,7 @@ def s_wait_greet():
     check("the girl greets it warmly, right next to it", dist2d(g, m) < 450 and
           hidden(actor("Girl_SubjectG")) is False, round(dist2d(g, m)))
     girl = actor("Girl_SubjectG")
-    hits = [unreal.SystemLibrary.capsule_trace_single_by_profile(world(), unreal.Vector(g.x + dx, g.y + dy, 98), unreal.Vector(g.x - dx, g.y - dy, 98),
-                                                                 34.0, 88.0, "Pawn", False, [m_ for m_ in (actor("Grifinik"), actor("SCP-682"))],
-                                                                 unreal.DrawDebugTrace.NONE, True) for dx, dy in ((0, 130), (0, -130))]
-    check("you can't walk through the girl", all(h and girl in h.to_tuple() for h in hits), [bool(h) for h in hits])
+    check("...while the scene moves you, the girl is not in your way", frozen() and not any(blocked_by(girl)), (frozen(), blocked_by(girl)))
     n = prop(girl, "Glances")
     check("she looks back at you now and then (every 12 to 25 s), not all the time", n >= 4 and 11.0 < game_time() / n < 45.0,
           f"{n} times, every {game_time() / max(n, 1):.0f} s")
