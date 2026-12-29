@@ -1451,7 +1451,7 @@ def build_director(d):
   {say(PILOT_HURRY, PILOT, 3.0)})
 (event Custom|GreetEscorts
   (@Objective "")
-  (@SetBusyUntil (+ {NOW} 15.0))
+  (@SetBusyUntil (+ {NOW} (select bool (@GetbRefused) :false 9.6 :true 12.4)))
   {sa('StopWander', ea)}
   {sa('FaceActor', ea, f':Target {PLAYER}')}
   {sa('FaceActor', eb, f':Target {PLAYER}')}
@@ -1497,6 +1497,9 @@ def build_director(d):
   (bind gs (@GetStage))
   (if (== gs 1)
     (@SetStage 2)
+    (if (not (@GetbDeckLine2))
+      (@SetbDeckLine2 true)
+      (@TowerLine))
     (@SetLiftDZ {DZ})
     (@SetbRiderB true)
     (@SetbLiftWaiting true)

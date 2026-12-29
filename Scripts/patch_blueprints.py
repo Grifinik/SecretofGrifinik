@@ -1362,6 +1362,11 @@ def squad():
     # the soldier who leads you over the platform keeps your pace, too
     guide = "    (set `%s.bPaused` (`self.EscortA`) _returnvalue_3)\n" % ACTOR
     edit(d, "GuideTick", (guide, guide + f"    (`{ACTOR}.PaceFor` (`self.EscortA`) {GUIDE_GAP})\n"))
+    # (at your pace you are at the elevator sooner: the talking has to fit, and the last line is never lost)
+    edit(d, "EventGraph/GreetEscorts", (f"(set `self.BusyUntil` (+ {NOW} 15.0))",
+                                        f"(set `self.BusyUntil` (+ {NOW} (select `bool` (`self.bRefused`) :`false` 9.6 :`true` 12.4)))"))
+    there = "    (set `self.Stage` 2)\n"
+    edit(d, "EventGraph/GuideArrived", (there, there + "    (if (not (`self.bDeckLine2`))\n      (set `self.bDeckLine2` true)\n      (`self.TowerLine` self))\n"))
     L.compile_bp(d)
     L.EAL.save_loaded_asset(d, only_if_is_dirty=False)
     return []   # (saved here: Mission 2 has a folder of its own)

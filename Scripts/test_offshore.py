@@ -109,6 +109,11 @@ def prop(obj, name):
     return obj.get_editor_property(name)
 
 
+def body(a):
+    """The figure of a story actor (its Body component)."""
+    return next((c for c in a.get_components_by_class(unreal.SkeletalMeshComponent) if c.get_name().startswith("Body")), None)
+
+
 def hidden(a):
     for n in ("hidden", "bHidden"):
         try:
@@ -1012,8 +1017,9 @@ def s_caught_up():
     if int(prop(director(), "CatchUps")) <= state["catch0"]:
         return AGAIN
     p = ploc()
-    check("far behind and out of sight: they catch up behind you",
-          all(dist2d(m.get_actor_location(), p) < 1500 for m in squad()),
+    # (Kade and Ash lead: they walk on along their own way to the helicopter)
+    check("far behind and out of sight: the four around you catch up behind you",
+          all(dist2d(m.get_actor_location(), p) < 1500 for m in squad() if prop(m, "bFollowLeader")),
           [round(dist2d(m.get_actor_location(), p)) for m in squad()])
 
 
@@ -1033,6 +1039,8 @@ def s_can_board():
     if not prop(director(), "bCanBoard"):
         return AGAIN
     if any(prop(m, "bMoving") for m in squad()):
+        return AGAIN
+    if game_time() - state.setdefault("t_sit", game_time()) < 2.5:   # (the last one is still sitting down)
         return AGAIN
     h = heli().get_actor_location()
     inside = [round(dist2d(m.get_actor_location(), h)) for m in squad()[1:]]
@@ -1193,8 +1201,11 @@ def s_run5_hangar():
 def s_run6_start():
     if stage() < 13:
         return AGAIN
-    check("Debug Start 4: on the flight deck with your squad following you",
-          all(prop(m, "bFollowLeader") for m in squad()) and len(prop(director(), "Met")) == 6)
+    if int(prop(director(), "SquadOff")) < 6:   # (they set off one after the other)
+        return AGAIN
+    check("Debug Start 4: on the flight deck with your squad (two ahead, four around you)",
+          all(prop(m, "bFollowLeader") or prop(m, "bPace") for m in squad()) and len(prop(director(), "Met")) == 6,
+          [(bool(prop(m, "bFollowLeader")), bool(prop(m, "bPace"))) for m in squad()])
     check("...with all your gear, the hangar door open", all(i in items() for i, _k, _h in GEAR) and
           float(prop(director(), "ShutterT")) > 0.9)
     check("the save says the flight deck", map_progress()[2] == "helicopter", map_progress())

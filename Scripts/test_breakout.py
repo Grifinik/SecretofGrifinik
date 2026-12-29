@@ -1892,7 +1892,9 @@ def s_wait_greet():
                                                                  34.0, 88.0, "Pawn", False, [m_ for m_ in (actor("Grifinik"), actor("SCP-682"))],
                                                                  unreal.DrawDebugTrace.NONE, True) for dx, dy in ((0, 130), (0, -130))]
     check("you can't walk through the girl", all(h and girl in h.to_tuple() for h in hits), [bool(h) for h in hits])
-    check("on the way here she looked back at you now and then, not all the time", 4 <= prop(girl, "Glances") <= 40, prop(girl, "Glances"))
+    n = prop(girl, "Glances")
+    check("she looks back at you now and then (every 12 to 25 s), not all the time", n >= 4 and 11.0 < game_time() / n < 45.0,
+          f"{n} times, every {game_time() / max(n, 1):.0f} s")
 
 
 def s_wait_sniff():
