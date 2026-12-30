@@ -18,6 +18,7 @@ import bo_lib as L  # noqa: E402
 import build_offshore as B  # noqa: E402    (its helpers: levels, lights, materials)
 import city_plan  # noqa: E402
 import env_art  # noqa: E402
+import ue59_tools as T  # noqa: E402
 from bo_lib import err, log, vec  # noqa: E402
 
 city_plan = importlib.reload(city_plan)
@@ -80,13 +81,11 @@ def barrier_bp():
         L.mesh_comp(bp, "Wall", L.CUBE, collision="NoCollision")
         L.compile_bp(bp)
     bp = L.load_bp("BP_CityBarrier")
-    L.clear_event_graph(bp)
-    L.write_graph(bp, "EventGraph", """(event Collision|EventActorBeginOverlap (OtherActor)
-  (bind you (Utilities|Casting|CastToBP_BreakoutPlayer OtherActor)
-    (:then
-      (Rendering|SetVisibility (@GetWall) true)
-      (Collision|SetCollisionProfileName :self (@GetWall) :InCollisionProfileName "BlockAll"))
-    (:CastFailed)))""")
+    T.write_dsl(bp, """(event `self.ReceiveActorBeginOverlap`
+  (params (OtherActor :type "Actor Object Reference"))
+  (cast `/Game/Breakout/Blueprints/BP_BreakoutPlayer` OtherActor)
+  (`SceneComponent.SetVisibility` (`self.Wall`) true false)
+  (`PrimitiveComponent.SetCollisionProfileName` (`self.Wall`) "BlockAll" true))""", "EventGraph")
     L.compile_bp(bp)
     L.save_dir(L.BP_DIR)
 
@@ -162,6 +161,10 @@ def scares():
     for i, s in enumerate(city_plan.plan.get("scares", ())):
         a = B.spawn(unreal.TargetPoint, (*s["at"], 100), 0.0, f"Scare_{i + 1}_{s['what']}", "City/Scares")
         a.set_editor_property("tags", [s["what"], s["note"]])
+    for name, at in city_plan.plan["marks"].items():             # the monsters, the lizard, what Grifinik left: also only points
+        points = [at] if isinstance(at, list) and isinstance(at[0], (int, float)) else at if isinstance(at, list) else []
+        for i, p in enumerate(p for p in points if isinstance(p, list)):
+            B.spawn(unreal.TargetPoint, (*p[:2], 100), 0.0, f"Mark_{name}" + (f"_{i + 1}" if i else ""), "City/Marks")
 
 
 def main():
