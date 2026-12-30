@@ -66,13 +66,17 @@ def measure(what):
 
 def script():
     yield 2.0
-    for c in ("t.MaxFPS 0", "r.VSync 0", "r.VSyncEditor 0"):
+    level = int(os.environ.get("QUALITY", "2"))              # 2 is High, what the game runs with here (the editor alone would take 3)
+    for c in ("t.MaxFPS 0", "r.VSync 0", "r.VSyncEditor 0", *(f"sg.{q}Quality {level}" for q in (
+            "ViewDistance", "AntiAliasing", "Shadow", "GlobalIllumination", "Reflection", "PostProcess", "Texture", "Effects", "Foliage",
+            "Shading"))):
         command(c)
     me, pc = GS.get_player_character(world(), 0), GS.get_player_controller(world(), 0)
     size = TL.get_viewport_size(world())
     people = [a for a in GS.get_all_actors_of_class(world(), unreal.Actor) if a.get_actor_label().startswith("Crowd")]
     say(f"{size.x} x {size.y}, {len(people)} soldiers, screen percentage {SL.get_console_variable_float_value('r.ScreenPercentage'):.0f}, "
-        f"quality {unreal.GameUserSettings.get_game_user_settings().get_overall_scalability_level()}")
+        f"quality {level}")
+    walked = []
     me.character_movement.set_movement_mode(unreal.MovementMode.MOVE_FLYING)
     for state in ("no soldiers", f"{len(people)} stand", f"{len(people)} walk"):
         for a in people:
@@ -82,16 +86,18 @@ def script():
             for c in a.get_components_by_class(unreal.SkeletalMeshComponent):
                 c.set_component_tick_enabled(not off)
             if state.endswith("walk"):
-                a.call_method("Wander", (a.get_actor_location(), 500.0, None))
+                a.call_method("Wander", (a.get_actor_location(), 500.0, me))
         for name, (at, yaw, pitch) in PLACES.items():
             me.set_actor_location(V(*at), False, True)
             pc.set_control_rotation(unreal.Rotator(roll=0, pitch=pitch, yaw=yaw))
+            was = [a.get_actor_location() for a in people]
             yield from measure(f"{name}, {state}")
+            if state.endswith("walk"):
+                walked.append(sum(1 for a, p in zip(people, was) if a.get_actor_location().distance(p) > 10.0))
             if state.endswith("walk"):
                 TL.request_ui_screenshot(os.path.join(PICTURES, name.replace(" ", "_") + ".png"))
                 yield 0.6
-    moved = sum(1 for a in people if a.get_velocity().length() > 1.0)
-    say(f"walking at the end: {moved}")
+    say(f"how many went somewhere, in each place: {walked}")
 
 
 def finish():

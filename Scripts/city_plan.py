@@ -45,6 +45,8 @@ THROUGH = {"Market": [(22780, -15583, 0), (23700, -15583, 0), (24250, -13900, 0)
                       (27150, -14550, 0), (27700, -14550, 0), (28300, -15583, 0), (29050, -15583, 0)],
            "Cinema": [(31290, -3583, 0), (32000, -3583, 0), (32600, -3583, 0), (32600, -4700, 0), (34250, -4700, 0), (34350, -2917, 0),
                       (34960, -2917, 0)]}
+# the hospital has a door on every side, all of them on its long corridor (y = 2985): (outside the door, where you reach the corridor)
+HOSPITAL_DOORS = [((27620, 2985), (28600, 2985)), ((34880, 2985), (34000, 2985)), ((31250, 950), (31250, 2985)), ((32333, 4960), (32333, 2985))]
 frame = None                     # (design x, y, width, depth, turn, map x, y)
 
 
@@ -67,6 +69,25 @@ def spot(name, x, y):
     p = here(x, y)
     frame = old
     return p
+
+
+def through_hospital(p, q):
+    """The way from the door near p to the door near q."""
+    doors = [[(*spot("Hospital", *c), 0) for c in d] for d in HOSPITAL_DOORS]
+    a, b = (min(doors, key=lambda d: math.dist(d[0][:2], c)) for c in (p, q))
+    return [a[0], a[1], b[1], b[0]] if a is not b else [a[0]]
+
+
+def outside_free(x, y):
+    """No ordinary house at this place of the floor plan being built."""
+    x, y = here(x, y)
+    return not any(f["min"][0] - 60 < x < f["max"][0] + 60 and f["min"][1] - 60 < y < f["max"][1] + 60 for f in plan.get("filler", ()))
+
+
+def crosses(name, p, q):
+    r = rect(next(b for b in plan["buildings"] if b["name"] == name))
+    n = int(math.dist(p, q) // 50) + 1
+    return any(r[0] < p[0] + (q[0] - p[0]) * i / n < r[2] and r[1] < p[1] + (q[1] - p[1]) * i / n < r[3] for i in range(n + 1))
 
 
 def box(name, x0, y0, z0, x1, y1, z1, kind="Wall", folder="City", yaw=0.0, pitch=0.0, roll=0.0):
@@ -488,7 +509,12 @@ def hospital():
     way = [(31250, 900, 0), (31250, 1700, 0)]
     for k in range(3):
         z, hh = k * h, h - 30
-        shell(b, r, z, h, north=[(31250, 260, 0, 260)] if k == 0 else ())
+        if k == 0:                               # doors on all four sides: the mission goes through here
+            west, east, _, south = (outside_free(*d[0]) for d in HOSPITAL_DOORS)       # (no door right onto a house's wall)
+            shell(b, r, z, h, north=[(31250, 260, 0, 260)], south=[door(32333)] if south else (),
+                  west=[door(2985, 160)] if west else (), east=[door(2985, 160)] if east else ())
+        else:
+            shell(b, r, z, h)
         slab(b, r, z + h, [st.hole] if k < 2 else (), kind="Floor" if k < 2 else "Roof")
         if k == 2:
             break                                # the last floor is closed
@@ -506,7 +532,7 @@ def hospital():
             light(nm[i], 2050, z + 300)
         for i in so:
             light(sm[i], 3900, z + 300)
-            thing("Hospital_Bed", sm[i], 4300, z, 200, 90, 80)
+            thing("Hospital_Bed", sm[i] - (400 if i == 2 else 0), 4300, z, 200, 90, 80)
         for x in (28600, 30000, 31250, 32600, 34000):
             light(x, 2985, z + 300, 900)
         light(31200, 3220, z + 300, 700)
@@ -672,13 +698,22 @@ def edges():
     return (min(r[0] for r in all_) - 600, min(r[1] for r in all_) - 600, max(r[2] for r in all_) + 600, max(r[3] for r in all_) + 600)
 
 
+def plate(name, x0, y0, x1, y1, z0, z1, kind, size=4000.0):
+    """In pieces: one huge plate gets ugly spots, or no light from the sky at all."""
+    nx, ny = max(1, round((x1 - x0) / size)), max(1, round((y1 - y0) / size))
+    for i in range(nx):
+        for j in range(ny):
+            box(name, x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny, z0, x0 + (x1 - x0) * (i + 1) / nx, y0 + (y1 - y0) * (j + 1) / ny, z1,
+                kind, "City/Ground")
+
+
 def ground():
     x0, y0, x1, y1 = edges()
-    box("Ground", x0 - 3000, y0 - 3000, -20, x1 + 3000, y1 + 3000, 0, "Ground", "City/Ground")
+    plate("Ground", x0 - 3000, y0 - 3000, x1 + 3000, y1 + 3000, -20, 0, "Ground")
     for name, s in plan["streets"].items():
-        box("Street_" + name, *s["min"], 0, *s["max"], 1.5, "Street", "City/Ground")
+        plate("Street_" + name, *s["min"], *s["max"], 0, 1.5, "Street")
     for name, s in plan["open_places"].items():
-        box("Place_" + name, *s["min"], 0, *s["max"], 2.5, "Street", "City/Ground")
+        plate("Place_" + name, *s["min"], *s["max"], 0, 2.5, "Street")
 
 
 def ruin(name, x0, y0, x1, y1, low=900.0, high=2000.0):
@@ -845,6 +880,11 @@ def chase_line():
             for p in r["points"]:
                 if not pts or math.dist(pts[-1], p) > 50:
                     pts.append(tuple(p))
+    h = rect(next(b for b in plan["buildings"] if b["name"] == "Hospital"))
+    out = [p for p in pts if not (h[0] < p[0] < h[2] and h[1] < p[1] < h[3])]
+    for p, q in zip(out, out[1:]):
+        if crosses("Hospital", p, q) or pts.index(q) > pts.index(p) + 1:
+            ways_in["Hospital"] = through_hospital(p, q)
     parts, now = [], [pts[0]]
     todo = dict(ways_in)
     for p, q in zip(pts, pts[1:]):
@@ -1034,7 +1074,15 @@ def other_ways():
         if inside_:
             notes.append(f"{name}: the map's points {inside_} are too near to a wall, left out")
         pts = [p for p in pts if p not in inside_]
-        for p, q in zip(pts, pts[1:]):
+        h = rect(next(b for b in plan["buildings"] if b["name"] == "Hospital"))
+        out = [p for p in pts if not (h[0] < p[0] < h[2] and h[1] < p[1] < h[3])]     # (the points outside the hospital)
+        legs = []
+        for p, q in zip(out, out[1:]):
+            legs += [(p, q)]
+            if crosses("Hospital", p, q) or any(p2 not in out for p2 in pts[pts.index(p):pts.index(q)]):
+                w = through_hospital(p, q)
+                legs[-1:] = [(p, w[0]), *zip(w, w[1:]), (w[-1], q)]
+        for p, q in legs or zip(pts, pts[1:]):
             p = way[-1] if way else p
             found = _walker.way(p, q) or _walker.way(p, q, 9000.0, 120.0)
             if not found:
@@ -1070,7 +1118,7 @@ def reach():
     free = bytearray(b"\1") * (nx * ny)
     r = RADIUS + 8.0
     for b in boxes:
-        if b["z"][1] <= STEP or b["z"][0] >= TALL or b["s"][0] > 30000 < b["s"][1]:
+        if b["z"][1] <= STEP or b["z"][0] >= TALL or b["name"].startswith("Ground"):
             continue
         (cx, cy, _), (sx, sy, _), (c, s) = b["c"], b["s"], b["cs"]
         rx, ry = abs(sx / 2 * c) + abs(sy / 2 * s) + r, abs(sx / 2 * s) + abs(sy / 2 * c) + r
@@ -1163,7 +1211,7 @@ class Walker:
             b["z"] = cz - sz / 2 - tilt, cz + sz / 2 + tilt
             rx = abs(sx / 2 * b["cs"][0]) + abs(sy / 2 * b["cs"][1]) + 40
             ry = abs(sx / 2 * b["cs"][1]) + abs(sy / 2 * b["cs"][0]) + 40
-            if sx > 30000 and sy > 30000:
+            if b["name"].startswith("Ground"):
                 continue                         # the ground is always there
             for i in range(int((cx - rx) // self.CELL), int((cx + rx) // self.CELL) + 1):
                 for j in range(int((cy - ry) // self.CELL), int((cy + ry) // self.CELL) + 1):

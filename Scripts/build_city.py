@@ -29,7 +29,7 @@ MAP = L.MAP_DIR + "/L_City"
 GRID = "/Game/LevelPrototyping/Materials/M_PrototypeGrid"
 # what a box is -> its gray (a grid of 1 m squares on it, so you see how big things are)
 GRAYS = {"Wall": (0.42, 0.42, 0.42), "Floor": (0.25, 0.25, 0.26), "Roof": (0.2, 0.2, 0.21), "Stair": (0.3, 0.36, 0.44),
-         "Ruin": (0.16, 0.155, 0.15), "Rubble": (0.23, 0.2, 0.17), "Street": (0.075, 0.075, 0.08), "Ground": (0.13, 0.125, 0.12),
+         "Ruin": (0.16, 0.155, 0.15), "Rubble": (0.23, 0.2, 0.17), "Street": (0.16, 0.16, 0.17), "Ground": (0.24, 0.23, 0.21),
          "Vehicle": (0.17, 0.2, 0.16), "Fire": (0.42, 0.11, 0.04), "Thing": (0.33, 0.3, 0.26), "Fence": (0.3, 0.3, 0.32),
          "House": (0.27, 0.26, 0.25), "Brick": (0.27, 0.21, 0.18), "Office": (0.22, 0.25, 0.28), "Warehouse": (0.24, 0.26, 0.22),
          "Mark": (0.6, 0.35, 0.05)}
@@ -40,9 +40,17 @@ SPRINT_FOREVER = 100000.0        # seconds: while you try out the city you never
 
 def grays():
     L.ensure_dir(L.MAT_DIR)
+    own = L.MAT_DIR + "/M_CityGrid"              # a copy that may be used on instances (without that the game shows a plain default)
+    if not L.EAL.does_asset_exist(own):
+        L.EAL.duplicate_asset(GRID, own)
+    m = unreal.load_asset(own)
+    if not m.get_editor_property("used_with_instanced_static_meshes"):
+        m.set_editor_property("used_with_instanced_static_meshes", True)
+        unreal.MaterialEditingLibrary.recompile_material(m)
+        L.EAL.save_loaded_asset(m)
     for n, c in GRAYS.items():
         line = tuple(v * 0.72 for v in c)
-        B.make_mi("MI_City_" + n, GRID, {"SurfaceColor": c, "TopSurfaceColor": c, "GridColor": line, "TopGridColor": line},
+        B.make_mi("MI_City_" + n, own, {"SurfaceColor": c, "TopSurfaceColor": c, "GridColor": line, "TopGridColor": line},
                   {"Grid Size": 100.0 if n not in ("Ruin", "Ground", "Street", "House", "Brick", "Office", "Warehouse") else 500.0})
     L.save_dir(L.MAT_DIR)
 
@@ -81,6 +89,14 @@ def place(boxes):
         if c.get_instance_count() != len(some):
             err(f"{folder} {kind}: {c.get_instance_count()} of {len(some)} boxes")
     log(f"{len(boxes)} boxes in {len(groups)} actors")
+
+
+def daylight():
+    """The teaser's morning, but with the sun higher and more light from the sky, so you see everything in the shade too."""
+    B.build_city_lights()
+    actors = {a.get_actor_label(): a for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors()}
+    actors["Sun"].set_actor_rotation(B.rot(-48.0, -50.0), False)
+    B.setp(actors["SkyLight"].get_component_by_class(unreal.SkyLightComponent), intensity=6.0)
 
 
 def lamps(lights):
@@ -122,7 +138,7 @@ def main():
             walker()
             B.new_level(MAP)
             place(city_plan.boxes)
-            B.build_city_lights()
+            daylight()
             lamps(city_plan.lights)
             names(city_plan.signs)
             scares()
