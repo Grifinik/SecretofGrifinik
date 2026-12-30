@@ -1,0 +1,129 @@
+"""Mission 3, step 1: the abandoned city as a gray level, /Game/City/Maps/L_City. Only boxes with collision, so the size and
+the ways can be tried before anything is made pretty: no story, no enemies, no art.
+
+Where everything stands comes from city_plan.py (and that takes the approved map from Docs/Mission3/city.json). Check a change
+there first with `python Scripts/city_plan.py` (no Unreal needed), then build and let the robot walk it:
+    .\\Scripts\\run_build.ps1 build_city
+    .\\Scripts\\run_build.ps1 test_city -Phase chase
+"""
+
+import importlib
+import os
+import sys
+
+import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bo_lib as L  # noqa: E402
+import build_offshore as B  # noqa: E402    (its helpers: levels, lights, materials)
+import city_plan  # noqa: E402
+import env_art  # noqa: E402
+from bo_lib import err, log, vec  # noqa: E402
+
+city_plan = importlib.reload(city_plan)
+REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "build_city_report.txt")
+L.ROOT = "/Game/City"
+L.BP_DIR, L.MAT_DIR, L.MAP_DIR = L.ROOT + "/Blueprints", L.ROOT + "/Materials", L.ROOT + "/Maps"
+MAP = L.MAP_DIR + "/L_City"
+
+GRID = "/Game/LevelPrototyping/Materials/M_PrototypeGrid"
+# what a box is -> its gray (a grid of 1 m squares on it, so you see how big things are)
+GRAYS = {"Wall": (0.42, 0.42, 0.42), "Floor": (0.25, 0.25, 0.26), "Roof": (0.2, 0.2, 0.21), "Stair": (0.3, 0.36, 0.44),
+         "Ruin": (0.16, 0.155, 0.15), "Rubble": (0.23, 0.2, 0.17), "Street": (0.075, 0.075, 0.08), "Ground": (0.13, 0.125, 0.12),
+         "Vehicle": (0.17, 0.2, 0.16), "Fire": (0.42, 0.11, 0.04), "Thing": (0.33, 0.3, 0.26), "Fence": (0.3, 0.3, 0.32),
+         "Mark": (0.6, 0.35, 0.05)}
+SPRINT_FOREVER = 100000.0        # seconds: while you try out the city you never get out of breath
+
+
+def grays():
+    L.ensure_dir(L.MAT_DIR)
+    for n, c in GRAYS.items():
+        line = tuple(v * 0.72 for v in c)
+        B.make_mi("MI_City_" + n, GRID, {"SurfaceColor": c, "TopSurfaceColor": c, "GridColor": line, "TopGridColor": line},
+                  {"Grid Size": 100.0 if n not in ("Ruin", "Ground", "Street") else 500.0})
+    L.save_dir(L.MAT_DIR)
+
+
+def walker():
+    """The player for trying out the city (sprints as long as you like) and the game mode that uses them."""
+    for name, parent in (("BP_CityWalker", "BP_BreakoutPlayer"), ("BP_CityGameMode", "BP_BreakoutGameMode")):
+        if not L.EAL.does_asset_exist(L.bp_path(name)):
+            L.create_bp(name, B.bo_class(parent))
+        L.compile_bp(L.load_bp(name))
+    you = L.BT.get_default_object(L.load_bp("BP_CityWalker"))
+    for k in ("Sprint Time", "Sprint Meter"):
+        you.set_editor_property(k, SPRINT_FOREVER)
+    L.BT.get_default_object(L.load_bp("BP_CityGameMode")).set_editor_property("default_pawn_class", L.bp_class("BP_CityWalker"))
+    L.save_dir(L.BP_DIR)
+    got = L.BT.get_default_object(L.load_bp("BP_CityWalker")).get_editor_property("Sprint Time")
+    log(f"the walker sprints {got:.0f} s")
+
+
+def place(boxes):
+    """All boxes of one kind in one part of the city are one actor (instances of a cube)."""
+    groups = {}
+    for b in boxes:
+        groups.setdefault((b["folder"], b["kind"]), []).append(b)
+    cube = unreal.load_asset(L.CUBE)
+    for (folder, kind), some in sorted(groups.items()):
+        a = B.spawn(unreal.Actor, (0, 0, 0), 0.0, f"{folder.split('/')[-1]}_{kind}", folder)
+        c = env_art.add_component(a, unreal.InstancedStaticMeshComponent.static_class())
+        c.set_static_mesh(cube)
+        c.set_material(0, unreal.load_asset(f"{L.MAT_DIR}/MI_City_{kind}"))
+        c.set_collision_profile_name("BlockAll")
+        c.add_instances([env_art.transform(b["c"], (b["roll"], b["pitch"], b["yaw"]), [v / 100.0 for v in b["s"]]) for b in some],
+                        False, True)
+        if c.get_instance_count() != len(some):
+            err(f"{folder} {kind}: {c.get_instance_count()} of {len(some)} boxes")
+    log(f"{len(boxes)} boxes in {len(groups)} actors")
+
+
+def lamps(lights):
+    for i, (x, y, z, radius) in enumerate(lights):
+        a = B.spawn(unreal.PointLight, (x, y, z), 0.0, f"Lamp{i}", "Lights/Inside")
+        c = a.get_component_by_class(unreal.PointLightComponent)
+        c.set_mobility(unreal.ComponentMobility.MOVABLE)
+        L.set_props(c, intensity_units=unreal.LightUnits.LUMENS)
+        L.set_props(c, intensity=2600.0 * (radius / 1100.0) ** 2, attenuation_radius=radius, cast_shadows=False,
+                    light_color=unreal.Color(r=255, g=236, b=210, a=255))
+
+
+def names(signs):
+    for text, x, y, z, yaw in signs:
+        a = B.spawn(unreal.TextRenderActor, (x, y, z), yaw, "Sign_" + text.title(), "Signs")
+        t = a.text_render
+        t.set_text(text)
+        t.set_horizontal_alignment(unreal.HorizTextAligment.EHTA_CENTER)
+        t.set_world_size(90.0)
+        t.set_text_render_color(unreal.Color(r=255, g=190, b=60, a=255))
+
+
+def main():
+    try:
+        with L.tool_raising_exceptions():
+            bad = city_plan.main()
+            if bad:
+                raise RuntimeError(f"the plan has {bad} mistakes: python Scripts/city_plan.py")
+            L.open_blank_map()
+            grays()
+            walker()
+            B.new_level(MAP)
+            place(city_plan.boxes)
+            B.build_city_lights()
+            lamps(city_plan.lights)
+            names(city_plan.signs)
+            x, y, yaw = city_plan.START
+            B.spawn(unreal.PlayerStart, (x, y, 100), yaw, "PlayerStart", "City")
+            world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+            B.setp(world.get_world_settings(), default_game_mode=L.bp_class("BP_CityGameMode"))
+            if not B.LES.save_current_level():
+                err("save_current_level returned False")
+            log("the gray city is built")
+    except Exception:
+        import traceback
+        err("FATAL: " + traceback.format_exc())
+    L.report(REPORT)
+
+
+if __name__ == "__main__":
+    main()

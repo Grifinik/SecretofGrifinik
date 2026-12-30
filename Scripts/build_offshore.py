@@ -2821,4 +2821,5 @@ def main():
     L.report(REPORT)
 
 
-main()
+if __name__ == "__main__":
+    main()
