@@ -73,10 +73,12 @@ the one who glows red").
   really hard to hit, it **climbs on walls** and ceilings, its bite is poisonous. It bites **Lukas**: he can still walk, but barely, and Mira
   has to hold him until the helicopter. The poison is strong: he is not available for the next 3 missions. Nobody
   suspects him later.
-- **Grifinik's soldier**: made of particles, slim black knight armour (not bulky) with orange lines, a smooth closed
-  pointed helmet (nothing sticks out in the middle, no chain mail) with a crest of feathers, a long sword he holds with
+- **Grifinik's soldier**: made of particles, slim black knight armour (not bulky) with orange lines, a closed
+  helmet made of flat plates with sharp edges (not round like an egg, no bump in the middle, no chain mail), one thin
+  eye line and a crest of feathers, a long sword he holds with
   both hands. Only his **eyes** glow blue, and nobody sees them from behind, so you always know which way he looks (Alex,
   23:49 and 00:09). Later missions: other soldiers with other weapons and helmets; this one is for Mission 3.
+- **The enemy soldiers** (the faction of the commander) are mostly **purple with yellow details** (Alex, 31 December, 00:29).
 - **Lukas** is the traitor of a later mission. In Mission 3 Bronn is the one who saves you.
 - The **church** is a hidden easter egg, never on the marked way: an old picture of the player in his other form ("super
   power"), without a face but with the **mask** that grows on him in that form. Nobody explains it, and an achievement for finding it.
