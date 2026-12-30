@@ -67,7 +67,7 @@ the one who glows red").
 - One apartment is the girl's **old family home**. What you find there goes back as evidence.
 - The **tentacle monster**: tall, a little like a lizard, tentacles, no mouth, only skin there. Bullets do nothing.
 - The **red monster**: not a raptor (never mix it up with Pyroraptor). A big lizard, very fast, really hard to hit, its bite
-  is poisonous. It bites one of the squad; who, is still open.
+  is poisonous. It bites **Lukas**: he is sick at the base afterwards, so nobody suspects him later.
 - **Grifinik's soldier**: only particles that glow orange, knight armour, a Roman helmet with a crest. Only the openings
   of the helmet glow blue.
 - **Lukas** is the traitor of a later mission. In Mission 3 Bronn is the one who saves you.
