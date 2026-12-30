@@ -31,7 +31,8 @@ GRID = "/Game/LevelPrototyping/Materials/M_PrototypeGrid"
 GRAYS = {"Wall": (0.42, 0.42, 0.42), "Floor": (0.25, 0.25, 0.26), "Roof": (0.2, 0.2, 0.21), "Stair": (0.3, 0.36, 0.44),
          "Ruin": (0.16, 0.155, 0.15), "Rubble": (0.23, 0.2, 0.17), "Street": (0.075, 0.075, 0.08), "Ground": (0.13, 0.125, 0.12),
          "Vehicle": (0.17, 0.2, 0.16), "Fire": (0.42, 0.11, 0.04), "Thing": (0.33, 0.3, 0.26), "Fence": (0.3, 0.3, 0.32),
-         "House": (0.27, 0.26, 0.25), "Mark": (0.6, 0.35, 0.05)}
+         "House": (0.27, 0.26, 0.25), "Brick": (0.27, 0.21, 0.18), "Office": (0.22, 0.25, 0.28), "Warehouse": (0.24, 0.26, 0.22),
+         "Mark": (0.6, 0.35, 0.05)}
 # from how far away (cm) you don't see them any more: small things inside houses, not the big shapes of the city
 CULL = {"Thing": 9000, "Stair": 14000, "Fence": 20000, "Rubble": 40000, "Vehicle": 40000, "Fire": 40000}
 SPRINT_FOREVER = 100000.0        # seconds: while you try out the city you never get out of breath
@@ -42,7 +43,7 @@ def grays():
     for n, c in GRAYS.items():
         line = tuple(v * 0.72 for v in c)
         B.make_mi("MI_City_" + n, GRID, {"SurfaceColor": c, "TopSurfaceColor": c, "GridColor": line, "TopGridColor": line},
-                  {"Grid Size": 100.0 if n not in ("Ruin", "Ground", "Street", "House") else 500.0})
+                  {"Grid Size": 100.0 if n not in ("Ruin", "Ground", "Street", "House", "Brick", "Office", "Warehouse") else 500.0})
     L.save_dir(L.MAT_DIR)
 
 
@@ -106,7 +107,8 @@ def names(signs):
 def scares():
     """Where later a tail or a tentacle slides round a corner: only an invisible point."""
     for i, s in enumerate(city_plan.plan.get("scares", ())):
-        B.spawn(unreal.TargetPoint, (*s["at"][:2], 100), float(s.get("yaw", 0.0)), f"Scare_{s.get('name', i)}", "City/Scares")
+        a = B.spawn(unreal.TargetPoint, (*s["at"], 100), 0.0, f"Scare_{i + 1}_{s['what']}", "City/Scares")
+        a.set_editor_property("tags", [s["what"], s["note"]])
 
 
 def main():

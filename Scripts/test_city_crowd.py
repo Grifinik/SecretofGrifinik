@@ -1,7 +1,7 @@
 """How many pictures a second Mission 3's gray city gets with 30 soldiers in the square (nothing is saved in the level).
 
-Puts them there only for this run, plays in a 1920 x 1080 window that nobody sees, and measures from three places: down in the
-square, at the school's window on floor 2, on the tower's roof. Each time without soldiers, with 30 who stand and with 30 who
+Puts them there only for this run, plays in a 1600 x 900 window that nobody sees, and measures from four places: the main
+street, down in the square, the school's window on floor 2 (down the avenue), the tower's roof (the whole city). Each time without soldiers, with 30 who stand and with 30 who
 walk about. Writes Saved/test_city_crowd_report.txt and a picture of each place into Saved/Screenshots/City.
 
 Run:  .\\Scripts\\run_build.ps1 test_city_crowd -WithRHI -Offscreen
@@ -17,15 +17,18 @@ import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_offshore as B  # noqa: E402    (its soldiers)
+import city_plan as C  # noqa: E402
 
 SAVED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved")
 REPORT = os.path.join(SAVED, "test_city_crowd_report.txt")
 PICTURES = os.path.abspath(os.path.join(SAVED, "Screenshots", "City"))
 KEEP_EDITOR_OPEN = True
 HOW_MANY = int(os.environ.get("CROWD", "30"))
-SECONDS = 5.0                    # each measurement
-PLACES = {"square": ((15000, 900, 100), 10.0, -4.0), "school window": ((38760, 300, 480), 180.0, -6.0),
-          "tower roof": ((15200, 4720, 3160), -80.0, -38.0)}
+SECONDS = 4.0                    # each measurement
+SQUARE = C.rect(C.plan["open_places"]["square"])
+PLACES = {"main street": ((3000, 0, 100), 0.0, 2.0), "square": ((SQUARE[0] + 1500, SQUARE[3] - 800, 100), -40.0, 2.0),
+          "school window": ((*C.spot("School", 38760, 300), 480), 180.0, -3.0),
+          "tower roof": ((*C.spot("Tower", 15200, 4720), 3160), -80.0, -30.0)}
 LES, UES = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem), unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 GS, SL, TL, V = unreal.GameplayStatics, unreal.SystemLibrary, unreal.GrifinikTestLibrary, unreal.Vector
 lines = []
@@ -48,7 +51,7 @@ def command(text):
 def crowd():
     """Rows and small groups in the square, everybody looks at the institute's door."""
     for i in range(HOW_MANY):
-        x, y = 16000 + (i % 6) * 750, -2200 + (i // 6) * 850
+        x, y = SQUARE[0] + 2200 + (i % 6) * 1100, SQUARE[1] + 1600 + (i // 6) * 1300
         B.person(f"Crowd{i}", (x + (i * 137) % 260, y + (i * 211) % 240, B.FZ), -90.0, ("Squaddie", "Elite")[i % 3 == 0], "Soldier")
 
 
@@ -110,7 +113,7 @@ def tick(dt):
                 raise RuntimeError("could not load L_City: run build_city first")
             crowd()
             os.makedirs(PICTURES, exist_ok=True)
-            if not TL.start_play_in_new_window(1920, 1080):
+            if not TL.start_play_in_new_window(1600, 900):
                 raise RuntimeError("play did not start")
             ctx.update(phase="begin", t=0.0)
         elif ctx["phase"] == "begin":

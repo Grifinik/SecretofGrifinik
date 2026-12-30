@@ -23,13 +23,13 @@ RISE, TREAD = 17.0, 30.0         # a stair's step at most this high, and this de
 CRAWL = 130.0                    # what you have to crawl under starts this high
 RADIUS, TALL, CROUCHED, STEP = 34.0, 192.0, 120.0, 45.0      # the player
 SPRINT, CROUCH = 600.0, 110.0    # cm/s (build_gameplay.py)
-START = (250.0, -2050.0, 90.0)   # where you begin, on the landing lot, and where you look
 STOP = 15.0                      # seconds you hold your breath behind a door in the chase
 
 CHASE_SECONDS = 180.0            # Alex: about 3 minutes
 
 boxes, lights, signs, tours, notes = [], [], [], {}, []
 plan = json.load(open(DATA, encoding="utf-8"))
+START = (*map(float, plan["marks"]["player_start"]), 90.0)       # where you begin and where you look (to the main street)
 rng = random.Random(3)
 _n = {}
 
@@ -56,6 +56,17 @@ def here(x, y):
     u, v = x - dx, y - dy
     u, v = {0: (u, v), 90: (d - v, u), 180: (w - u, d - v), 270: (v, w - u)}[turn]
     return mx + u, my + v
+
+
+def spot(name, x, y):
+    """Where a point of this building's floor plan is on the map now."""
+    global frame
+    d = next(b for b in plan["buildings"] if b["name"] == name)
+    x0, y0, x1, y1 = PLANS[name]
+    old, frame = frame, (x0, y0, x1 - x0, y1 - y0, int(d.get("turn", 0)), *d["min"])
+    p = here(x, y)
+    frame = old
+    return p
 
 
 def box(name, x0, y0, z0, x1, y1, z1, kind="Wall", folder="City", yaw=0.0, pitch=0.0, roll=0.0):
@@ -656,7 +667,7 @@ def buildings():
 
 def edges():
     """How far the city goes."""
-    all_ = [rect(r) for k in ("ruins", "buildings", "filler") for r in plan.get(k, ())]
+    all_ = [rect(r) for k in ("buildings", "filler", "plots") for r in plan.get(k, ())]
     all_ += [rect(p) for k in ("open_places", "streets") for p in plan[k].values()]
     return (min(r[0] for r in all_) - 600, min(r[1] for r in all_) - 600, max(r[2] for r in all_) + 600, max(r[3] for r in all_) + 600)
 
@@ -670,34 +681,64 @@ def ground():
         box("Place_" + name, *s["min"], 0, *s["max"], 2.5, "Street", "City/Ground")
 
 
-def blocks():
-    """Ruins you walk past: closed, with uneven tops."""
-    for i, r in enumerate(plan["ruins"]):
-        x0, y0, x1, y1 = rect(r)
-        along_x = x1 - x0 > y1 - y0
-        lo, hi = (x0, x1) if along_x else (y0, y1)
-        n = max(2, round((hi - lo) / 1300))
-        cuts = [lo] + sorted(lo + (hi - lo) * (j + rng.uniform(-0.2, 0.2)) / n for j in range(1, n)) + [hi]
-        for a, c in zip(cuts, cuts[1:]):
-            h = rng.uniform(900, 2000)
-            q = (a, y0, c, y1) if along_x else (x0, a, x1, c)
-            box(f"Ruin{i}", q[0], q[1], 0, q[2], q[3], h, "Ruin", "City/Ruins")
-            if rng.random() < 0.7:               # a broken piece of the floor above
-                w = rng.uniform(0.3, 0.7)
-                box(f"Ruin{i}", q[0], q[1], h, q[0] + (q[2] - q[0]) * w, q[1] + (q[3] - q[1]) * w, h + rng.uniform(150, 420),
-                    "Ruin", "City/Ruins")
+def ruin(name, x0, y0, x1, y1, low=900.0, high=2000.0):
+    """A broken house, closed, with an uneven top."""
+    along_x = x1 - x0 > y1 - y0
+    lo, hi = (x0, x1) if along_x else (y0, y1)
+    n = max(2, round((hi - lo) / 1300))
+    cuts = [lo] + sorted(lo + (hi - lo) * (j + rng.uniform(-0.2, 0.2)) / n for j in range(1, n)) + [hi]
+    for a, c in zip(cuts, cuts[1:]):
+        h = rng.uniform(low, high)
+        q = (a, y0, c, y1) if along_x else (x0, a, x1, c)
+        box(name, q[0], q[1], 0, q[2], q[3], h, "Ruin", "City/Ruins")
+        if rng.random() < 0.7:                   # a broken piece of the floor above
+            w = rng.uniform(0.3, 0.7)
+            box(name, q[0], q[1], h, q[0] + (q[2] - q[0]) * w, q[1] + (q[3] - q[1]) * w, h + rng.uniform(150, 420), "Ruin", "City/Ruins")
 
 
 def filler():
-    """Ordinary houses between them: only a closed shell, a flat roof and sometimes a hut on it."""
+    """Ordinary houses you walk past: only a closed shell with a flat roof, sometimes a hut on it."""
     for i, f in enumerate(plan.get("filler", ())):
         x0, y0, x1, y1 = rect(f)
-        h = f.get("floors", 3) * 320.0
-        box(f"House{i}", x0, y0, 0, x1, y1, h, "House", "City/Houses")
+        h, style = f.get("floors", 3) * 320.0, f.get("style", "flats")
+        if style == "ruin":
+            ruin(f"House{i}", x0, y0, x1, y1, h * 0.6, h * 1.05)
+            continue
+        kind = {"brick": "Brick", "office": "Office", "warehouse": "Warehouse"}.get(style, "House")
+        box(f"House{i}", x0, y0, 0, x1, y1, h, kind, "City/Houses")
         box(f"House{i}_Edge", x0 - 25, y0 - 25, h, x1 + 25, y1 + 25, h + 45, "Roof", "City/Houses")
         if min(x1 - x0, y1 - y0) > 900 and rng.random() < 0.5:
             x, y = rng.uniform(x0 + 100, x1 - 600), rng.uniform(y0 + 100, y1 - 500)
-            box(f"House{i}_Hut", x, y, h + 45, x + 500, y + 400, h + 300, "House", "City/Houses")
+            box(f"House{i}_Hut", x, y, h + 45, x + 500, y + 400, h + 300, kind, "City/Houses")
+
+
+def plots():
+    """The open places between the houses: parking lots, playgrounds, courtyards with a few things, rubble."""
+    for p in plan.get("plots", ()):
+        x0, y0, x1, y1 = rect(p)
+        box("Plot", x0, y0, 0, x1, y1, 1.2, "Ground", "City/Ground")
+        mx, my, kind = (x0 + x1) / 2, (y0 + y1) / 2, p.get("kind", "court")
+        if min(x1 - x0, y1 - y0) < 900:
+            continue
+        if kind == "parking":
+            x = x0 + 300
+            while x < x1 - 250:
+                for y in (y0 + 350, y1 - 350):
+                    if rng.random() < 0.6:
+                        car(x, y, 90 + rng.uniform(-8, 8), "Vehicle")
+                x += 300
+        elif kind == "playground":
+            thing("Slide", mx - 350, my, 0, 420, 90, 190, rng.uniform(0, 90), folder="City/Plots")
+            thing("Sandpit", mx + 250, my + 150, 0, 330, 330, 30, 0, folder="City/Plots")
+            thing("Bench", mx, my - 350, 0, 180, 50, 45, 0, folder="City/Plots")
+        elif kind == "rubble":
+            for _ in range(int((x1 - x0) * (y1 - y0) / 700000)):
+                a = rng.uniform(150, 450)
+                thing("Rubble_Plot", rng.uniform(x0 + a, x1 - a), rng.uniform(y0 + a, y1 - a), -20, a, a * rng.uniform(0.5, 1),
+                      rng.uniform(80, 300), rng.uniform(0, 90), "Rubble", "City/Plots", rng.uniform(-10, 10), rng.uniform(-10, 10))
+        else:
+            for name, w, d, h in (("Bin", 180, 110, 130), ("Bench", 180, 50, 45), ("Shed", 320, 240, 230))[:rng.choice((1, 2, 2, 3))]:
+                thing(name, rng.uniform(x0 + 300, x1 - 300), rng.uniform(y0 + 300, y1 - 300), 0, w, d, h, rng.choice((0, 90)), folder="City/Plots")
 
 
 def rubble(name, x0, y0, x1, y1, low=280.0, high=520.0):
@@ -732,14 +773,22 @@ def vehicle(kind, x, y, yaw):
         thing("Truck_Top", x, y, 130, 700, 245, 170, yaw, "Vehicle", "City/Vehicles")
     elif kind == "Bus":
         thing("Bus", x, y, 0, 1150, 255, 300, yaw, "Vehicle", "City/Vehicles")
+    elif kind == "Wagon":
+        thing("Wagon", x, y, 0, 1250, 290, 370, yaw, "Vehicle", "City/Vehicles")
     else:
-        thing("Car", x, y, 0, 430, 180, 80, yaw, "Fire", "City/Vehicles")
-        thing("Car_Top", x, y, 80, 220, 160, 60, yaw, "Fire", "City/Vehicles")
+        car(x, y, yaw, "Fire" if kind == "Car" else "Vehicle")
+
+
+def car(x, y, yaw, colour):
+    n = _n.setdefault("cars", 0)
+    _n["cars"] = n + 1
+    thing(f"Car{n}", x, y, 0, 430, 180, 80, yaw, colour, "City/Vehicles")
+    thing(f"Car{n}_Top", x, y, 80, 220, 160, 60, yaw, colour, "City/Vehicles")
 
 
 def vehicles():
     m = plan["marks"]
-    for kind, key in (("Truck", "trucks"), ("Bus", "bus"), ("Car", "burning_cars")):
+    for kind, key in (("Truck", "trucks"), ("Bus", "bus"), ("Car", "burning_cars"), ("Wreck", "wrecks"), ("Wagon", "rail_wagons")):
         for v in m.get(key, ()):
             vehicle(kind, *v["at"], v["yaw"])
     x, y = m["heli_start"]
@@ -867,10 +916,11 @@ def barriers(parts, every):
             st = Street(_walker, p, q)
             way.append([(*p, 0)])
             s = 900.0 + (every - 900.0) * 0.3
+            usual = [sorted(st.side(a, k) for a in range(0, int(st.long) + 1, 200)) for k in (-1, 1)] if st.ok else ()
             while st.ok and s < st.long - 900:
                 left, right = st.side(s, -1), st.side(s, 1)
-                if max(left, right) > 3000 or left + right < 900:
-                    s += 300                     # (a crossing, or too narrow)
+                if max(left, right) > 3000 or left + right < 900 or any(a > u[len(u) // 2] + 200 for a, u in zip((left, right), usual)):
+                    s += 300                     # (a crossing, a gap between houses, or too narrow)
                     continue
                 room = bool(rooms) and gone + s > rooms[0]
                 under = not room and count % 4 == 2
@@ -966,11 +1016,8 @@ def chase():
         ways = barriers(parts, float(every))
         _walker.add(boxes[base:])
         way = join(ways)
-        off = abs(seconds(way) - CHASE_SECONDS)
-        if best is None or off < best[0]:
-            best = off, every, way, boxes[base:], lights[lamps:]
-        if seconds(way) > CHASE_SECONDS:
-            break
+        if best is None or seconds(way) < CHASE_SECONDS + 10:        # (as much in the way as the time allows)
+            best = len(way), every, way, boxes[base:], lights[lamps:]
     boxes[base:], lights[lamps:] = best[3], best[4]
     _walker = Walker()
     tours["Chase"] = best[2]
@@ -979,17 +1026,22 @@ def chase():
 
 def other_ways():
     """The rest of the mission's way, and every street from end to end."""
-    for r in plan["route"]:
-        if r["name"].startswith("5"):
-            continue
-        pts, way = [tuple(p) for p in r["points"]], []
+    others = [("Route " + r["name"], r["points"]) for r in plan["route"] if not r["name"].startswith("5")]
+    others += [("Side " + n, pts) for n, pts in plan.get("side_ways", {}).items()]
+    for name, pts in others:
+        way = []
+        inside_ = [p for p in pts[1:-1] if not _walker.free(*p)]
+        if inside_:
+            notes.append(f"{name}: the map's points {inside_} are too near to a wall, left out")
+        pts = [p for p in pts if p not in inside_]
         for p, q in zip(pts, pts[1:]):
-            found = _walker.way(way[-1] if way else p, q)
+            p = way[-1] if way else p
+            found = _walker.way(p, q) or _walker.way(p, q, 9000.0, 120.0)
             if not found:
-                notes.append(f"MISTAKE: route {r['name']}: no way from {p} to {q}")
+                notes.append(f"MISTAKE: {name}: no way from {p} to {q}")
                 found = [p, q]
             way += found if not way else found[1:]
-        tours["Route " + r["name"]] = [(*p[:2], 0) for p in way]
+        tours[name] = [(*p[:2], 0) for p in way]
     for name, s in plan["streets"].items():
         x0, y0, x1, y1 = rect(s)
         along_x = x1 - x0 > y1 - y0
@@ -1065,7 +1117,7 @@ def reach():
             notes.append(f"MISTAKE: you can't get to {name} at ({way[0][0]:.0f}, {way[0][1]:.0f})")
     for s in plan.get("scares", ()):
         if not there(s["at"]):
-            notes.append(f"nobody can stand at the scare {s.get('name', '')} {s['at']}")
+            notes.append(f"a scare inside a wall: {s['what']} {s['at']}")
     open_, walked = sum(free), sum(been)
     notes.append(f"{walked * cell * cell / 1e8:.1f} of {open_ * cell * cell / 1e8:.1f} hectares outside can be walked on")
 
@@ -1076,8 +1128,8 @@ def build():
         some.clear()
     rng.seed(3)
     ground()
-    blocks()
     filler()
+    plots()
     edge()
     vehicles()
     houses_in = [rect(d) for d in plan["buildings"]]
@@ -1137,7 +1189,7 @@ class Walker:
         known, best, come, heap = {(0, 0): True}, {(0, 0): 0.0}, {}, [(0.0, (0, 0))]
         while heap:
             _, c = heapq.heappop(heap)
-            if max(abs(c[0] - goal[0]), abs(c[1] - goal[1])) <= 1:
+            if max(abs(c[0] - goal[0]), abs(c[1] - goal[1])) <= 1 and self.line(at(c), q):
                 cells = [c]
                 while c in come:
                     c = come[c]
@@ -1159,7 +1211,7 @@ class Walker:
                     if d not in known:
                         known[d] = self.free(*at(d))
                     cost = best[c] + math.hypot(dx, dy)
-                    if known[d] and cost < best.get(d, 1e9):
+                    if known[d] and cost < best.get(d, 1e9) and self.free((at(c)[0] + at(d)[0]) / 2, (at(c)[1] + at(d)[1]) / 2):
                         best[d], come[d] = cost, c
                         heapq.heappush(heap, (cost + math.dist(d, goal), d))
         return None

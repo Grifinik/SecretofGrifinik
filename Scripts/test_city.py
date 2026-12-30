@@ -29,7 +29,7 @@ FASTER = 3.0                     # how fast time runs while the robots walk (not
 
 
 def part(name):
-    return "chase" if name == "Chase" else "streets" if name.split(" ")[0] in ("Route", "Street") else "houses"
+    return "chase" if name == "Chase" else "streets" if name.split(" ")[0] in ("Route", "Side", "Street") else "houses"
 
 
 WAYS = [n for n in city_plan.tours if part(n) in WANT]
