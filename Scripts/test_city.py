@@ -2,9 +2,10 @@
 
 Every way (streets, buildings with all rooms and stairs) has its own robot, with the player's size and steps. They all walk at
 the same time while time runs three times as fast, so that takes only as long as the longest way. Then the real player runs the
-chase at the real speed, so its time counts. Nobody may get stuck. Writes Saved/test_city_<phase>_report.txt.
+chase at the real speed, so its time counts, goes up in the school (that closes the avenue) and walks through the hospital to the
+square. Nobody may get stuck. Writes Saved/test_city_<phase>_report.txt.
 
-Run:  .\\Scripts\\run_build.ps1 test_city -Phase all        (about 4 minutes; or chase, houses, streets; several with commas)
+Run:  .\\Scripts\\run_build.ps1 test_city -Phase all        (about 5 minutes; or chase, school, houses, streets; several with commas)
 """
 
 import importlib
@@ -23,7 +24,7 @@ city_plan = importlib.reload(city_plan)
 city_plan.build()
 PHASE = os.environ.get("BREAKOUT_PHASE", "all")
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", f"test_city_{PHASE.replace(',', '_')}_report.txt")
-WANT = ("chase", "houses", "streets") if PHASE == "all" else PHASE.split(",")
+WANT = ("chase", "school", "houses", "streets") if PHASE == "all" else PHASE.split(",")
 KEEP_EDITOR_OPEN = True          # run_build.ps1 does not quit; we do when the test is done
 FASTER = 3.0                     # how fast time runs while the robots walk (not in the chase)
 
@@ -83,7 +84,7 @@ def robots():
     note(f"player and robots: {2 * r:.0f} cm wide, {2 * h:.0f} cm tall")
 
 
-def walk_way(p, name, way):
+def walk_way(p, name, way, when=""):
     """From point to point like a player who holds the stick."""
     move, half = p.character_movement, p.capsule_component.get_scaled_capsule_half_height()
     x, y, z = way[0][:3]
@@ -127,10 +128,34 @@ def walk_way(p, name, way):
         if mode == "stop":
             yield city_plan.STOP
     sec = now() - t0
-    check(f"{name}: walked from end to end", not stuck,
+    check(f"{when}{name}: walked from end to end", not stuck,
           f"{far / 100:.0f} m in {sec:.0f} s" + (f"; stuck {len(stuck)}: {stuck[:4]}" if stuck else ""))
     if name == "Chase":
         check("the chase takes about 3 minutes", abs(sec - city_plan.CHASE_SECONDS) < 20, f"{sec:.0f} s")
+
+
+def barriers_shut():
+    """How many of the barriers that come after the school stand there now, and how many are solid."""
+    walls = [a.get_component_by_class(unreal.StaticMeshComponent) for a in GS.get_all_actors_of_class(world(), unreal.Actor)
+             if a.get_class().get_name().startswith("BP_CityBarrier")]
+    return (len(walls), sum(w.is_visible() for w in walls),
+            sum(w.get_collision_enabled() == unreal.CollisionEnabled.QUERY_AND_PHYSICS for w in walls))
+
+
+def after_school(p):
+    """Up to floor 2 of the school, then the rest of the way with the real player: is the avenue closed, does the hospital let you
+    through, how long is it from the school to the square?"""
+    n, seen, solid = barriers_shut()
+    check("before the school nothing is closed", n == len(city_plan.later) and seen == solid == 0, f"{n} barriers, {seen} seen, {solid} solid")
+    up = next(q for q in city_plan.tours["School"] if q[2] > 300)
+    p.set_actor_location(V(up[0], up[1], up[2] + 110), False, True)
+    yield 0.6
+    n, seen, solid = barriers_shut()
+    check("on floor 2 of the school the ways close", n == seen == solid > 0, f"{n} barriers, {seen} seen, {solid} solid")
+    t0 = now()
+    for name in [w for w in city_plan.tours if w.startswith(("Route 7", "Route 8"))]:
+        yield from walk_way(p, name, city_plan.tours[name], "after the school, ")
+    note(f"from the school to the institute's door, sprinting: {now() - t0:.0f} s")
 
 
 def start_runs():
@@ -144,6 +169,8 @@ def start_runs():
             check(f"{name}: has a robot", False)
             continue
         ctx["runs" if p != me() else "after"].append([walk_way(p, name, city_plan.tours[name]), 0.0])
+    if "school" in WANT:
+        ctx["after"].append([after_school(me()), 0.0])
     if ctx["runs"]:
         GS.set_global_time_dilation(world(), FASTER)
 
@@ -186,7 +213,7 @@ def tick(dt):
                         run[1] = t + pause
             if not ctx["runs"] and ctx["after"]:
                 GS.set_global_time_dilation(world(), 1.0)
-                ctx["runs"], ctx["after"] = ctx["after"], []
+                ctx["runs"] = [ctx["after"].pop(0)]          # (one after the other)
             if not ctx["runs"]:
                 note(f"{ctx['frames'] / max(ctx['t'], 0.1):.0f} steps a second")
                 finish()

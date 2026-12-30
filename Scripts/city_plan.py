@@ -9,6 +9,7 @@ Check it without Unreal (about ten seconds: a pretend player walks every way and
     python Scripts/city_plan.py
 """
 
+import array
 import heapq
 import json
 import math
@@ -28,6 +29,8 @@ STOP = 15.0                      # seconds you hold your breath behind a door in
 CHASE_SECONDS = 180.0            # Alex: about 3 minutes
 
 boxes, lights, signs, tours, notes = [], [], [], {}, []
+left_out = []
+later = []                       # boxes that only appear after the school scene
 plan = json.load(open(DATA, encoding="utf-8"))
 START = (*map(float, plan["marks"]["player_start"]), 90.0)       # where you begin and where you look (to the main street)
 rng = random.Random(3)
@@ -39,14 +42,13 @@ PLANS = {"Shop": (1667, 833, 3583, 2583), "Apartments": (4917, -9000, 8500, -450
          "Market": (23083, -17917, 28750, -13250), "School": (36667, -3583, 42167, 3583), "Institute": (13917, -8667, 20417, -3833),
          "Hospital": (27917, 1250, 34583, 4667), "Cinema": (31583, -5000, 34667, -1250), "Police": (11667, 9667, 16250, 12000),
          "Church": (26250, 9667, 30583, 12083)}
+SCHOOL_UP = (420.0, 720.0)       # floor 2 of the school: who is here closes the ways round the hospital
 SCHOOL_WINGS = ((38667, -3583, 42042, 3417), (36667, -3583, 38917, -1167), (36667, 1000, 38917, 3417))
 # the chase goes through these: from one door to the other
 THROUGH = {"Market": [(22780, -15583, 0), (23700, -15583, 0), (24250, -13900, 0), (24500, -13900, 0), (25800, -17350, 0), (26200, -17350, 0),
                       (27150, -14550, 0), (27700, -14550, 0), (28300, -15583, 0), (29050, -15583, 0)],
            "Cinema": [(31290, -3583, 0), (32000, -3583, 0), (32600, -3583, 0), (32600, -4700, 0), (34250, -4700, 0), (34350, -2917, 0),
                       (34960, -2917, 0)]}
-# the hospital has a door on every side, all of them on its long corridor (y = 2985): (outside the door, where you reach the corridor)
-HOSPITAL_DOORS = [((27620, 2985), (28600, 2985)), ((34880, 2985), (34000, 2985)), ((31250, 950), (31250, 2985)), ((32333, 4960), (32333, 2985))]
 frame = None                     # (design x, y, width, depth, turn, map x, y)
 
 
@@ -71,20 +73,8 @@ def spot(name, x, y):
     return p
 
 
-def through_hospital(p, q):
-    """The way from the door near p to the door near q."""
-    doors = [[(*spot("Hospital", *c), 0) for c in d] for d in HOSPITAL_DOORS]
-    a, b = (min(doors, key=lambda d: math.dist(d[0][:2], c)) for c in (p, q))
-    return [a[0], a[1], b[1], b[0]] if a is not b else [a[0]]
-
-
-def outside_free(x, y):
-    """No ordinary house at this place of the floor plan being built."""
-    x, y = here(x, y)
-    return not any(f["min"][0] - 60 < x < f["max"][0] + 60 and f["min"][1] - 60 < y < f["max"][1] + 60 for f in plan.get("filler", ()))
-
-
 def crosses(name, p, q):
+    p, q = p[:2], q[:2]
     r = rect(next(b for b in plan["buildings"] if b["name"] == name))
     n = int(math.dist(p, q) // 50) + 1
     return any(r[0] < p[0] + (q[0] - p[0]) * i / n < r[2] and r[1] < p[1] + (q[1] - p[1]) * i / n < r[3] for i in range(n + 1))
@@ -499,58 +489,60 @@ def institute():
 
 
 def hospital():
+    """In at the east door, up the stairs beside it (a ceiling came down in the corridor), across floor 2 and down again in the west."""
     b, r, h = "Hospital", PLANS["Hospital"], 360.0
     x0, y0, x1, y1 = r
-    cn, cs = 2842.0, 3128.0
-    st = Stairs(b, 30700.0, cs + INT / 2 + 320.0, -1, h)
-    n_x = [x0 + EXT, 29200.0, 30480.0, 32020.0, 33300.0, x1 - EXT]       # north: 2 rooms, the hall, 2 rooms
-    s_x = [(x0 + EXT, 29308.0), (29308.0, 30692.0), (31658.0, 33008.0), (33008.0, x1 - EXT)]
-    nm, sm = [(p + q) / 2 for p, q in zip(n_x, n_x[1:])], [(p + q) / 2 for p, q in s_x]
-    way = [(31250, 900, 0), (31250, 1700, 0)]
+    cn, cs, mid = 2842.0, 3128.0, 2985.0
+    west, east = (Stairs(b, x, cs + INT / 2 + 320.0, -1, h) for x in (x0 + EXT + 8, x1 - EXT - 958))
+    n_x = [x0 + EXT + (x1 - x0 - 2 * EXT) * i / 4 for i in range(5)]     # north: 4 rooms
+    a, c = x0 + EXT + 966, x1 - EXT - 966
+    s_x = [a + (c - a) * i / 3 for i in range(4)]                        # south: stairs, 3 rooms, stairs
+    nm, sm = [(p + q) / 2 for p, q in zip(n_x, n_x[1:])], [(p + q) / 2 for p, q in zip(s_x, s_x[1:])]
+    dw, de = west.x + 80, east.x + 80                                    # the doors to the stairs
     for k in range(3):
         z, hh = k * h, h - 30
-        if k == 0:                               # doors on all four sides: the mission goes through here
-            west, east, _, south = (outside_free(*d[0]) for d in HOSPITAL_DOORS)       # (no door right onto a house's wall)
-            shell(b, r, z, h, north=[(31250, 260, 0, 260)], south=[door(32333)] if south else (),
-                  west=[door(2985, 160)] if west else (), east=[door(2985, 160)] if east else ())
-        else:
-            shell(b, r, z, h)
-        slab(b, r, z + h, [st.hole] if k < 2 else (), kind="Floor" if k < 2 else "Roof")
+        shell(b, r, z, h, west=[door(mid, 160)] if k == 0 else (), east=[door(mid, 160)] if k == 0 else ())
+        holes = [west.hole, east.hole] + ([(30950, cn + 10, 31550, cs - 10)] if k == 1 else [])        # (the hole in floor 2's ceiling)
+        slab(b, r, z + h, holes if k < 2 else (), kind="Floor" if k < 2 else "Roof")
         if k == 2:
             break                                # the last floor is closed
-        some = (0, 3), (1, 3)                    # upstairs only four rooms are open
-        no, so = (range(5), range(4)) if k == 0 else some
-        wall(b, "x", cn, x0 + EXT, x1 - EXT, z, hh,
-             holes=[door(nm[i]) for i in no if i != 2] + ([(31250, 900, 0, 280)] if k == 0 else []))
-        wall(b, "x", cs, x0 + EXT, x1 - EXT, z, hh, holes=[door(sm[i]) for i in so] + [door(30780, 140)])
+        so = (0, 2) if k == 0 else (0, 1, 2)     # (floor 1: the middle room is behind the rubble)
+        wall(b, "x", cn, x0 + EXT, x1 - EXT, z, hh, holes=[door(x) for x in nm])
+        wall(b, "x", cs, x0 + EXT, x1 - EXT, z, hh, holes=[door(sm[i]) for i in so] + [door(dw, 140), door(de, 140)])
         for x in n_x[1:-1]:
             wall(b, "y", x, y0 + EXT, cn, z, hh)
-        for x in (29308.0, 30692.0, 31658.0, 33008.0):
+        for x in s_x:
             wall(b, "y", x, cs, y1 - EXT, z, hh)
-        wall(b, "x", cs + INT / 2 + 328, 30692, 31658, z, hh)
-        for i in no:
-            light(nm[i], 2050, z + 300)
+        wall(b, "x", cs + INT / 2 + 328, x0 + EXT, a, z, hh)
+        wall(b, "x", cs + INT / 2 + 328, c, x1 - EXT, z, hh)
+        for x in nm:
+            light(x, 2050, z + 300)
+            thing("Hospital_Bed", x, 1500, z, 200, 90, 80)
         for i in so:
             light(sm[i], 3900, z + 300)
-            thing("Hospital_Bed", sm[i] - (400 if i == 2 else 0), 4300, z, 200, 90, 80)
-        for x in (28600, 30000, 31250, 32600, 34000):
-            light(x, 2985, z + 300, 900)
-        light(31200, 3220, z + 300, 700)
-        st.flight(k, blocked=k == 1)
-        if k == 0:
-            way += [(31250, 2985, z)]
-        for i in no:
-            if i != 2:
-                way += [(nm[i], 2985, z), (nm[i], 2050, z), (nm[i], 2985, z)]
-        for i in reversed(so):
-            way += [(sm[i], 2985, z), (sm[i], 3800, z), (sm[i], 2985, z)]
-        p = st.points(0)
-        if k == 0:
-            way += [(30780, 2985, 0), (30780, p[3][1], 0)] + p + [(30780, 2985, h)]
-        else:
-            way += [(30780, 2985, h)] + p[::-1] + [(30780, p[3][1], 0), (30780, 2985, 0)]
-    tours[b] = way
-    sign("HOSPITAL", 31250, y0 - 5, 330, -90)
+            thing("Hospital_Bed", sm[i], 4300, z, 200, 90, 80)
+        for x in (28400, 30000, 32500, 34100):
+            light(x, mid, z + 300, 900)
+        for st in (west, east):
+            light(st.x + 480, 3220, z + 300, 700)
+            st.flight(k, blocked=k == 1)
+    box("Hospital_Ceiling", 30900, cn + INT / 2, 0, 31600, cs - INT / 2, h - 30, "Rubble", "City/Hospital")
+    for x in (30750, 31750):
+        thing("Hospital_Stone", x, mid + 40, 0, 170, 130, 90, 25, "Rubble", "City/Hospital")
+    e, w = east.points(0), west.points(0)
+    up = [(de, mid, 0), (de, e[3][1], 0)] + e + [(de, mid, h)]
+    down = [(dw, mid, h)] + w[::-1] + [(dw, w[3][1], 0), (dw, mid, 0)]
+    THROUGH[b] = [(x1 + 300, mid, 0)] + up + down + [(x0 - 300, mid, 0)]
+
+    def rooms(xs, z):
+        """In and out of these: (x, a y inside)."""
+        return [q for x, y in xs for q in ((x, mid, z), (x, y, z), (x, mid, z))]
+
+    tours[b] = ([(x1 + 300, mid, 0)] + rooms([(nm[3], 2050), (sm[2], 3800), (nm[2], 2050)], 0) + up
+                + rooms([(nm[3], 2050), (sm[2], 3800), (nm[2], 2050), (sm[1], 3800), (nm[1], 2050), (sm[0], 3800), (nm[0], 2050)], h) + down
+                + rooms([(nm[0], 2050), (sm[0], 3800), (nm[1], 2050)], 0) + [(x0 - 300, mid, 0)])
+    sign("HOSPITAL", x1 + 5, mid, 330, 0)
+    sign("HOSPITAL", x0 - 5, mid, 330, 180)
 
 
 def cinema():
@@ -695,7 +687,7 @@ def edges():
     """How far the city goes."""
     all_ = [rect(r) for k in ("buildings", "filler", "plots") for r in plan.get(k, ())]
     all_ += [rect(p) for k in ("open_places", "streets") for p in plan[k].values()]
-    return (min(r[0] for r in all_) - 600, min(r[1] for r in all_) - 600, max(r[2] for r in all_) + 600, max(r[3] for r in all_) + 600)
+    return min(r[0] for r in all_), min(r[1] for r in all_), max(r[2] for r in all_), max(r[3] for r in all_)
 
 
 def plate(name, x0, y0, x1, y1, z0, z1, kind, size=4000.0):
@@ -880,11 +872,6 @@ def chase_line():
             for p in r["points"]:
                 if not pts or math.dist(pts[-1], p) > 50:
                     pts.append(tuple(p))
-    h = rect(next(b for b in plan["buildings"] if b["name"] == "Hospital"))
-    out = [p for p in pts if not (h[0] < p[0] < h[2] and h[1] < p[1] < h[3])]
-    for p, q in zip(out, out[1:]):
-        if crosses("Hospital", p, q) or pts.index(q) > pts.index(p) + 1:
-            ways_in["Hospital"] = through_hospital(p, q)
     parts, now = [], [pts[0]]
     todo = dict(ways_in)
     for p, q in zip(pts, pts[1:]):
@@ -903,7 +890,8 @@ def chase_line():
             now.append(q)
     parts.append(("way", now))
     for name in todo:
-        notes.append(f"the chase does not go through {name}")
+        if name != "Hospital":
+            notes.append(f"the chase does not go through {name}")
     return parts
 
 
@@ -1044,6 +1032,8 @@ def chase():
     _walker = Walker()
     streets = [Street(_walker, p, q) for p, q in line]
     keep = line + [(p, q) for r in plan["route"] for p, q in zip(r["points"], r["points"][1:])]
+    for b in later:                              # (these stay open until they close)
+        keep.append(((b["c"][0] - b["s"][0], b["c"][1]), (b["c"][0] + b["s"][0], b["c"][1])))
     n = len(boxes)
     closed = close_sides([s for s in streets if s.ok], keep)
     _walker.add(boxes[n:])
@@ -1053,15 +1043,27 @@ def chase():
         del boxes[base:], lights[lamps:]
         rng.setstate(state)
         _walker = Walker(boxes)
+        told = len(notes)
         ways = barriers(parts, float(every))
         _walker.add(boxes[base:])
         way = join(ways)
+        if len(notes) > told and every < 9000:   # (something stands so that you can't get past: not this one)
+            del notes[told:]
+            continue
         if best is None or seconds(way) < CHASE_SECONDS + 10:        # (as much in the way as the time allows)
             best = len(way), every, way, boxes[base:], lights[lamps:]
     boxes[base:], lights[lamps:] = best[3], best[4]
     _walker = Walker()
     tours["Chase"] = best[2]
     notes.append(f"the chase: {closed} side ways closed, something in the way about every {best[1] / 100:.0f} m, {seconds(best[2]):.0f} s")
+
+
+def go(name, p, q):
+    found = _walker.way(p, q) or _walker.way(p, q, 9000.0, 120.0)
+    if not found:
+        notes.append(f"MISTAKE: {name}: no way from {p} to {q}")
+        found = [p, q]
+    return [(*c[:2], 0) for c in found]
 
 
 def other_ways():
@@ -1074,22 +1076,24 @@ def other_ways():
         if inside_:
             notes.append(f"{name}: the map's points {inside_} are too near to a wall, left out")
         pts = [p for p in pts if p not in inside_]
-        h = rect(next(b for b in plan["buildings"] if b["name"] == "Hospital"))
-        out = [p for p in pts if not (h[0] < p[0] < h[2] and h[1] < p[1] < h[3])]     # (the points outside the hospital)
-        legs = []
-        for p, q in zip(out, out[1:]):
-            legs += [(p, q)]
-            if crosses("Hospital", p, q) or any(p2 not in out for p2 in pts[pts.index(p):pts.index(q)]):
-                w = through_hospital(p, q)
-                legs[-1:] = [(p, w[0]), *zip(w, w[1:]), (w[-1], q)]
-        for p, q in legs or zip(pts, pts[1:]):
-            p = way[-1] if way else p
-            found = _walker.way(p, q) or _walker.way(p, q, 9000.0, 120.0)
-            if not found:
-                notes.append(f"MISTAKE: {name}: no way from {p} to {q}")
-                found = [p, q]
+        legs, last = [], None
+        for p in pts:
+            if any(r[0] - 60 < p[0] < r[2] + 60 and r[1] - 60 < p[1] < r[3] + 60 for r in houses_in) and p not in (pts[0], pts[-1]):
+                continue                         # (a point in a building the way goes through)
+            if last:
+                legs.append((last, p))
+            last = p
+        for p, q in legs:
+            p = way[-1] if way else (*p, 0)
+            through = next((n for n in ways_in if crosses(n, p, q)), None)
+            if through:                          # (its own way through this building, from the nearer door)
+                w = ways_in[through]
+                w = w if math.dist(p[:2], w[0][:2]) < math.dist(p[:2], w[-1][:2]) else w[::-1]
+                way += (go(name, p, w[0]) if not way else go(name, p, w[0])[1:]) + w[1:]
+                p = way[-1]
+            found = go(name, p, q)
             way += found if not way else found[1:]
-        tours[name] = [(*p[:2], 0) for p in way]
+        tours[name] = way
     for name, s in plan["streets"].items():
         x0, y0, x1, y1 = rect(s)
         along_x = x1 - x0 > y1 - y0
@@ -1110,76 +1114,156 @@ def other_ways():
         notes.append(f"street {name}: {met / 100:.0f} m to walk" + (f", closed in {shut} places" if shut else ""))
 
 
-def reach():
-    """Can you get to every building, every way and every scare from where you start? (Over the ground; through the chase too.)"""
-    cell = 50.0
-    x0, y0, x1, y1 = edges()
-    nx, ny = int((x1 - x0) / cell) + 1, int((y1 - y0) / cell) + 1
-    free = bytearray(b"\1") * (nx * ny)
-    r = RADIUS + 8.0
-    for b in boxes:
-        if b["z"][1] <= STEP or b["z"][0] >= TALL or b["name"].startswith("Ground"):
-            continue
-        (cx, cy, _), (sx, sy, _), (c, s) = b["c"], b["s"], b["cs"]
-        rx, ry = abs(sx / 2 * c) + abs(sy / 2 * s) + r, abs(sx / 2 * s) + abs(sy / 2 * c) + r
-        i0, i1 = max(0, math.ceil((cx - rx - x0) / cell)), min(nx - 1, int((cx + rx - x0) / cell))
-        for j in range(max(0, math.ceil((cy - ry - y0) / cell)), min(ny - 1, int((cy + ry - y0) / cell)) + 1):
-            if i1 < i0:
+def close_gaps():
+    """A wall in every gap between two houses that is narrower than 2 m."""
+    solid, n = [rect(f) for k in ("filler", "buildings") for f in plan.get(k, ())], 0
+    solid.sort()
+    for i, a in enumerate(solid):
+        for b in solid[i + 1:]:
+            if b[0] > a[2] + 200:
                 break
-            if not b["yaw"] % 90:
-                free[j * nx + i0:j * nx + i1 + 1] = bytes(i1 - i0 + 1)
+            gx, gy = max(a[0], b[0]) - min(a[2], b[2]), max(a[1], b[1]) - min(a[3], b[3])
+            if max(gx, gy) <= 0 or gx > 200 or gy > 200 or (gx > 0 and gy > 0 and math.hypot(gx, gy) > 200):
                 continue
-            for i in range(i0, i1 + 1):
-                dx, dy = x0 + i * cell - cx, y0 + j * cell - cy
-                if abs(dx * c + dy * s) < sx / 2 + r and abs(-dx * s + dy * c) < sy / 2 + r:
-                    free[j * nx + i] = 0
+            x0, x1 = sorted((max(a[0], b[0]), min(a[2], b[2])))
+            y0, y1 = sorted((max(a[1], b[1]), min(a[3], b[3])))
+            box("Gap", x0 - 2, y0 - 2, 0, x1 + 2, y1 + 2, 290, "Brick", "City/Gaps")
+            n += 1
+    notes.append(f"{n} narrow gaps between houses are walled up")
 
-    def cells(p):
-        i, j = int((p[0] - x0) / cell), int((p[1] - y0) / cell)
-        return [(j + b) * nx + i + a for a in (0, 1, -1, 2) for b in (0, 1, -1, 2) if 0 <= i + a < nx and 0 <= j + b < ny]
 
-    been = bytearray(nx * ny)
+def barriers_later():
+    """marks.closed: the fences stand there always, the others only after you have been on floor 2 of the school."""
+    how = {"avenue": ("Vehicle", 300), "street_north": ("Ruin", 900), "street_south": ("Rubble", 420)}
+    for c in plan["marks"].get("closed", ()):
+        name, r = c["name"], rect(c)
+        if name.startswith("fence"):
+            box("Closed_" + name, *r[:2], 0, *r[2:], 300, "Fence", "City/Closed")
+            continue
+        kind, h = how.get(name, ("Rubble", 400))
+        box("Closed_" + name, *r[:2], 0, *r[2:], h, kind, "City/Closed")
+        later.append(boxes.pop())
 
-    def go(starts):
-        todo = [n for n in starts if free[n] and not been[n]]
+
+class Flood:
+    """Where you can walk on the ground, in squares of `cell` cm. r: how much room you need round you (the thinnest wall and
+    2 r together must be more than a square, or the flood slips through it)."""
+
+    def __init__(self, some, r, cell=50.0):
+        self.CELL = cell
+        self.x0, self.y0, x1, y1 = edges()
+        cell, self.nx, self.ny = self.CELL, int((x1 - self.x0) / self.CELL) + 1, int((y1 - self.y0) / self.CELL) + 1
+        self.free, self.been = bytearray(b"\1") * (self.nx * self.ny), bytearray(self.nx * self.ny)
+        for b in some:
+            if b["z"][1] <= STEP or b["z"][0] >= TALL or b["name"].startswith("Ground"):
+                continue
+            (cx, cy, _), (sx, sy, _), (c, s) = b["c"], b["s"], b["cs"]
+            rx, ry = abs(sx / 2 * c) + abs(sy / 2 * s) + r, abs(sx / 2 * s) + abs(sy / 2 * c) + r
+            i0, i1 = max(0, math.ceil((cx - rx - self.x0) / cell)), min(self.nx - 1, int((cx + rx - self.x0) / cell))
+            for j in range(max(0, math.ceil((cy - ry - self.y0) / cell)), min(self.ny - 1, int((cy + ry - self.y0) / cell)) + 1):
+                if i1 < i0:
+                    break
+                if not b["yaw"] % 90:
+                    self.free[j * self.nx + i0:j * self.nx + i1 + 1] = bytes(i1 - i0 + 1)
+                    continue
+                for i in range(i0, i1 + 1):
+                    dx, dy = self.x0 + i * cell - cx, self.y0 + j * cell - cy
+                    if abs(dx * c + dy * s) < sx / 2 + r and abs(-dx * s + dy * c) < sy / 2 + r:
+                        self.free[j * self.nx + i] = 0
+
+    def cells(self, p):
+        i, j = int((p[0] - self.x0) / self.CELL), int((p[1] - self.y0) / self.CELL)
+        return [(j + b) * self.nx + i + a for a in (0, 1, -1, 2) for b in (0, 1, -1, 2) if 0 <= i + a < self.nx and 0 <= j + b < self.ny]
+
+    def go(self, p, goal=None):
+        """From p everywhere. goal: the way to it, if there is one (points on the map)."""
+        free, been, nx, last = self.free, self.been, self.nx, self.nx * self.ny
+        todo = [n for n in self.cells(p) if free[n] and not been[n]]
+        goals, come = set(self.cells(goal)) if goal else (), array.array("i", [-1]) * last if goal else None
         for n in todo:
             been[n] = 1
         while todo:
-            n = todo.pop()
-            i = n % nx
-            for m in (n - 1 if i else -1, n + 1 if i < nx - 1 else -1, n - nx, n + nx):
-                if 0 <= m < nx * ny and free[m] and not been[m]:
-                    been[m] = 1
-                    todo.append(m)
+            new = []
+            for n in todo:
+                if n in goals:
+                    way = []
+                    while n >= 0:
+                        way.append((round(self.x0 + n % nx * self.CELL), round(self.y0 + n // nx * self.CELL)))
+                        n = come[n]
+                    return way[::-1]
+                i = n % nx
+                for m in (n - 1 if i else -1, n + 1 if i < nx - 1 else -1, n - nx, n + nx):
+                    if 0 <= m < last and free[m] and not been[m]:
+                        been[m] = 1
+                        new.append(m)
+                        if goal:
+                            come[m] = n
+            todo = new
+        return None
 
-    def there(p):
-        return any(been[n] for n in cells(p))
+    def there(self, p):
+        return any(self.been[n] for n in self.cells(p))
 
-    go(cells(START))
-    if there(tours["Chase"][0]):
+
+def reach():
+    """Can you get to every building, every way and every scare from where you start? (Over the ground; through the chase too.) And
+    after the school: is there really no way round the hospital?"""
+    f = Flood(boxes, RADIUS + 8.0)
+    f.go(START)
+    if f.there(tours["Chase"][0]):
         for p in tours["Chase"]:
             if p[2] == 0:
-                go(cells(p))
+                f.go(p)
+    for way in ways_in.values():
+        if f.there(way[0]) or f.there(way[-1]):
+            f.go(way[0])
+            f.go(way[-1])
     for name, way in tours.items():
-        if not there(way[0]):
+        if not f.there(way[0]):
             notes.append(f"MISTAKE: you can't get to {name} at ({way[0][0]:.0f}, {way[0][1]:.0f})")
     for s in plan.get("scares", ()):
-        if not there(s["at"]):
+        if not f.there(s["at"]):
             notes.append(f"a scare inside a wall: {s['what']} {s['at']}")
-    open_, walked = sum(free), sum(been)
-    notes.append(f"{walked * cell * cell / 1e8:.1f} of {open_ * cell * cell / 1e8:.1f} hectares outside can be walked on")
+    open_, walked = sum(f.free), sum(f.been)
+    notes.append(f"{walked * f.CELL ** 2 / 1e8:.1f} of {open_ * f.CELL ** 2 / 1e8:.1f} hectares outside can be walked on")
+    if not later:
+        return
+    Walker(later)                                # (makes them ready for the check)
+    school, west = (*tours["School"][0][:2],), ways_in["Hospital"][-1]
+    f = Flood(boxes + later, RADIUS + 8.0)
+    f.go(school)
+    if not f.there(ways_in["Hospital"][0]):
+        notes.append("MISTAKE: after the school you can't get to the hospital's east door")
+    leak = Flood(boxes + later, 12.0, 25.0).go(school, west)       # (much thinner than a person, to be sure)
+    if leak:
+        notes.append(f"MISTAKE: a way round the hospital: {leak[::max(1, len(leak) // 40)]}")
+    else:
+        notes.append("after the school no way leads round the hospital")
+
+
+def way_wins():
+    """No ordinary house stands on the mission's way."""
+    legs = [(p, q) for r in plan["route"] for p, q in zip(r["points"], r["points"][1:])]
+    for f in list(plan.get("filler", ())):
+        if any(inside(rect(f), p, q, 40.0) for p, q in legs):
+            plan["filler"].remove(f)
+            left_out.append(f"a house stood on the mission's way and is left out: {f['min']} to {f['max']}")
+    notes.extend(left_out)
 
 
 def build():
     global ways_in, houses_in, _walker
-    for some in (boxes, lights, signs, tours, _n, notes):
+    for some in (boxes, lights, signs, tours, _n, notes, later):
         some.clear()
     rng.seed(3)
+    way_wins()
     ground()
     filler()
     plots()
     edge()
     vehicles()
+    close_gaps()
+    barriers_later()
     houses_in = [rect(d) for d in plan["buildings"]]
     ways_in = buildings()
     chase()
@@ -1259,7 +1343,7 @@ class Walker:
                     if d not in known:
                         known[d] = self.free(*at(d))
                     cost = best[c] + math.hypot(dx, dy)
-                    if known[d] and cost < best.get(d, 1e9) and self.free((at(c)[0] + at(d)[0]) / 2, (at(c)[1] + at(d)[1]) / 2):
+                    if known[d] and cost < best.get(d, 1e9) and self.line(at(c), at(d)):
                         best[d], come[d] = cost, c
                         heapq.heappush(heap, (cost + math.dist(d, goal), d))
         return None

@@ -43,7 +43,7 @@ def grays():
     own = L.MAT_DIR + "/M_CityGrid"              # a copy that may be used on instances (without that the game shows a plain default)
     if not L.EAL.does_asset_exist(own):
         L.EAL.duplicate_asset(GRID, own)
-    m = unreal.load_asset(own)
+    m = unreal.load_asset(own)                   # (making it needs a renderer: run_build.ps1 build_city -WithRHI -Offscreen, once)
     if not m.get_editor_property("used_with_instanced_static_meshes"):
         m.set_editor_property("used_with_instanced_static_meshes", True)
         unreal.MaterialEditingLibrary.recompile_material(m)
@@ -68,6 +68,43 @@ def walker():
     L.save_dir(L.BP_DIR)
     got = L.BT.get_default_object(L.load_bp("BP_CityWalker")).get_editor_property("Sprint Time")
     log(f"the walker sprints {got:.0f} s")
+
+
+def barrier_bp():
+    """A box that is not there until the player has been in its trigger (floor 2 of the school): then it stands in the way."""
+    if not L.EAL.does_asset_exist(L.bp_path("BP_CityBarrier")):
+        bp = L.create_bp("BP_CityBarrier", unreal.Actor.static_class())
+        L.add_comp(bp, unreal.SceneComponent, "Base")            # (so the wall's size does not change the trigger's)
+        t = L.add_comp(bp, unreal.BoxComponent, "Trigger")
+        t.set_collision_profile_name("Trigger")
+        L.mesh_comp(bp, "Wall", L.CUBE, collision="NoCollision")
+        L.compile_bp(bp)
+    bp = L.load_bp("BP_CityBarrier")
+    L.clear_event_graph(bp)
+    L.write_graph(bp, "EventGraph", """(event Collision|EventActorBeginOverlap (OtherActor)
+  (bind you (Utilities|Casting|CastToBP_BreakoutPlayer OtherActor)
+    (:then
+      (Rendering|SetVisibility (@GetWall) true)
+      (Collision|SetCollisionProfileName :self (@GetWall) :InCollisionProfileName "BlockAll"))
+    (:CastFailed)))""")
+    L.compile_bp(bp)
+    L.save_dir(L.BP_DIR)
+
+
+def barriers(later):
+    """city_plan.py's `later`: they appear when you have been on floor 2 of the school."""
+    x0, y0, x1, y1 = next(city_plan.rect(b) for b in city_plan.plan["buildings"] if b["name"] == "School")
+    z0, z1 = city_plan.SCHOOL_UP
+    for b in later:
+        a = B.spawn_own("BP_CityBarrier", b["c"], b["yaw"], b["name"], "City/Closed")
+        wall = a.get_component_by_class(unreal.StaticMeshComponent)
+        wall.set_relative_scale3d(vec(*(v / 100.0 for v in b["s"])))
+        wall.set_material(0, unreal.load_asset(f"{L.MAT_DIR}/MI_City_{b['kind']}"))
+        wall.set_visibility(False)
+        t = a.get_component_by_class(unreal.BoxComponent)
+        t.set_box_extent(vec((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2))
+        t.set_world_location(vec((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), False, True)
+    log(f"{len(later)} barriers that appear after the school")
 
 
 def place(boxes):
@@ -136,8 +173,10 @@ def main():
             L.open_blank_map()
             grays()
             walker()
+            barrier_bp()
             B.new_level(MAP)
             place(city_plan.boxes)
+            barriers(city_plan.later)
             daylight()
             lamps(city_plan.lights)
             names(city_plan.signs)
