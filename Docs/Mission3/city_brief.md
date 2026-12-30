@@ -30,7 +30,8 @@ they are. Everything is a plain gray box with collision; doors are openings. No 
    `marks.closed` closes the ways around it: `avenue`, `street_north` and `street_south` appear only after the school
    scene (build them so that they can be switched on), the fences are always there. Gaps between two houses that are
    narrower than 2 m get a wall everywhere. The generator checked that then no way leads round the hospital.
-   `marks.lizard_first` is where the red lizard shows for the first time.
+   `marks.lizard_first` is where the red lizard shows for the first time, only a little of it (tail tip, claw, eyes in the dark).
+   `marks.from_grifinik` is where the orange particles hang in the air: in the school yard, in front of the west door.
 6. The trucks, buses and burning cars as gray boxes at their places (`marks`).
 7. `scares`: points where you think something is round the corner. `tail` and `tentacle` show for a second and are gone,
    `nothing` is only a sound or something that moves. For now only a marker with the note.
