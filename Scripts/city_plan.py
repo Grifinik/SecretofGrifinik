@@ -1032,8 +1032,9 @@ def chase():
     _walker = Walker()
     streets = [Street(_walker, p, q) for p, q in line]
     keep = line + [(p, q) for r in plan["route"] for p, q in zip(r["points"], r["points"][1:])]
-    for b in later:                              # (these stay open until they close)
-        keep.append(((b["c"][0] - b["s"][0], b["c"][1]), (b["c"][0] + b["s"][0], b["c"][1])))
+    for b in later:                              # (these streets stay open, and you can look down them, until they close)
+        c = b["c"][:2]
+        keep.append((c, min((p for leg in line for p in leg), key=lambda p: math.dist(p, c))))
     n = len(boxes)
     closed = close_sides([s for s in streets if s.ok], keep)
     _walker.add(boxes[n:])
