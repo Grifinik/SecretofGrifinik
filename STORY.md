@@ -77,6 +77,8 @@ the one who glows red").
 - **Lukas** is the traitor of a later mission. In Mission 3 Bronn is the one who saves you.
 - The **church** is a hidden easter egg, never on the marked way: an old picture of the player in his "super power" form,
   not explained, and an achievement for finding it.
+- Something **from Grifinik** lies behind the cinema, on the way to the school (Alex's note on the board; what it is, is
+  still open).
 - The city is **800 x 800 m** (Alex, 23:07), with many ordinary buildings between the important ones. It should be scary
   because you think something is behind every corner. Most of the time nothing is there; a few times the monster's tail
   or a tentacle slides out of sight.
