@@ -1,5 +1,5 @@
 // Player settings. Graphics, window mode, resolution and VSync go through Unreal's own UGameUserSettings
-// (Saved/Config/.../GameUserSettings.ini). Mouse sensitivity, invert Y and the master volume are in the save
+// (Saved/Config/.../GameUserSettings.ini). Mouse sensitivity, invert Y, motion blur and the master volume are in the save
 // file "Settings" (Saved/SaveGames/Settings.sav) and applied when the game starts.
 //
 // Mouse sensitivity and invert Y work through UGrifinikLookModifier, an input modifier that build_menu.py adds
@@ -30,6 +30,10 @@ public:
 	/** 0..1 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Grifinik")
 	float MasterVolume = 1.0f;
+
+	/** Off: the picture stays sharp when you turn quickly. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Grifinik")
+	bool bMotionBlur = true;
 };
 
 /** Scales the look input by the mouse sensitivity and flips Y when "Invert mouse Y" is on. */
@@ -57,6 +61,7 @@ public:
 	static UGrifinikSettingsSubsystem* Get(const UObject* WorldContextObject);
 
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
 
 	void LoadSettings();
 	void SaveSettings();
@@ -84,6 +89,9 @@ public:
 
 	float GetMasterVolume() const { return Settings ? Settings->MasterVolume : 1.0f; }
 	void SetMasterVolume(float Value);
+
+	bool GetMotionBlur() const { return !Settings || Settings->bMotionBlur; }
+	void SetMotionBlur(bool bEnabled);
 
 	/** Puts the look and volume settings into effect (the volume on this world's audio device). */
 	void ApplyRuntimeSettings(UWorld* World);
@@ -128,4 +136,11 @@ public:
 	/** Reads Settings.sav from disk again and applies it. */
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Settings", meta = (WorldContext = "WorldContextObject"))
 	static void ReloadSettings(const UObject* WorldContextObject);
+
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Settings", meta = (WorldContext = "WorldContextObject"))
+	static void SetMotionBlur(const UObject* WorldContextObject, bool bEnabled);
+
+	/** The setting; bApplied = what the engine is drawing with right now. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Settings", meta = (WorldContext = "WorldContextObject"))
+	static void GetMotionBlur(const UObject* WorldContextObject, bool& bEnabled, bool& bApplied);
 };

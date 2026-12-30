@@ -391,9 +391,11 @@ def instance(name, parent, textures, scalars=None, vectors=None):
 
 
 def make_materials():
-    if not wants("materials"):     # -Phase MI_Decal_Drawing_5: only these prints
+    if not wants("materials"):     # -Phase MI_Decal_Drawing_5,MI_Env_Hangar: only these prints and atlases (without a glow)
         for n in sorted(p for p in PHASES if p.startswith("MI_Decal_")):
             instance(n, unreal.load_asset(f"{MAT}/M_EnvDecal"), {k: tex(f"T_{n[3:]}_{k}") for k in ("BC", "R")})
+        for n in sorted(p for p in PHASES if p.startswith("MI_Env_")):
+            instance(n, unreal.load_asset(f"{MAT}/M_EnvProp"), {k: tex(f"T_{n[3:]}_{k}") for k in ("BC", "N", "ORM")})
         return
     tile, prop, _glass, decal = make_tile_material(), make_prop_material(), make_glass_material(), make_decal_material()
     with open(os.path.join(ENV, "Tiles", "tiles.json"), encoding="utf-8") as f:
@@ -595,7 +597,7 @@ def main():
                 EAL.make_directory(d)
         for phase, fn in (("textures", import_textures), ("materials", make_materials), ("props", import_props),
                           ("items", import_items)):
-            named = {"textures": "T_", "materials": "MI_Decal_", "props": "SM_Env_"}.get(phase)
+            named = {"textures": "T_", "materials": "MI_", "props": "SM_Env_"}.get(phase)
             if wants(phase) or named and any(p.startswith(named) for p in PHASES):
                 fn()
     except Exception:  # noqa: BLE001

@@ -1649,6 +1649,7 @@ def use_at(label, z, name):
 
 
 def s_pistol_setup():
+    state["missed0"] = "pistol_missed" in [str(f) for f in list(unreal.GrifinikProgressLibrary.get_story_state(world()))[-1]]
     g = actor("Guard_Slumped_Pistol")
     if "pistol_at" in state:   # sneaking after them on her trail you came close to him: the scene already ran
         state["t_pistol"] = state["pistol_at"][0] - 0.05
@@ -1711,6 +1712,8 @@ def watch_take():
 def s_pistol_taken():
     if prop(director(), "bTakingPistol"):
         return AGAIN
+    flags = [str(f) for f in list(unreal.GrifinikProgressLibrary.get_story_state(world()))[-1]]
+    check("the save remembers that you took it (Mission 2 asks for it)", state.get("missed0") is True and "pistol_missed" not in flags, (state.get("missed0"), flags))
     state["watch_take"] = False
     if state.get("take_error"):
         check("the pistol watcher ran without errors", False, state["take_error"])

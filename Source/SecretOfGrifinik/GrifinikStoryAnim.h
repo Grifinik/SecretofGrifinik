@@ -144,6 +144,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
 	static void HideCarried(AActor* Who, bool bHide);
 
+	/** The rifle and its strap on somebody's back hang on the back itself (a bone) and move with it, not with the place
+	 *  they stand on. Their place on the back is the one they were fitted in: the squad's idle pose. Called once for
+	 *  everybody, as soon as their body moves. */
+	static void WearOnBack(AActor* Who, USkeletalMeshComponent* Body);
+
+	/** A calm aim: how much the view moves in this frame, up and down and a little to the sides, as slowly as you breathe.
+	 *  Size: how far (degrees). It never adds up to anything, and it is the same at every frame rate. */
+	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation", meta = (WorldContext = "WorldContextObject"))
+	static FRotator AimBreath(const UObject* WorldContextObject, double Size, double DeltaSeconds);
+
 	/** Where the head is turned right now, against the body (degrees, + = to the right). */
 	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation")
 	static float GetLookYaw(const USkeletalMeshComponent* Body);

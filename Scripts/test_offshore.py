@@ -8,7 +8,7 @@ Saved/test_offshore_report.txt, screenshots to Saved/Screenshots/Mission2.
   run 1: the whole mission with no save (= you answered the phone in Mission 1): the landing, the walk across the
          deck, the elevator, the command hall and the conversation (two questions picked, the third left to the
          timer), the hand on your shoulder, the armory (can't leave before you have everything), the firing range,
-         the hangar and the squad, the squad following you (and catching up), boarding, the end card, the map
+         the hangar and the squad, the squad walking ahead of you and waiting, boarding, the end card, the map
   run 2: the save says you refused the phone: the colder soldiers, the rifle behind you, as far as the hall
   run 3-6: Debug Start 1-4 (the command hall, the armory, the hangar, the flight deck); run 6 plays to the end
 
@@ -277,7 +277,7 @@ def on_back(m):
     if not r:
         return None
     d = r[0].get_actor_location() - m.get_actor_location()
-    f = m.get_actor_forward_vector()
+    f = m.get_component_by_class(unreal.SkeletalMeshComponent).get_right_vector()    # the way the body faces: it turns after the actor
     box = r[0].static_mesh_component.get_editor_property("static_mesh").get_bounding_box()   # (a cube or the real rifle)
     return (round(-(d.x * f.x + d.y * f.y)), round(d.z), round(r[0].get_actor_scale3d().x * (box.max.x - box.min.x)))
 
@@ -337,12 +337,23 @@ def follow_until(name, done, zf=100.0, back=200.0):
             return None
         x, y = behind(escort_a(), back)
         z = ploc().z if zf is None else zf
+        state.setdefault("lined", {}).setdefault((state["run"], name), []).append(in_line())
         tp(x, y, z)
         look_at(escort_a().get_actor_location().x, escort_a().get_actor_location().y, z + 60)
         watch_escort_b()
         return AGAIN
     fn.__name__ = name
     return fn
+
+
+def in_line():
+    return bool(unreal.GrifinikEscort.in_line(player()))
+
+
+def lined(name, where):
+    """You were in the line all the way (the first and the last moments may be before and after it)."""
+    seen = state.get("lined", {}).get((state["run"], name), [])
+    check(f"{where} you walk in line with the soldiers", len(seen) > 10 and sum(seen) >= 0.9 * len(seen), (sum(seen), len(seen)))
 
 
 def watch_escort_b():
@@ -490,6 +501,7 @@ def s_landed():
     check("the helicopter lands on the helipad", dist2d(heli().get_actor_location(), V(*HP, 0)) < 30 and
           abs(heli().get_actor_location().z) < 5, heli().get_actor_location())
     check("after landing you can move: climb out", not frozen() and "Climb out" in objective(), objective())
+    check("the dead guard's pistol from Mission 1 is still in your pocket", 6 in items() and prop(player(), "Weapon") == 1, items())
     speed(1.0)
     shot("02_landed")
 
@@ -512,12 +524,34 @@ def s_greet_line():
     check("...'Welcome to the platform, careful, the deck is slippery'", True)
 
 
-def s_escort_moving():
-    if not prop(escort_a(), "bMoving"):
+def s_house_rules():
+    """The soldier in front comes to you and takes the pistol from Mission 1."""
+    d, ea = director(), escort_a()
+    if str(unreal.GrifinikSceneView.of(player()).get_handed_pistol()) == "None" and not in_line():
+        state["rules"] = (round(dist2d(ea.get_actor_location(), ploc())), round(yaw_to(ea, player())), frozen())
         return AGAIN
+    refused = prop(d, "bRefused")
+    near, turned, held = state["rules"]
+    check("the soldier in front comes to you: " + ("'Gun. Now. Slowly.'" if refused else "'One thing first, doctor. Your pistol. House rules.'"),
+          said("Gun. Now. Slowly." if refused else "One thing first, doctor. Your pistol. House rules.") and 60 < near < 130 and held,
+          state["rules"])
+    check("...and your pistol is gone", 6 not in items() and prop(player(), "Weapon") == 0, (items(), prop(player(), "Weapon")))
+
+
+def s_escort_moving():
+    if not in_line():
+        return AGAIN
+    check("...then you can walk again", not frozen())
+    if prop(director(), "bRefused"):
+        check("refused: 'Soldier: Good.'", said("Soldier: Good."))
+        return None
     check("the soldier in front leads you across the deck", True)
-    check("the second soldier walks behind you", prop(escort_b(), "bFollowLeader") and
-          prop(escort_b(), "LeaderActor") == player())
+    eb = escort_b()
+    last = list(prop(eb, "Waypoints"))[-1]
+    end = list(prop(escort_a(), "Waypoints"))[-1]
+    check("the second soldier walks behind you, on the same track", in_line() and prop(eb, "bMoving") and not prop(eb, "bFollowLeader")
+          and dist2d(last, end) < 1.0, (in_line(), prop(eb, "bMoving"), round(dist2d(last, end))))
+    check("the objective: follow the soldiers, stay in line", "Follow the soldiers, stay in line" in objective(), objective())
 
 
 def s_fall_behind():
@@ -538,6 +572,14 @@ def s_escort_waits():
 
 
 def s_cant_wander():
+    if "push_from" not in state:
+        tp(*behind(escort_a(), 200))
+        state["push_from"], state["t_push"] = ploc(), game_time()
+    if game_time() - state["t_push"] < 2.5:       # (real keys: to the training area, as fast as you can)
+        player().add_movement_input(V(0, -1, 0), 1.0, True)
+        return AGAIN
+    went = state["push_from"].y - ploc().y
+    check("you can't leave the line on the deck: a metre to the side, not more", 40 < went < 200, round(went))
     tp(0, -300)
     p = sweep_to(0, -1000, 100)
     check("you can't wander off into the training area (a fence)", p.y > -490, p)
@@ -549,6 +591,7 @@ def s_cant_wander():
 def s_deck_done():
     check("soldiers train behind the fence ('AGAIN! You think the storm cares')", said("You think the storm cares"))
     check("answered: '...Don't mind them'", said("Don't mind them"))
+    lined("s_follow_deck", "over the deck")
     check("the escort tells you about the elevator", said("Elevator's inside"))
     check("the helicopter has flown off", hidden(heli()) is True and not prop(director(), "bHeliLeaving"))
     # (the robot followed the soldier into the lift, so the ride can start in the same frame and the objective is
@@ -584,6 +627,8 @@ def s_hall():
     d = director()
     check("the hall: the save says the command hall", map_progress()[2] == "villain_room", map_progress())
     check("the hall door opened for you", prop(actor("Door_Hall"), "bOpen"))
+    lined("s_follow_corridor", "through the corridor")
+    check("in the hall you are free again", not in_line())
     check("answered corridor line: 'he doesn't bite. Usually'", said("doesn't bite"))
     shot("04_command_hall")
     pane = actor("Hall_Window").get_components_by_class(unreal.StaticMeshComponent)[0].get_material(0)
@@ -695,6 +740,8 @@ def s_at_armory():
     check("at the armory: the door opens, the save says the armory",
           prop(actor("Door_Armory"), "bOpen") and map_progress()[2] == "armory", map_progress())
     check("'Armory. The quartermaster will sort you out'", said("The quartermaster will sort you out"))
+    lined("s_follow_to_armory", "to the armory")
+    check("at the armory you are free again", not in_line())
 
 
 def s_armory_in():
@@ -795,6 +842,7 @@ def s_to_range():
 
 def s_range_aim():
     p = player()
+    state["range_line"] = in_line()
     if str(prop(p, "NoFireLine")) != "":
         return AGAIN
     tl = actor("RangeTarget2").get_actor_location()
@@ -853,6 +901,7 @@ def s_left_armory():
     if stage() < 8:
         return AGAIN
     check("you walk out: the soldier takes you up to the hangar", said("Hangar's up top"))
+    check("in the armory and at the firing range you were free", state.get("range_line") is False, state.get("range_line"))
 
 
 def s_ride_up():
@@ -867,6 +916,7 @@ def s_up():
     if stage() < 10:
         return AGAIN
     check("the elevator takes you back up", ploc().z > -300, ploc())
+    lined("s_follow_to_lift", "back to the elevator")
     check("'Your squad is waiting in the hangar. Top deck'", said("waiting in the hangar. Top deck", state["t_up"]))
     h = heli()
     check("a helicopter is back on the helipad, rotor turning", not hidden(h) and dist2d(h.get_actor_location(), V(*HP, 0)) < 30
@@ -875,6 +925,8 @@ def s_up():
 
 def s_hangar_open():
     check("the hangar door opens", prop(actor("Door_Hangar"), "bOpen"))
+    lined("s_follow_to_hangar", "to the hangar")
+    check("at the hangar you are free again", not in_line())
     tp(800, 900)
 
 
@@ -945,12 +997,12 @@ def s_following():
     if int(prop(director(), "SquadOff")) < 6:   # (they set off one after the other)
         return AGAIN
     ahead = [n for (n, _r, _l), m in zip(SQUAD, squad()) if prop(m, "bPace")]
-    check("the squad goes with you: Kade and Ash lead the way, four walk with you", ahead == ["Kade", "Ash"] and
-          sum(1 for m in squad() if prop(m, "bFollowLeader")) == 4, ahead)
+    check("the squad takes the lead: all six walk ahead of you, nobody behind", len(ahead) == 6 and
+          not any(prop(m, "bFollowLeader") for m in squad()), ahead)
     check("the hangar door rolls up", float(prop(director(), "ShutterT")) > 0.0)
-    check("'Walk to the helicopter'", "helicopter" in objective(), objective())
+    check("'Follow your squad to the helicopter'", "Follow your squad" in objective(), objective())
     speed(1.0)
-    state["walk"] = [(800, 900), (500, 900), (200, 820), (0, 560), (-200, 380), (-450, 240), (-650, 160)]
+    state["walk"] = [(800, 900), (500, 900), (200, 820), (0, 560), (-200, 380), (-450, 240)]     # (they board when you are 10 m from the pad's middle)
     state["walk_i"] = 0
     state["walk_pos"] = (800.0, 900.0)
     state["squad_min"] = 99999.0
@@ -987,18 +1039,18 @@ def s_walk_squad():
 
 
 def s_squad_stops():
-    if game_time() - state["t_stop"] < 4.0:
+    if game_time() - state["t_stop"] < 12.0 and (game_time() - state["t_stop"] < 4.0 or any(prop(m, "bMoving") and not prop(m, "bPaused") for m in squad())):
         return AGAIN
     p = ploc()
     ds = [round(dist2d(m.get_actor_location(), p)) for m in squad()]
-    check("you stop: they stop too", not any(prop(m, "bStepping") for m in squad()), [prop(m, "bStepping") for m in squad()])
-    check("...close around you, never on top of you", all(90 < d < 750 for d in ds), ds)
+    check("you stop: they wait for you", not any(prop(m, "bMoving") and not prop(m, "bPaused") for m in squad()), [prop(m, "bMoving") for m in squad()])
+    check("...ahead of you at the helicopter, never on top of you", all(90 < d < 1000 for d in ds), ds)
     check("while you walked nobody stood in your way", state["squad_min"] > 55, round(state["squad_min"]))
     dx, dy = state["walk_dir"]
     n = math.hypot(dx, dy) or 1.0
     pl = state["places"]
     mean = [round(sum(x[i] for x in pl) / len(pl), 1) for i in range(3)]
-    check("they walk round you: some ahead, some beside you, some behind (on average, of six)", mean[0] >= 1.2 and mean[2] >= 1.0 and mean[1] >= 0.8, mean)
+    check("they walk ahead of you (on average, of six: ahead, beside you, behind)", mean[0] >= 4.5 and mean[2] < 0.6, mean)
     far = [round((a.get_actor_location() - m.get_actor_location()).length()) for m in squad() for a in slung(m)]
     check("...and their rifles came along on their backs", far and max(far) < 130 and rifles_on_backs(squad())[0],
           (max(far) if far else far, rifles_on_backs(squad())[1]))
@@ -1009,18 +1061,18 @@ def s_far_ahead():
     tp(-1300, -1500)
     face_yaw(-90.0)
     state["catch0"] = int(prop(director(), "CatchUps"))
+    state["where0"] = [m.get_actor_location() for m in squad()]
+    state["t_far"] = game_time()
     state["watch_squad"] = False
 
 
 def s_caught_up():
     face_yaw(-90.0)
-    if int(prop(director(), "CatchUps")) <= state["catch0"]:
+    if game_time() - state["t_far"] < 3.0:
         return AGAIN
-    p = ploc()
-    # (Kade and Ash lead: they walk on along their own way to the helicopter)
-    check("far behind and out of sight: the four around you catch up behind you",
-          all(dist2d(m.get_actor_location(), p) < 1500 for m in squad() if prop(m, "bFollowLeader")),
-          [round(dist2d(m.get_actor_location(), p)) for m in squad()])
+    far = [round(dist2d(m.get_actor_location(), q)) for m, q in zip(squad(), state["where0"])]
+    check("you go somewhere else, out of their sight: they wait where they are, nobody jumps to you",
+          int(prop(director(), "CatchUps")) == state["catch0"] and max(far) < 60, far)
 
 
 def s_to_pad():
@@ -1043,13 +1095,12 @@ def s_can_board():
     if game_time() - state.setdefault("t_sit", game_time()) < 2.5:   # (the last one is still sitting down)
         return AGAIN
     h = heli().get_actor_location()
-    inside = [round(dist2d(m.get_actor_location(), h)) for m in squad()[1:]]
-    check("five of them climb in", all(d < 270 for d in inside), inside)
+    inside = [round(dist2d(m.get_actor_location(), h)) for m in squad()]
+    check("all six climb in", all(d < 270 for d in inside), inside)
     sits = [on_bench(m) for m in squad()[1:]]
-    check("...and sit on the bench, each in their own seat", all(prop(m, "SitStage") == 2 for m in squad()[1:]) and all(s < 25 for s in sits) and
+    check("...and sit on the bench, each in their own seat", all(prop(m, "SitStage") == 3 for m in squad()) and all(s < 25 for s in sits) and
           min(dist2d(a.get_actor_location(), b.get_actor_location()) for i, a in enumerate(squad()[1:]) for b in squad()[2 + i:]) > 55, sits)
-    check("Kade waits at the door: 'In you get, doc'", said("In you get") and
-          dist2d(squad()[0].get_actor_location(), h) < 450, round(dist2d(squad()[0].get_actor_location(), h)))
+    check("Kade, from his seat behind the door: 'In you get, doc'", said("In you get"))
     check("'Climb into the helicopter [E]'", "Climb into the helicopter" in objective(), objective())
     tp(-1215, 25)
     speed(1.0)
@@ -1059,7 +1110,8 @@ def s_can_board():
 def s_end_card():
     if not any("END OF MISSION 2" in b for b in state["bigtexts"]):
         return AGAIN
-    check("you climb in: 'END OF MISSION 2 - THE ASSIGNMENT'", True)
+    check("you climb in and sit: 'END OF MISSION 2 - THE ASSIGNMENT'", "SEAT" in str(unreal.GrifinikSceneView.of(player()).get_stage()),
+          unreal.GrifinikSceneView.of(player()).get_stage())
     check("'Welcome to the family, doc'", said("Welcome to the family"))
     p = map_progress()
     check("the save: Mission 2 complete (Continue shows 'To be continued')", p[1] == "offshore" and p[4], p)
@@ -1160,6 +1212,7 @@ def s_run2_greet_done():
 
 def s_run3_start():
     p = ploc()
+    check("Debug Start 1: the old pistol is gone already", 6 not in items() and not prop(director(), "bOldPistol"), items())
     check("Debug Start 1: you begin at the command hall's door", dist2d(p, V(-580, 0, 0)) < 150 and p.z < -500, p)
     check("...the helicopter is gone, the soldier stands aside", hidden(heli()) is True and
           dist2d(escort_a().get_actor_location(), V(-640, 300, 0)) < 60)
@@ -1203,9 +1256,8 @@ def s_run6_start():
         return AGAIN
     if int(prop(director(), "SquadOff")) < 6:   # (they set off one after the other)
         return AGAIN
-    check("Debug Start 4: on the flight deck with your squad (two ahead, four around you)",
-          all(prop(m, "bFollowLeader") or prop(m, "bPace") for m in squad()) and len(prop(director(), "Met")) == 6,
-          [(bool(prop(m, "bFollowLeader")), bool(prop(m, "bPace"))) for m in squad()])
+    check("Debug Start 4: on the flight deck with your squad (all six ahead of you)",
+          all(prop(m, "bPace") for m in squad()) and len(prop(director(), "Met")) == 6, [bool(prop(m, "bPace")) for m in squad()])
     check("...with all your gear, the hangar door open", all(i in items() for i, _k, _h in GEAR) and
           float(prop(director(), "ShutterT")) > 0.9)
     check("the save says the flight deck", map_progress()[2] == "helicopter", map_progress())
@@ -1301,7 +1353,7 @@ def watch():
 IN_HALL = (lambda: bool(prop(director(), "bInHall")))
 
 RUN1 = [
-    (0.5, s_ready), (1.0, s_start_checks), (0.1, s_guards_out), (0.2, s_landed), (1.0, s_climb_out), (0.1, s_greeted), (0.1, s_greet_line),
+    (0.5, s_ready), (1.0, s_start_checks), (0.1, s_guards_out), (0.2, s_landed), (1.0, s_climb_out), (0.1, s_greeted), (0.1, s_greet_line), (0.0, s_house_rules),
     (0.1, s_escort_moving), (0.1, s_fall_behind), (1.5, s_escort_waits), (0.1, s_cant_wander),
     (0.1, follow_until("s_follow_deck", lambda: stage() >= 2)), (0.5, s_deck_done),
     (0.2, s_ride_down), (0.2, s_down),
@@ -1326,7 +1378,7 @@ RUN1 = [
 ]
 RUN2 = [
     (0.5, s_end_pie), (0.5, start_run(2, 0)), (0.5, s_ready), (1.0, s_run2_start), (0.2, s_run2_landed),
-    (0.1, s_run2_greet), (0.1, s_run2_rifle),
+    (0.1, s_run2_greet), (0.0, s_house_rules), (0.1, s_escort_moving), (0.1, s_run2_rifle),
     (0.1, follow_until("s_follow_deck", lambda: stage() >= 2, back=180)), (0.3, s_run2_deck_done), (0.2, s_run2_down),
     (0.1, follow_until("s_follow_corridor", IN_HALL, zf=DZ + 100)), (0.3, s_run2_hall), (0.1, s_run2_greet_done),
 ]

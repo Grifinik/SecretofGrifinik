@@ -2,9 +2,10 @@
 and get up (A_FP_*), the girl holds your sleeve and kneels beside you (A_Girl_*), small steps for turning round on the
 spot (A_Step, A_Rifle_Calm_Step, A_Rifle_Step), taking the pistol out of the guard's hand (A_FP_TakePistol, A_Guard_*;
 the pistol itself hangs on the bone ik_hand_gun of A_FP_TakePistol), and the people sitting in the helicopter of Mission 2
-(A_Sit_*, A_Pilot, A_Copilot). All of them are for the mannequin's skeleton.
+(A_Sit_*, A_Pilot, A_Copilot), handing your pistol to the soldier (A_FP_HandOver, A_Guard_TakeGun) and climbing into the
+helicopter (A_FP_ClimbIn, A_FP_HeliSeat, A_ClimbIn). All of them are for the mannequin's skeleton.
 
-    .\\Scripts\\run_build.ps1 make_story_anims
+    .\\Scripts\\run_build.ps1 make_story_anims        (-Phase A_ClimbIn,A_FP_ClimbIn: only these)
 writes /Game/Characters/Anims/<name>. The JSON is written by ArtSource/Anims/scripts/export.py (poses in fall.py, girl.py,
 step.py, pistol.py and seat.py). Run make_calm_anims first (A_Rifle_Calm_Step stands on A_Rifle_Calm_Idle).
 """
@@ -87,8 +88,10 @@ def make(name, d, fps):
 try:
     with open(SOURCE, encoding="utf-8") as f:
         data = json.load(f)
+    only = set(os.environ.get("BREAKOUT_PHASE", "all").replace(" ", "").split(","))
     for anim_name, anim_data in data["anims"].items():
-        make(anim_name, anim_data, data["fps"])
+        if "all" in only or anim_name in only:
+            make(anim_name, anim_data, data["fps"])
 except Exception:  # noqa: BLE001
     errors.append(traceback.format_exc())
 with open(REPORT, "w", encoding="utf-8") as f:

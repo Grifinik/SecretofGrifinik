@@ -101,8 +101,8 @@ The map only shows **where you have been**. Every place you have not reached yet
 
 - **Continue** (only there once you have played) shows where you are, for example *The Facility · Subject G's room*. Click it: the menu slides away, the camera flies down to that place in one smooth move, the fog parts around it and a card shows the place, the checkpoint and the mission. After a moment the screen fades to black and the mission opens right there. Enter, Space or a click goes on at once; Esc flies back to the menu.
 - **New Game** dives down to the facility for the first time: the fog clears around it, the card says *Night shift*, and Mission 1 starts from the beginning. If you already have a save, it asks first (*Start over? Your progress will be lost.*); the old save is only deleted when the mission actually opens.
-- After the end of Mission 1, Continue flies to the facility with the card *You left in the helicopter... / To be continued* and a dotted line from the facility out over the sea that fades into the fog, then flies back to the menu.
-- **Settings**: graphics quality (Low / Medium / High / Epic), window mode, resolution, VSync, mouse sensitivity, invert mouse Y and master volume. A / D (or the arrow keys, or a click) change a value. They are saved and used in every mission.
+- After the end of Mission 1 the camera flies from the facility over the sea to the new place, and the map **stays there** for as long as you like: **Continue** starts the next mission, **Main menu** (or Esc) pulls back to the overview. Nothing starts by itself.
+- **Settings**: graphics quality (Low / Medium / High / Epic), window mode, resolution, VSync, motion blur (On / Off), mouse sensitivity, invert mouse Y and master volume. A / D (or the arrow keys, or a click) change a value. They are saved and used in every mission.
 - **Back to the map** in the pause menu opens the map right above the place where you are and pulls back to the overview.
 
 **Checkpoints.** Mission 1 remembers three places: the start of the night shift, when you are locked in Subject G's room, and the staff lobby after the chase (when your phone rings). Continue starts there. Getting into the helicopter marks the mission as done. The progress is the save file `Saved/SaveGames/Progress.sav` (delete it to see the map as on a first start); the settings are `Saved/SaveGames/Settings.sav` (graphics settings are also in Unreal's own `GameUserSettings.ini`).
@@ -141,6 +141,8 @@ What the C++ does (all in `Source/SecretOfGrifinik`):
 | `GrifinikMenuGameMode` | The menu level's game mode: the camera above the map, the flights for Continue and New Game, the location card |
 | `GrifinikMenuWidget` | The menu on the left, the Settings page and the "Are you sure?" questions (also used for the pause menu) |
 | `GrifinikSettings` | Settings (`Settings.sav`), and the look modifier that applies mouse sensitivity and invert Y |
+| `GrifinikEscort` | Mission 2: the soldiers and you walk in one line (how far you can step out of it, and how the two keep their distance) |
+| `GrifinikBoarding` | Mission 2: your squad climbs into the helicopter, one after the other, and sits down |
 | `GrifinikPause` | The pause menu in every mission (P), and the fade in when a mission opens from the map |
 | `GrifinikTestLibrary` | Helpers for the automatic play tests |
 
