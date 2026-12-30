@@ -53,3 +53,22 @@ the one who glows red").
 ## Missions
 
 1. **The Breakout** (built, graybox): see the walkthrough in `README.md`.
+2. **The General** (built): the offshore facility, the squad (Kade leads, Mira medic, Bronn heavy gunner, Teo radio and
+   tech, Ash scout and sniper, Lukas rifleman), the flight to the abandoned city. Still to add at the landing: a radio
+   call that the orders have changed, then the explosion.
+3. **The Abandoned City** (map approved 2026-12-30, nothing built yet): `Docs/Mission3/city_brief.md`.
+
+## Mission 3 facts (Alex, 2026-12-30)
+
+- **The device** was made by Grifinik. It helps to locate things and to aim satellites and some experimental weapons
+  that belong to the normal military. The General wants it to find the girl. Nobody can operate it well: they only get it
+  to search for **humans**, and the girl is not human, so it doesn't find her. It comes back in a later mission.
+- In the first safe place (the shop) you hear what the new orders are.
+- One apartment is the girl's **old family home**. What you find there goes back as evidence.
+- The **tentacle monster**: tall, a little like a lizard, tentacles, no mouth, only skin there. Bullets do nothing.
+- The **red monster**: not a raptor (never mix it up with Pyroraptor). A big lizard, very fast, really hard to hit, its bite
+  is poisonous. It bites one of the squad; who, is still open.
+- **Grifinik's soldier**: only particles that glow orange, knight armour, a Roman helmet with a crest. Only the openings
+  of the helmet glow blue.
+- **Lukas** is the traitor of a later mission. In Mission 3 Bronn is the one who saves you.
+- The death at the helicopter from the first plan moves to a later mission.
