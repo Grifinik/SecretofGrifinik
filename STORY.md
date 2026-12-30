@@ -73,17 +73,19 @@ the one who glows red").
   really hard to hit, it **climbs on walls** and ceilings, its bite is poisonous. It bites **Lukas**: he can still walk, but barely, and Mira
   has to hold him until the helicopter. The poison is strong: he is not available for the next 3 missions. Nobody
   suspects him later.
-- **Grifinik's soldier**: only particles that glow orange, knight armour, a Roman helmet with a crest. Only the openings
-  of the helmet glow blue.
+- **Grifinik's soldier**: made of particles, slim knight armour (not bulky) that glows orange, a closed pointed knight's
+  helmet with chain mail and a crest of feathers, a long sword. Only his **eyes** glow blue, and nobody sees them from
+  behind, so you always know which way he looks (Alex, 23:49).
 - **Lukas** is the traitor of a later mission. In Mission 3 Bronn is the one who saves you.
 - The **church** is a hidden easter egg, never on the marked way: an old picture of the player in his other form ("super
   power"), without a face but with the **mask** that grows on him in that form. Nobody explains it, and an achievement for finding it.
-- **From Grifinik**: a few orange particles drift in the air behind the cinema, before the school. A quiet hint that
-  somebody from his army is near; in the school you meet his soldier.
-- **The hospital** (Alex, 23:34): on the way from the school to Kade, Mira and Lukas you get cut off. Enemy trucks close the
-  avenue, so you and Bronn have to go through the dark hospital, from the east door to the west door. Proposal, not
-  confirmed yet: here the red lizard shows for the first time, on the wall and the ceiling. It does not attack, it only
-  follows you. Also a proposal: on the X-ray wall hangs an old picture of the girl's bed, and the bed is empty although a
+- **From Grifinik**: a few orange particles drift in the air right in front of the school, before the door. A quiet hint
+  that somebody from his army is inside; there you meet his soldier (Alex, 23:49: in front of the building where the
+  soldier saves you, not behind the cinema).
+- **The hospital** (Alex, 23:34 and 23:49): on the way from the school to Kade, Mira and Lukas you get cut off. Enemy trucks
+  close the avenue, so you and Bronn have to go through the dark hospital, from the east door to the west door. The red
+  lizard is in there, but it shows only a little of itself: the tip of the tail, a claw, eyes in the dark. It does not
+  attack, it only follows you. Proposal, not confirmed: an old X-ray picture of the girl's bed looks empty although a
   nurse wrote "patient lies still" (a hint why the device can't find her).
 - The city is **800 x 600 m** (Alex, 23:34; for half an hour it was 800 x 800), with many ordinary buildings between the important ones. It should be scary
   because you think something is behind every corner. Most of the time nothing is there; a few times the monster's tail
