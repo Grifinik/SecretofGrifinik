@@ -1,0 +1,1356 @@
+{
+ "source": "board v2, 2026-12-30, approved by Alex",
+ "scale": "2.4 map units = 1 m; (0,0) = the teaser street origin",
+ "city_m": [
+  500,
+  329
+ ],
+ "streets": {
+  "main_street_west": {
+   "min": [
+    -5750,
+    -667
+   ],
+   "max": [
+    13333,
+    667
+   ],
+   "size_m": [
+    190.8,
+    13.3
+   ]
+  },
+  "avenue_east": {
+   "min": [
+    20833,
+    -833
+   ],
+   "max": [
+    36667,
+    833
+   ],
+   "size_m": [
+    158.3,
+    16.7
+   ]
+  },
+  "north_street": {
+   "min": [
+    -4167,
+    -10500
+   ],
+   "max": [
+    37917,
+    -9500
+   ],
+   "size_m": [
+    420.8,
+    10.0
+   ]
+  },
+  "south_street": {
+   "min": [
+    -4167,
+    8250
+   ],
+   "max": [
+    42083,
+    9250
+   ],
+   "size_m": [
+    462.5,
+    10.0
+   ]
+  },
+  "cross_1": {
+   "min": [
+    3667,
+    -10500
+   ],
+   "max": [
+    4667,
+    9250
+   ],
+   "size_m": [
+    10.0,
+    197.5
+   ]
+  },
+  "cross_2": {
+   "min": [
+    12250,
+    -10500
+   ],
+   "max": [
+    13250,
+    9250
+   ],
+   "size_m": [
+    10.0,
+    197.5
+   ]
+  },
+  "cross_3": {
+   "min": [
+    26667,
+    -10500
+   ],
+   "max": [
+    27667,
+    9250
+   ],
+   "size_m": [
+    10.0,
+    197.5
+   ]
+  },
+  "cross_4": {
+   "min": [
+    34917,
+    -10500
+   ],
+   "max": [
+    35917,
+    9250
+   ],
+   "size_m": [
+    10.0,
+    197.5
+   ]
+  },
+  "lane_to_rail": {
+   "min": [
+    8667,
+    -14583
+   ],
+   "max": [
+    9500,
+    -10000
+   ],
+   "size_m": [
+    8.3,
+    45.8
+   ]
+  },
+  "lane_market": {
+   "min": [
+    29667,
+    -15583
+   ],
+   "max": [
+    30500,
+    -10167
+   ],
+   "size_m": [
+    8.3,
+    54.2
+   ]
+  }
+ },
+ "open_places": {
+  "landing_lot": {
+   "min": [
+    -1417,
+    -3750
+   ],
+   "max": [
+    1667,
+    -917
+   ],
+   "size_m": [
+    30.8,
+    28.3
+   ]
+  },
+  "square": {
+   "min": [
+    13167,
+    -3750
+   ],
+   "max": [
+    20917,
+    3833
+   ],
+   "size_m": [
+    77.5,
+    75.8
+   ]
+  },
+  "rail_yard": {
+   "min": [
+    7500,
+    -17250
+   ],
+   "max": [
+    23000,
+    -14167
+   ],
+   "size_m": [
+    155.0,
+    30.8
+   ]
+  }
+ },
+ "buildings": [
+  {
+   "name": "Shop",
+   "min": [
+    1667,
+    833
+   ],
+   "max": [
+    3583,
+    2583
+   ],
+   "size_m": [
+    19.2,
+    17.5
+   ],
+   "floors": 1,
+   "floor_height_cm": 380,
+   "rooms": "sales room with shelves, store room, small office, back door to the south",
+   "scene": "2: first safe place, the new orders, the split. Door to the main street"
+  },
+  {
+   "name": "Apartments",
+   "min": [
+    4917,
+    -9000
+   ],
+   "max": [
+    8500,
+    -4500
+   ],
+   "size_m": [
+    35.8,
+    45.0
+   ],
+   "floors": 4,
+   "floor_height_cm": 320,
+   "rooms": "stairs in the middle, corridor and 4 flats a floor; most flats closed or broken, 3 or 4 open on floors 1 to 3",
+   "scene": "3: papers about Grifinik on floor 2, the girl's old family home on floor 3 (2 bedrooms, kitchen, living room). Doors west and north"
+  },
+  {
+   "name": "Tower",
+   "min": [
+    13667,
+    4583
+   ],
+   "max": [
+    16750,
+    7750
+   ],
+   "size_m": [
+    30.8,
+    31.7
+   ],
+   "floors": 9,
+   "floor_height_cm": 340,
+   "rooms": "lobby, stairs, roof with a parapet; floors between are blocked by rubble",
+   "scene": "roof: Ash and Teo. The player may go up later or only see it"
+  },
+  {
+   "name": "Market",
+   "min": [
+    23083,
+    -17917
+   ],
+   "max": [
+    28750,
+    -13250
+   ],
+   "size_m": [
+    56.7,
+    46.7
+   ],
+   "floors": 1,
+   "floor_height_cm": 700,
+   "rooms": "one high hall with stalls in rows, store room, gates west and east",
+   "scene": "5: the chase goes through, west to east"
+  },
+  {
+   "name": "School",
+   "min": [
+    36667,
+    -3583
+   ],
+   "max": [
+    42167,
+    3583
+   ],
+   "size_m": [
+    55.0,
+    71.7
+   ],
+   "floors": 2,
+   "floor_height_cm": 380,
+   "rooms": "gym in the north wing, stairs at both ends, long corridor on floor 2 with windows to the WEST, 6 classrooms, attic above",
+   "scene": "6: view of the fight from floor 2, the ceiling breaks in the middle of the corridor, hiding room next to it",
+   "wings": [
+    {
+     "min": [
+      38667,
+      -3583
+     ],
+     "max": [
+      42042,
+      3417
+     ],
+     "size_m": [
+      33.8,
+      70.0
+     ]
+    },
+    {
+     "min": [
+      36667,
+      -3583
+     ],
+     "max": [
+      38917,
+      -1167
+     ],
+     "size_m": [
+      22.5,
+      24.2
+     ]
+    },
+    {
+     "min": [
+      36667,
+      1000
+     ],
+     "max": [
+      38917,
+      3417
+     ],
+     "size_m": [
+      22.5,
+      24.2
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Institute",
+   "min": [
+    13917,
+    -8667
+   ],
+   "max": [
+    20417,
+    -3833
+   ],
+   "size_m": [
+    65.0,
+    48.3
+   ],
+   "floors": 4,
+   "floor_height_cm": 400,
+   "rooms": "entrance hall with a wide stair, corridors in both wings, labs; floor 4 = the laboratory with the device; big window to the square",
+   "scene": "8 device on floor 4, 9 red lizard on floor 2 to 3, 10 the commander at the entrance (south side, to the square)",
+   "wings": [
+    {
+     "min": [
+      13917,
+      -8667
+     ],
+     "max": [
+      20292,
+      -5333
+     ],
+     "size_m": [
+      63.8,
+      33.3
+     ]
+    },
+    {
+     "min": [
+      13917,
+      -8667
+     ],
+     "max": [
+      15917,
+      -4000
+     ],
+     "size_m": [
+      20.0,
+      46.7
+     ]
+    },
+    {
+     "min": [
+      18292,
+      -8667
+     ],
+     "max": [
+      20292,
+      -4000
+     ],
+     "size_m": [
+      20.0,
+      46.7
+     ]
+    },
+    {
+     "min": [
+      15750,
+      -6167
+     ],
+     "max": [
+      18458,
+      -4000
+     ],
+     "size_m": [
+      27.1,
+      21.7
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Hospital",
+   "min": [
+    27917,
+    1250
+   ],
+   "max": [
+    34583,
+    4667
+   ],
+   "size_m": [
+    66.7,
+    34.2
+   ],
+   "floors": 3,
+   "floor_height_cm": 360,
+   "rooms": "entrance, waiting room, 6 rooms and an operating room on floor 1, 4 rooms on floor 2; floor 3 closed",
+   "scene": "free to look around, things to find"
+  },
+  {
+   "name": "Cinema",
+   "min": [
+    31583,
+    -5000
+   ],
+   "max": [
+    34667,
+    -1250
+   ],
+   "size_m": [
+    30.8,
+    37.5
+   ],
+   "floors": 1,
+   "floor_height_cm": 650,
+   "rooms": "foyer, hall with rows of seats, back door to the east",
+   "scene": "5: the chase goes through, west to east"
+  },
+  {
+   "name": "Police",
+   "min": [
+    11667,
+    9667
+   ],
+   "max": [
+    16250,
+    12000
+   ],
+   "size_m": [
+    45.8,
+    23.3
+   ],
+   "floors": 2,
+   "floor_height_cm": 340,
+   "rooms": "desk, 3 cells, armory (ammo), offices upstairs",
+   "scene": "free to look around"
+  },
+  {
+   "name": "Church",
+   "min": [
+    26250,
+    9667
+   ],
+   "max": [
+    30583,
+    12083
+   ],
+   "size_m": [
+    43.3,
+    24.2
+   ],
+   "floors": 1,
+   "floor_height_cm": 900,
+   "rooms": "nave with benches, small side room, stairs in the tower to a balcony",
+   "scene": "Alex: the player can go in. What happens there is still open"
+  }
+ ],
+ "ruins": [
+  {
+   "min": [
+    -3750,
+    -9083
+   ],
+   "max": [
+    -833,
+    -5000
+   ],
+   "size_m": [
+    29.2,
+    40.8
+   ]
+  },
+  {
+   "min": [
+    -417,
+    -9083
+   ],
+   "max": [
+    3417,
+    -5000
+   ],
+   "size_m": [
+    38.3,
+    40.8
+   ]
+  },
+  {
+   "min": [
+    -3750,
+    -4583
+   ],
+   "max": [
+    -1667,
+    -1000
+   ],
+   "size_m": [
+    20.8,
+    35.8
+   ]
+  },
+  {
+   "min": [
+    1917,
+    -4083
+   ],
+   "max": [
+    3417,
+    -1000
+   ],
+   "size_m": [
+    15.0,
+    30.8
+   ]
+  },
+  {
+   "min": [
+    -3750,
+    1000
+   ],
+   "max": [
+    1250,
+    4167
+   ],
+   "size_m": [
+    50.0,
+    31.7
+   ]
+  },
+  {
+   "min": [
+    -3750,
+    4583
+   ],
+   "max": [
+    3333,
+    7917
+   ],
+   "size_m": [
+    70.8,
+    33.3
+   ]
+  },
+  {
+   "min": [
+    4917,
+    -4083
+   ],
+   "max": [
+    8333,
+    -1000
+   ],
+   "size_m": [
+    34.2,
+    30.8
+   ]
+  },
+  {
+   "min": [
+    4917,
+    1000
+   ],
+   "max": [
+    8333,
+    3750
+   ],
+   "size_m": [
+    34.2,
+    27.5
+   ]
+  },
+  {
+   "min": [
+    8750,
+    1000
+   ],
+   "max": [
+    11917,
+    4167
+   ],
+   "size_m": [
+    31.7,
+    31.7
+   ]
+  },
+  {
+   "min": [
+    4917,
+    4250
+   ],
+   "max": [
+    11917,
+    7917
+   ],
+   "size_m": [
+    70.0,
+    36.7
+   ]
+  },
+  {
+   "min": [
+    8833,
+    -9083
+   ],
+   "max": [
+    12000,
+    -5833
+   ],
+   "size_m": [
+    31.7,
+    32.5
+   ]
+  },
+  {
+   "min": [
+    8833,
+    -5417
+   ],
+   "max": [
+    12000,
+    -1000
+   ],
+   "size_m": [
+    31.7,
+    44.2
+   ]
+  },
+  {
+   "min": [
+    21250,
+    -9083
+   ],
+   "max": [
+    26417,
+    -5833
+   ],
+   "size_m": [
+    51.7,
+    32.5
+   ]
+  },
+  {
+   "min": [
+    21250,
+    -5417
+   ],
+   "max": [
+    26417,
+    -1250
+   ],
+   "size_m": [
+    51.7,
+    41.7
+   ]
+  },
+  {
+   "min": [
+    21250,
+    1250
+   ],
+   "max": [
+    26417,
+    4167
+   ],
+   "size_m": [
+    51.7,
+    29.2
+   ]
+  },
+  {
+   "min": [
+    17083,
+    4583
+   ],
+   "max": [
+    20417,
+    7917
+   ],
+   "size_m": [
+    33.3,
+    33.3
+   ]
+  },
+  {
+   "min": [
+    21250,
+    4583
+   ],
+   "max": [
+    26417,
+    7917
+   ],
+   "size_m": [
+    51.7,
+    33.3
+   ]
+  },
+  {
+   "min": [
+    27917,
+    -9083
+   ],
+   "max": [
+    34583,
+    -5750
+   ],
+   "size_m": [
+    66.7,
+    33.3
+   ]
+  },
+  {
+   "min": [
+    27917,
+    -4500
+   ],
+   "max": [
+    31000,
+    -1250
+   ],
+   "size_m": [
+    30.8,
+    32.5
+   ]
+  },
+  {
+   "min": [
+    27917,
+    5000
+   ],
+   "max": [
+    34583,
+    7917
+   ],
+   "size_m": [
+    66.7,
+    29.2
+   ]
+  },
+  {
+   "min": [
+    36250,
+    -9083
+   ],
+   "max": [
+    41667,
+    -4167
+   ],
+   "size_m": [
+    54.2,
+    49.2
+   ]
+  },
+  {
+   "min": [
+    36250,
+    4167
+   ],
+   "max": [
+    41667,
+    7917
+   ],
+   "size_m": [
+    54.2,
+    37.5
+   ]
+  },
+  {
+   "min": [
+    -3750,
+    -16667
+   ],
+   "max": [
+    1667,
+    -11000
+   ],
+   "size_m": [
+    54.2,
+    56.7
+   ]
+  },
+  {
+   "min": [
+    2083,
+    -17500
+   ],
+   "max": [
+    7083,
+    -11000
+   ],
+   "size_m": [
+    50.0,
+    65.0
+   ]
+  },
+  {
+   "min": [
+    9833,
+    -13750
+   ],
+   "max": [
+    15417,
+    -11000
+   ],
+   "size_m": [
+    55.8,
+    27.5
+   ]
+  },
+  {
+   "min": [
+    15833,
+    -13750
+   ],
+   "max": [
+    22917,
+    -11000
+   ],
+   "size_m": [
+    70.8,
+    27.5
+   ]
+  },
+  {
+   "min": [
+    30833,
+    -14583
+   ],
+   "max": [
+    35833,
+    -11000
+   ],
+   "size_m": [
+    50.0,
+    35.8
+   ]
+  },
+  {
+   "min": [
+    36250,
+    -17083
+   ],
+   "max": [
+    41667,
+    -11000
+   ],
+   "size_m": [
+    54.2,
+    60.8
+   ]
+  },
+  {
+   "min": [
+    30833,
+    -17917
+   ],
+   "max": [
+    35750,
+    -15083
+   ],
+   "size_m": [
+    49.2,
+    28.3
+   ]
+  },
+  {
+   "min": [
+    -3750,
+    9667
+   ],
+   "max": [
+    2500,
+    12083
+   ],
+   "size_m": [
+    62.5,
+    24.2
+   ]
+  },
+  {
+   "min": [
+    2917,
+    9667
+   ],
+   "max": [
+    11250,
+    12167
+   ],
+   "size_m": [
+    83.3,
+    25.0
+   ]
+  },
+  {
+   "min": [
+    17083,
+    9667
+   ],
+   "max": [
+    25417,
+    12000
+   ],
+   "size_m": [
+    83.3,
+    23.3
+   ]
+  },
+  {
+   "min": [
+    31250,
+    9667
+   ],
+   "max": [
+    41667,
+    12083
+   ],
+   "size_m": [
+    104.2,
+    24.2
+   ]
+  }
+ ],
+ "route": [
+  {
+   "name": "1 street to the shop",
+   "points": [
+    [
+     250,
+     -1917
+    ],
+    [
+     833,
+     -167
+    ],
+    [
+     2667,
+     -167
+    ],
+    [
+     2667,
+     833
+    ]
+   ],
+   "length_m": 47
+  },
+  {
+   "name": "3 shop to the apartments",
+   "points": [
+    [
+     2667,
+     -167
+    ],
+    [
+     4167,
+     -167
+    ],
+    [
+     4167,
+     -7083
+    ],
+    [
+     5000,
+     -7083
+    ]
+   ],
+   "length_m": 92
+  },
+  {
+   "name": "4 apartments to the north street",
+   "points": [
+    [
+     6667,
+     -9167
+    ],
+    [
+     6667,
+     -10000
+    ],
+    [
+     11167,
+     -10000
+    ]
+   ],
+   "length_m": 53
+  },
+  {
+   "name": "5a chase: rail yard",
+   "points": [
+    [
+     10417,
+     -10000
+    ],
+    [
+     9083,
+     -10000
+    ],
+    [
+     9083,
+     -15583
+    ],
+    [
+     23125,
+     -15583
+    ]
+   ],
+   "length_m": 210
+  },
+  {
+   "name": "5b chase: through the market",
+   "points": [
+    [
+     23125,
+     -15583
+    ],
+    [
+     28667,
+     -15583
+    ]
+   ],
+   "length_m": 55
+  },
+  {
+   "name": "5c chase: back streets",
+   "points": [
+    [
+     28667,
+     -15583
+    ],
+    [
+     30083,
+     -15583
+    ],
+    [
+     30083,
+     -10000
+    ],
+    [
+     27167,
+     -10000
+    ],
+    [
+     27167,
+     -5125
+    ],
+    [
+     31208,
+     -5125
+    ],
+    [
+     31208,
+     -3583
+    ],
+    [
+     31750,
+     -3583
+    ]
+   ],
+   "length_m": 209
+  },
+  {
+   "name": "5d chase: through the cinema",
+   "points": [
+    [
+     31750,
+     -3583
+    ],
+    [
+     34417,
+     -2917
+    ]
+   ],
+   "length_m": 27
+  },
+  {
+   "name": "5e chase: to the school",
+   "points": [
+    [
+     34417,
+     -2917
+    ],
+    [
+     36833,
+     -2917
+    ]
+   ],
+   "length_m": 24
+  },
+  {
+   "name": "7 school to the square and the institute",
+   "points": [
+    [
+     36667,
+     0
+    ],
+    [
+     21250,
+     0
+    ],
+    [
+     18750,
+     -833
+    ],
+    [
+     17333,
+     -3667
+    ]
+   ],
+   "length_m": 212
+  }
+ ],
+ "chase_m": 525,
+ "marks": {
+  "monster_1": [
+   6083,
+   -1000
+  ],
+  "monster_2": [
+   11500,
+   -10667
+  ],
+  "monster_school": [
+   40083,
+   -2417
+  ],
+  "lizard": [
+   [
+    19833,
+    -7000
+   ],
+   [
+    15833,
+    -2500
+   ]
+  ],
+  "grifinik_soldier": [
+   40083,
+   2500
+  ],
+  "enemy_soldiers": [
+   [
+    19667,
+    1917
+   ],
+   [
+    23583,
+    -1250
+   ],
+   [
+    18417,
+    -2750
+   ],
+   [
+    20500,
+    -1000
+   ],
+   [
+    13583,
+    167
+   ],
+   [
+    25083,
+    1000
+   ]
+  ],
+  "from_the_girl": [
+   [
+    8083,
+    -8583
+   ],
+   [
+    3333,
+    1167
+   ],
+   [
+    41583,
+    1333
+   ]
+  ],
+  "heli_start": [
+   83,
+   -2333
+  ],
+  "heli_end": [
+   17083,
+   -750
+  ],
+  "trucks": [
+   {
+    "at": [
+     22500,
+     -583
+    ],
+    "yaw": 185
+   },
+   {
+    "at": [
+     21917,
+     583
+    ],
+    "yaw": 170
+   },
+   {
+    "at": [
+     20417,
+     8583
+    ],
+    "yaw": 180
+   },
+   {
+    "at": [
+     27125,
+     -1667
+    ],
+    "yaw": 95
+   },
+   {
+    "at": [
+     13750,
+     -3083
+    ],
+    "yaw": 45
+   }
+  ],
+  "bus": [
+   {
+    "at": [
+     15417,
+     2917
+    ],
+    "yaw": 8
+   },
+   {
+    "at": [
+     5083,
+     333
+    ],
+    "yaw": 3
+   }
+  ],
+  "burning_cars": [
+   {
+    "at": [
+     7917,
+     -250
+    ],
+    "yaw": -15
+   },
+   {
+    "at": [
+     12750,
+     -7083
+    ],
+    "yaw": 80
+   },
+   {
+    "at": [
+     25417,
+     -167
+    ],
+    "yaw": 20
+   },
+   {
+    "at": [
+     29167,
+     333
+    ],
+    "yaw": -12
+   },
+   {
+    "at": [
+     19250,
+     -2833
+    ],
+    "yaw": 30
+   },
+   {
+    "at": [
+     14500,
+     2417
+    ],
+    "yaw": -20
+   },
+   {
+    "at": [
+     22500,
+     -9917
+    ],
+    "yaw": 75
+   },
+   {
+    "at": [
+     20417,
+     -10208
+    ],
+    "yaw": 10
+   },
+   {
+    "at": [
+     33917,
+     167
+    ],
+    "yaw": 8
+   },
+   {
+    "at": [
+     22917,
+     8583
+    ],
+    "yaw": -6
+   }
+  ],
+  "collapsed_block_on_main_street": {
+   "min": [
+    9250,
+    -917
+   ],
+   "max": [
+    11833,
+    917
+   ],
+   "size_m": [
+    25.8,
+    18.3
+   ]
+  }
+ }
+}
