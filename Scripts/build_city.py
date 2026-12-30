@@ -31,7 +31,9 @@ GRID = "/Game/LevelPrototyping/Materials/M_PrototypeGrid"
 GRAYS = {"Wall": (0.42, 0.42, 0.42), "Floor": (0.25, 0.25, 0.26), "Roof": (0.2, 0.2, 0.21), "Stair": (0.3, 0.36, 0.44),
          "Ruin": (0.16, 0.155, 0.15), "Rubble": (0.23, 0.2, 0.17), "Street": (0.075, 0.075, 0.08), "Ground": (0.13, 0.125, 0.12),
          "Vehicle": (0.17, 0.2, 0.16), "Fire": (0.42, 0.11, 0.04), "Thing": (0.33, 0.3, 0.26), "Fence": (0.3, 0.3, 0.32),
-         "Mark": (0.6, 0.35, 0.05)}
+         "House": (0.27, 0.26, 0.25), "Mark": (0.6, 0.35, 0.05)}
+# from how far away (cm) you don't see them any more: small things inside houses, not the big shapes of the city
+CULL = {"Thing": 9000, "Stair": 14000, "Fence": 20000, "Rubble": 40000, "Vehicle": 40000, "Fire": 40000}
 SPRINT_FOREVER = 100000.0        # seconds: while you try out the city you never get out of breath
 
 
@@ -40,7 +42,7 @@ def grays():
     for n, c in GRAYS.items():
         line = tuple(v * 0.72 for v in c)
         B.make_mi("MI_City_" + n, GRID, {"SurfaceColor": c, "TopSurfaceColor": c, "GridColor": line, "TopGridColor": line},
-                  {"Grid Size": 100.0 if n not in ("Ruin", "Ground", "Street") else 500.0})
+                  {"Grid Size": 100.0 if n not in ("Ruin", "Ground", "Street", "House") else 500.0})
     L.save_dir(L.MAT_DIR)
 
 
@@ -71,6 +73,8 @@ def place(boxes):
         c.set_static_mesh(cube)
         c.set_material(0, unreal.load_asset(f"{L.MAT_DIR}/MI_City_{kind}"))
         c.set_collision_profile_name("BlockAll")
+        if kind in CULL:
+            c.set_cull_distances(int(CULL[kind] * 0.8), CULL[kind])
         c.add_instances([env_art.transform(b["c"], (b["roll"], b["pitch"], b["yaw"]), [v / 100.0 for v in b["s"]]) for b in some],
                         False, True)
         if c.get_instance_count() != len(some):
@@ -85,6 +89,7 @@ def lamps(lights):
         c.set_mobility(unreal.ComponentMobility.MOVABLE)
         L.set_props(c, intensity_units=unreal.LightUnits.LUMENS)
         L.set_props(c, intensity=2600.0 * (radius / 1100.0) ** 2, attenuation_radius=radius, cast_shadows=False,
+                    max_draw_distance=9000.0, max_distance_fade_range=1500.0,
                     light_color=unreal.Color(r=255, g=236, b=210, a=255))
 
 
@@ -96,6 +101,12 @@ def names(signs):
         t.set_horizontal_alignment(unreal.HorizTextAligment.EHTA_CENTER)
         t.set_world_size(90.0)
         t.set_text_render_color(unreal.Color(r=255, g=190, b=60, a=255))
+
+
+def scares():
+    """Where later a tail or a tentacle slides round a corner: only an invisible point."""
+    for i, s in enumerate(city_plan.plan.get("scares", ())):
+        B.spawn(unreal.TargetPoint, (*s["at"][:2], 100), float(s.get("yaw", 0.0)), f"Scare_{s.get('name', i)}", "City/Scares")
 
 
 def main():
@@ -112,6 +123,7 @@ def main():
             B.build_city_lights()
             lamps(city_plan.lights)
             names(city_plan.signs)
+            scares()
             x, y, yaw = city_plan.START
             B.spawn(unreal.PlayerStart, (x, y, 100), yaw, "PlayerStart", "City")
             world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
