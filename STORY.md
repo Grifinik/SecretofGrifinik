@@ -56,19 +56,28 @@ the one who glows red").
 2. **The General** (built): the offshore facility, the squad (Kade leads, Mira medic, Bronn heavy gunner, Teo radio and
    tech, Ash scout and sniper, Lukas rifleman), the flight to the abandoned city. Still to add at the landing: a radio
    call that the orders have changed, then the explosion.
-3. **The Abandoned City** (map approved 2026-12-30, nothing built yet): `Docs/Mission3/city_brief.md`.
+3. **The Abandoned City** (map version 3, 2026-12-30, gray level in work): `Docs/Mission3/city_brief.md`.
 
 ## Mission 3 facts (Alex, 2026-12-30)
 
 - **The device** was made by Grifinik. It helps to locate things and to aim satellites and some experimental weapons
   that belong to the normal military. The General wants it to find the girl. Nobody can operate it well: they only get it
-  to search for **humans**, and the girl is not human, so it doesn't find her. It comes back in a later mission.
+  to search for **humans**, and the girl is not human, so it doesn't find her. It doesn't show the player either, and
+  nobody can explain why (a hint of the ending). It comes back in a later mission.
 - In the first safe place (the shop) you hear what the new orders are.
 - One apartment is the girl's **old family home**. What you find there goes back as evidence.
 - The **tentacle monster**: tall, a little like a lizard, tentacles, no mouth, only skin there. Bullets do nothing.
+  Three of its tentacles are much longer than the others, it has a long tail, scars and bullet marks from old fights.
 - The **red monster**: not a raptor (never mix it up with Pyroraptor). A big lizard, very fast, really hard to hit, its bite
-  is poisonous. It bites one of the squad; who, is still open.
+  is poisonous. It bites **Lukas**: he can still walk, but barely, and Mira
+  has to hold him until the helicopter. The poison is strong: he is not available for the next 3 missions. Nobody
+  suspects him later.
 - **Grifinik's soldier**: only particles that glow orange, knight armour, a Roman helmet with a crest. Only the openings
   of the helmet glow blue.
 - **Lukas** is the traitor of a later mission. In Mission 3 Bronn is the one who saves you.
+- The **church** is a hidden easter egg, never on the marked way: an old picture of the player in his "super power" form,
+  not explained, and an achievement for finding it.
+- The city is **800 x 800 m** (Alex, 23:07), with many ordinary buildings between the important ones. It should be scary
+  because you think something is behind every corner. Most of the time nothing is there; a few times the monster's tail
+  or a tentacle slides out of sight.
 - The death at the helicopter from the first plan moves to a later mission.

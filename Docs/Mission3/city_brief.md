@@ -1,26 +1,32 @@
 # Mission 3, step 1: the city in gray
 
-Alex approved the map on 2026-12-30 (whiteboard "Mission 3 map", version 2). `city.json` holds all of it as numbers in
-Unreal centimetres. The origin is the origin of the teaser street, +X = right and +Y = down on the map. `size_m` is in metres.
+Alex approved the map on 2026-12-30 and asked the same evening for a much bigger city: 800 x 800 m, the important
+buildings further apart, many more ordinary buildings between them. That is version 3. `city.json` holds all of it as
+numbers in Unreal centimetres. The origin is the origin of the teaser street, +X = right and +Y = down on the map. `size_m` is in metres.
 
 ## What to build
 
 One new level, `L_City`, by a script `Scripts/build_city.py` that reads `city.json`. The teaser level and Mission 2 stay as
 they are. Everything is a plain gray box with collision; doors are openings. No story, no enemies, no art.
 
-1. Ground, streets, square, rail yard, landing lot. The city is about 500 x 330 m. The edge is closed by rubble and ruins,
-   so there is no invisible wall in the open.
-2. `ruins`: closed blocks, 9 to 20 m high, with uneven tops. You walk past them.
+1. Ground, streets, square, rail yard, landing lot. The city is 800 x 800 m. The outer ring of
+   houses and rubble closes it, so there is no invisible wall in the open.
+2. `filler`: about 700 ordinary closed houses with `floors` (3.2 m each) and a `style` (flats, brick, office, ruin,
+   warehouse). Nobody goes in: only a shell, instanced, simple collision, not drawn far away. `plots` are open places
+   between them: courtyards, parking lots, playgrounds, rubble.
 3. `buildings`: every one can be entered. Floors, height of a floor and rooms are in the list. Real stairs (step 17 cm or
    less), corridors at least 220 cm wide, doors 120 x 220 cm, windows where you look out. A floor marked closed or blocked
    gets rubble in the stairs.
 4. Special places: the long corridor on floor 2 of the school with windows to the west (view of the square's fight), one
    weak piece of ceiling in the middle of it, a hiding room beside it; the laboratory on floor 4 of the institute with a big
-   window to the square; the girl's old family home on floor 3 of the apartments; the church tower with stairs to a balcony.
-5. `route`: the way through the mission. The chase (5a to 5e) is about 525 m, which is 88 s of plain sprint. Alex wants about
-   3 minutes: so put things in the way (wagons to go round, stalls, a fence to go along, two short stops behind a closed
-   door), don't make the city bigger. Measure it with the robot.
+   window to the square; the girl's old family home on floor 3 of the apartments; the church tower with stairs to a
+   balcony. The church is a secret: only the alley `alley_church` leads to it, and there is no mark for it. `player_picture` is where the old picture hangs.
+5. `route`: the way through the mission, about 1570 m. The chase (5a to 5e) is 777 m, which is 130 s of plain sprint.
+   With the things in the way it should take about 180 s. Measure it with the robot.
+   `side_ways` are the ways of the others and the secret way to the church.
 6. The trucks, buses and burning cars as gray boxes at their places (`marks`).
+7. `scares`: points where you think something is round the corner. `tail` and `tentacle` show for a second and are gone,
+   `nothing` is only a sound or something that moves. For now only a marker with the note.
 
 ## How to check it
 
