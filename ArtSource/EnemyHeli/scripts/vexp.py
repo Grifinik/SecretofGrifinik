@@ -1,9 +1,9 @@
-# vexp.py heli|trans OUTDIR : the finished helicopter as FBX files, one per moving part (pivot on its axis), textures beside them, a .blend with everything in place
+# vexp.py heli|trans|truck OUTDIR : the finished helicopter as FBX files, one per moving part (pivot on its axis), textures beside them, a .blend with everything in place
 import bpy,sys,os,shutil,json,numpy as np; from mathutils import Matrix
-K=sys.argv[1]; OUT=os.path.abspath(sys.argv[2]); os.makedirs(OUT,exist_ok=True); H=K=='heli'; NAME='EnemyHeli' if H else 'EnemyTransport'; z=np.load('work/low.npz' if H else 'work/low_t.npz')
+K=sys.argv[1]; OUT=os.path.abspath(sys.argv[2]); os.makedirs(OUT,exist_ok=True); NAME=dict(heli='EnemyHeli',trans='EnemyTransport',truck='EnemyTruck')[K]; z=np.load(dict(heli='work/low.npz',trans='work/low_t.npz',truck='work/low_k.npz')[K])
 D=bpy.data; bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; S.unit_settings.system='METRIC'; S.unit_settings.scale_length=.01; C=bpy.context
 v,f,n,uv,c,g=z['v'].astype(float),z['f'],z['n'],z['uv'],z['c'],z['g']; gn=[str(a) for a in z['gn']]; GLS=5
-PIV=dict(BODY=(0,0,0),FAN=(-812,0,268),GUN=(372,0,64),ROTOR=(0,0,398)) if H else dict(BODY=(0,0,0),DOOR=(0,0,0),FAN=(-1106,0,346),ROTOR=(-20,0,496),ROPE=(0,0,0)); LAB=dict(BODY='Body',FAN='TailFan',GUN='Gun',ROTOR='MainRotor',DOOR='Door',ROPE='Rope')
+PIV=dict(heli=dict(BODY=(0,0,0),FAN=(-812,0,268),GUN=(372,0,64),ROTOR=(0,0,398)),trans=dict(BODY=(0,0,0),DOOR=(0,0,0),FAN=(-1106,0,346),ROTOR=(-20,0,496),ROPE=(0,0,0)),truck=dict(BODY=(0,0,0),WHEEL=(285,124,64),DOOR_L=(-409.5,84,226),DOOR_R=(-409.5,-84,226),TURRET=(-72,0,330.5),GUN=(-68,0,368)))[K]; LAB=dict(BODY='Body',FAN='TailFan',GUN='Gun',ROTOR='MainRotor',DOOR='Door',ROPE='Rope',WHEEL='Wheel',DOOR_L='DoorL',DOOR_R='DoorR',TURRET='Turret')
 for k in('BaseColor','Normal','Roughness','Metallic','Emissive','AO'): shutil.copyfile(f'final/{NAME}_{k}.png',f'{OUT}/{NAME}_{k}.png')
 def mat(name):
     m=D.materials.new(name); m.use_nodes=True; nt=m.node_tree; b=nt.nodes['Principled BSDF']; L=nt.links.new
@@ -16,7 +16,8 @@ def part(name,sel,piv):
     if not (c[sel]==GLS).any(): me.materials.pop(index=1)
     o=D.objects.new(name,me); S.collection.objects.link(o); return o
 UCX=dict(heli=[((60,0,128),(620,150,130)),((420,0,110),(300,110,110)),((-60,0,262),(420,250,130)),((-560,0,268),(520,80,90)),((-812,0,268),(130,40,150)),((60,0,150),(150,540,26)),((-800,0,400),(150,30,120))],
- trans=[((40,0,103),(640,300,17)),((40,0,302),(640,300,34)),((-160,150,200),(410,12,180)),((-160,-150,200),(410,12,180)),((300,150,200),(90,12,180)),((300,-150,200),(90,12,180)),((-370,0,205),(20,300,200)),((470,0,190),(290,250,190)),((-20,0,380),(520,220,120)),((-760,0,300),(700,110,130)),((40,0,60),(640,220,60))])[K]
+ trans=[((40,0,103),(640,300,17)),((40,0,302),(640,300,34)),((-160,150,200),(410,12,180)),((-160,-150,200),(410,12,180)),((300,150,200),(90,12,180)),((300,-150,200),(90,12,180)),((-370,0,205),(20,300,200)),((470,0,190),(290,250,190)),((-20,0,380),(520,220,120)),((-760,0,300),(700,110,130)),((40,0,60),(640,220,60))],
+ truck=[((-155,0,155),(490,250,14)),((-155,0,310),(490,215,18)),((-150,132,232),(500,18,150)),((-150,-132,232),(500,18,150)),((-394,107,230),(20,64,150)),((-394,-107,230),(20,64,150)),((125,0,235),(82,270,170)),((205,0,200),(90,270,110)),((340,0,165),(180,250,70)),((470,0,76),(70,300,72)),((0,0,115),(800,180,70)),((3,126,115),(110,42,64)),((3,-126,115),(110,42,64)),((-332,0,337),(80,180,26))])[K]
 FBX=dict(apply_unit_scale=True,apply_scale_options='FBX_SCALE_NONE',axis_forward='-Z',axis_up='Y',add_leaf_bones=False,global_scale=1.0,use_mesh_modifiers=False,path_mode='STRIP')
 OB=[];info={}
 for i,G in enumerate(gn):
