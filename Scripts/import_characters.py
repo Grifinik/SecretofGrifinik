@@ -45,16 +45,21 @@ PROJ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 REPORT = os.path.join(PROJ, "Saved", "import_characters_report.txt")
 
 PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | mesh_<Name> | cloth | names and T_<Name>_<Texture>, with commas
-NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist", "Grifinik", "General", "Girl")
+NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist", "Grifinik", "General", "Girl", "GrifSoldier")
 TWO_SIDED = NAMES   # single layers of cloth (coat fronts, loose flaps, collars) show from inside too
 HAIR = ("Scientist", "General", "Girl")   # these have a second slot M_<Name>_HairEyes and <Name>_Hair_Eyes.png
 MOOD_COLOR, MOOD_STRENGTH = (0.05, 1.0, 0.25), 8.0   # Grifinik's visor and chest line (calm)
-TOP = {"Grifinik": (180.0, 205.0), "General": (175.0, 200.0), "Girl": (165.0, 200.0)}   # how high the top may be (cm)
+TOP = {"Grifinik": (180.0, 205.0), "General": (175.0, 200.0), "Girl": (165.0, 200.0),
+       "GrifSoldier": (180.0, 200.0)}   # how high the top may be (cm)
 FIRST_PERSON = ("Scientist", "Squad")   # these also have a headless SKM_<Name>_v2_FP
 # texture -> kind, largest size used in the game. colour (sRGB), normal (OpenGL normal map from Blender: green
 # flipped), mask (linear, one channel)
 TEXTURES = [("BaseColor", "colour", 4096), ("Normal", "normal", 4096), ("Roughness", "mask", 2048),
             ("Metallic", "mask", 1024), ("AO", "mask", 1024), ("Emissive", "colour", 1024)]
+# other largest sizes than in TEXTURES: his fine orange lines are all in the Emissive one
+SIZES = {("GrifSoldier", "BaseColor"): 2048, ("GrifSoldier", "Normal"): 2048, ("GrifSoldier", "Emissive"): 2048}
+# things a character holds: static meshes from the same folder, with the character's own material
+HOLDS = {"GrifSoldier": ("SM_GrifSoldier_Sword",)}
 LODS = 4                 # 100 %, 50 %, 25 %, 12.5 % of the triangles
 EMISSIVE_STRENGTH = 4.0
 # cloth and gloves shine less than Unreal's usual 0.5: under a bright lamp it made your own dark sleeves pale grey
@@ -389,8 +394,8 @@ def import_classic(name, d, src, manny, mats):
 
 def character(name, d, src, manny):
     """One character: textures, materials, the body and (for you) the headless copy."""
-    tex = {t: import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind, size)
-           for t, kind, size in TEXTURES}
+    tex = {t: import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind,
+                             SIZES.get((name, t), size)) for t, kind, size in TEXTURES}
     if None in tex.values():
         return
     mats = {f"M_{name}_v2": body_material(name, d, tex)}
@@ -404,6 +409,47 @@ def character(name, d, src, manny):
     import_classic(f"SKM_{name}_v2", d, src, manny, mats)
     if name in FIRST_PERSON:
         import_classic(f"SKM_{name}_v2_FP", d, src, manny, mats)
+    for held in HOLDS.get(name, ()):
+        import_held(held, d, src, mats[f"M_{name}_v2"])
+
+
+def import_held(name, d, src, material_):
+    """A thing for the hand (Grifinik's soldier: his sword), origin at the grip; where it goes in the hand is written in
+    ArtSource/Anims/soldier_anims.json ("sword")."""
+    fbx = os.path.join(src, f"{name}.fbx")
+    if not os.path.isfile(fbx):
+        err(f"no model file {fbx}")
+        return
+    ui = unreal.FbxImportUI()
+    for k, v in (("import_mesh", True), ("import_as_skeletal", False),
+                 ("mesh_type_to_import", unreal.FBXImportType.FBXIT_STATIC_MESH),
+                 ("import_materials", False), ("import_textures", False), ("import_animations", False),
+                 ("automated_import_should_detect_type", False)):
+        ui.set_editor_property(k, v)
+    sd = ui.get_editor_property("static_mesh_import_data")
+    for k, v in (("combine_meshes", True), ("auto_generate_collision", False),
+                 ("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS),
+                 ("convert_scene", True), ("force_front_x_axis", False), ("import_uniform_scale", 1.0),
+                 ("build_nanite", False), ("generate_lightmap_u_vs", False)):
+        sd.set_editor_property(k, v)
+    cvar = "Interchange.FeatureFlags.Import.FBX"
+    was = unreal.SystemLibrary.get_console_variable_bool_value(cvar)
+    unreal.SystemLibrary.execute_console_command(None, f"{cvar} 0")
+    try:
+        run_task(fbx, d, name, ui)
+    finally:
+        unreal.SystemLibrary.execute_console_command(None, f"{cvar} {1 if was else 0}")
+    sm = unreal.load_asset(f"{d}/{name}")
+    if not isinstance(sm, unreal.StaticMesh):
+        err(f"import failed: {name} is {sm}")
+        return
+    sm.set_material(0, material_)
+    EAL.save_loaded_asset(sm, only_if_is_dirty=False)
+    b = sm.get_bounds()
+    log(f"{name}: middle {b.origin.x:.0f} {b.origin.y:.0f} {b.origin.z:.0f}, half size {b.box_extent.x:.0f} "
+        f"{b.box_extent.y:.0f} {b.box_extent.z:.0f} cm")
+    if not (55.0 < b.box_extent.y < 72.0 and b.origin.y < -30.0):
+        err(f"{name}: not as long as it should be, or the blade does not point to -Y")
 
 
 def beast_options(skel=None):
@@ -491,6 +537,7 @@ def beast():
 def texture_sizes(name, d):
     """The largest size each texture has in the game (also for textures imported earlier)."""
     for t, _kind, size in TEXTURES:
+        size = SIZES.get((name, t), size)
         path = f"{d}/T_{name}_{t}"
         tex = unreal.load_asset(path) if EAL.does_asset_exist(path) else None
         if tex and tex.get_editor_property("max_texture_size") != size:
@@ -533,7 +580,8 @@ def main():
                 EAL.save_loaded_asset(m, only_if_is_dirty=False)
             for t, kind, size in TEXTURES:
                 if f"T_{name}_{t}" in PHASE.split(","):
-                    import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind, size)
+                    import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind,
+                                   SIZES.get((name, t), size))
             if f"T_{name}_HairEyes" in PHASE.split(","):
                 import_texture(d, f"T_{name}_HairEyes", os.path.join(src, f"{name}_Hair_Eyes.png"), "colour", 2048)
             texture_sizes(name, d)
