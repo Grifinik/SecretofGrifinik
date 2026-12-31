@@ -78,7 +78,10 @@ the one who glows red").
   eye line and a crest of feathers, a long sword he holds with
   both hands. Only his **eyes** glow blue, and nobody sees them from behind, so you always know which way he looks (Alex,
   23:49 and 00:09). Later missions: other soldiers with other weapons and helmets; this one is for Mission 3.
-- **The enemy soldiers** (the faction of the commander) are mostly **purple with yellow details** (Alex, 31 December, 00:29).
+- **The Watchers** are the enemy faction of this mission (Alex's name, 31 December, 08:46). Their sign is two slanted eyes:
+  on their masks, their badges and the noses of their helicopters. The soldiers are mostly **purple with yellow details**.
+  They carry their own rifles, never the ones of our faction. Their **commander** is a woman between 20 and 30 with black
+  hair, a long coat over a suit and a tie.
 - **Lukas** is the traitor of a later mission. In Mission 3 Bronn is the one who saves you.
 - The **church** is a hidden easter egg, never on the marked way: an old picture of the player in his other form ("super
   power"), without a face but with the **mask** that grows on him in that form. Nobody explains it, and an achievement for finding it.

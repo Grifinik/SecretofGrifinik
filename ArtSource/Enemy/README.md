@@ -1,4 +1,6 @@
-# The enemy soldier (Mission 3)
+# The Watchers' soldier (Mission 3)
+
+The Watchers are the purple and yellow enemy faction; "Enemy" in the file names means them.
 
 Mostly purple with yellow details (Alex's choice): hood, gas mask with slanted yellow eyes, plates, long coat, two air
 bottles on his back, and a rifle of his own. Alex said yes to his look on 2026-12-31.

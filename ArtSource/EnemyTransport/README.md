@@ -1,4 +1,6 @@
-# The enemy transport helicopter (Mission 3)
+# The Watchers' transport helicopter (Mission 3)
+
+The Watchers are the purple and yellow enemy faction; "Enemy" in the file names means them.
 
 It brings the soldiers and takes them away again: a cabin with ten seats, a sliding door on each side, four ropes. Same
 family as the attack helicopter. Alex said yes to its look on 2026-12-31.

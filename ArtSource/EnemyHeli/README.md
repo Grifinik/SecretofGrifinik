@@ -1,4 +1,6 @@
-# The enemy attack helicopter (Mission 3)
+# The Watchers' attack helicopter (Mission 3)
+
+The Watchers are the purple and yellow enemy faction; "Enemy" in the file names means them.
 
 Two seats, golden glass, slanted light "eyes" on the nose, a gun that turns, rockets, missiles, a fan in a ring at the
 tail, the enemies' badge (a shield with two slanted eyes). Alex said yes to its look on 2026-12-31.
