@@ -10,11 +10,24 @@ nz=fbm(V,.10,4,3); nf=fbm(V,.7,3,4); col=np.empty((n,3)); ro=np.full(n,.45); me_
 def put(m,c,r,mt=0.,k=0.): col[m]=c; ro[m]=r; me_[m]=mt; cl[m]=k
 put(p==0,DRK*2.2,.32,.35); put(p==1,DRK*1.2,.5); put(p==2,CLO,.85,0,1); put(p==3,PUR,.36,.55); put(p==4,CLO,.85,0,1); put((p==3)&((g=='belt')|(g=='tank')),DRK*1.5,.5,.2); put((p==3)&(g=='collar'),PUR*.62,.42,.45)
 b=(g=='tank')&(p==3)&(V[:,1]>19.4)&(np.abs(V[:,0])<9.3); put(b,PUR*.9,.33,.5)
-if True: m=(p==3)&(g=='chest')&(V[:,2]<127.8); lowp=m; col[m]=PUR*.55
-sc_=ss(.30,.46,fbm(V*np.array([1,1,.16]),1.7,3,31))*ss(-.1,.25,nz); ed=np.clip(ss(.22,.50,cv)*np.clip(.40+1.7*nf,0,1)+.22*sc_*(p==3),0,1)*((p==0)|(p==3)); W=np.array([.42,.36,.46]); col=col*(1-.55*ed[:,None])+W*.55*ed[:,None]; ro=ro-.06*ed
-ro=np.clip(ro+.16*nf+.14*nz,.2,1); col*=(1+.38*nz+.22*nf)[:,None]; dirt=ss(70,8,V[:,2]+20*nz)*.35; col=col*(1-dirt[:,None])+np.array([.035,.03,.03])*dirt[:,None]
+EL=os.environ.get('ELITE'); GOLD=np.array([.70,.36,.045])
+if EL: put(p==0,GOLD,.30,.95); put((p==1),DRK*1.2,.5); k_=(p==3)&np.isin(g,['chest','arm','leg','guard','thigh','collar']); col[k_]=np.array([.036,.0095,.088]); ro[k_]=.30; me_[k_]=.45; col[(p==3)&(g=='collar')]=np.array([.020,.007,.045]); col[p==2]=CLO*.62; col[p==4]=CLO*.62
+m=(p==3)&(g=='chest')&(V[:,2]<127.8); lowp=m
+if not EL: col[m]=PUR*.55
+sc_=ss(.30,.46,fbm(V*np.array([1,1,.16]),1.7,3,31))*ss(-.1,.25,nz); ed=np.clip(ss(.22,.50,cv)*np.clip(.40+1.7*nf,0,1)+.22*sc_*(p==3),0,1)*((p==0)|(p==3))*(1-.75*((p==3)&(g=='guard'))); W=np.array([.42,.36,.46]); col=col*(1-.55*ed[:,None])+W*.55*ed[:,None]; ro=ro-.06*ed
+ro=np.clip(ro+.16*nf+.14*nz,.2,1); col*=(1+(.38-.20*(p==0)*bool(EL))*nz+.22*nf)[:,None]; dirt=ss(70,8,V[:,2]+20*nz)*.35; col=col*(1-dirt[:,None])+np.array([.035,.03,.03])*dirt[:,None]
 sm=ss(.16,.03,z['seam']); col*=(1-.85*sm)[:,None]; vn=ss(.16,.0,z['vent']); col*=(1-.9*vn)[:,None]
-ln=ss(.10,.0,z['line'])*(p!=0); ln0=ss(.10,.0,z['line'])*(p==0); rimh=(p==2)*ss(.62,.40,z['aux'])*(z['aux']<3); hem=(p==4)*ss(.95,.70,z['aux']); lens=ss(.10,.0,z['lens']); y=np.clip(ln+rimh+hem,0,1); col=col*(1-y[:,None])+YEL*(1+.35*nz[:,None]-.35*ss(.1,.5,nf)[:,None])*y[:,None]; ro=ro*(1-y)+.45*y; me_*=1-y; gl=lens*1.0+.25*ln0+.0*ln
+ln=ss(.10,.0,z['line'])*(p!=0); ln0=ss(.10,.0,z['line'])*(p==0); rimh=(p==2)*ss(.62,.40,z['aux'])*(z['aux']<3); hem=(p==4)*ss(.95,.70,z['aux']); lens=ss(.10,.0,z['lens']); rimg=((p==3)&(g=='guard')&(V[:,2]>150))*ss(1.45,1.2,164.0-V[:,2]) if EL else 0.; y=np.clip(ln+rimh+hem+rimg,0,1); col=col*(1-y[:,None])+YEL*(1+.35*nz[:,None]-.35*ss(.1,.5,nf)[:,None])*y[:,None]; ro=ro*(1-y)+.45*y; me_*=1-y; gl=lens*1.0+.25*ln0+.0*ln
+if EL:
+    tr=ss(.13,.03,z['trim'])*(p==3)
+    def poly(u,v,pts):
+        d=np.full(len(u),1e9); s=np.ones(len(u)); P_=np.c_[u,v]
+        for a_,b_ in zip(pts,pts[1:]+pts[:1]):
+            a_,b_=np.array(a_,float),np.array(b_,float); e_=b_-a_; w_=P_-a_; q_=w_-np.clip((w_@e_)/(e_@e_),0,1)[:,None]*e_; d=np.minimum(d,(q_**2).sum(1)); c1=P_[:,1]>=a_[1]; c2=P_[:,1]<b_[1]; c3=e_[0]*w_[:,1]>e_[1]*w_[:,0]; fl=(c1&c2&c3)|(~c1&~c2&~c3); s=np.where(fl,-s,s)
+        return np.sqrt(d)*s
+    ban=(p==4)&(V[:,1]<-14)&(np.abs(V[:,0])<11); i_=np.flatnonzero(ban); S_=5.2; u_=np.abs(V[i_,0])/S_; v_=(V[i_,2]-72)/S_; dy=poly(u_,v_,[(.10,-.20),(.30,-.22),(.62,.02),(1.0,.42),(.52,.24),(.22,.06)])*S_; ds=np.abs(poly(u_,v_,[(-.1,-1.25),(0,-1.25),(1.35,-.35),(1.35,.95),(0,.62),(-.1,.62)])*S_)
+    ds=np.where((u_<.08)&(v_>-1.1)&(v_<.5),9,ds); g_=np.maximum(ss(.10,-.05,dy),ss(.40,.28,ds)); g_=np.maximum(g_,ss(.22,.12,np.abs(z['aux'][i_]-1.75))); tr[i_]=np.maximum(tr[i_],g_*.92)
+    GO=np.array([.72,.37,.05]); ck=(p==4)*.45; col=col*(1-tr[:,None])+GO*(1+.30*nz-.35*ss(.15,.5,nf))[:,None]*tr[:,None]*(1-.15*ck[:,None]); ro=ro*(1-tr)+(.30+.12*nf+.35*ck)*tr; me_=me_*(1-tr)+(1-ck)*tr*.95
 col=np.clip(col,0,1); GLC=np.array([1,.55,.035]); col=np.where(gl[:,None]>.4,.01,col)
 if os.environ.get('LOOKOUT'): np.savez(os.environ['LOOKOUT'],V=V.astype(np.float32),N=N.astype(np.float32),p=p,A=np.concatenate([col,ro[:,None],me_[:,None],gl[:,None],cl[:,None],cv[:,None]],1).astype(np.float32)); sys.exit()
 bs=np.load('work/Guard.npz'); bn=[str(x) for x in bs['bones']]; c=bs['c']; bw=np.array([bs['w'][c==i].sum(0).argmax() if (c==i).any() else 0 for i in range(c.max()+1)]); keep=np.array([i in(8,22) or bn[bw[i]].startswith(('hand_','thumb','index','middle','ring','pinky','foot','ball','calf','thigh')) for i in range(c.max()+1)])[c]; bf=bs['f'][keep[bs['f'][:,0]]]; bv=bs['v'].astype(float); buv=bs['uv'][keep[bs['f'][:,0]]]

@@ -1,11 +1,12 @@
 # elow.py : light game mesh of the enemy soldier: new pieces (0 mask, 1 filters+hose, 2 hood, 3 plates, 4 coat) and the uniform (5) -> game/work/low.npz
+import os; EL_=bool(os.environ.get('ELITE')); GD='game_elite' if EL_ else 'game'; NM='EnemyElite' if EL_ else 'Enemy'; RD='rifle_big' if EL_ else 'rifle'
 import time; t0=time.time(); from posing import *; import bpy,xatlas; from scipy.spatial import cKDTree; from mathutils.bvhtree import BVHTree; from mathutils import Vector
 tick=lambda s:print(f'[{time.time()-t0:5.1f}] {s}',flush=True); bpy.ops.wm.read_factory_settings(use_empty=True); D=bpy.data
 def dec(v,f,n):
     me=D.meshes.new('m'); me.vertices.add(len(v)); me.vertices.foreach_set('co',np.asarray(v,np.float32).ravel()); me.loops.add(len(f)*3); me.loops.foreach_set('vertex_index',f.astype(np.int32).ravel()); me.polygons.add(len(f)); me.polygons.foreach_set('loop_start',np.arange(0,len(f)*3,3,dtype=np.int32)); me.update(calc_edges=True); o=D.objects.new('m',me); bpy.context.scene.collection.objects.link(o)
     if n<len(f): md=o.modifiers.new('d','DECIMATE'); md.ratio=n/len(f); md.use_collapse_triangulate=True
     ev=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); ev.calc_loop_triangles(); a=np.empty(len(ev.vertices)*3,np.float32); ev.vertices.foreach_get('co',a); b=np.empty(len(ev.loop_triangles)*3,np.int32); ev.loop_triangles.foreach_get('vertices',b); D.objects.remove(o); return a.reshape(-1,3).astype(float),b.reshape(-1,3)
-h=np.load('work/hi.npz'); V,F,p=h['v'],h['f'],h['p']; cur=[str(c) for c in h['cur']]; g=np.array(cur)[h['near'].argmin(1)]; BUD=(2600,3300,4000,15000,4000); P=[]
+h=np.load('elite/f2.npz' if EL_ else 'work/hi.npz'); V,F,p=h['v'],h['f'],h['p']; cur=[str(c) for c in h['cur']]; g=np.array(cur)[h['near'].argmin(1)]; BUD=(3600,3300,4000,24000,5200) if EL_ else (2600,3300,4000,15000,4000); P=[]
 for i in range(5): I=np.where(p==i)[0]; f=F[p[F[:,0]]==i]-I[0]; v,f=dec(V[I],f,BUD[i]); gl=g[I][cKDTree(V[I]).query(v,workers=4)[1]]; W,nm=weights_new(v,np.full(len(v),i),gl); P.append([v,f,W,np.full(len(v),i),gl])
 tick('new pieces '+str([len(q[1]) for q in P]))
 b=np.load('work/Guard.npz'); bn=[str(x) for x in b['bones']]; c=b['c']; bw=np.array([b['w'][c==i].sum(0).argmax() if (c==i).any() else 0 for i in range(c.max()+1)]); pre=('hand_','thumb','index','middle','ring','pinky','foot','ball','calf','thigh'); keep=np.array([i in(8,22) or bn[bw[i]].startswith(pre) for i in range(c.max()+1)]); W0=np.zeros((len(c),len(nm))); W0[:,[nm.index(x) for x in bn]]=b['w']; W0/=np.maximum(W0.sum(1,keepdims=True),1e-9)
@@ -33,4 +34,4 @@ for r in range(len(P)): fi=np.where(lr==r)[0]; u,inv=np.unique(f[fi],return_inve
 co=xatlas.ChartOptions(); co.max_cost=5.0; co.normal_deviation_weight=1.4; co.max_iterations=2; po=xatlas.PackOptions(); po.resolution=4096; po.padding=6; po.bilinear=True; po.create_image=False; at_.generate(co,po); tick(f'atlas {at_.width}x{at_.height} charts {at_.chart_count} use {at_.utilization} pages {at_.atlas_count}')
 UV=np.zeros((len(f),3,2),np.float32)
 for r,fi in enumerate(info): _,ix,uv=at_[r]; UV[fi]=uv[ix]
-np.savez('game/work/low.npz',v=v,f=f,p=lp,g=lg,r=lr,uv=UV,w=W.astype(np.float32),bones=np.array(nm)); print(len(f),'triangles',len(v),'corners; no weight',int((W.sum(1)<.99).sum()),'box',v.min(0).round(1),v.max(0).round(1))
+np.savez(GD+'/work/low.npz',v=v,f=f,p=lp,g=lg,r=lr,uv=UV,w=W.astype(np.float32),bones=np.array(nm)); print(len(f),'triangles',len(v),'corners; no weight',int((W.sum(1)<.99).sum()),'box',v.min(0).round(1),v.max(0).round(1))

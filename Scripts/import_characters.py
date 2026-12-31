@@ -23,7 +23,7 @@ Only some of it:  -Phase Guard,Elite  (these characters)   -Phase fp  (only the 
                   -Phase meshes  (every body, not the textures: when only the models changed)
                   -Phase "meshes,T_Guard_BaseColor"  (T_... = only that one texture; keep the quotes)
 Names: Guard (Foundation guards), Villain (the General's normal soldiers), Elite, Squad, Scientist (you), Grifinik,
-General, Girl, GrifSoldier (Grifinik's soldier with his sword), Enemy (Mission 3's enemy soldier with his rifle).
+General, Girl, GrifSoldier (Grifinik's soldier with his sword), Enemy and EnemyElite (Mission 3's Watchers, with their rifles).
 Which group of characters wears what: PEOPLE in bo_lib.py.
 
 Running it again reimports the meshes and textures over the old ones and rebuilds the materials in place (nothing
@@ -46,7 +46,7 @@ REPORT = os.path.join(PROJ, "Saved", "import_characters_report.txt")
 
 PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | mesh_<Name> | cloth | names and T_<Name>_<Texture>, with commas
 NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist", "Grifinik", "General", "Girl", "GrifSoldier",
-         "Enemy")
+         "Enemy", "EnemyElite")
 TWO_SIDED = NAMES   # single layers of cloth (coat fronts, loose flaps, collars) show from inside too
 HAIR = ("Scientist", "General", "Girl")   # these have a second slot M_<Name>_HairEyes and <Name>_Hair_Eyes.png
 MOOD_COLOR, MOOD_STRENGTH = (0.05, 1.0, 0.25), 8.0   # Grifinik's visor and chest line (calm)
@@ -62,7 +62,8 @@ SIZES = {("GrifSoldier", "BaseColor"): 2048, ("GrifSoldier", "Normal"): 2048, ("
 # things a character holds: static meshes from the same folder. (name, own textures or None = the character's material,
 # long side, half its length at least and at most in cm, where its middle may be on that side)
 HOLDS = {"GrifSoldier": (("SM_GrifSoldier_Sword", None, "y", (55.0, 72.0), (-90.0, -30.0)),),
-         "Enemy": (("SM_Enemy_Rifle", "EnemyRifle", "x", (38.0, 47.0), (10.0, 20.0)),)}
+         "Enemy": (("SM_Enemy_Rifle", "EnemyRifle", "x", (38.0, 47.0), (10.0, 20.0)),),
+         "EnemyElite": (("SM_EnemyElite_Rifle", "EnemyEliteRifle", "x", (46.0, 56.0), (18.0, 28.0)),)}
 HELD_SIZE = {"BaseColor": 2048, "Normal": 2048}   # the others 1024
 LODS = 4                 # 100 %, 50 %, 25 %, 12.5 % of the triangles
 EMISSIVE_STRENGTH = 4.0

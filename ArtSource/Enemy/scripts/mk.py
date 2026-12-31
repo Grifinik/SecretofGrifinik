@@ -9,7 +9,7 @@ def dist(T,M,P,L,pts,ids):
             p=ids[q]; d=prim(T[p],M[p],P[p],L,pts[i,0],pts[i,1],pts[i,2])
             if d<out[i]: out[i]=d
     return out
-TG=('line','seam','vent','lens','in','hose'); CUR=('chest','collar','arm','leg','tank','belt'); AT={t:[] for t in TG+('aux',)}; NR=[]; VV,FF,PP=[],[],[]; k0=0
+TG=('line','seam','vent','lens','in','hose','trim'); CUR=('chest','collar','arm','leg','tank','belt','guard','thigh'); AT={t:[] for t in TG+('aux',)}; NR=[]; VV,FF,PP=[],[],[]; k0=0
 def slab(fn,lo,h,n):
     G=np.empty(n,np.float32); X,Y=np.meshgrid(lo[0]+h*np.arange(n[0]),lo[1]+h*np.arange(n[1]),indexing='ij')
     for c in range(n[2]): G[:,:,c]=fn(np.stack([X.ravel(),Y.ravel(),np.full(X.size,lo[2]+h*c)],1).astype(np.float32)).reshape(X.shape)
@@ -21,7 +21,7 @@ def maskf(m):
         if len(q): d[q]=np.maximum(d[q],-dist(K[0],K[3],K[4],K[5],P[q].astype(float),ids))
         return d
     return f
-JOB=[(mask_cuts,(-10,-16,157),(10,3,184),.16),(filters,(-17,-19,138),(17,21,170),.17),(hood,(-22,-17,146),(22,17,192),.30),(plates,(-68,-26,16),(68,30,164),.36),(None,(-32,-28,46),(32,30,101),.32)]
+JOB=[(mask_cuts,(-10,-16,157),(10,3,184),.16),(filters,(-17,-19,138),(17,21,170),.17),(hood,(-22,-17,146),(22,17,192),.30),(plates,(-68,-26,16),(68,30,164),.36),(None,(-34,-32,30 if EL else 46),(34,33,101),.32)]
 for i,(b,lo,hi,h) in enumerate(JOB):
     lo,hi=vec(*lo),vec(*hi); h*=SC; m=b() if b else None; n=tuple(int(v) for v in np.ceil((hi-lo)/h)+1)
     if i==0: G=slab(maskf(m),lo,h,n)

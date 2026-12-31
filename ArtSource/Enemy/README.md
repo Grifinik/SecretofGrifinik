@@ -22,3 +22,6 @@ On the PC: `run_build.ps1 import_characters` with `-Phase Enemy`. It has not run
 builds the detailed plates, hood, mask and coat (`design.py`), `look.py` paints and draws them, `elow.py` makes the game
 mesh, `easm.py` puts it on the bones, `etex.py` makes the textures, `eexp.py` writes everything, `gview.py` draws the game
 version in a pose. `rifle/`: `rgeo.py` the shape, `rtex.py` the textures, `rlook.py` the pictures.
+
+The same scripts make the elite (`../EnemyElite`): start them with `ELITE=1`. `rifle_big/` is his gun (`mkgeo.py` writes the
+other three from `rifle/`).
