@@ -23,7 +23,7 @@ Only some of it:  -Phase Guard,Elite  (these characters)   -Phase fp  (only the 
                   -Phase meshes  (every body, not the textures: when only the models changed)
                   -Phase "meshes,T_Guard_BaseColor"  (T_... = only that one texture; keep the quotes)
 Names: Guard (Foundation guards), Villain (the General's normal soldiers), Elite, Squad, Scientist (you), Grifinik,
-General, Girl.
+General, Girl, GrifSoldier (Grifinik's soldier with his sword), Enemy (Mission 3's enemy soldier with his rifle).
 Which group of characters wears what: PEOPLE in bo_lib.py.
 
 Running it again reimports the meshes and textures over the old ones and rebuilds the materials in place (nothing
@@ -45,7 +45,8 @@ PROJ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 REPORT = os.path.join(PROJ, "Saved", "import_characters_report.txt")
 
 PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | mesh_<Name> | cloth | names and T_<Name>_<Texture>, with commas
-NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist", "Grifinik", "General", "Girl", "GrifSoldier")
+NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist", "Grifinik", "General", "Girl", "GrifSoldier",
+         "Enemy")
 TWO_SIDED = NAMES   # single layers of cloth (coat fronts, loose flaps, collars) show from inside too
 HAIR = ("Scientist", "General", "Girl")   # these have a second slot M_<Name>_HairEyes and <Name>_Hair_Eyes.png
 MOOD_COLOR, MOOD_STRENGTH = (0.05, 1.0, 0.25), 8.0   # Grifinik's visor and chest line (calm)
@@ -58,8 +59,11 @@ TEXTURES = [("BaseColor", "colour", 4096), ("Normal", "normal", 4096), ("Roughne
             ("Metallic", "mask", 1024), ("AO", "mask", 1024), ("Emissive", "colour", 1024)]
 # other largest sizes than in TEXTURES: his fine orange lines are all in the Emissive one
 SIZES = {("GrifSoldier", "BaseColor"): 2048, ("GrifSoldier", "Normal"): 2048, ("GrifSoldier", "Emissive"): 2048}
-# things a character holds: static meshes from the same folder, with the character's own material
-HOLDS = {"GrifSoldier": ("SM_GrifSoldier_Sword",)}
+# things a character holds: static meshes from the same folder. (name, own textures or None = the character's material,
+# long side, half its length at least and at most in cm, where its middle may be on that side)
+HOLDS = {"GrifSoldier": (("SM_GrifSoldier_Sword", None, "y", (55.0, 72.0), (-90.0, -30.0)),),
+         "Enemy": (("SM_Enemy_Rifle", "EnemyRifle", "x", (38.0, 47.0), (10.0, 20.0)),)}
+HELD_SIZE = {"BaseColor": 2048, "Normal": 2048}   # the others 1024
 LODS = 4                 # 100 %, 50 %, 25 %, 12.5 % of the triangles
 EMISSIVE_STRENGTH = 4.0
 # cloth and gloves shine less than Unreal's usual 0.5: under a bright lamp it made your own dark sleeves pale grey
@@ -409,13 +413,20 @@ def character(name, d, src, manny):
     import_classic(f"SKM_{name}_v2", d, src, manny, mats)
     if name in FIRST_PERSON:
         import_classic(f"SKM_{name}_v2_FP", d, src, manny, mats)
-    for held in HOLDS.get(name, ()):
-        import_held(held, d, src, mats[f"M_{name}_v2"])
+    for held, own, side, half, middle in HOLDS.get(name, ()):
+        m = mats[f"M_{name}_v2"]
+        if own:
+            t = {k: import_texture(d, f"T_{own}_{k}", os.path.join(src, f"{own}_{k}.png"), kind, HELD_SIZE.get(k, 1024))
+                 for k, kind, _ in TEXTURES}
+            if None in t.values():
+                continue
+            m = body_material(own, d, t, called=f"M_{own}")
+        import_held(held, d, src, m, side, half, middle)
 
 
-def import_held(name, d, src, material_):
-    """A thing for the hand (Grifinik's soldier: his sword), origin at the grip; where it goes in the hand is written in
-    ArtSource/Anims/soldier_anims.json ("sword")."""
+def import_held(name, d, src, material_, side, half, middle):
+    """A thing for the hand. Grifinik's soldier: his sword, origin at the grip; where it goes in the hand is written in
+    ArtSource/Anims/soldier_anims.json ("sword"). The enemies' rifle: same origin and direction as SM_Rifle_Faction."""
     fbx = os.path.join(src, f"{name}.fbx")
     if not os.path.isfile(fbx):
         err(f"no model file {fbx}")
@@ -448,8 +459,9 @@ def import_held(name, d, src, material_):
     b = sm.get_bounds()
     log(f"{name}: middle {b.origin.x:.0f} {b.origin.y:.0f} {b.origin.z:.0f}, half size {b.box_extent.x:.0f} "
         f"{b.box_extent.y:.0f} {b.box_extent.z:.0f} cm")
-    if not (55.0 < b.box_extent.y < 72.0 and b.origin.y < -30.0):
-        err(f"{name}: not as long as it should be, or the blade does not point to -Y")
+    if not (half[0] < getattr(b.box_extent, side) < half[1] and middle[0] < getattr(b.origin, side) < middle[1]):
+        err(f"{name}: not as long as it should be, or it points the wrong way (long side {side}, half its length "
+            f"{half[0]:.0f}..{half[1]:.0f}, middle {middle[0]:.0f}..{middle[1]:.0f})")
 
 
 def beast_options(skel=None):
