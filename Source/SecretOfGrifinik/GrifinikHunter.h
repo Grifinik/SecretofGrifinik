@@ -1,0 +1,206 @@
+// The tentacle monster that hunts you through the abandoned city (Mission 3).
+//
+// It stands in the street until it sees you, roars, drops onto all fours and comes after you: straight if nothing is between
+// you, otherwise along your own way. While you really run it stays a few metres behind you; if you dawdle it has you. What is
+// too narrow for it (a door, a bus across the street) it breaks: the gray boxes of actors with the tag "Breaks" get a hole.
+// In a small room you can hold your breath: it listens at the wall and gives up if you don't move. In a real house it only
+// waits outside. Caught: the screen goes black and you start again a little way back. The safe house ends the hunt.
+//
+// build_city.py places it and fills in the meshes, sounds and rooms; test_city.py asks GetHunt how it goes.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "GrifinikHunter.generated.h"
+
+class ACharacter;
+class UAnimSequence;
+class UCapsuleComponent;
+class UInstancedStaticMeshComponent;
+class USkeletalMeshComponent;
+class USoundAttenuation;
+class USoundBase;
+class UStaticMesh;
+
+UENUM(BlueprintType)
+enum class EGrifinikHunt : uint8
+{
+	Waits,        // at its place, until it sees you
+	Roars,        // stands up, arms and tentacles wide
+	Drops,        // down onto all fours
+	Runs,
+	Bangs,        // you crawl under something: it beats on it
+	Strikes,      // it is close enough: the long tentacles whip forward
+	Listens,      // you are in a room: it stands outside
+	GoesAway,     // ...and gives up, a few steps back
+	Lurks,        // it stands there and would hear you run
+	Caught        // black screen
+};
+
+UCLASS()
+class SECRETOFGRIFINIK_API AGrifinikHunter : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AGrifinikHunter();
+
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** How far away it notices you, if nothing is in between (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hunt")
+	double SeesAt = 3300.0;
+
+	/** Rooms you can be in (middle, half size). The first SmallRooms of them are huts with thin walls: it hears you move in
+	 *  there. In the others it only waits outside. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hunt")
+	TArray<FVector> RoomMiddles;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hunt")
+	TArray<FVector> RoomHalves;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hunt")
+	int32 SmallRooms = 0;
+
+	/** Inside here the hunt is over. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hunt")
+	FVector SafeMiddle = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hunt")
+	FVector SafeHalf = FVector::ZeroVector;
+
+	/** Idle, Walk, Threat, Strike, and the run with its drop (Alex picked B). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
+	TObjectPtr<UAnimSequence> Idle;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
+	TObjectPtr<UAnimSequence> Walk;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
+	TObjectPtr<UAnimSequence> Threat;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
+	TObjectPtr<UAnimSequence> Strike;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
+	TObjectPtr<UAnimSequence> Drop;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
+	TObjectPtr<UAnimSequence> Run;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sound")
+	TObjectPtr<USoundBase> StepSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sound")
+	TObjectPtr<USoundBase> RoarSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sound")
+	TObjectPtr<USoundBase> SniffSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sound")
+	TObjectPtr<USoundBase> HeartSound;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Body")
+	TObjectPtr<USkeletalMeshComponent> Body;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Body")
+	TObjectPtr<UCapsuleComponent> Solid;
+
+	/** For the tests. Gap: how far it is from you; Way: how far along your way; Catches, Breaks, Heard, FooledIt: how often;
+	 *  bOver: you reached the safe house. */
+	UFUNCTION(BlueprintPure, Category = "Hunt")
+	void GetHunt(EGrifinikHunt& Now, double& Gap, double& Way, double& Speed, int32& Catches, int32& Breaks, int32& Heard,
+		int32& FooledIt, bool& bOver) const;
+
+private:
+	/** One gray box that can break. */
+	struct FPiece
+	{
+		TWeakObjectPtr<UInstancedStaticMeshComponent> Of;
+		int32 Index = INDEX_NONE;
+		FTransform Place;
+		FBox Bounds;
+	};
+
+	/** A way on the ground, from point to point, with how far each point is from the first one. */
+	struct FWay
+	{
+		TArray<FVector> Points;
+		TArray<double> Far;
+
+		void Start(const FVector& P);
+		void Add(const FVector& P);
+		double Length() const { return Far.Num() > 0 ? Far.Last() : 0.0; }
+		FVector At(double S) const;
+		FVector Smooth(double S) const;
+		/** Only its last part. Returns how much was cut off at the front. */
+		double KeepLast(double Long);
+	};
+
+	void Go(EGrifinikHunt To);
+	void PlayOn(UAnimSequence* Anim, bool bLoop, float Fade, float Rate = 1.0f);
+	void Follow(const ACharacter& You, float Dt);
+	void StartHunt(const ACharacter& You);
+	void RunOn(const ACharacter& You, float Dt);
+	void Move(float Dt, bool bForward = true);
+	void TurnTo(double Yaw, float Dt, double MaxRate);
+	void Steps(float Dt);
+	void BreakThrough();
+	void Cut(int32 PieceIndex, const FVector& Ahead, const FVector& Side);
+	void Throw(UInstancedStaticMeshComponent& Of, const FBox& Hole, const FTransform& Frame, const FVector& Ahead);
+	void Remember(const ACharacter& You, bool bEvenNow);
+	void Catch(ACharacter& You);
+	void CatchOn(ACharacter& You);
+
+	bool Sees(const ACharacter& You) const;
+	bool FreeWay(const FVector& To) const;
+	int32 RoomOf(const FVector& Feet) const;
+	double FromRoom(int32 Room) const;
+	FVector Feet(const ACharacter& You) const;
+	void Say(const TCHAR* Function, const FString& Text, double Seconds = 0.0) const;
+	void Hear(USoundBase* Sound, float Volume, float Pitch = 1.0f) const;
+	void Shake(const FString& Name, float Scale) const;
+
+	EGrifinikHunt Now = EGrifinikHunt::Waits;
+	double Since = 0.0;                    // how long it has been doing this (s)
+	FVector Home = FVector::ZeroVector;
+	double HomeYaw = 0.0;
+
+	FWay Way;                              // from where it started to where you are
+	double S = 0.0;                        // how far along it is
+	double Pace = 0.0;
+	FVector Off = FVector::ZeroVector;     // what a new way would make it jump: goes away softly
+	double TurnRate = 0.0;
+	double NextLook = 0.0;
+
+	FVector LastFeet = FVector::ZeroVector;
+	bool bKnown = false;
+	double YourSpeed = 0.0;
+	double Lazy = 0.0;                     // how long you have not really run (s)
+
+	int32 Room = INDEX_NONE;
+	double Noise = 0.0, Calm = 0.0;
+	double NextSniff = 0.0, NextHeart = 0.0, StepWay = 0.0, LastBreak = -10.0;
+	bool bHit = false;
+	bool bHeard = false;
+	bool bHunted = false;
+	bool bOver = false;
+	bool bToldRoom = false;
+
+	FWay SavedWay;                         // where you start again
+	double SavedYaw = 0.0;
+	double SavedAt = 0.0;                  // how far you had run then
+	double YourWay = 0.0;
+
+	int32 Catches = 0, Broken = 0, HeardYou = 0, Fooled = 0;
+
+	TArray<FPiece> Pieces;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundAttenuation> Around;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> Cube;
+};

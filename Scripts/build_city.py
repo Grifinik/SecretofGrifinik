@@ -8,6 +8,7 @@ there first with `python Scripts/city_plan.py` (no Unreal needed), then build an
 """
 
 import importlib
+import math
 import os
 import sys
 
@@ -36,6 +37,9 @@ GRAYS = {"Wall": (0.42, 0.42, 0.42), "Floor": (0.25, 0.25, 0.26), "Roof": (0.2, 
          "Mark": (0.6, 0.35, 0.05)}
 # from how far away (cm) you don't see them any more: small things inside houses, not the big shapes of the city
 CULL = {"Thing": 9000, "Stair": 14000, "Fence": 20000, "Rubble": 40000, "Vehicle": 40000, "Fire": 40000}
+# what the monster of the chase may run through (the houses with rooms inside stay whole)
+BREAKS = ("Chase", "Hiding", "Market", "Cinema", "Vehicles", "Things", "Plots", "Houses", "Gaps", "Ruins", "Rubble", "Closed")
+MONSTER = "/Game/Characters/TentacleMonster"
 SPRINT_FOREVER = 100000.0        # seconds: while you try out the city you never get out of breath
 
 
@@ -114,6 +118,8 @@ def place(boxes):
     cube = unreal.load_asset(L.CUBE)
     for (folder, kind), some in sorted(groups.items()):
         a = B.spawn(unreal.Actor, (0, 0, 0), 0.0, f"{folder.split('/')[-1]}_{kind}", folder)
+        if folder.split("/")[-1] in BREAKS and kind != "Mark":
+            a.set_editor_property("tags", ["Breaks"])
         c = env_art.add_component(a, unreal.InstancedStaticMeshComponent.static_class())
         c.set_static_mesh(cube)
         c.set_material(0, unreal.load_asset(f"{L.MAT_DIR}/MI_City_{kind}"))
@@ -167,6 +173,34 @@ def scares():
             B.spawn(unreal.TargetPoint, (*p[:2], 100), 0.0, f"Mark_{name}" + (f"_{i + 1}" if i else ""), "City/Marks")
 
 
+def hunter():
+    """The tentacle monster (GrifinikHunter.cpp): it waits in the street at monster_2, hunts you to the school and listens at the huts."""
+    plan = city_plan.plan
+    (x, y), (px, py) = plan["marks"]["monster_2"], city_plan.tours["Chase"][0][:2]
+    h = B.spawn(unreal.GrifinikHunter, (x, y, 0), math.degrees(math.atan2(py - y, px - x)), "Hunter", "City/Monster")
+    mesh = unreal.load_asset(f"{MONSTER}/SKM_TentacleMonster")
+    h.get_component_by_class(unreal.SkeletalMeshComponent).set_skeletal_mesh_asset(mesh)
+    for prop, anim in (("idle", "Idle"), ("walk", "Walk"), ("threat", "Threat"), ("strike", "Strike"), ("drop", "DropB"), ("run", "RunB")):
+        h.set_editor_property(prop, unreal.load_asset(f"{MONSTER}/A_TentacleMonster_{anim}"))
+    for prop, sound in (("step_sound", "S_Thud"), ("roar_sound", "S_Roar"), ("sniff_sound", "S_Sniff"), ("heart_sound", "S_Heartbeat")):
+        h.set_editor_property(prop, unreal.load_asset(f"/Game/Breakout/Audio/{sound}"))
+    missing = [p for p in ("idle", "walk", "threat", "strike", "drop", "run", "step_sound", "roar_sound", "sniff_sound", "heart_sound")
+               if h.get_editor_property(p) is None]
+    if missing or mesh is None:
+        err(f"the monster misses {missing} (mesh: {mesh is not None}): run import_characters -Phase TentacleMonster")
+    rooms = [(*r, 290.0) for r in city_plan.huts]
+    small = len(rooms)
+    for b in plan["buildings"]:
+        if b["name"] == "School":
+            sx0, sy0, sx1, sy1 = city_plan.rect(b)
+        elif b["name"] not in ("Market", "Cinema"):              # (the way goes through these two)
+            rooms.append((*city_plan.rect(b), 6000.0))
+    B.setp(h, room_middles=[vec((x0 + x1) / 2, (y0 + y1) / 2, z / 2) for x0, y0, x1, y1, z in rooms],
+           room_halves=[vec((x1 - x0) / 2, (y1 - y0) / 2, z / 2) for x0, y0, x1, y1, z in rooms], small_rooms=small,
+           safe_middle=vec((sx0 + sx1) / 2, (sy0 + sy1) / 2, 0), safe_half=vec((sx1 - sx0) / 2, (sy1 - sy0) / 2, 3000))
+    log(f"the monster waits at ({x:.0f}, {y:.0f}); {small} small rooms, {len(rooms) - small} houses")
+
+
 def main():
     try:
         with L.tool_raising_exceptions():
@@ -184,6 +218,7 @@ def main():
             lamps(city_plan.lights)
             names(city_plan.signs)
             scares()
+            hunter()
             x, y, yaw = city_plan.START
             B.spawn(unreal.PlayerStart, (x, y, 100), yaw, "PlayerStart", "City")
             world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()

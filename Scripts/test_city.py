@@ -2,10 +2,11 @@
 
 Every way (streets, buildings with all rooms and stairs) has its own robot, with the player's size and steps. They all walk at
 the same time while time runs three times as fast, so that takes only as long as the longest way. Then the real player runs the
-chase at the real speed, so its time counts, goes up in the school (that closes the avenue) and walks through the hospital to the
+chase at the real speed, with the monster behind them, so its time counts; lets the monster catch them; is too loud in the first
+small room (that is the part "caught"); goes up in the school (that closes the avenue) and walks through the hospital to the
 square. Nobody may get stuck. Writes Saved/test_city_<phase>_report.txt.
 
-Run:  .\\Scripts\\run_build.ps1 test_city -Phase all        (about 5 minutes; or chase, school, houses, streets; several with commas)
+Run:  .\\Scripts\\run_build.ps1 test_city -Phase all        (about 7 minutes; or chase, caught, school, houses, streets; several with commas)
 """
 
 import importlib
@@ -24,7 +25,7 @@ city_plan = importlib.reload(city_plan)
 city_plan.build()
 PHASE = os.environ.get("BREAKOUT_PHASE", "all")
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", f"test_city_{PHASE.replace(',', '_')}_report.txt")
-WANT = ("chase", "school", "houses", "streets") if PHASE == "all" else PHASE.split(",")
+WANT = ("chase", "caught", "school", "houses", "streets") if PHASE == "all" else PHASE.split(",")
 KEEP_EDITOR_OPEN = True          # run_build.ps1 does not quit; we do when the test is done
 FASTER = 3.0                     # how fast time runs while the robots walk (not in the chase)
 
@@ -134,6 +135,81 @@ def walk_way(p, name, way, when=""):
         check("the chase takes about 3 minutes", abs(sec - city_plan.CHASE_SECONDS) < 20, f"{sec:.0f} s")
 
 
+def hunt():
+    """What the monster is doing (GrifinikHunter.h, GetHunt)."""
+    h = GS.get_actor_of_class(world(), unreal.GrifinikHunter)
+    if h is None:
+        return None
+    state, gap, way, speed, catches, breaks, heard, fooled, over = h.get_hunt()
+    return {"state": str(state).split(".")[-1].split(":")[0], "gap": gap, "way": way, "speed": speed, "catches": catches, "breaks": breaks,
+            "heard": heard, "fooled": fooled, "over": over, "at": h.get_actor_location()}
+
+
+def watched(way, seen):
+    """Walks `way` and writes down what the monster does meanwhile."""
+    for pause in way:
+        h = hunt()
+        if h:
+            if not seen["states"] or seen["states"][-1][1] != h["state"]:
+                seen["states"].append((round(now() - seen["t0"], 1), h["state"], round(h["gap"])))
+            if h["state"] in ("RUNS", "DROPS", "BANGS"):
+                seen["gaps"].append(h["gap"])
+        yield pause
+
+
+def chased(p):
+    """The whole chase with the monster behind you: it must never have you while you run, and never lose you."""
+    if hunt() is None:
+        check("the monster is there", False, "no GrifinikHunter in the level")
+        return
+    seen = {"t0": now(), "states": [], "gaps": []}
+    yield from watched(walk_way(p, "Chase", city_plan.tours["Chase"]), seen)
+    h, gaps = hunt(), sorted(seen["gaps"]) or [0.0]
+    names_ = [s[1] for s in seen["states"]]
+    check("the monster sees you, roars and comes on all fours", names_[:4] in (["WAITS", "ROARS", "DROPS", "RUNS"], ["ROARS", "DROPS", "RUNS", "BANGS"])
+          or names_[:3] == ["ROARS", "DROPS", "RUNS"], names_[:5])
+    check("who keeps running is never caught", h["catches"] == 0, f"{h['catches']} times; closest {gaps[0]:.0f} cm, mostly {gaps[len(gaps) // 2]:.0f} cm")
+    check("it stays behind you, close but not in you", gaps[0] > 200 and gaps[len(gaps) // 2] < 1800 and gaps[-1] < 6500,
+          f"{gaps[0]:.0f} to {gaps[-1]:.0f} cm")
+    check("it breaks what is too narrow for it", h["breaks"] >= 5, f"{h['breaks']} times")
+    check("it gives up at both small rooms when you hold still", h["fooled"] == 2 and h["heard"] == 0, f"fooled {h['fooled']}, heard {h['heard']}")
+    check("in the school the hunt is over", h["over"], h["state"])
+    note("the monster (second, what, distance in cm): " + "; ".join(f"{a} {b} {c}" for a, b, c in seen["states"]))
+
+
+def caught(p):
+    """You stand still: it gets you, and you start again. Then you move in the first small room: it hears you."""
+    start = city_plan.tours["Chase"][0]
+    p.set_actor_location(V(start[0], start[1], 110), False, True)
+    yield 0.5
+    was, t0 = hunt(), now()
+    while hunt()["catches"] == was["catches"] and now() < t0 + 25:
+        yield 0.0
+    check("who stands still is caught", hunt()["catches"] == was["catches"] + 1, f"after {now() - t0:.1f} s, {hunt()['state']}")
+    yield 2.2
+    h, q = hunt(), p.get_actor_location()
+    check("then you start again a little way back, and it is not on top of you",
+          math.hypot(q.x - start[0], q.y - start[1]) < 600 and h["gap"] > 1500 and h["state"] in ("ROARS", "DROPS", "RUNS"),
+          f"at ({q.x:.0f}, {q.y:.0f}), the monster {h['gap']:.0f} cm away, {h['state']}")
+    pc = GS.get_player_controller(world(), 0)
+    check("and you can move again", not pc.is_move_input_ignored())
+    x0, y0, x1, y1 = city_plan.huts[0]
+    way = []
+    for point in city_plan.tours["Chase"]:
+        way.append(point[:3] + (() if len(point) < 4 or point[3] == "stop" else point[3:]))
+        if x0 < point[0] < x1 and y0 < point[1] < y1:
+            break
+    yield from walk_way(p, "the chase up to the first small room", way)
+    check("running again after that, you are not caught", hunt()["catches"] == was["catches"] + 1)
+    t0, side = now(), 1.0
+    while hunt()["heard"] == was["heard"] and now() < t0 + 12:
+        side = 1.0 if int((now() - t0) * 1.5) % 2 else -1.0       # (up and down in the room)
+        p.character_movement.set_editor_property("max_walk_speed", 300.0)
+        p.add_movement_input(V(0, side, 0), 1.0, True)
+        yield 0.0
+    check("who moves in the small room is heard", hunt()["heard"] == was["heard"] + 1, f"after {now() - t0:.1f} s")
+
+
 def barriers_shut():
     """How many of the barriers that come after the school stand there now, and how many are solid."""
     walls = [a.get_component_by_class(unreal.StaticMeshComponent) for a in GS.get_all_actors_of_class(world(), unreal.Actor)
@@ -168,7 +244,9 @@ def start_runs():
         if p is None:
             check(f"{name}: has a robot", False)
             continue
-        ctx["runs" if p != me() else "after"].append([walk_way(p, name, city_plan.tours[name]), 0.0])
+        ctx["runs" if p != me() else "after"].append([chased(p) if p == me() else walk_way(p, name, city_plan.tours[name]), 0.0])
+    if "caught" in WANT:
+        ctx["after"].append([caught(me()), 0.0])
     if "school" in WANT:
         ctx["after"].append([after_school(me()), 0.0])
     if ctx["runs"]:

@@ -31,6 +31,7 @@ CHASE_SECONDS = 180.0            # Alex: about 3 minutes
 boxes, lights, signs, tours, notes = [], [], [], {}, []
 left_out = []
 later = []                       # boxes that only appear after the school scene
+huts = []                        # the small rooms of the chase (x0, y0, x1, y1)
 plan = json.load(open(DATA, encoding="utf-8"))
 START = (*map(float, plan["marks"]["player_start"]), 90.0)       # where you begin and where you look (to the main street)
 rng = random.Random(3)
@@ -1258,7 +1259,7 @@ def way_wins():
 
 def build():
     global ways_in, houses_in, _walker
-    for some in (boxes, lights, signs, tours, _n, notes, later):
+    for some in (boxes, lights, signs, tours, _n, notes, later, huts):
         some.clear()
     rng.seed(3)
     way_wins()
@@ -1272,6 +1273,8 @@ def build():
     houses_in = [rect(d) for d in plan["buildings"]]
     ways_in = buildings()
     chase()
+    huts.extend((b["c"][0] - b["s"][0] / 2, b["c"][1] - b["s"][1] / 2, b["c"][0] + b["s"][0] / 2, b["c"][1] + b["s"][1] / 2)
+                for b in boxes if b["folder"] == "City/Hiding" and b["kind"] == "Roof")
     other_ways()
     reach()
     return boxes
