@@ -2,10 +2,11 @@
 //
 // It stands in the street until it sees you, roars, drops onto all fours and comes after you: straight if nothing is between
 // you, otherwise along your own way, also through houses and up the stairs. It is faster than you: right behind you it snaps at
-// you, falls back a little and comes again. Your breath only lasts to the next place to hide; out of breath, or if you dawdle,
-// it has you. What is too narrow for it (a door, a bus across the street) it breaks: the gray boxes of actors with the tag
-// "Breaks" get a hole. In a small room you can hold your breath: it listens at the wall and gives up if you don't move. In the
-// other rooms of the list (the shop) it only waits outside. Caught: the screen goes black and you start again a little way back. The safe house ends the hunt.
+// you, falls back a little and comes again. Your breath only lasts to the next place to hide; out of breath, if you dawdle, go
+// backwards or try to run round it, it has you at once. What is too narrow for it (a door, a bus across the street) it breaks:
+// the gray boxes of actors with the tag "Breaks" get a hole. In a small room you can hold your breath: it listens at the wall
+// and gives up if you don't move. In the other rooms of the list (the shop) it only waits outside. Caught: the screen goes black
+// and you start again a little way back. The safe house ends the hunt.
 //
 // build_city.py places it and fills in the meshes, sounds and rooms; test_city.py asks GetHunt how it goes.
 
@@ -189,6 +190,9 @@ private:
 	double Hunted = 0.0;                   // time
 	double Slipped = -10.0;                // when it last snapped at you
 	int32 Snaps = 0;
+	double Mercy = 0.0;                    // how much longer it brakes for you (s)
+	bool bCrawls = false;                  // you crawl under something
+	bool bHeldBack = false;                // you go backwards or sideways
 	bool bBreath = false, bFresh = false;  // your breath is short now; fill it up
 	double FreeTime = 9.0, FreeSpeed = 600.0;
 	double Lazy = 0.0;                     // how long you have not really run (s)

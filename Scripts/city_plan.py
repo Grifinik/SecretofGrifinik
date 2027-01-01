@@ -1060,7 +1060,16 @@ def chase():
             best = len(way), every, way, boxes[base:], lights[lamps:]
     boxes[base:], lights[lamps:] = best[3], best[4]
     _walker = Walker()
-    tours["Chase"] = best[2]
+    way, i = best[2], 1
+    while i < len(way) - 1:                      # (no detour that turns back towards the monster, like the far end of the lane)
+        p, q = way[i - 1], way[i + 1]
+        if not any(len(w) > 3 for w in (p, way[i], q)):
+            found = _walker.way(p, q, 2600.0)
+            if found and seconds([p, *[(*c[:2], 0) for c in found[1:]]]) + 1.5 < seconds([p, way[i], q]):
+                notes.append(f"the chase: the corner at ({way[i][0]:.0f}, {way[i][1]:.0f}) is a detour, left out")
+                way[i:i + 2] = [(*c[:2], 0) for c in found[1:]]
+        i += 1
+    tours["Chase"] = way
     notes.append(f"the chase: {closed} side ways closed, something in the way about every {best[1] / 100:.0f} m, {seconds(best[2]):.0f} s")
 
 
