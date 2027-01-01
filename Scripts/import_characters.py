@@ -460,6 +460,8 @@ def character(name, d, src, manny):
     mats = {f"M_{name}_v2": body_material(name, d, tex)}
     if name in FACES:
         mats.update(face_materials(name, d, src))
+        if None in mats.values():   # a texture is missing (reported above): better the old mesh than one without a face
+            return
     elif name in HAIR:
         hair = import_texture(d, f"T_{name}_HairEyes", os.path.join(src, f"{name}_Hair_Eyes.png"), "colour", 2048)
         mats[f"M_{name}_HairEyes"] = hair_material(d, hair, name)
