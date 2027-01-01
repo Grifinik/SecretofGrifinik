@@ -34,10 +34,14 @@ Run:  .\\Scripts\\run_build.ps1 test_menu -WithRHI -TimeoutSec 2050
 import math
 import os
 import re
+import sys
 import time
 import traceback
 
 import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import watchman  # noqa: E402    (he looks at everybody while this test runs)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.abspath(os.path.join(HERE, ".."))
@@ -1391,6 +1395,7 @@ ctx = {"phase": "load", "t": 0.0, "i": 0, "handle": None, "started": time.time()
 
 def finish():
     ctx["phase"] = "done"
+    watchman.report(check, least=0)
     try:
         if LES.is_in_play_in_editor():
             LES.editor_request_end_play()

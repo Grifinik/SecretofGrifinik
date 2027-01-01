@@ -1902,12 +1902,12 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     # the four soldiers in grey and red: first seen down the Wing C corridor, then they come for the girl
     soldiers, pools = [], []
     finals = [(2130, 310), (2250, 350), (2370, 350), (2490, 320)]   # a line between you and the door
-    for i, lane in enumerate((-120, -40, 40, 120)):
+    for i, lane in enumerate((-120, -40, 40, 120)):   # (the doorway is 200 wide: the outer two close up before it)
         off = -60 + 40 * i
         fx, fy = finals[i]
         s = story_actor("BP_Soldier", f"Soldier_{i + 1}", (3300 + 130 * i, lane, 90), (0.55, 0.55, 1.8),
                         SOLDIER, 180.0, head=helmet, DisplayName="Soldier", MoveSpeed=260.0, bSweepRoute=False,
-                        WanderSpeed=40.0, RouteA=[V(2750, lane, 90), V(2300 + off, 60, 90), V(2300 + off * 0.5, 260, 90), V(fx, fy, 90)])
+                        WanderSpeed=40.0, RouteA=[V(2750, max(-70, min(70, lane)), 90), V(2300 + off, 60, 90), V(2300 + off * 0.5, 260, 90), V(fx, fy, 90)])
         give_body(s, "Soldier", rifle=True, death=0)   # shot from the front: they fall back, into the room
         soldiers.append(s)
         pool = box(f"BloodPool_{i + 1}", (fx, fy, 1), (130 + 20 * (i % 2), 110, 2), BLOOD, "Story", shape=L.CYLINDER,
