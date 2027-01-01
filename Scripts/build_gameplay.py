@@ -991,7 +991,7 @@ def assets_phase():
     # the flashlight: a spot light on the camera (attached in FindCamRig), off until you have one and press F
     fl = L.add_comp(pl, unreal.SpotLightComponent, "Flashlight")
     L.set_props(fl, intensity=9000.0, attenuation_radius=2600.0, outer_cone_angle=22.0, inner_cone_angle=12.0,
-                light_color=unreal.Color(255, 244, 222, 255), visible=False, cast_shadows=True)
+                light_color=unreal.Color(r=255, g=244, b=222, a=255), visible=False, cast_shadows=True)
     L.compile_bp(pl)
     L.set_defaults(pl, {"Items": [ITEM_ID[k] for k in START_ITEMS], "ItemSlots": [it[2] for it in ITEMS],
                         "ItemKinds": [{"worn": 0, "story": 1, "room": 2}[it[3]] for it in ITEMS],
@@ -1036,7 +1036,7 @@ def assets_phase():
     L.set_props(kb, box_extent=vec(15, 10, 5))
     kb.set_collision_profile_name("UI")
     glow = L.add_comp(key, unreal.PointLightComponent, "Glow")
-    L.set_props(glow, intensity=60.0, attenuation_radius=120.0, light_color=unreal.Color(80, 200, 255, 255),
+    L.set_props(glow, intensity=60.0, attenuation_radius=120.0, light_color=unreal.Color(r=80, g=200, b=255, a=255),
                 relative_location=vec(0, 0, 20))
     L.set_defaults(key, {"Prompt": "[E] Pick up keycard", "CardName": "Level2", "CardLabel": "Level 2 keycard"})
 
@@ -1236,7 +1236,7 @@ def assets_phase():
     aura = L.add_comp(sa, unreal.NiagaraComponent, "Aura")
     L.set_props(aura, asset=unreal.load_asset(AURA), auto_activate=False, absolute_scale=True)
     al = L.add_comp(sa, unreal.PointLightComponent, "AuraLight")
-    L.set_props(al, intensity=0.0, attenuation_radius=450.0, light_color=unreal.Color(255, 140, 30, 255),
+    L.set_props(al, intensity=0.0, attenuation_radius=450.0, light_color=unreal.Color(r=255, g=140, b=30, a=255),
                 cast_shadows=False, visible=False)
     L.compile_bp(sa)
     try:
@@ -1317,7 +1317,7 @@ def assets_phase():
     lamp = L.add_comp(heli, unreal.SpotLightComponent, "Searchlight")
     L.set_props(lamp, relative_location=vec(*L.HELI_SEARCHLIGHT_AT), relative_rotation=unreal.Rotator(roll=0.0, pitch=-35.0, yaw=0.0),
                 intensity=60000.0, attenuation_radius=3500.0, outer_cone_angle=28.0,
-                light_color=unreal.Color(255, 245, 225, 255))
+                light_color=unreal.Color(r=255, g=245, b=225, a=255))
     L.add_var(heli, "RotorSpeed", "float", editable=True)
     L.compile_bp(heli)
     L.set_defaults(heli, {"RotorSpeed": 260.0})

@@ -1873,13 +1873,25 @@ def aboard():
     return []
 
 
+def light_colors():
+    """Four lamps had red and blue swapped (unreal.Color takes its plain numbers as b, g, r): your flashlight, the key
+    card's glow, the glow of Grifinik's army (light blue instead of orange) and Mission 1's searchlight."""
+    touched = []
+    for bp, lamp, (r, g, b) in (("BP_BreakoutPlayer", "Flashlight", (255, 244, 222)), ("BP_Keycard", "Glow", (80, 200, 255)),
+                                ("BP_StoryActor", "AuraLight", (255, 140, 30)), ("BP_Helicopter", "Searchlight", (255, 245, 225))):
+        asset_ = unreal.load_asset(f"{L.BP_DIR}/{bp}")
+        L.set_props(need(asset_, lamp), light_color=unreal.Color(r=r, g=g, b=b, a=255))
+        touched.append(asset_)
+    return touched
+
+
 def main():
     try:
         with L.tool_raising_exceptions():
             touched = []
             steps = (weapons, small_things, rain, targets, beast, graphs, hands, way_home, calm, lightning,
                      fear_legs, hiding, glass, notebook, dissolve, turning, girls_room, look_down,
-                     people, pistol, squad, crew, drawings, manners, line, steady, house_rules, aboard)
+                     people, pistol, squad, crew, drawings, manners, line, steady, house_rules, aboard, light_colors)
             only = os.environ.get("BREAKOUT_PHASE", "all").split(",")   # -Phase hiding,glass: only these steps
             for step in [f for f in steps if "all" in only or f.__name__ in only]:
                 touched += step()

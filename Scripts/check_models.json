@@ -1,0 +1,477 @@
+{
+ "Ash": {
+  "files": {
+   "v2/SKM_Ash_v2.fbx": "5efb5aafa101"
+  },
+  "numbers": {
+   "through": {
+    "chest": 132.6,
+    "feet": 0.2,
+    "forearms": 7.9,
+    "hands": 1.7,
+    "hips": 32.0,
+    "shoulders": 60.1,
+    "thighs": 42.1
+   },
+   "holes": {
+    "chest": 5.2,
+    "feet": 0.1,
+    "forearms": 0.8,
+    "hands": 0.3,
+    "hips": 1.5,
+    "shins": 1.1,
+    "shoulders": 0.7,
+    "thighs": 5.3
+   },
+   "hair": {
+    "hair": 91.0
+   },
+   "limbs": {
+    "arm_l arm_r": 2.1,
+    "leg_l arm_l": 3.1,
+    "leg_l leg_r": 13.7,
+    "leg_r arm_r": 4.0
+   }
+  }
+ },
+ "Elite": {
+  "files": {
+   "v2/SKM_Elite_v2.fbx": "698febc387a7"
+  },
+  "numbers": {
+   "through": {
+    "chest": 46.2,
+    "feet": 9.9,
+    "forearms": 1.9,
+    "hands": 1.4,
+    "head": 12.5,
+    "hips": 5.1,
+    "shins": 3.3,
+    "shoulders": 11.4,
+    "thighs": 6.0
+   },
+   "holes": {
+    "chest": 4.0,
+    "feet": 0.4,
+    "forearms": 0.5,
+    "hands": 0.3,
+    "head": 0.7,
+    "hips": 2.8,
+    "shins": 1.5,
+    "shoulders": 0.2,
+    "thighs": 5.7
+   },
+   "limbs": {
+    "arm_l arm_r": 2.1,
+    "leg_l arm_l": 1.6,
+    "leg_r arm_r": 0.6
+   }
+  }
+ },
+ "Enemy": {
+  "files": {
+   "v2/SKM_Enemy_v2.fbx": "3a39a0f2e320"
+  },
+  "numbers": {
+   "through": {
+    "chest": 115.4,
+    "forearms": 25.9,
+    "hands": 1.6,
+    "head": 0.4,
+    "hips": 10.0,
+    "neck": 2.9,
+    "shins": 0.2,
+    "shoulders": 31.5,
+    "thighs": 264.5
+   },
+   "holes": {
+    "feet": 0.1,
+    "forearms": 0.1,
+    "hips": 0.1,
+    "shins": 0.2,
+    "thighs": 4.7
+   },
+   "limbs": {
+    "arm_l arm_r": 2.1,
+    "leg_l arm_l": 3.0,
+    "leg_l leg_r": 12.3,
+    "leg_r arm_r": 3.7
+   }
+  }
+ },
+ "EnemyCommander": {
+  "files": {
+   "v2/SKM_EnemyCommander_Head.fbx": "216b9f5fc200",
+   "v2/SKM_EnemyCommander_v2.fbx": "e818771592a9"
+  },
+  "numbers": {
+   "through": {
+    "chest": 56.5,
+    "feet": 48.1,
+    "hips": 5.1,
+    "shins": 118.9,
+    "shoulders": 8.4,
+    "thighs": 5.1
+   },
+   "holes": {
+    "chest": 0.4,
+    "feet": 0.1,
+    "forearms": 0.3,
+    "hips": 0.3,
+    "neck": 0.1,
+    "shins": 0.5,
+    "shoulders": 0.5,
+    "thighs": 0.1
+   },
+   "limbs": {
+    "arm_l arm_r": 1.8,
+    "leg_l arm_l": 1.4,
+    "leg_l leg_r": 12.0
+   }
+  }
+ },
+ "EnemyElite": {
+  "files": {
+   "v2/SKM_EnemyElite_v2.fbx": "88b65212f9d3"
+  },
+  "numbers": {
+   "through": {
+    "chest": 132.5,
+    "forearms": 22.9,
+    "hands": 1.6,
+    "head": 0.3,
+    "hips": 20.7,
+    "neck": 1.2,
+    "shins": 53.1,
+    "shoulders": 31.6,
+    "thighs": 160.9
+   },
+   "holes": {
+    "chest": 0.3,
+    "feet": 0.1,
+    "forearms": 0.1,
+    "hips": 0.1,
+    "shins": 0.1,
+    "thighs": 1.3
+   },
+   "limbs": {
+    "arm_l arm_r": 2.1,
+    "leg_l arm_l": 3.1,
+    "leg_l leg_r": 13.8,
+    "leg_r arm_r": 3.7
+   }
+  }
+ },
+ "General": {
+  "files": {
+   "v2/SKM_General_v2.fbx": "6c4b374054cf"
+  },
+  "numbers": {
+   "through": {
+    "chest": 53.6,
+    "head": 2.0,
+    "hips": 4.9,
+    "shins": 17.6,
+    "shoulders": 38.1,
+    "thighs": 13.5
+   },
+   "holes": {
+    "chest": 0.6,
+    "forearms": 0.3,
+    "head": 0.2,
+    "hips": 0.1,
+    "shins": 0.2,
+    "shoulders": 0.1,
+    "thighs": 0.1
+   },
+   "hair": {
+    "hair": 1132.0
+   },
+   "limbs": {
+    "arm_l arm_r": 1.8,
+    "leg_l arm_l": 1.9,
+    "leg_l leg_r": 13.8,
+    "leg_r arm_r": 0.3
+   }
+  }
+ },
+ "Girl": {
+  "files": {
+   "v2/SKM_Girl_v2.fbx": "8482852d90dd"
+  },
+  "numbers": {
+   "through": {
+    "chest": 0.1,
+    "feet": 0.5,
+    "hands": 0.3,
+    "hips": 2.2,
+    "thighs": 3.3
+   },
+   "holes": {
+    "chest": 0.2,
+    "hips": 0.3,
+    "shins": 0.2,
+    "thighs": 0.5
+   },
+   "hair": {
+    "hair": 158.0
+   },
+   "limbs": {
+    "arm_l arm_r": 1.6,
+    "leg_l arm_l": 1.5,
+    "leg_l leg_r": 10.3
+   }
+  }
+ },
+ "GrifSoldier": {
+  "files": {
+   "v2/SKM_GrifSoldier_v2.fbx": "5f75e14dbf10"
+  },
+  "numbers": {
+   "through": {
+    "head": 14.4,
+    "neck": 13.3
+   },
+   "limbs": {
+    "arm_l arm_r": 2.0,
+    "leg_l arm_l": 3.1
+   }
+  }
+ },
+ "Grifinik": {
+  "files": {
+   "v2/SKM_Grifinik_v2.fbx": "eb0e32f6168a"
+  },
+  "numbers": {
+   "through": {
+    "chest": 34.9,
+    "feet": 9.0,
+    "forearms": 2.1,
+    "hands": 1.9,
+    "head": 7.0,
+    "hips": 12.9,
+    "shins": 13.2,
+    "shoulders": 15.6,
+    "thighs": 32.5
+   },
+   "holes": {
+    "chest": 0.9,
+    "feet": 0.5,
+    "forearms": 0.2,
+    "head": 0.5,
+    "hips": 0.7,
+    "shins": 1.1,
+    "shoulders": 0.9,
+    "thighs": 1.5
+   },
+   "limbs": {
+    "arm_l arm_r": 2.2,
+    "leg_l arm_l": 1.3
+   }
+  }
+ },
+ "Guard": {
+  "files": {
+   "v2/SKM_Guard_v2.fbx": "bd0a82ea2be4"
+  },
+  "numbers": {
+   "through": {
+    "chest": 103.6,
+    "feet": 0.7,
+    "forearms": 3.5,
+    "hands": 2.1,
+    "head": 0.3,
+    "hips": 25.1,
+    "shins": 0.1,
+    "shoulders": 8.5,
+    "thighs": 23.8
+   },
+   "holes": {
+    "chest": 3.0,
+    "feet": 0.1,
+    "forearms": 0.6,
+    "head": 0.5,
+    "hips": 0.9,
+    "shins": 0.2,
+    "shoulders": 0.1,
+    "thighs": 4.6
+   },
+   "limbs": {
+    "arm_l arm_r": 4.0,
+    "leg_l arm_l": 3.1,
+    "leg_l leg_r": 12.6,
+    "leg_r arm_r": 3.9
+   }
+  }
+ },
+ "Mira": {
+  "files": {
+   "v2/SKM_Mira_v2.fbx": "80f0965cda87"
+  },
+  "numbers": {
+   "through": {
+    "chest": 132.6,
+    "feet": 0.2,
+    "forearms": 7.9,
+    "hands": 1.7,
+    "hips": 32.0,
+    "shoulders": 60.1,
+    "thighs": 42.1
+   },
+   "holes": {
+    "chest": 5.2,
+    "feet": 0.1,
+    "forearms": 0.8,
+    "hands": 0.3,
+    "hips": 1.5,
+    "shins": 1.1,
+    "shoulders": 0.7,
+    "thighs": 5.3
+   },
+   "limbs": {
+    "arm_l arm_r": 2.1,
+    "leg_l arm_l": 3.1,
+    "leg_l leg_r": 13.7,
+    "leg_r arm_r": 4.0
+   }
+  }
+ },
+ "SCP682": {
+  "files": {
+   "A_SCP682_Hurt.fbx": "4c1ff4bcc019",
+   "A_SCP682_Idle.fbx": "459de8c695c3",
+   "A_SCP682_Lunge.fbx": "2cfaa402b451",
+   "A_SCP682_Roar.fbx": "a69a68cea4fb",
+   "A_SCP682_Run.fbx": "c3e983efd92a",
+   "A_SCP682_Smash.fbx": "8fe9a8b129f2",
+   "A_SCP682_Sniff.fbx": "bc3d2835bbce",
+   "A_SCP682_TailSwing.fbx": "0129a30b2e54",
+   "A_SCP682_Walk.fbx": "ae54a60866eb",
+   "SKM_SCP682.fbx": "c6ee86bbb6ad"
+  },
+  "numbers": {}
+ },
+ "Scientist": {
+  "files": {
+   "v2/SKM_Scientist_v2.fbx": "fa1bacb40c1b",
+   "v2/SKM_Scientist_v2_FP.fbx": "8fed24d0a491"
+  },
+  "numbers": {
+   "through": {
+    "chest": 18.8,
+    "feet": 0.6,
+    "forearms": 1.9,
+    "hands": 0.1,
+    "head": 5.0,
+    "hips": 9.4,
+    "shins": 1.1,
+    "shoulders": 17.6,
+    "thighs": 45.9
+   },
+   "holes": {
+    "chest": 2.6,
+    "feet": 0.3,
+    "forearms": 0.2,
+    "hips": 2.0,
+    "shins": 0.1,
+    "shoulders": 0.6,
+    "thighs": 4.6
+   },
+   "hair": {
+    "hair": 11.0
+   },
+   "limbs": {
+    "arm_l arm_r": 1.9,
+    "leg_l arm_l": 2.9,
+    "leg_l leg_r": 13.1,
+    "leg_r arm_r": 1.6
+   }
+  }
+ },
+ "Squad": {
+  "files": {
+   "v2/SKM_Squad_v2.fbx": "531b59f61120",
+   "v2/SKM_Squad_v2_FP.fbx": "cf5786422f13"
+  },
+  "numbers": {
+   "through": {
+    "chest": 130.8,
+    "feet": 0.2,
+    "forearms": 7.9,
+    "hands": 1.7,
+    "head": 1.5,
+    "hips": 32.0,
+    "shoulders": 50.3,
+    "thighs": 42.1
+   },
+   "holes": {
+    "chest": 5.5,
+    "feet": 0.1,
+    "forearms": 0.8,
+    "hands": 0.3,
+    "head": 0.5,
+    "hips": 1.5,
+    "shins": 1.1,
+    "shoulders": 0.6,
+    "thighs": 5.3
+   },
+   "limbs": {
+    "arm_l arm_r": 2.1,
+    "leg_l arm_l": 3.1,
+    "leg_l leg_r": 13.7,
+    "leg_r arm_r": 4.0
+   }
+  }
+ },
+ "TentacleMonster": {
+  "files": {
+   "A_TentacleMonster_Drop.fbx": "6bda19734a97",
+   "A_TentacleMonster_DropB.fbx": "5497533f1996",
+   "A_TentacleMonster_Hurt.fbx": "a040ab309ab6",
+   "A_TentacleMonster_Idle.fbx": "bdad1e090785",
+   "A_TentacleMonster_Run.fbx": "cf361fb96090",
+   "A_TentacleMonster_RunB.fbx": "ee62fb42154b",
+   "A_TentacleMonster_RunIn.fbx": "6f4dcdfda607",
+   "A_TentacleMonster_Strike.fbx": "e506ccda245e",
+   "A_TentacleMonster_Threat.fbx": "d8622a68883b",
+   "A_TentacleMonster_Walk.fbx": "f0930c70a21c",
+   "SKM_TentacleMonster.fbx": "3726f3537489"
+  },
+  "numbers": {}
+ },
+ "Villain": {
+  "files": {
+   "v2/SKM_Villain_v2.fbx": "69227394f48a"
+  },
+  "numbers": {
+   "through": {
+    "chest": 99.0,
+    "feet": 0.1,
+    "forearms": 0.3,
+    "hands": 1.4,
+    "head": 6.7,
+    "hips": 15.7,
+    "shins": 3.3,
+    "shoulders": 20.1,
+    "thighs": 15.1
+   },
+   "holes": {
+    "chest": 4.9,
+    "feet": 0.5,
+    "forearms": 0.2,
+    "hands": 0.2,
+    "head": 1.5,
+    "hips": 0.8,
+    "shins": 0.5,
+    "shoulders": 0.6,
+    "thighs": 1.7
+   },
+   "limbs": {
+    "arm_l arm_r": 2.1,
+    "leg_l arm_l": 1.7,
+    "leg_l leg_r": 4.9,
+    "leg_r arm_r": 3.0
+   }
+  }
+ }
+}
