@@ -50,7 +50,7 @@ namespace
 	constexpr double ResPieces = ResSlain + 99.0 / 30.0, ResApart = ResSlain + 150.0 / 30.0;
 	constexpr double ResSword = ResSlain + 84.0 / 30.0;        // the soldier's own animation begins
 	constexpr double ResGone = ResSword + 6.9, ResGoneTime = 2.6;    // he dissolves
-	constexpr double ResBack = ResGone + 2.6;                  // Bronn comes back
+	constexpr double ResBack = ResGone + 2.6;                  // Bronn comes over to you
 	constexpr double ResUp = ResBack + 6.6;                    // you get up
 
 	// the places (cm, in the scene: x into the room, y south, z up)
@@ -62,7 +62,8 @@ namespace
 	const FVector ResInDoor(-64.0, 4.0, 0.0);
 	const FVector ResThrown(264.0, 6.0, 0.0);                  // how far you fly into the room
 	constexpr double ResSoldierX = -120.0, ResSoldierY = 235.0, ResSoldierWalks = 115.0;
-	const FVector ResBronnAfter(-195.0, 70.0, 0.0);              // (between the cut-off tentacles and the heap)
+	const FVector ResBronnDoor(45.0, -215.0, 0.0);               // in the room, north of the door: nothing of the monster reaches him there
+	const FVector ResBronnAfter(75.0, -130.0, 0.0);              // beside you, and the way out stays free
 
 	constexpr double ResPace = 680.0, ResPaceUp = 1400.0, ResBrakes = 2600.0, ResRunMade = 700.0;
 	constexpr double ResHeat = 8.0, ResCools = 0.9;            // how brightly a cut glows, and how fast it gets dark (s)
@@ -406,7 +407,7 @@ void AGrifinikRescue::MoveYou(ACharacter& You)
 	if (At(ResCut3 - 0.1)) { View->Steer(9.0f, 22.0f, 0.6f); }
 	if (At(ResApart + 0.8)) { View->Steer(8.0f, 5.0f, 1.1f); }
 	if (At(ResSword + 4.0)) { View->Steer(-5.0f, 15.0f, 1.1f); }
-	if (At(ResBack + 0.3)) { View->Steer(-5.0f, 12.0f, 1.1f); }
+	if (At(ResBack + 0.3)) { View->Steer(39.0f, 26.0f, 1.1f); }
 
 	if (At(ResSlain + 0.3)) { Hear(TEXT("Breath"), FVector(215.0, 0.0, 80.0), 0.7f); }
 	for (int32 i = 0; i < 5; ++i)
@@ -716,29 +717,49 @@ void AGrifinikRescue::MoveBronn(float Dt)
 	}
 	if (At(ResFall + 0.05))
 	{
-		// he draws it away from you, backwards down the corridor, and shoots
-		Play(BronnBack, 0.15f, 1.25f);
-		BronnGoal = FVector(-222.0, 620.0, 0.0);
-		BronnSpeed = 480.0;
-		BronnLooks = -88.0;
-		FiresUntil = ResSlain + 1.3;
+		// in after you, away from the door and with his back to the wall
+		Play(BronnRun, 0.1f, 1.4f);
+		BronnGoal = FVector(45.0, -70.0, 0.0);
+		BronnSpeed = 700.0;
+		BronnLooks = -24.0;
 	}
+	if (At(ResFall + 0.31))
+	{
+		BronnGoal = ResBronnDoor;
+		BronnSpeed = 620.0;
+		BronnLooks = -90.0;
+	}
+	if (At(ResFall + 0.5)) { BronnLooks = 106.0; }                 // he turns round: across the door
+	if (At(ResFall + 0.8)) { FiresUntil = ResSlain + 1.4; NextShot = Clock; }
 	if (At(ResSlain + 1.5)) { Hear(TEXT("Reload"), BronnAt + FVector(0.0, 0.0, 120.0), 0.9f); }
+	if (At(ResSlain + 1.95)) { Hud(TEXT("ShowSubtitle"), TEXT("Bronn: Nothing stops it!"), 1.5); }
+	if (At(ResCut2 + 0.1))
+	{
+		// pieces come flying: a step back
+		Play(BronnBack, 0.15f, 0.9f);
+		BronnGoal = FVector(60.0, -250.0, 0.0);
+		BronnSpeed = 190.0;
+	}
+	if (At(ResApart + 1.0))
+	{
+		Play(BronnIdle, 0.6f);                                     // he lowers his rifle
+		BronnLooks = 118.0;
+	}
 	if (At(ResBack))
 	{
-		Play(BronnRun, 0.2f);
+		Play(BronnRun, 0.25f, 0.6f);
 		BronnGoal = ResBronnAfter;
-		BronnSpeed = 400.0;
-		BronnLooks = -84.0;
+		BronnSpeed = 230.0;
+		BronnLooks = 83.0;
 	}
 	if (At(ResBack + 1.5))
 	{
-		BronnLooks = -48.0;
+		BronnLooks = 165.0;                                        // (to what is left of it)
 		Hud(TEXT("ShowSubtitle"), TEXT("Bronn: ...What the hell was that?"), 2.4);
 	}
 	if (At(ResBack + 4.0))
 	{
-		BronnLooks = -14.0;
+		BronnLooks = 48.0;
 		if (ACharacter* You = UGameplayStatics::GetPlayerCharacter(this, 0))
 		{
 			UGrifinikStoryLibrary::LookAtActor(Bronn, You);

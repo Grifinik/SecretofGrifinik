@@ -1,6 +1,6 @@
 // The scene on floor 2 of the school (Mission 3): Bronn waits at the corridor's window. The monster breaks through the
-// ceiling, Bronn throws you into the next room, and through its door you see one of Grifinik's soldiers cut the monster to
-// pieces. He looks at you and is gone.
+// ceiling, Bronn throws you into the next room, jumps in after you and shoots from beside the door. Through the door you see
+// one of Grifinik's soldiers cut the monster to pieces. He looks at you and is gone.
 //
 // Everything follows one clock (the times are at the top of the .cpp). The actor stands on the floor in the middle of the
 // hiding room's door, turned like the world: x into the room, -x the corridor, -y north, where the monster comes down.

@@ -432,7 +432,7 @@ def rescue(p, rude):
     yield 0.1
     check("the hunt is over", hunt() is None, hunt())
 
-    wall, seen, places, cuts, t0 = list(RESCUE), [], {}, [], now()
+    wall, seen, places, his, cuts, t0 = list(RESCUE), [], {}, {}, [], now()
     wait = {"at": 0.0, "low": False}
     while not s.get_scene()[5] and now() < t0 + 50.0:
         clock, cut, head, soldier, there, _ = s.get_scene()
@@ -446,7 +446,7 @@ def rescue(p, rude):
                 p.jump()
         if len(cuts) < cut:
             cuts.append(round(clock, 2))
-        places[round(clock, 1)] = here()
+        places[round(clock, 1)], his[round(clock, 1)] = here(), here(s.get_editor_property("bronn").get_world_location())
         if folder and times and clock >= times[0]:
             unreal.GrifinikTestLibrary.request_ui_screenshot(os.path.join(folder, f"rescue_{times.pop(0):05.2f}.png"))
         if wall and clock >= wall[0][0]:
@@ -466,11 +466,15 @@ def rescue(p, rude):
                     for a, w, d, far, free, ok, th in seen))
     check("three cuts", cut == 3 and len(cuts) == 3, cuts)
 
-    def was(second):
-        return places.get(second) or places.get(round(second + 0.1, 1)) or (9999.0, 9999.0, 9999.0)
+    def was(second, who=None):
+        who = places if who is None else who
+        return who.get(second) or who.get(round(second + 0.1, 1)) or (9999.0, 9999.0, 9999.0)
     a, b, c = was(4.0), was(6.3), was(14.0)
     check("you stand still at the window", math.hypot(a[0] - b[0], a[1] - b[1]) < 8 and math.hypot(a[0] + 165, a[1] + 190) < 30,
           f"({a[0]:.0f}, {a[1]:.0f}) and ({b[0]:.0f}, {b[1]:.0f})")
+    d, e = was(12.0, his), was(26.0, his)
+    check("Bronn is in the room with you", all(10 < v[0] < 200 and abs(v[1]) < 290 for v in (d, e)),
+          f"at 12 s ({d[0]:.0f}, {d[1]:.0f}), at 26 s ({e[0]:.0f}, {e[1]:.0f})")
     check("you lie in the room", 130 < c[0] < 330 and abs(c[1]) < 80 and abs(c[2]) < 15, tuple(round(v) for v in c))
     check("it ends and you have your hands back", over and not prop(p, "bFrozen") if over and has(p, "bFrozen") else over, f"{clock:.1f} s")
     if not over:
@@ -492,7 +496,7 @@ def rescue(p, rude):
         way = [(q[0], q[1]), (60.0, 75.0), (-60.0, 75.0)]
     z = city_plan.tours["School"][25][2]
     way = [(x + o.x, y + o.y, z) for x, y in way + [(-60.0, 190.0), (-90.0, 360.0)]] + [tuple(w) for w in tour[38:45]]
-    yield from walk_way(p, "past Bronn and down the south stairs", way, "after the scene, ")
+    yield from walk_way(p, "out of the room and down the south stairs", way, "after the scene, ")
     n, shown, solid = barriers_shut()
     check("the avenue is closed now", n == shown == solid > 0, f"{n} barriers, {shown} seen, {solid} solid")
 
