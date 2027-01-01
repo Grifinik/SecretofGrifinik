@@ -5,8 +5,14 @@ Run it after import_characters:  .\\Scripts\\run_build.ps1 preview_characters -W
 An empty level with three lamps (it is never saved), the characters standing, walking, aiming and lying dead, your
 own body from your own eyes (looking ahead, a bit down, straight down), and SCP-682 in some of its animations. The pictures go to
 Saved/Screenshots/Characters. Writes Saved/preview_characters_report.txt; it should say ERRORS (0).
+
+With  -Phase mission3  it shows the models of Mission 3 instead (names m3_*): the Watchers' soldier and elite with their
+rifles, Grifinik's soldier with his sword, the tentacle monster's animations and the Watchers' vehicles, whatever of it
+is imported already.
 """
 
+import ast
+import json
 import os
 import time
 import traceback
@@ -164,6 +170,108 @@ SHOTS = [("01_standing", line_up(IDLE, 0.2)), ("02_walking", line_up(WALK, 0.15)
         [(f"3{i}_682_{a.lower()}", beast(a, at)) for i, (a, at) in enumerate(
             (("Idle", 0.2), ("Walk", 0.3), ("Run", 0.4), ("Sniff", 0.4), ("Lunge", 0.36), ("Roar", 0.5), ("TailSwing", 0.5)))
          if unreal.EditorAssetLibrary.does_asset_exist(f"{BEAST_DIR}/A_SCP682_{a}")]
+
+
+# --------------------------------------------------------------------------------------------- Mission 3 (-Phase mission3)
+MONSTER_DIR, STORY_ANIMS = "/Game/Characters/TentacleMonster", "/Game/Characters/Anims"
+# the rifle's place on hand_r: the same numbers as RIFLE_HAND and the Gun of RIFLE_PARTS in build_gameplay.py
+RIFLE_HAND, RIFLE_AT = ((-17.71, 8.46, 139.81), (0.0414, -0.1712, 0.6348, -0.7523)), (-15.2, 22.5, 148.3)
+
+
+def there(path):
+    return unreal.EditorAssetLibrary.does_asset_exist(path)
+
+
+def in_hand(holder, mesh, place, turn):
+    """A static mesh fastened to the bone hand_r."""
+    a = EAS.spawn_actor_from_class(unreal.StaticMeshActor, vec(0, 0, 0), rot(0, 0))
+    a.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    a.static_mesh_component.set_static_mesh(unreal.load_asset(mesh))
+    snap = unreal.AttachmentRule.SNAP_TO_TARGET
+    a.attach_to_component(holder.skeletal_mesh_component, "hand_r", snap, snap, unreal.AttachmentRule.KEEP_RELATIVE, False)
+    a.set_actor_relative_location(place, False, True)
+    a.set_actor_relative_rotation(turn, False, True)
+    ctx["actors"].append(a)
+
+
+def watcher(name, x, y, yaw, anim, at):
+    a = body(name, x, y, yaw, anim, at)
+    hand = unreal.Transform(vec(*RIFLE_HAND[0]), unreal.Quat(*RIFLE_HAND[1]).rotator(), vec(1, 1, 1))
+    want = unreal.Transform(vec(*RIFLE_AT), rot(0, 90), vec(1, 1, 1))
+    rel = unreal.MathLibrary.make_relative_transform(want, hand)
+    in_hand(a, f"{PEOPLE_DIR}/{name}/SM_{name}_Rifle", rel.translation, rel.rotation.rotator())
+
+
+def swordsman(x, y, yaw, anim, at):
+    with open(os.path.join(PROJ, "ArtSource", "Anims", "soldier_anims.json"), encoding="utf-8") as f:
+        data = json.load(f)
+    a = body("GrifSoldier", x, y, yaw, anim, at)
+    a.set_actor_scale3d(vec(*[data["body_scale"]] * 3))
+    in_hand(a, f"{PEOPLE_DIR}/GrifSoldier/SM_GrifSoldier_Sword", vec(*data["sword"]["place_cm"]),
+            unreal.Quat(*data["sword"]["turn_xyzw"]).rotator())
+
+
+def shot(camera, *who):
+    """camera: x, y, z, pitch, yaw, field of view. who: (function, arguments)."""
+    def fn():
+        clear()
+        for f, *args in who:
+            f(*args)
+        look(*camera)
+    return fn
+
+
+def monster(anim, at):
+    a = EAS.spawn_actor_from_class(unreal.SkeletalMeshActor, vec(0, 0, 0), rot(0, -90))
+    c = a.skeletal_mesh_component
+    c.set_skeletal_mesh_asset(unreal.load_asset(f"{MONSTER_DIR}/SKM_TentacleMonster"))
+    c.set_update_animation_in_editor(True)
+    an = unreal.load_asset(f"{MONSTER_DIR}/A_TentacleMonster_{anim}")
+    c.override_animation_data(an, True, False, float(at) * an.get_play_length(), 1.0)
+    ctx["actors"].append(a)
+
+
+def vehicle(name):
+    with open(os.path.join(PROJ, "Scripts", "import_watchers_vehicles.py"), encoding="utf-8") as f:
+        node = next(n for n in ast.parse(f.read()).body if isinstance(n, ast.Assign) and n.targets[0].id == "PLACES")
+    places = eval(compile(ast.Expression(node.value), "PLACES", "eval"))   # the table of our own import script
+    for part, spots in [("Body", [(0, 0, 0, 0)]), *places[name].items()]:
+        for x, y, z, yaw in spots:
+            a = EAS.spawn_actor_from_class(unreal.StaticMeshActor, vec(x, y, z), rot(0, yaw))
+            a.static_mesh_component.set_static_mesh(unreal.load_asset(f"/Game/Vehicles/{name}/SM_{name}_{part}"))
+            ctx["actors"].append(a)
+
+
+def mission3():
+    front, hands = (420, 130, 120, -2, 197, 45), (130, 40, 140, -4, 197, 45)
+    shots = []
+    for n in ("Enemy", "EnemyElite"):
+        if there(f"{PEOPLE_DIR}/{n}/SKM_{n}_v2") and there(f"{PEOPLE_DIR}/{n}/SM_{n}_Rifle"):
+            shots += [(f"m3_{n}_{tag}", shot(cam, (watcher, n, 0, 0, 0.0, an, at))) for tag, cam, an, at in (
+                ("aim", front, AIM, 0.1), ("hands", hands, AIM, 0.1), ("walk", front, WALK, 0.15),
+                ("dead", front, DEAD, 0.98))]
+            shots.append((f"m3_{n}_back", shot(front, (watcher, n, 0, 0, 180.0, AIM, 0.1))))
+    if there(f"{PEOPLE_DIR}/GrifSoldier/SKM_GrifSoldier_v2"):
+        shots += [(f"m3_GrifSoldier_{tag}", shot(cam, (swordsman, 0, 0, 0.0, f"{STORY_ANIMS}/{an}", at)))
+                  for tag, cam, an, at in (("guard", front, "A_GrifSoldier_Guard", 0.1),
+                                           ("hands", hands, "A_GrifSoldier_Guard", 0.1),
+                                           ("walk", front, "A_GrifSoldier_Walk", 0.3),
+                                           ("cut1", front, "A_GrifSoldier_Cuts", 0.2),
+                                           ("cut2", front, "A_GrifSoldier_Cuts", 0.45),
+                                           ("vanish", front, "A_GrifSoldier_Vanish", 0.5)) if there(f"{STORY_ANIMS}/{an}")]
+    shots += [(f"m3_TentacleMonster_{a}", shot((1050, 620, 260, -4, 211, 50), (monster, a, at))) for a, at in (
+        ("Idle", 0.2), ("Walk", 0.3), ("Run", 0.4), ("Strike", 0.38), ("Threat", 0.5), ("Hurt", 0.28))
+        if there(f"{MONSTER_DIR}/A_TentacleMonster_{a}")]
+    for n, far in (("EnemyHeli", 1700), ("EnemyTransport", 2300), ("EnemyTruck", 1200)):
+        if there(f"/Game/Vehicles/{n}/SM_{n}_Body"):
+            shots += [(f"m3_{n}_front", shot((far, far * 0.62, 420, -7, 212, 50), (vehicle, n))),
+                      (f"m3_{n}_back", shot((-far, -far * 0.62, 560, -11, 32, 50), (vehicle, n)))]
+    log(f"Mission 3: {len(shots)} pictures")
+    return shots
+
+
+if "mission3" in os.environ.get("BREAKOUT_PHASE", "all").split(","):
+    SHOTS = mission3()
 
 
 def capture(name):
