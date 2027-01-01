@@ -13,12 +13,12 @@ for f in np.where(p[F[:,0]]==0)[0]:
 ang=lambda P:np.arctan2(P[...,0]-C0[0],P[...,1]-C0[1]); rad=lambda P:np.hypot(P[...,0]-C0[0],P[...,1]-C0[1]); rim=set()
 for e,fs in E.items():
     m=(pos[e[0]]+pos[e[1]])/2
-    if m[2]>150 and rad(m)<12 and abs(ang(m))<np.radians(133) and (len(fs)==1 or fn[fs[0]]@fn[fs[1]]<.2): rim|=set(e)
-RP=pos[np.array(sorted(rim))]; RP=RP[rad(RP)<11.6]; ra,rz,rr=ang(RP),RP[:,2],rad(RP); gs=np.radians(np.linspace(-134,134,135)); K=np.exp(-.5*((gs[:,None]-ra)/np.radians(7))**2); gz=(K*rz).sum(1)/K.sum(1); gr=(K*rr).sum(1)/K.sum(1)
+    if m[2]>150 and rad(m)<12 and -np.radians(139.5)<ang(m)<np.radians(133) and (abs(ang(m))<np.radians(128) or m[2]>153.3) and (len(fs)==1 or fn[fs[0]]@fn[fs[1]]<.2): rim|=set(e)
+RP=pos[np.array(sorted(rim))]; RP=RP[rad(RP)<11.6]; ra,rz,rr=ang(RP),RP[:,2],rad(RP); gs=np.radians(np.linspace(-140,134,138)); K=np.exp(-.5*((gs[:,None]-ra)/np.radians(7))**2); gz=(K*rz).sum(1)/K.sum(1); gr=(K*rr).sum(1)/K.sum(1)
 def outer(a,zc): d=Vector((-np.sin(a),-np.cos(a),0)); q=CT.ray_cast(Vector((C0[0]+25*np.sin(a),C0[1]+25*np.cos(a),zc)),d,20.); return rad(np.array(q[0])) if q[0] else np.nan
 go=np.array([outer(a,zc) for a,zc in zip(gs,gz)]); ok=np.isfinite(go); go=np.interp(gs,gs[ok],go[ok]); print('edge stood off the collar %.2f..%.2f cm, jagged by up to %.2f cm'%((gr-go).min(),(gr-go).max(),np.abs(np.interp(ra,gs,gz)-rz).max()))
-co=np.where(np.isin(p,(0,14,17))&used&(V[:,2]>145)&(rad(V)<16)&(np.abs(ang(V))<np.radians(140)))[0]; a=ang(V[co]); q=cKDTree(RP).query(V[co])[1]; d=np.linalg.norm(V[co]-RP[q],axis=1); t=ss(3.2,.35,d)*ss(np.radians(140),np.radians(126),np.abs(a))
-dz=np.interp(RP[q,0]*0+ang(RP[q]),gs,gz)-RP[q,2]; dr=np.interp(a,gs,go)-.38-rad(RP[q]); u=np.stack([np.sin(a),np.cos(a)],1); V[co,:2]+=u*(dr*t)[:,None]; V[co,2]+=dz*t; EV=np.zeros(len(V)); EV[co]=ss(4.,1.5,d)*ss(np.radians(140),np.radians(126),np.abs(a))
+co=np.where(np.isin(p,(0,14,17))&used&(V[:,2]>145)&(rad(V)<16)&(ang(V)<np.radians(140))&(ang(V)>-np.radians(152)))[0]; a=ang(V[co]); q=cKDTree(RP).query(V[co])[1]; d=np.linalg.norm(V[co]-RP[q],axis=1); t=ss(3.2,.35,d)*np.where(a<0,ss(np.radians(-152),np.radians(-140),a),ss(np.radians(140),np.radians(126),a))
+dz=np.interp(RP[q,0]*0+ang(RP[q]),gs,gz)-RP[q,2]; dr=np.interp(a,gs,go)-.38-rad(RP[q]); u=np.stack([np.sin(a),np.cos(a)],1); V[co,:2]+=u*(dr*t)[:,None]; V[co,2]+=dz*t; EV=np.zeros(len(V)); EV[co]=ss(4.,1.5,d)*np.where(a<0,ss(np.radians(-152),np.radians(-140),a),ss(np.radians(140),np.radians(126),a))
 # the collar's foot moves with the coat, only its top follows the neck
 k=np.where((p==2)&used)[0]; nk=[i for i,b in enumerate(NB) if b in('neck_01','neck_02','head')]; s4=NB.index('spine_04'); h=V[k,2]-np.interp(ang(V[k]),gs,gz); m=ss(.5,5.5,h); mv=W[np.ix_(k,nk)]*(1-m)[:,None]; W[np.ix_(k,nk)]-=mv; W[k,s4]+=mv.sum(1)
 k4=np.argsort(-W,1)[:,4:]; np.put_along_axis(W,k4,0,1); W/=W.sum(1,keepdims=True); z['v'],z['w']=V.astype(z['v'].dtype),W.astype(np.float32); print('moved'); _,_,res=cpoke.run(z)
