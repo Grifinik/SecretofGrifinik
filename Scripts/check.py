@@ -13,6 +13,7 @@ a reason that somebody else can understand later. Never leave a check out to get
 """
 
 import ast
+import io
 import json
 import os
 import re
@@ -20,6 +21,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tokenize
 import time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -258,9 +260,12 @@ def syntax():
             data = f.read()
         if path.endswith(".py"):
             try:
+                data.decode(tokenize.detect_encoding(io.BytesIO(data).readline)[0])   # (compile lets wrong letters in a comment pass, a start doesn't)
                 compile(data, path, "exec", dont_inherit=True)
             except SyntaxError as e:
-                yield f"{path}:{e.lineno}: {e.msg}"
+                yield f"{path}:{e.lineno or 1}: {e.msg}"
+            except UnicodeDecodeError as e:
+                yield f"{path}:{data.count(10, 0, e.start) + 1}: isn't saved as UTF-8, Python won't start it"
         elif not data.startswith(b"version https://git-lfs"):
             try:
                 json.loads(data)
