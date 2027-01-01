@@ -3,7 +3,8 @@ and get up (A_FP_*), the girl holds your sleeve and kneels beside you (A_Girl_*)
 spot (A_Step, A_Rifle_Calm_Step, A_Rifle_Step), taking the pistol out of the guard's hand (A_FP_TakePistol, A_Guard_*;
 the pistol itself hangs on the bone ik_hand_gun of A_FP_TakePistol), and the people sitting in the helicopter of Mission 2
 (A_Sit_*, A_Pilot, A_Copilot), handing your pistol to the soldier (A_FP_HandOver, A_Guard_TakeGun) and climbing into the
-helicopter (A_FP_ClimbIn, A_FP_HeliSeat, A_ClimbIn). All of them are for the mannequin's skeleton.
+helicopter (A_FP_ClimbIn, A_FP_HeliSeat, A_ClimbIn). soldier_anims.json has the ones of Grifinik's soldier with the long
+sword (A_GrifSoldier_*, Mission 3). All of them are for the mannequin's skeleton.
 
     .\\Scripts\\run_build.ps1 make_story_anims        (-Phase A_ClimbIn,A_FP_ClimbIn: only these)
 writes /Game/Characters/Anims/<name>. The JSON is written by ArtSource/Anims/scripts/export.py (poses in fall.py, girl.py,
@@ -17,7 +18,7 @@ import traceback
 import unreal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SOURCE = os.path.join(HERE, "..", "ArtSource", "Anims", "story_anims.json")
+SOURCES = [os.path.join(HERE, "..", "ArtSource", "Anims", f) for f in ("story_anims.json", "soldier_anims.json")]
 REPORT = os.path.join(HERE, "..", "Saved", "make_story_anims_report.txt")
 OUT = "/Game/Characters/Anims"
 lines, errors = [], []
@@ -86,12 +87,13 @@ def make(name, d, fps):
 
 
 try:
-    with open(SOURCE, encoding="utf-8") as f:
-        data = json.load(f)
     only = set(os.environ.get("BREAKOUT_PHASE", "all").replace(" ", "").split(","))
-    for anim_name, anim_data in data["anims"].items():
-        if "all" in only or anim_name in only:
-            make(anim_name, anim_data, data["fps"])
+    for source in SOURCES:
+        with open(source, encoding="utf-8") as f:
+            data = json.load(f)
+        for anim_name, anim_data in data["anims"].items():
+            if "all" in only or anim_name in only:
+                make(anim_name, anim_data, data["fps"])
 except Exception:  # noqa: BLE001
     errors.append(traceback.format_exc())
 with open(REPORT, "w", encoding="utf-8") as f:

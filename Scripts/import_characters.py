@@ -18,12 +18,14 @@ What it makes (outside /Game/Breakout and /Game/Offshore, so the other build scr
                                                    you look down (the camera sits where the head is)
   /Game/Characters/SCP682/...                      SCP-682: SKM_SCP682 on a skeleton of its own, its material and
                                                    nine animations A_SCP682_* (ArtSource/SCP682)
+  /Game/Characters/TentacleMonster/...             Mission 3's tentacle monster, the same way: SKM_TentacleMonster,
+                                                   skeleton (151 bones), material, six animations
 Only some of it:  -Phase Guard,Elite  (these characters)   -Phase fp  (only the headless _FP bodies)
-                  -Phase SCP682  (only the monster)
+                  -Phase SCP682  or  -Phase TentacleMonster  (only that monster)
                   -Phase meshes  (every body, not the textures: when only the models changed)
                   -Phase "meshes,T_Guard_BaseColor"  (T_... = only that one texture; keep the quotes)
 Names: Guard (Foundation guards), Villain (the General's normal soldiers), Elite, Squad, Scientist (you), Grifinik,
-General, Girl.
+General, Girl, GrifSoldier (Grifinik's soldier with his sword), Enemy and EnemyElite (Mission 3's Watchers, with their rifles).
 Which group of characters wears what: PEOPLE in bo_lib.py.
 
 Running it again reimports the meshes and textures over the old ones and rebuilds the materials in place (nothing
@@ -39,22 +41,35 @@ import unreal
 
 PEOPLE_DIR = "/Game/Characters/People"
 MANNY = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"
-BEAST_DIR = "/Game/Characters/SCP682"
+# monsters with a skeleton of their own, from ArtSource/<Name> to /Game/Characters/<Name>:
+# how long (along y), wide (x) and high they may be in cm, in the pose they are built in
+BEASTS = {"SCP682": ((450.0, 700.0), (120.0, 260.0), (100.0, 230.0)),
+          "TentacleMonster": ((570.0, 660.0), (380.0, 460.0), (360.0, 400.0))}
 PLAYER_BP = "/Game/Breakout/Blueprints/BP_BreakoutPlayer"
 PROJ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 REPORT = os.path.join(PROJ, "Saved", "import_characters_report.txt")
 
 PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | mesh_<Name> | cloth | names and T_<Name>_<Texture>, with commas
-NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist", "Grifinik", "General", "Girl")
+NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist", "Grifinik", "General", "Girl", "GrifSoldier",
+         "Enemy", "EnemyElite")
 TWO_SIDED = NAMES   # single layers of cloth (coat fronts, loose flaps, collars) show from inside too
 HAIR = ("Scientist", "General", "Girl")   # these have a second slot M_<Name>_HairEyes and <Name>_Hair_Eyes.png
 MOOD_COLOR, MOOD_STRENGTH = (0.05, 1.0, 0.25), 8.0   # Grifinik's visor and chest line (calm)
-TOP = {"Grifinik": (180.0, 205.0), "General": (175.0, 200.0), "Girl": (165.0, 200.0)}   # how high the top may be (cm)
+TOP = {"Grifinik": (180.0, 205.0), "General": (175.0, 200.0), "Girl": (165.0, 200.0),
+       "GrifSoldier": (180.0, 200.0)}   # how high the top may be (cm)
 FIRST_PERSON = ("Scientist", "Squad")   # these also have a headless SKM_<Name>_v2_FP
 # texture -> kind, largest size used in the game. colour (sRGB), normal (OpenGL normal map from Blender: green
 # flipped), mask (linear, one channel)
 TEXTURES = [("BaseColor", "colour", 4096), ("Normal", "normal", 4096), ("Roughness", "mask", 2048),
             ("Metallic", "mask", 1024), ("AO", "mask", 1024), ("Emissive", "colour", 1024)]
+# other largest sizes than in TEXTURES: his fine orange lines are all in the Emissive one
+SIZES = {("GrifSoldier", "BaseColor"): 2048, ("GrifSoldier", "Normal"): 2048, ("GrifSoldier", "Emissive"): 2048}
+# things a character holds: static meshes from the same folder. (name, own textures or None = the character's material,
+# long side, half its length at least and at most in cm, where its middle may be on that side)
+HOLDS = {"GrifSoldier": (("SM_GrifSoldier_Sword", None, "y", (55.0, 72.0), (-90.0, -30.0)),),
+         "Enemy": (("SM_Enemy_Rifle", "EnemyRifle", "x", (38.0, 47.0), (10.0, 20.0)),),
+         "EnemyElite": (("SM_EnemyElite_Rifle", "EnemyEliteRifle", "x", (46.0, 56.0), (18.0, 28.0)),)}
+HELD_SIZE = {"BaseColor": 2048, "Normal": 2048}   # the others 1024
 LODS = 4                 # 100 %, 50 %, 25 %, 12.5 % of the triangles
 EMISSIVE_STRENGTH = 4.0
 # cloth and gloves shine less than Unreal's usual 0.5: under a bright lamp it made your own dark sleeves pale grey
@@ -389,8 +404,8 @@ def import_classic(name, d, src, manny, mats):
 
 def character(name, d, src, manny):
     """One character: textures, materials, the body and (for you) the headless copy."""
-    tex = {t: import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind, size)
-           for t, kind, size in TEXTURES}
+    tex = {t: import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind,
+                             SIZES.get((name, t), size)) for t, kind, size in TEXTURES}
     if None in tex.values():
         return
     mats = {f"M_{name}_v2": body_material(name, d, tex)}
@@ -404,6 +419,55 @@ def character(name, d, src, manny):
     import_classic(f"SKM_{name}_v2", d, src, manny, mats)
     if name in FIRST_PERSON:
         import_classic(f"SKM_{name}_v2_FP", d, src, manny, mats)
+    for held, own, side, half, middle in HOLDS.get(name, ()):
+        m = mats[f"M_{name}_v2"]
+        if own:
+            t = {k: import_texture(d, f"T_{own}_{k}", os.path.join(src, f"{own}_{k}.png"), kind, HELD_SIZE.get(k, 1024))
+                 for k, kind, _ in TEXTURES}
+            if None in t.values():
+                continue
+            m = body_material(own, d, t, called=f"M_{own}")
+        import_held(held, d, src, m, side, half, middle)
+
+
+def import_held(name, d, src, material_, side, half, middle):
+    """A thing for the hand. Grifinik's soldier: his sword, origin at the grip; where it goes in the hand is written in
+    ArtSource/Anims/soldier_anims.json ("sword"). The enemies' rifle: same origin and direction as SM_Rifle_Faction."""
+    fbx = os.path.join(src, f"{name}.fbx")
+    if not os.path.isfile(fbx):
+        err(f"no model file {fbx}")
+        return
+    ui = unreal.FbxImportUI()
+    for k, v in (("import_mesh", True), ("import_as_skeletal", False),
+                 ("mesh_type_to_import", unreal.FBXImportType.FBXIT_STATIC_MESH),
+                 ("import_materials", False), ("import_textures", False), ("import_animations", False),
+                 ("automated_import_should_detect_type", False)):
+        ui.set_editor_property(k, v)
+    sd = ui.get_editor_property("static_mesh_import_data")
+    for k, v in (("combine_meshes", True), ("auto_generate_collision", False),
+                 ("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS),
+                 ("convert_scene", True), ("force_front_x_axis", False), ("import_uniform_scale", 1.0),
+                 ("build_nanite", False), ("generate_lightmap_u_vs", False)):
+        sd.set_editor_property(k, v)
+    cvar = "Interchange.FeatureFlags.Import.FBX"
+    was = unreal.SystemLibrary.get_console_variable_bool_value(cvar)
+    unreal.SystemLibrary.execute_console_command(None, f"{cvar} 0")
+    try:
+        run_task(fbx, d, name, ui)
+    finally:
+        unreal.SystemLibrary.execute_console_command(None, f"{cvar} {1 if was else 0}")
+    sm = unreal.load_asset(f"{d}/{name}")
+    if not isinstance(sm, unreal.StaticMesh):
+        err(f"import failed: {name} is {sm}")
+        return
+    sm.set_material(0, material_)
+    EAL.save_loaded_asset(sm, only_if_is_dirty=False)
+    b = sm.get_bounds()
+    log(f"{name}: middle {b.origin.x:.0f} {b.origin.y:.0f} {b.origin.z:.0f}, half size {b.box_extent.x:.0f} "
+        f"{b.box_extent.y:.0f} {b.box_extent.z:.0f} cm")
+    if not (half[0] < getattr(b.box_extent, side) < half[1] and middle[0] < getattr(b.origin, side) < middle[1]):
+        err(f"{name}: not as long as it should be, or it points the wrong way (long side {side}, half its length "
+            f"{half[0]:.0f}..{half[1]:.0f}, middle {middle[0]:.0f}..{middle[1]:.0f})")
 
 
 def beast_options(skel=None):
@@ -428,27 +492,27 @@ def beast_options(skel=None):
     return ui
 
 
-def beast():
-    """SCP-682: textures, material, the mesh with its own skeleton, the animations of anims.json."""
-    d, src = BEAST_DIR, os.path.join(PROJ, "ArtSource", "SCP682")
+def beast(name):
+    """A monster: textures, material, the mesh with its own skeleton, the animations of anims.json if there are any."""
+    d, src, mesh = f"/Game/Characters/{name}", os.path.join(PROJ, "ArtSource", name), f"SKM_{name}"
     ensure_dir(d)
-    tex = {t: import_texture(d, f"T_SCP682_{t}", os.path.join(src, f"SCP682_{t}.png"), kind, size)
+    tex = {t: import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind, size)
            for t, kind, size in TEXTURES}
     if None in tex.values():
         return
-    m = body_material("SCP682", d, tex, called="M_SCP682")
+    m = body_material(name, d, tex, called=f"M_{name}")
     cvar = "Interchange.FeatureFlags.Import.FBX"   # the classic importer, like import_classic
     was = unreal.SystemLibrary.get_console_variable_bool_value(cvar)
     unreal.SystemLibrary.execute_console_command(None, f"{cvar} 0")
     try:
-        old = unreal.load_asset(f"{d}/SKM_SCP682") if EAL.does_asset_exist(f"{d}/SKM_SCP682") else None
+        old = unreal.load_asset(f"{d}/{mesh}") if EAL.does_asset_exist(f"{d}/{mesh}") else None
         ui = beast_options()
         if old:   # again over the old one: keep its skeleton (the animations hang on it)
             ui.set_editor_property("skeleton", old.get_editor_property("skeleton"))
-        run_task(os.path.join(src, "SKM_SCP682.fbx"), d, "SKM_SCP682", ui)
-        sk = unreal.load_asset(f"{d}/SKM_SCP682")
+        run_task(os.path.join(src, f"{mesh}.fbx"), d, mesh, ui)
+        sk = unreal.load_asset(f"{d}/{mesh}")
         if not isinstance(sk, unreal.SkeletalMesh):
-            err(f"import failed: SKM_SCP682 is {sk}")
+            err(f"import failed: {mesh} is {sk}")
             return
         slots = list(sk.get_editor_property("materials"))
         for s in slots:
@@ -457,33 +521,40 @@ def beast():
         sub = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
         try:
             if not sub.regenerate_lod(sk, LODS, True, False):
-                err("SKM_SCP682: levels of detail not made")
+                err(f"{mesh}: levels of detail not made")
         except Exception as e:  # noqa: BLE001
-            err(f"SKM_SCP682: levels of detail: {e}")
+            err(f"{mesh}: levels of detail: {e}")
         EAL.save_loaded_asset(sk, only_if_is_dirty=False)
         skel = sk.get_editor_property("skeleton")
         EAL.save_loaded_asset(skel, only_if_is_dirty=False)
         b = sk.get_bounds()
         lo, hi = b.origin - b.box_extent, b.origin + b.box_extent
-        log(f"SKM_SCP682: x {lo.x:.0f}..{hi.x:.0f}, y {lo.y:.0f}..{hi.y:.0f}, z {lo.z:.1f}..{hi.z:.1f} cm; "
+        log(f"{mesh}: x {lo.x:.0f}..{hi.x:.0f}, y {lo.y:.0f}..{hi.y:.0f}, z {lo.z:.1f}..{hi.z:.1f} cm; "
             f"{len(bone_names(sk))} bones; {len(slots)} slot(s)")
-        if not (450.0 < hi.y - lo.y < 700.0 and 120.0 < hi.x - lo.x < 260.0 and hi.z < 230.0):
-            err("SKM_SCP682: wrong size, or turned (it is about 577 long along y, 185 wide, 160 high)")
-        with open(os.path.join(src, "anims.json"), encoding="utf-8") as f:
-            anims = json.load(f)["animations"]
+        for side, size, (least, most) in zip(("long (y)", "wide (x)", "high (z)"),
+                                             (hi.y - lo.y, hi.x - lo.x, hi.z), BEASTS[name]):
+            if not least < size < most:
+                err(f"{mesh}: wrong size, or turned: {size:.0f} cm {side}, want {least:.0f} to {most:.0f}")
+        listed = os.path.join(src, "anims.json")
+        anims = []
+        if os.path.isfile(listed):
+            with open(listed, encoding="utf-8") as f:
+                anims = json.load(f)["animations"]
+        else:
+            log(f"{mesh}: no animations yet")
         for a in anims:
-            name = a["file"].rsplit(".", 1)[0]
-            run_task(os.path.join(src, a["file"]), d, name, beast_options(skel))
-            seq = unreal.load_asset(f"{d}/{name}")
+            clip = a["file"].rsplit(".", 1)[0]
+            run_task(os.path.join(src, a["file"]), d, clip, beast_options(skel))
+            seq = unreal.load_asset(f"{d}/{clip}")
             if not isinstance(seq, unreal.AnimSequence):
-                err(f"import failed: {name} is {seq}")
+                err(f"import failed: {clip} is {seq}")
                 continue
             if seq.get_editor_property("skeleton") != skel:
-                err(f"{name}: on another skeleton")
+                err(f"{clip}: on another skeleton")
             if abs(seq.get_play_length() - a["seconds"]) > 0.1:
-                err(f"{name}: {seq.get_play_length():.2f} s long, want {a['seconds']:.2f}")
+                err(f"{clip}: {seq.get_play_length():.2f} s long, want {a['seconds']:.2f}")
             EAL.save_loaded_asset(seq, only_if_is_dirty=False)
-            log(f"{name}: {seq.get_play_length():.2f} s")
+            log(f"{clip}: {seq.get_play_length():.2f} s")
     finally:
         unreal.SystemLibrary.execute_console_command(None, f"{cvar} {1 if was else 0}")
 
@@ -491,6 +562,7 @@ def beast():
 def texture_sizes(name, d):
     """The largest size each texture has in the game (also for textures imported earlier)."""
     for t, _kind, size in TEXTURES:
+        size = SIZES.get((name, t), size)
         path = f"{d}/T_{name}_{t}"
         tex = unreal.load_asset(path) if EAL.does_asset_exist(path) else None
         if tex and tex.get_editor_property("max_texture_size") != size:
@@ -533,19 +605,21 @@ def main():
                 EAL.save_loaded_asset(m, only_if_is_dirty=False)
             for t, kind, size in TEXTURES:
                 if f"T_{name}_{t}" in PHASE.split(","):
-                    import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind, size)
+                    import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind,
+                                   SIZES.get((name, t), size))
             if f"T_{name}_HairEyes" in PHASE.split(","):
                 import_texture(d, f"T_{name}_HairEyes", os.path.join(src, f"{name}_Hair_Eyes.png"), "colour", 2048)
             texture_sizes(name, d)
         except Exception as e:  # noqa: BLE001
             err(f"{name}: {e!r}\n{traceback.format_exc()}")
         EAL.save_directory(d, only_if_is_dirty=True, recursive=True)
-    if PHASE == "all" or "SCP682" in PHASE.split(","):
-        try:
-            beast()
-        except Exception as e:  # noqa: BLE001
-            err(f"SCP682: {e!r}\n{traceback.format_exc()}")
-        EAL.save_directory(BEAST_DIR, only_if_is_dirty=True, recursive=True)
+    for name in BEASTS:
+        if PHASE == "all" or name in PHASE.split(","):
+            try:
+                beast(name)
+            except Exception as e:  # noqa: BLE001
+                err(f"{name}: {e!r}\n{traceback.format_exc()}")
+            EAL.save_directory(f"/Game/Characters/{name}", only_if_is_dirty=True, recursive=True)
     note_player()
     os.makedirs(os.path.dirname(REPORT), exist_ok=True)
     with open(REPORT, "w", encoding="utf-8") as f:

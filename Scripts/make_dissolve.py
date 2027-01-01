@@ -18,7 +18,8 @@ import unreal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "make_dissolve_report.txt")
 SOURCES = ("/Game/Characters/People/Guard/M_Guard_v2", "/Game/Characters/People/Villain/M_Villain_v2",
-           "/Game/Characters/People/Elite/M_Elite_v2", "/Game/Art/Env/Materials/M_EnvProp")
+           "/Game/Characters/People/Elite/M_Elite_v2", "/Game/Characters/People/GrifSoldier/M_GrifSoldier_v2",
+           "/Game/Art/Env/Materials/M_EnvProp")
 FX = "/Game/Breakout/FX"
 EMBER = (1.0, 0.33, 0.045)      # the orange of Grifinik's swarm
 EAL, MEL, MP = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary, unreal.MaterialProperty
