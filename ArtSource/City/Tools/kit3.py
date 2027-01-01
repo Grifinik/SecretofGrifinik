@@ -1,5 +1,5 @@
 """What the city still needed: window frames and doors of the houses you can enter, furniture, rubble, wagons. Same sheet, same directions as kit.py."""
-import numpy as np; from mb import *; from kit2 import *; from kit2 import heap,tyre,tuft,glass2; import kit2
+import numpy as np; from mb import *; from kit2 import *; from kit2 import heap,tyre,tuft; import kit2
 def shards(m,a,b,c,d,y,seed,n=9,big=30):
     """broken glass that still sits in a frame, seen from both sides"""
     r=R(seed); per=2*(b-a+d-c)
@@ -236,3 +236,28 @@ def Card(m): m.face([(-50,0,0),(50,0,0),(50,0,100),(-50,0,100)],[(0,0),(1,0),(1,
 if __name__=='__main__':
     import sys
     for n,f in list(KIT.items())[list(KIT).index('OpenWinA')-1:]: m=M(); f(m); v=np.array(m.v); print(n,m.tris(),v.min(0).round(),v.max(0).round())
+# ---- the camp on the square, the lines in its paving
+@kit
+def Tent(m):
+    """an army tent, 430 x 600, open at the front (+y)"""
+    r=R(95); Y=[-300,-150,0,150,300]; top=[300,291,296,288,299]; eave=[(168+r.uniform(-7,5),170+r.uniform(-7,5)) for _ in Y]
+    def both(p,part,n='Tarp'): m.quad(p,n,part); m.quad([(q[0],q[1],q[2]-.4) for q in (p[1],p[0],p[3],p[2])],n,part)
+    for i in range(4):
+        a,b=Y[i],Y[i+1]; u=(i%2*.5,0,i%2*.5+.5,1)
+        both([(208,b,eave[i+1][1]),(208,a,eave[i][1]),(0,a,top[i]),(0,b,top[i+1])],u); both([(-208,a,eave[i][0]),(-208,b,eave[i+1][0]),(0,b,top[i+1]),(0,a,top[i])],u)
+        both([(216,b,0),(216,a,0),(204,a,eave[i][1]+3),(204,b,eave[i+1][1]+3)],u); both([(-216,a,0),(-216,b,0),(-204,b,eave[i+1][0]+3),(-204,a,eave[i][0]+3)],u)
+        both([(209,b,eave[i+1][1]-22),(209,a,eave[i][1]-22),(208,a,eave[i][1]),(208,b,eave[i+1][1])],(0,.0,1,.12)); both([(-209,a,eave[i][0]-22),(-209,b,eave[i+1][0]-22),(-208,b,eave[i+1][0]),(-208,a,eave[i][0])],(0,.0,1,.12))
+    both([(214,-299,0),(-214,-299,0),(-204,-299,168),(204,-299,170)],None); [m.face(p,m.tuv('Tarp')[:3],'T') for p in ([(204,-299,170),(-204,-299,168),(0,-299,300)],[(-204,-298.6,168),(204,-298.6,170),(0,-298.6,300)])]
+    both([(-214,299,0),(-96,312,0),(-62,300,206),(-204,299,168)],(0,0,.5,1)); m.face([(-204,299,168),(-62,300,206),(0,299,299)],m.tuv('Tarp')[:3],'T'); both([(150,318,0),(214,299,0),(204,299,170),(158,306,186)],(0,0,.35,1)); m.face([(158,306,186),(204,299,170),(0,299,299)],m.tuv('Tarp')[:3],'T')
+    for y in (-296,0,294): m.box(-3,3,y-3,y+3,0,290,'WoodBrown','fblr')
+    for y in Y[::2]:
+        for s in (1,-1): m.tube((s*207,y,168),(s*318,y*1.06,2),.9,'Cloth',4); m.tube((s*316,y*1.06,-4),(s*322,y*1.06,16),1.8,'WoodBrown',5)
+    m.obox((-120,-170,26),(74,190,6),0,'Cloth'); m.obox((120,-170,26),(74,190,6),0,'Cloth'); [m.box(x-38,x+38,y-2,y+2,0,24,'MetalPaint','fblr') for x in (-120,120) for y in (-256,-84)]; m.obox((-118,-238,34),(50,32,12),6,'Cloth'); m.obox((150,30,30),(60,90,60),8,'Planks'); m.obox((146,26,70),(44,44,20),30,'PanelPaint'); m.obox((-150,60,38),(56,110,76),-4,'Tarp')
+@kit
+def Band(m): m.face([(-250,-30,0),(250,-30,0),(250,30,0),(-250,30,0)],[(0,0)]*4,'W:CityGround')
+@kit
+def TreeGrate(m): m.box(-75,75,-75,75,-6,3,'ConcreteDark','t'); [m.box(a,b,c,d,-6,7,'Kerb','fblrt') for a,b,c,d in ((-80,80,-80,-68),(-80,80,68,80),(-80,-68,-68,68),(68,80,-68,68))]; m.face([(-66,-66,4),(66,-66,4),(66,66,4),(-66,66,4)],[(0,0)]*4,'W:CityGround')
+@kit
+def FieldLamp(m):
+    for a in (90,210,330): c,n=np.cos(np.radians(a)),np.sin(np.radians(a)); m.tube((c*55,n*55,0),(0,0,120),1.6,'MetalPaint',6)
+    m.tube((0,0,100),(0,0,246),2.2,'MetalPaint',6); m.box(-52,52,-3,3,244,250,'MetalPaint'); [(m.obox((s*32,8,262),(46,14,34),0,'Rubber',-12),m.quad([(s*32-21,16.5,249),(s*32+21,16.5,249),(s*32+21,10,278),(s*32-21,10,278)],'Glass0',None,'G')) for s in (1,-1)]

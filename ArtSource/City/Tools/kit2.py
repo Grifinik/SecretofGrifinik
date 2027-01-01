@@ -94,10 +94,7 @@ def Dumpster(m):
 @kit
 def BusStop(m):
     for x in (-180,180): m.box(x-4,x+4,-70,-62,0,240,'MetalPaint','fblr'); m.box(x-4,x+4,54,62,0,240,'MetalPaint','fblr')
-    m.obox((0,0,246),(400,160,8),0,'PanelPaint',-3); [glass2(m,a,a+112,40,210,-66,k) for k,a in enumerate((-172,-56,60))]; m.box(-176,176,-68,-64,36,40,'MetalPaint'); m.box(-176,176,-68,-64,210,214,'MetalPaint'); [m.box(-120,120,y,y+8,44,48,'WoodBrown') for y in (-48,-36,-24)]; [m.box(x-3,x+3,-50,-14,0,44,'MetalPaint') for x in (-100,100)]; m.box(172,178,-60,40,60,200,'Awning','lr')
-def glass2(m,a,b,c,d,y,k):
-    if k==1: return
-    m.face([(a,y,c),(b,y,c),(b,y,d),(a,y,d)],m.tuv('Glass0',.1,.1,.9,.9),'G'); m.face([(b,y-.5,c),(a,y-.5,c),(a,y-.5,d),(b,y-.5,d)],m.tuv('Glass0',.1,.1,.9,.9),'G')
+    m.obox((0,0,246),(400,160,8),0,'PanelPaint',-3); [(m.box(a,b,-68,-65,44,208,'PanelPaint','fb'),m.quad([(a+5,-64.6,52),(b-5,-64.6,52),(b-5,-64.6,202),(a+5,-64.6,202)],n),m.quad([(b-5,-68.4,52),(a+5,-68.4,52),(a+5,-68.4,202),(b-5,-68.4,202)],n)) for a,b,n in ((-172,-64,'Quarantine'),(64,172,'Evacuated'))]; m.box(-176,176,-68,-64,36,40,'MetalPaint'); m.box(-176,176,-68,-64,210,214,'MetalPaint'); [m.box(-120,120,y,y+8,44,48,'WoodBrown') for y in (-48,-36,-24)]; [m.box(x-3,x+3,-50,-14,0,44,'MetalPaint') for x in (-100,100)]; m.box(172,178,-60,40,60,200,'Awning','lr')
 @kit
 def Kiosk(m):
     m.box(-130,130,-95,95,0,24,'Concrete','flrtb'); m.box(-120,120,-85,85,24,96,'PanelPaint','flrb'); m.box(-118,118,-83,83,96,212,'Black','lrb'); [m.face([(a,84,98),(a+74,84,98),(a+74,84,208),(a,84,208)],m.tuv('Glass0'),'G') for a in (-116,-37,42)]; [m.box(a,a+5,80,87,96,212,'MetalPaint','flr') for a in (-120,-42,37,115)]; m.box(-150,150,-110,135,212,226,'PanelPaint'); m.box(-120,120,-85,85,226,262,'PanelPaint'); [m.face([(s*121,s*-84,98),(s*121,s*84,98),(s*121,s*84,208),(s*121,s*-84,208)],m.tuv('Glass0'),'G') for s in (1,-1)]; m.quad([(40,-86,24),(-40,-86,24),(-40,-86,206),(40,-86,206)],'DoorSteel'); q=M(); KIT['Sign'](q); m.addr(q,(0,86,246),0,scale=(.66,1,.6))
