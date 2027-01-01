@@ -6,6 +6,8 @@
   /Game/Breakout/FX/M_SoulSpark   the sparks: a soft glowing speck
 
     .\\Scripts\\run_build.ps1 make_dissolve -WithRHI -Offscreen
+    .\\Scripts\\run_build.ps1 make_dissolve -Phase GrifSoldier -WithRHI -Offscreen      only this one (Guard, Villain, Elite,
+                                                                        GrifSoldier, EnvProp, with commas), the others stay
 Run it again after import_characters or import_env made one of these materials anew. Writes Saved/make_dissolve_report.txt.
 """
 
@@ -21,6 +23,7 @@ SOURCES = ("/Game/Characters/People/Guard/M_Guard_v2", "/Game/Characters/People/
            "/Game/Characters/People/Elite/M_Elite_v2", "/Game/Characters/People/GrifSoldier/M_GrifSoldier_v2",
            "/Game/Art/Env/Materials/M_EnvProp")
 FX = "/Game/Breakout/FX"
+PHASE = os.environ.get("BREAKOUT_PHASE", "all").split(",")
 EMBER = (1.0, 0.33, 0.045)      # the orange of Grifinik's swarm
 EAL, MEL, MP = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary, unreal.MaterialProperty
 CMOT = unreal.CustomMaterialOutputType
@@ -132,8 +135,12 @@ def spark():
 
 
 try:
-    spark()
-    for source in SOURCES:
+    todo = [s for s in SOURCES if "all" in PHASE or s.split("/M_")[-1].removesuffix("_v2") in PHASE]
+    if not todo:
+        ERRORS.append(f"no such material: {','.join(PHASE)}")
+    if "all" in PHASE:
+        spark()
+    for source in todo:
         copy_of(source)
 except Exception:  # noqa: BLE001
     ERRORS.append(traceback.format_exc())
