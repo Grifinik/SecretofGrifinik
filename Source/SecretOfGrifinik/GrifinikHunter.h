@@ -194,6 +194,7 @@ private:
 	double Mercy = 0.0;                    // how much longer it brakes for you (s)
 	bool bCrawls = false;                  // you crawl under something
 	bool bHeldBack = false;                // you go backwards or sideways
+	bool bPushes = false;                  // you press a key to move
 	bool bBreath = false, bFresh = false;  // your breath is short now; fill it up
 	double FreeTime = 9.0, FreeSpeed = 600.0;
 	double Lazy = 0.0;                     // how long you have not really run (s)

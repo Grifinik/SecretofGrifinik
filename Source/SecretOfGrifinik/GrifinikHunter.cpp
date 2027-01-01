@@ -344,9 +344,11 @@ void AGrifinikHunter::GetHunt(EGrifinikHunt& OutNow, double& Gap, double& OutWay
 
 void AGrifinikHunter::Go(EGrifinikHunt To)
 {
-	UE_LOG(LogTemp, Display, TEXT("[Hunter] %.1f %s: %.0f cm from you; you %.0f cm/s at (%.0f, %.0f, %.0f), dawdling %.1f s, patience %.1f s, snaps %d"),
+	const APlayerController* Yours = GetWorld()->GetFirstPlayerController();
+	UE_LOG(LogTemp, Display, TEXT("[Hunter] %.1f %s: %.0f cm from you; you %.0f cm/s at (%.0f, %.0f, %.0f), dawdling %.1f s, patience %.1f s, snaps %d, %s%s"),
 		GetWorld()->GetTimeSeconds(), *StaticEnum<EGrifinikHunt>()->GetNameStringByValue(static_cast<int64>(To)),
-		FlatGap(GetActorLocation(), LastFeet), YourSpeed, LastFeet.X, LastFeet.Y, LastFeet.Z, Lazy, Mercy, Snaps);
+		FlatGap(GetActorLocation(), LastFeet), YourSpeed, LastFeet.X, LastFeet.Y, LastFeet.Z, Lazy, Mercy, Snaps,
+		bPushes ? TEXT("you press a way") : TEXT("no key"), Yours && Yours->IsMoveInputIgnored() ? TEXT(", KEYS OFF") : TEXT(""));
 	Now = To;
 	Since = 0.0;
 	bHit = false;
@@ -532,6 +534,7 @@ void AGrifinikHunter::Breathe(ACharacter& You, float Dt)
 	bWasTired = bTired;
 	// backwards and sideways you are slower
 	const FVector Push = You.GetLastMovementInputVector().GetSafeNormal2D();
+	bPushes = !Push.IsZero();
 	const double Forward = bWant && !Push.IsZero() ? FVector::DotProduct(Push, You.GetControlRotation().RotateVector(FVector::ForwardVector).GetSafeNormal2D()) : 1.0;
 	const double Limit = Forward < -0.3 ? YouBackwards : Forward < 0.3 ? YouSideways : 0.0;
 	if (Limit > 0.0 && You.GetCharacterMovement()->MaxWalkSpeed > Limit)
