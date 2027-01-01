@@ -18,8 +18,10 @@ What it makes (outside /Game/Breakout and /Game/Offshore, so the other build scr
                                                    you look down (the camera sits where the head is)
   /Game/Characters/SCP682/...                      SCP-682: SKM_SCP682 on a skeleton of its own, its material and
                                                    nine animations A_SCP682_* (ArtSource/SCP682)
+  /Game/Characters/TentacleMonster/...             Mission 3's tentacle monster, the same way: SKM_TentacleMonster,
+                                                   skeleton (151 bones), material; no animations yet
 Only some of it:  -Phase Guard,Elite  (these characters)   -Phase fp  (only the headless _FP bodies)
-                  -Phase SCP682  (only the monster)
+                  -Phase SCP682  or  -Phase TentacleMonster  (only that monster)
                   -Phase meshes  (every body, not the textures: when only the models changed)
                   -Phase "meshes,T_Guard_BaseColor"  (T_... = only that one texture; keep the quotes)
 Names: Guard (Foundation guards), Villain (the General's normal soldiers), Elite, Squad, Scientist (you), Grifinik,
@@ -39,7 +41,10 @@ import unreal
 
 PEOPLE_DIR = "/Game/Characters/People"
 MANNY = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"
-BEAST_DIR = "/Game/Characters/SCP682"
+# monsters with a skeleton of their own, from ArtSource/<Name> to /Game/Characters/<Name>:
+# how long (along y), wide (x) and high they may be in cm, in the pose they are built in
+BEASTS = {"SCP682": ((450.0, 700.0), (120.0, 260.0), (100.0, 230.0)),
+          "TentacleMonster": ((570.0, 660.0), (380.0, 460.0), (360.0, 400.0))}
 PLAYER_BP = "/Game/Breakout/Blueprints/BP_BreakoutPlayer"
 PROJ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 REPORT = os.path.join(PROJ, "Saved", "import_characters_report.txt")
@@ -487,27 +492,27 @@ def beast_options(skel=None):
     return ui
 
 
-def beast():
-    """SCP-682: textures, material, the mesh with its own skeleton, the animations of anims.json."""
-    d, src = BEAST_DIR, os.path.join(PROJ, "ArtSource", "SCP682")
+def beast(name):
+    """A monster: textures, material, the mesh with its own skeleton, the animations of anims.json if there are any."""
+    d, src, mesh = f"/Game/Characters/{name}", os.path.join(PROJ, "ArtSource", name), f"SKM_{name}"
     ensure_dir(d)
-    tex = {t: import_texture(d, f"T_SCP682_{t}", os.path.join(src, f"SCP682_{t}.png"), kind, size)
+    tex = {t: import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind, size)
            for t, kind, size in TEXTURES}
     if None in tex.values():
         return
-    m = body_material("SCP682", d, tex, called="M_SCP682")
+    m = body_material(name, d, tex, called=f"M_{name}")
     cvar = "Interchange.FeatureFlags.Import.FBX"   # the classic importer, like import_classic
     was = unreal.SystemLibrary.get_console_variable_bool_value(cvar)
     unreal.SystemLibrary.execute_console_command(None, f"{cvar} 0")
     try:
-        old = unreal.load_asset(f"{d}/SKM_SCP682") if EAL.does_asset_exist(f"{d}/SKM_SCP682") else None
+        old = unreal.load_asset(f"{d}/{mesh}") if EAL.does_asset_exist(f"{d}/{mesh}") else None
         ui = beast_options()
         if old:   # again over the old one: keep its skeleton (the animations hang on it)
             ui.set_editor_property("skeleton", old.get_editor_property("skeleton"))
-        run_task(os.path.join(src, "SKM_SCP682.fbx"), d, "SKM_SCP682", ui)
-        sk = unreal.load_asset(f"{d}/SKM_SCP682")
+        run_task(os.path.join(src, f"{mesh}.fbx"), d, mesh, ui)
+        sk = unreal.load_asset(f"{d}/{mesh}")
         if not isinstance(sk, unreal.SkeletalMesh):
-            err(f"import failed: SKM_SCP682 is {sk}")
+            err(f"import failed: {mesh} is {sk}")
             return
         slots = list(sk.get_editor_property("materials"))
         for s in slots:
@@ -516,33 +521,40 @@ def beast():
         sub = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
         try:
             if not sub.regenerate_lod(sk, LODS, True, False):
-                err("SKM_SCP682: levels of detail not made")
+                err(f"{mesh}: levels of detail not made")
         except Exception as e:  # noqa: BLE001
-            err(f"SKM_SCP682: levels of detail: {e}")
+            err(f"{mesh}: levels of detail: {e}")
         EAL.save_loaded_asset(sk, only_if_is_dirty=False)
         skel = sk.get_editor_property("skeleton")
         EAL.save_loaded_asset(skel, only_if_is_dirty=False)
         b = sk.get_bounds()
         lo, hi = b.origin - b.box_extent, b.origin + b.box_extent
-        log(f"SKM_SCP682: x {lo.x:.0f}..{hi.x:.0f}, y {lo.y:.0f}..{hi.y:.0f}, z {lo.z:.1f}..{hi.z:.1f} cm; "
+        log(f"{mesh}: x {lo.x:.0f}..{hi.x:.0f}, y {lo.y:.0f}..{hi.y:.0f}, z {lo.z:.1f}..{hi.z:.1f} cm; "
             f"{len(bone_names(sk))} bones; {len(slots)} slot(s)")
-        if not (450.0 < hi.y - lo.y < 700.0 and 120.0 < hi.x - lo.x < 260.0 and hi.z < 230.0):
-            err("SKM_SCP682: wrong size, or turned (it is about 577 long along y, 185 wide, 160 high)")
-        with open(os.path.join(src, "anims.json"), encoding="utf-8") as f:
-            anims = json.load(f)["animations"]
+        for side, size, (least, most) in zip(("long (y)", "wide (x)", "high (z)"),
+                                             (hi.y - lo.y, hi.x - lo.x, hi.z), BEASTS[name]):
+            if not least < size < most:
+                err(f"{mesh}: wrong size, or turned: {size:.0f} cm {side}, want {least:.0f} to {most:.0f}")
+        listed = os.path.join(src, "anims.json")
+        anims = []
+        if os.path.isfile(listed):
+            with open(listed, encoding="utf-8") as f:
+                anims = json.load(f)["animations"]
+        else:
+            log(f"{mesh}: no animations yet")
         for a in anims:
-            name = a["file"].rsplit(".", 1)[0]
-            run_task(os.path.join(src, a["file"]), d, name, beast_options(skel))
-            seq = unreal.load_asset(f"{d}/{name}")
+            clip = a["file"].rsplit(".", 1)[0]
+            run_task(os.path.join(src, a["file"]), d, clip, beast_options(skel))
+            seq = unreal.load_asset(f"{d}/{clip}")
             if not isinstance(seq, unreal.AnimSequence):
-                err(f"import failed: {name} is {seq}")
+                err(f"import failed: {clip} is {seq}")
                 continue
             if seq.get_editor_property("skeleton") != skel:
-                err(f"{name}: on another skeleton")
+                err(f"{clip}: on another skeleton")
             if abs(seq.get_play_length() - a["seconds"]) > 0.1:
-                err(f"{name}: {seq.get_play_length():.2f} s long, want {a['seconds']:.2f}")
+                err(f"{clip}: {seq.get_play_length():.2f} s long, want {a['seconds']:.2f}")
             EAL.save_loaded_asset(seq, only_if_is_dirty=False)
-            log(f"{name}: {seq.get_play_length():.2f} s")
+            log(f"{clip}: {seq.get_play_length():.2f} s")
     finally:
         unreal.SystemLibrary.execute_console_command(None, f"{cvar} {1 if was else 0}")
 
@@ -601,12 +613,13 @@ def main():
         except Exception as e:  # noqa: BLE001
             err(f"{name}: {e!r}\n{traceback.format_exc()}")
         EAL.save_directory(d, only_if_is_dirty=True, recursive=True)
-    if PHASE == "all" or "SCP682" in PHASE.split(","):
-        try:
-            beast()
-        except Exception as e:  # noqa: BLE001
-            err(f"SCP682: {e!r}\n{traceback.format_exc()}")
-        EAL.save_directory(BEAST_DIR, only_if_is_dirty=True, recursive=True)
+    for name in BEASTS:
+        if PHASE == "all" or name in PHASE.split(","):
+            try:
+                beast(name)
+            except Exception as e:  # noqa: BLE001
+                err(f"{name}: {e!r}\n{traceback.format_exc()}")
+            EAL.save_directory(f"/Game/Characters/{name}", only_if_is_dirty=True, recursive=True)
     note_player()
     os.makedirs(os.path.dirname(REPORT), exist_ok=True)
     with open(REPORT, "w", encoding="utf-8") as f:
