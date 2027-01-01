@@ -52,17 +52,26 @@ def tracked():
     return tracked.files
 
 
-def read(path):
+LATER = set()   # in the commit hook: what was changed again after "git add". The commit gets the version from before
+
+
+def data(path):
+    if path in LATER:
+        return subprocess.run(["git", "-C", ROOT, "show", ":" + path], capture_output=True, check=True).stdout
     try:
-        with open(os.path.join(ROOT, path), encoding="utf-8-sig", errors="replace") as f:   # (Windows may save a file in its own letters)
+        with open(os.path.join(ROOT, path), "rb") as f:
             return f.read()
     except FileNotFoundError:   # (deleted, not committed yet)
         return None
 
 
+def read(path):
+    raw = data(path)   # (Windows may save a file in its own letters: the syntax check says so)
+    return None if raw is None else raw.decode("utf-8-sig", "replace").replace("\r\n", "\n")
+
+
 def accepted(name):
-    with open(os.path.join(ROOT, "Scripts", "check_accepted.json"), encoding="utf-8") as f:
-        return json.load(f).get(name, {})
+    return json.loads(read("Scripts/check_accepted.json")).get(name, {})
 
 
 def line_of(text, at):
@@ -254,21 +263,19 @@ def names():
 @check("syntax", r"\.(?:py|json|uproject)$", "a script or a list that can't even be read")
 def syntax():
     for path in tracked():
-        if not path.endswith((".py", ".json", ".uproject")) or not os.path.exists(os.path.join(ROOT, path)):
+        if not path.endswith((".py", ".json", ".uproject")) or (raw := data(path)) is None:   # (as bytes, to find what isn't UTF-8)
             continue
-        with open(os.path.join(ROOT, path), "rb") as f:   # (as bytes: a file that isn't UTF-8 has to be found here)
-            data = f.read()
         if path.endswith(".py"):
             try:
-                data.decode(tokenize.detect_encoding(io.BytesIO(data).readline)[0])   # (compile lets wrong letters in a comment pass, a start doesn't)
-                compile(data, path, "exec", dont_inherit=True)
+                raw.decode(tokenize.detect_encoding(io.BytesIO(raw).readline)[0])   # (compile lets wrong letters in a comment pass, a start doesn't)
+                compile(raw, path, "exec", dont_inherit=True)
             except SyntaxError as e:
                 yield f"{path}:{e.lineno or 1}: {e.msg}"
             except UnicodeDecodeError as e:
-                yield f"{path}:{data.count(10, 0, e.start) + 1}: isn't saved as UTF-8, Python won't start it"
-        elif not data.startswith(b"version https://git-lfs"):
+                yield f"{path}:{raw.count(10, 0, e.start) + 1}: isn't saved as UTF-8, Python won't start it"
+        elif not raw.startswith(b"version https://git-lfs"):
             try:
-                json.loads(data)
+                json.loads(raw)
             except ValueError as e:
                 yield f"{path}: {e}"
 
@@ -450,6 +457,10 @@ def main(args):
     todo = only or list(CHECKS)
     if "--hook" in args:
         changed = git("diff", "--cached", "--name-only").splitlines()
+        LATER.update(git("diff", "--name-only").splitlines())
+        if both := sorted(LATER & set(changed)):
+            print(f"(changed again after git add: {', '.join(both[:5])}{' ...' if len(both) > 5 else ''}. The commit gets the older version, and that one is "
+                  "checked here. Only furniture, ways, imports and city start the scripts as they are now)")
         todo = [n for n in CHECKS if any(CHECKS[n][1].search(p) for p in changed) or any(p.startswith("Scripts/check") for p in changed)]
     else:
         install()
