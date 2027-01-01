@@ -14,10 +14,14 @@ Run:  .\\Scripts\\run_build.ps1 test_people -TimeoutSec 400 -Phase mission1     
 
 import math
 import os
+import sys
 import time
 import traceback
 
 import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import watchman  # noqa: E402    (he looks at everybody while this test runs)
 
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "test_people_report.txt")
 PHASE = os.environ.get("BREAKOUT_PHASE", "all")
@@ -1011,6 +1015,7 @@ def no_pistol():
 
 def finish():
     ctx["phase"] = "done"
+    watchman.report(check)
     unreal.unregister_slate_post_tick_callback(ctx["handle"])
     good = sum(r[0] == "PASS" for r in results)
     with open(REPORT, "w", encoding="utf-8") as f:

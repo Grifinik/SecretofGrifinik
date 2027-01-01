@@ -7,6 +7,10 @@ into `Scripts/check_accepted.json` with its reason. GitHub runs the same checks 
 
 - **A character or a monster changed?** `check_models.py` measures it while it moves (clothes through clothes, holes, legs
   through legs, hair through clothes). Its first lines say how to get Blender for it. Commit `Scripts/check_models.json` with the model.
+- **Something placed in a level, or a model changed?** `check_level.py` (part of `check.py`) builds every level without Unreal
+  and finds what hangs in the air, who stands in a wall and who walks through one. A new or changed `SM_` model: `--sizes`
+  (its text says how). In the game `watchman.py` looks at everybody during every play test: the lines "watchman: ..." in its report.
+  A new play test needs his two lines too.
 - **On the PC** `run_build.ps1` asks `check_pc.ps1` first (game open, memory, placeholders, work that nobody uploaded).
   Before compiling the C++ code: `.\Scripts\check_pc.ps1 -Build`.
 - **A mistake came back that no check found?** Add a check for it in the same commit as the repair, and try it on the broken version.

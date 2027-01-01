@@ -12,10 +12,14 @@ Run:  .\\Scripts\\run_build.ps1 test_spying -TimeoutSec 900      (one part only:
 
 import math
 import os
+import sys
 import time
 import traceback
 
 import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import watchman  # noqa: E402    (he looks at everybody while this test runs)
 
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "test_spying_report.txt")
 MAP = "/Game/Breakout/Maps/L_Breakout"
@@ -620,6 +624,7 @@ ctx = {"phase": "load", "t": 0.0, "i": 0, "started": time.time(), "step": None, 
 
 def finish():
     ctx["phase"] = "done"
+    watchman.report(check)
     try:
         speed(1.0)
         LES.editor_request_end_play()

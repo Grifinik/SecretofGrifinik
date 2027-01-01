@@ -20,6 +20,7 @@ import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import city_plan  # noqa: E402
+import watchman  # noqa: E402
 
 city_plan = importlib.reload(city_plan)
 city_plan.build()
@@ -395,6 +396,7 @@ def start_runs():
 
 def finish():
     ctx["phase"] = "done"
+    watchman.report(check, least=0)
     ok = sum(r[0] == "PASS" for r in results)
     with open(REPORT, "w", encoding="utf-8") as f:
         f.write(f"{'PASSED' if ok == len(results) else 'FAILED'} {ok} / {len(results)}   ({PHASE}, {time.time() - ctx['started']:.0f} s)\n")
