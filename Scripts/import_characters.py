@@ -63,6 +63,8 @@ HEADS = ("EnemyCommander",)   # the head is a second mesh SKM_<Name>_Head on the
 # its textures, like TEXTURES; Skin = where light goes into the skin (0 on eyes, brows and scalp)
 HEAD_TEXTURES = [("Head_BaseColor", "colour", 4096), ("Head_Normal", "normal", 4096), ("Head_Roughness", "mask", 2048),
                  ("Head_Metallic", "mask", 512), ("Head_Skin", "mask", 1024), ("Hair", "colour", 4096)]
+SKIN_LIGHT = 0.6   # how much light goes into the skin: at 1.0 every shadow on the face has a red edge in daylight
+HEAD_HAIR = (0.68, 0.15)   # roughness, specular: shinier, and the hair cards get white spots like metal
 FIRST_PERSON = ("Scientist", "Squad")   # these also have a headless SKM_<Name>_v2_FP
 # texture -> kind, largest size used in the game. colour (sRGB), normal (OpenGL normal map from Blender: green
 # flipped), mask (linear, one channel)
@@ -224,14 +226,18 @@ def head_materials(name, d, tex):
     for t, kind, out, prop, y in (("BaseColor", ST.SAMPLERTYPE_COLOR, "RGB", MP.MP_BASE_COLOR, -500),
                                   ("Roughness", ST.SAMPLERTYPE_MASKS, "R", MP.MP_ROUGHNESS, 0),
                                   ("Metallic", ST.SAMPLERTYPE_MASKS, "R", MP.MP_METALLIC, 250),
-                                  ("Normal", ST.SAMPLERTYPE_NORMAL, "RGB", MP.MP_NORMAL, 500),
-                                  ("Skin", ST.SAMPLERTYPE_MASKS, "R", MP.MP_OPACITY, 750)):
+                                  ("Normal", ST.SAMPLERTYPE_NORMAL, "RGB", MP.MP_NORMAL, 500)):
         if not MEL.connect_material_property(sample(m, tex[f"Head_{t}"], kind, y), out, prop):
             err(f"M_{name}_Head: {t} not connected")
+    light = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -150, 750)
+    light.set_editor_property("const_b", SKIN_LIGHT)
+    if not (MEL.connect_material_expressions(sample(m, tex["Head_Skin"], ST.SAMPLERTYPE_MASKS, 750), "R", light, "A")
+            and MEL.connect_material_property(light, "", MP.MP_OPACITY)):
+        err(f"M_{name}_Head: Skin not connected")
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m, only_if_is_dirty=False)
     log(f"material M_{name}_Head: skin")
-    return {"Head": m, "Hair": hair_material(d, tex["Hair"], name, f"M_{name}_Hair", 0.38, 0.5)}
+    return {"Head": m, "Hair": hair_material(d, tex["Hair"], name, f"M_{name}_Hair", *HEAD_HAIR)}
 
 
 def hair_material(d, tex, name, called=None, rough=0.55, spec=0.25):
