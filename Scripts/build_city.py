@@ -154,6 +154,56 @@ def lamps(lights):
                     light_color=unreal.Color(r=255, g=236, b=210, a=255))
 
 
+def flare_smoke():
+    """Red smoke for the signal flares: the edges fade out, and every cloud has its own thickness (its instance's number).
+    Making it needs a renderer: run_build.ps1 build_city -WithRHI -Offscreen, once."""
+    path = L.MAT_DIR + "/M_FlareSmoke"
+    if L.EAL.does_asset_exist(path):
+        return unreal.load_asset(path)
+    mel = unreal.MaterialEditingLibrary
+    m = L.asset_tools().create_asset("M_FlareSmoke", L.MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("used_with_instanced_static_meshes", True)
+
+    def node(cls, x, y, **values):
+        n = mel.create_material_expression(m, cls, x, y)
+        for k, v in values.items():
+            n.set_editor_property(k, v)
+        return n
+    base = node(unreal.MaterialExpressionConstant3Vector, -500, 0, constant=unreal.LinearColor(0.62, 0.045, 0.03, 1.0))
+    glow = node(unreal.MaterialExpressionConstant3Vector, -500, 150, constant=unreal.LinearColor(0.16, 0.006, 0.004, 1.0))
+    edge = node(unreal.MaterialExpressionFresnel, -800, 300, exponent=1.1)
+    middle = node(unreal.MaterialExpressionOneMinus, -600, 300)
+    thick = node(unreal.MaterialExpressionPerInstanceCustomData, -800, 450, const_default_value=0.5) \
+        if hasattr(unreal, "MaterialExpressionPerInstanceCustomData") else None
+    most = node(unreal.MaterialExpressionConstant, -800, 600, r=0.62)
+    a, b = node(unreal.MaterialExpressionMultiply, -400, 350), node(unreal.MaterialExpressionMultiply, -200, 400)
+    mel.connect_material_expressions(edge, "", middle, "")
+    mel.connect_material_expressions(middle, "", a, "A")
+    mel.connect_material_expressions(most, "", a, "B")
+    mel.connect_material_expressions(a, "", b, "A")
+    mel.connect_material_expressions(thick or most, "", b, "B")
+    mel.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(glow, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(b, "", unreal.MaterialProperty.MP_OPACITY)
+    mel.recompile_material(m)
+    L.EAL.save_loaded_asset(m)
+    return m
+
+
+def flares(places):
+    """Red signal flares that show the way of the chase (GrifinikFlare.cpp)."""
+    smoke, red = flare_smoke(), unreal.load_asset("/Game/Offshore/Materials/MI_LampRed")
+    if not smoke or not red:
+        err(f"the flares miss a material: smoke {smoke is not None}, red {red is not None}")
+    for i, (x, y, z) in enumerate(places):
+        a = B.spawn(unreal.GrifinikFlare, (x, y, z), (i * 67) % 360, f"Flare_{i + 1}", "City/Flares")
+        for part in ("stick", "tip"):
+            a.get_editor_property(part).set_material(0, red)
+        a.get_editor_property("smoke").set_material(0, smoke)
+    log(f"{len(places)} red flares")
+
+
 def names(signs):
     for text, x, y, z, yaw in signs:
         a = B.spawn(unreal.TextRenderActor, (x, y, z), yaw, "Sign_" + text.title(), "Signs")
@@ -219,6 +269,7 @@ def main():
             barriers(city_plan.later)
             daylight()
             lamps(city_plan.lights)
+            flares(city_plan.flares)
             names(city_plan.signs)
             scares()
             hunter()

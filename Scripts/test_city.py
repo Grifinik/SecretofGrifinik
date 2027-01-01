@@ -187,6 +187,9 @@ def chased(p):
     if hunt() is None:
         check("the monster is there", False, "no GrifinikHunter in the level")
         return
+    burning = [f.get_clouds() for f in GS.get_all_actors_of_class(world(), unreal.GrifinikFlare)]
+    check("red flares burn all along the chase", len(burning) == len(city_plan.flares) and min(burning, default=0) > 10,
+          f"{len(burning)} of {len(city_plan.flares)}, clouds of smoke: {min(burning, default=0)} to {max(burning, default=0)}")
     seen = {"t0": now(), "states": [], "gaps": [], "breath": (999.0, 0.0), "tired": False}
     yield from watched(walk_way(p, "Chase", city_plan.tours["Chase"], breath=True), seen)
     h, gaps = hunt(), sorted(seen["gaps"]) or [0.0]

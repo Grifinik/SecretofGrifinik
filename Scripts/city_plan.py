@@ -27,11 +27,13 @@ SPRINT, CROUCH = 600.0, 110.0    # cm/s (build_gameplay.py)
 STOP = 15.0                      # seconds you hold your breath behind a door in the chase
 
 CHASE_SECONDS = 180.0            # Alex: about 3 minutes
+FLARES_APART = 40                # the next red flare of the chase is at most this far away (m)
 
 boxes, lights, signs, tours, notes = [], [], [], {}, []
 left_out = []
 later = []                       # boxes that only appear after the school scene
 huts = []                        # the small rooms of the chase (x0, y0, x1, y1)
+flares = []                      # red flares that show the chase's way (x, y, height of the floor)
 plan = json.load(open(DATA, encoding="utf-8"))
 START = (*map(float, plan["marks"]["player_start"]), 90.0)       # where you begin and where you look (to the main street)
 rng = random.Random(3)
@@ -1073,6 +1075,41 @@ def chase():
     notes.append(f"the chase: {closed} side ways closed, something in the way about every {best[1] / 100:.0f} m, {seconds(best[2]):.0f} s")
 
 
+def show_the_way():
+    """Red flares show the chase's way: from each one you see the next and can run straight to it. (Your squad threw them while
+    it ran ahead.)"""
+    way = [p[:2] for p in tours["Chase"]]
+    steps, corners = [way[0]], []
+    for p, q in zip(way, way[1:]):
+        n = int(math.dist(p, q) // 100) + 1
+        steps += [(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n) for i in range(1, n + 1)]
+        corners.append(len(steps) - 1)
+
+    def beside(i):
+        """Next to the way, where nobody stumbles over it."""
+        p, q = steps[i - 1], steps[min(i + 1, len(steps) - 1)]
+        d = math.dist(p, q)
+        ux, uy = (q[0] - p[0]) / d, (q[1] - p[1]) / d
+        for side in (130.0, -130.0, 100.0, -100.0, 70.0, -70.0):
+            x, y = steps[i][0] - uy * side, steps[i][1] + ux * side
+            if _walker.free(x, y, 25.0) and _walker.line(steps[i], (x, y)):
+                return round(x), round(y), 0.0
+        return round(steps[i][0]), round(steps[i][1]), 0.0
+
+    at = last = 0
+    while at < len(steps) - 1:
+        far = max((i for i in range(at + 1, min(at + FLARES_APART, len(steps))) if _walker.line(steps[at], steps[i])), default=at)
+        if far < at + 3:                         # (under a wagon: the other side)
+            far = next(c for c in corners if c > at + 2)
+        at = far
+        if any(h[0] - 100 < steps[at][0] < h[2] + 100 and h[1] - 100 < steps[at][1] < h[3] + 100 for h in huts):
+            continue                             # (in the small rooms you hide, and there is only one other door)
+        if at - last >= 7 and at < len(steps) - 1:
+            flares.append(beside(at))
+            last = at
+    notes.append(f"{len(flares)} red flares show the chase's way")
+
+
 def go(name, p, q):
     found = _walker.way(p, q) or _walker.way(p, q, 9000.0, 120.0)
     if not found:
@@ -1268,7 +1305,7 @@ def way_wins():
 
 def build():
     global ways_in, houses_in, _walker
-    for some in (boxes, lights, signs, tours, _n, notes, later, huts):
+    for some in (boxes, lights, signs, tours, _n, notes, later, huts, flares):
         some.clear()
     rng.seed(3)
     way_wins()
@@ -1284,6 +1321,7 @@ def build():
     chase()
     huts.extend((b["c"][0] - b["s"][0] / 2, b["c"][1] - b["s"][1] / 2, b["c"][0] + b["s"][0] / 2, b["c"][1] + b["s"][1] / 2)
                 for b in boxes if b["folder"] == "City/Hiding" and b["kind"] == "Roof")
+    show_the_way()
     other_ways()
     reach()
     return boxes

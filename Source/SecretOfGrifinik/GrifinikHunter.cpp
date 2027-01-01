@@ -779,7 +779,8 @@ void AGrifinikHunter::Tick(float Dt)
 			bHunted = true;
 			bOver = false;
 			StartHunt(*You);
-			Say(TEXT("SetObjective"), TEXT("RUN! (Shift) Don't stop"));
+			Say(TEXT("SetObjective"), TEXT("RUN! (Shift) Follow the red flares"));
+			Say(TEXT("ShowSubtitle"), TEXT("Bronn: RUN! Follow the red flares!"), 4.5);
 			Remember(*You, true);
 		}
 		break;
@@ -1251,7 +1252,7 @@ void AGrifinikHunter::CatchOn(ACharacter& You)
 			Controller->PlayerCameraManager->StartCameraFade(1.0f, 0.0f, 0.8f, FLinearColor::Black, true, false);
 		}
 	}
-	Say(TEXT("ShowSubtitle"), TEXT("It got you. Run, and don't stop."), 3.5);
+	Say(TEXT("ShowSubtitle"), TEXT("It got you. Run, and follow the red flares."), 3.5);
 	Hear(RoarSound, 1.0f, 0.75f);
 	Go(EGrifinikHunt::Roars);
 }
