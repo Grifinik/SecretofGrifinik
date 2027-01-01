@@ -2,7 +2,8 @@
 the ways can be tried before anything is made pretty: no story, no enemies, no art.
 
 Where everything stands comes from city_plan.py (and that takes the approved map from Docs/Mission3/city.json). Check a change
-there first with `python Scripts/city_plan.py` (no Unreal needed), then build and let the robot walk it:
+there first with `python Scripts/city_plan.py` (no Unreal needed), then build and let the robot walk it. The scene in the
+school is school_scene.py.
     .\\Scripts\\run_build.ps1 build_city
     .\\Scripts\\run_build.ps1 test_city -Phase chase
 """
@@ -19,6 +20,7 @@ import bo_lib as L  # noqa: E402
 import build_offshore as B  # noqa: E402    (its helpers: levels, lights, materials)
 import city_plan  # noqa: E402
 import env_art  # noqa: E402
+import school_scene  # noqa: E402
 import ue59_tools as T  # noqa: E402
 from bo_lib import err, log, vec  # noqa: E402
 
@@ -273,7 +275,8 @@ def main():
             walker()
             barrier_bp()
             B.new_level(MAP)
-            place(city_plan.boxes)
+            weak = [b for b in city_plan.boxes if b["name"].startswith(school_scene.WEAK)]
+            place([b for b in city_plan.boxes if b not in weak])
             barriers(city_plan.later)
             daylight()
             lamps(city_plan.lights)
@@ -281,6 +284,7 @@ def main():
             names(city_plan.signs)
             scares()
             hunter()
+            importlib.reload(school_scene).place(weak[0])
             x, y, yaw = city_plan.START
             B.spawn(unreal.PlayerStart, (x, y, 100), yaw, "PlayerStart", "City")
             world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()

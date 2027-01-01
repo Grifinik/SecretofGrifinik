@@ -467,6 +467,23 @@ def snd_explosion():
     return fade(normalize(out, 0.95), 0.003, 0.7)
 
 
+def snd_slash():
+    """A long sword goes through something thick: the air, the cut, and the blade rings on."""
+    rng = random.Random(23)
+    n = int(1.3 * RATE)
+    noise = [rng.uniform(-1, 1) for _ in range(n)]
+    air, wet = highpass(lowpass(noise, 5200, 2), 900), lowpass(noise, 700, 2)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        whoosh = math.exp(-((t - 0.07) / 0.045) ** 2)
+        cut = math.exp(-(t - 0.09) / 0.07) if t > 0.09 else 0.0
+        ring = math.exp(-(t - 0.09) / 0.32) * min(1.0, (t - 0.09) / 0.004) if t > 0.09 else 0.0
+        steel = sum(a * math.sin(2 * math.pi * f * t) for f, a in ((1870, 1.0), (2930, 0.7), (4410, 0.45), (6120, 0.25)))
+        out.append(air[i] * whoosh * 1.5 + wet[i] * cut * 5.0 + math.sin(2 * math.pi * 74 * t) * cut * 0.6 + steel * ring * 0.13)
+    return fade(normalize(out, 0.9), 0.004, 0.3)
+
+
 SOUNDS = {   # name: (generator, looping)
     "S_Gunfire_Muffled": (snd_gunfire_muffled, False),
     "S_Gunshot": (snd_gunshot, False),
@@ -493,6 +510,8 @@ SOUNDS = {   # name: (generator, looping)
     "S_Target": (snd_target, False),
     # the cliffhanger in the abandoned city
     "S_Explosion": (snd_explosion, False),
+    # Grifinik's soldier in the school
+    "S_Slash": (snd_slash, False),
 }
 
 

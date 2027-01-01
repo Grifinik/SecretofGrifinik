@@ -7,6 +7,12 @@ small room (that is the part "caught"); goes up in the school (that closes the a
 square. Nobody may get stuck. Writes Saved/test_city_<phase>_report.txt.
 
 Run:  .\\Scripts\\run_build.ps1 test_city -Phase all        (about 7 minutes; or chase, caught, school, houses, streets; several with commas)
+
+The scene in the school (GrifinikRescue.cpp) plays once in a game, so each of its two robots has a run of its own:
+    -Phase rescue    you come up the north stairs, sprinting, then watch
+    -Phase rescue2   you come from the south, crouched, and in the scene you keep walking, pull the mouse aside, jump and crouch
+With the environment variable PICTURES (a folder; needs -WithRHI -Offscreen) it takes pictures of it with your eyes: PICTURES_AT
+is their times in seconds since it began, with commas.
 """
 
 import importlib
@@ -377,6 +383,128 @@ def after_school(p):
     note(f"from the school to the institute's door, sprinting: {now() - t0:.0f} s")
 
 
+# the scene: (second, what you should see then, how far from the middle of your view at most, in degrees)
+RESCUE = ((3.2, "Bronn", 60), (7.45, "head", 38), (8.6, "head", 30), (9.25, "head", 30), (11.9, "head", 32), (13.9, "head", 32), (14.5, "soldier", 40),
+          (15.3, "soldier", 40), (17.2, "soldier", 30), (19.5, "soldier", 30), (26.5, "Bronn", 40))
+
+
+def rescue(p, rude):
+    """The scene with the monster, Bronn and Grifinik's soldier, with the real player. rude: one who does everything else but watch."""
+    s = GS.get_actor_of_class(world(), unreal.GrifinikRescue)
+    if s is None:
+        check("the scene is in the school", False, "no GrifinikRescue in the level")
+        return
+    o, tour = s.get_actor_location(), city_plan.tours["School"]
+    half = p.capsule_component.get_scaled_capsule_half_height()
+    eyes = GS.get_player_camera_manager(world(), 0)
+    folder, times = os.environ.get("PICTURES", ""), [float(t) for t in os.environ.get("PICTURES_AT", "").split(",") if t]
+    times = times or [0.5 * i for i in range(2, 66)]
+
+    def here(a=None):
+        """Where somebody is, in the scene (the player: the feet)."""
+        q = a or p.get_actor_location()
+        return q.x - o.x, q.y - o.y, q.z - o.z - (0 if a else half)
+
+    def go(goal):
+        q = here()
+        dx, dy = goal[0] - q[0], goal[1] - q[1]
+        d = max(math.hypot(dx, dy), 0.1)
+        p.add_movement_input(V(dx / d, dy / d, 0.0), 1.0, True)
+        return d
+
+    start = tour[25] if rude else tour[9]
+    p.set_actor_location(V(start[0], start[1], start[2] + half + 5), False, True)
+    look(p, 0.0, -1.0 if rude else 1.0)
+    yield 0.5
+    if rude:
+        p.crouch()
+    put(p, "Wants to Sprint", not rude)
+    t0 = now()
+    while s.get_scene()[0] < 0.0 and now() < t0 + 25.0:
+        if not rude:
+            p.character_movement.set_editor_property("max_walk_speed", city_plan.SPRINT, unreal.PropertyAccessChangeNotifyMode.NEVER)
+        go((-148.0, -260.0))
+        yield 0.0
+    began = here()
+    check("the scene begins beside Bronn", s.get_scene()[0] >= 0.0, f"at ({began[0]:.0f}, {began[1]:.0f}) after {now() - t0:.1f} s")
+    if s.get_scene()[0] < 0.0:
+        return
+    yield 0.1
+    check("the hunt is over", hunt() is None, hunt())
+
+    wall, seen, places, cuts, t0 = list(RESCUE), [], {}, [], now()
+    wait = {"at": 0.0, "low": False}
+    while not s.get_scene()[5] and now() < t0 + 50.0:
+        clock, cut, head, soldier, there, _ = s.get_scene()
+        if rude:
+            p.add_movement_input(V(math.cos(clock), math.sin(clock * 0.7), 0.0), 1.0, True)
+            p.add_controller_yaw_input(2.5 if int(clock / 3) % 2 else -2.5)
+            if now() > wait["at"]:
+                wait["at"] = now() + 0.8
+                wait["low"] = not wait["low"]
+                p.crouch() if wait["low"] else p.un_crouch()
+                p.jump()
+        if len(cuts) < cut:
+            cuts.append(round(clock, 2))
+        places[round(clock, 1)] = here()
+        if folder and times and clock >= times[0]:
+            unreal.GrifinikTestLibrary.request_ui_screenshot(os.path.join(folder, f"rescue_{times.pop(0):05.2f}.png"))
+        if wall and clock >= wall[0][0]:
+            at, what, most = wall.pop(0)
+            bronn = s.get_editor_property("bronn").get_socket_location("head")
+            goal = {"head": head, "soldier": soldier, "Bronn": bronn}[what]
+            eye, ahead = eyes.get_camera_location(), eyes.get_camera_rotation().get_forward_vector()
+            to = goal - eye
+            off = math.degrees(math.acos(max(-1.0, min(1.0, to.dot(ahead) / max(to.length(), 1.0)))))
+            hit = unreal.SystemLibrary.line_trace_single(world(), eye, goal, unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [p, s],
+                                                         unreal.DrawDebugTrace.NONE, True)
+            seen.append((at, what, round(off), round(to.length()), hit is None, off < most or rude, what != "soldier" or there))
+        yield 0.0
+    clock, cut, head, soldier, there, over = s.get_scene()
+    check("what matters is in your view and nothing stands before it", len(seen) == len(RESCUE) and all(x[4] and x[5] and x[6] for x in seen),
+          "; ".join(f"{a} s {w}: {d} degrees, {far} cm{'' if free else ' HIDDEN'}{'' if ok else ' NOT IN VIEW'}{'' if th else ' NOT THERE'}"
+                    for a, w, d, far, free, ok, th in seen))
+    check("three cuts", cut == 3 and len(cuts) == 3, cuts)
+
+    def was(second):
+        return places.get(second) or places.get(round(second + 0.1, 1)) or (9999.0, 9999.0, 9999.0)
+    a, b, c = was(4.0), was(6.3), was(14.0)
+    check("you stand still at the window", math.hypot(a[0] - b[0], a[1] - b[1]) < 8 and math.hypot(a[0] + 212, a[1] + 190) < 30,
+          f"({a[0]:.0f}, {a[1]:.0f}) and ({b[0]:.0f}, {b[1]:.0f})")
+    check("you lie in the room", 130 < c[0] < 330 and abs(c[1]) < 80 and abs(c[2]) < 15, tuple(round(v) for v in c))
+    check("it ends and you have your hands back", over and not prop(p, "bFrozen") if over and has(p, "bFrozen") else over, f"{clock:.1f} s")
+    if not over:
+        return
+    yield 0.3
+    put(p, "Wants to Sprint", False)
+    p.un_crouch()
+    yield 0.5
+    if rude:                                                       # the way back north is full of monster
+        t0 = now()
+        for goal in ((20.0, 70.0), (-120.0, 60.0), (-120.0, -700.0)):
+            while go(goal) > 25.0 and now() < t0 + 7.0:
+                yield 0.0
+        q = here()
+        check("you can't walk through what is left of it", q[1] > -125.0 and abs(q[2]) < 30.0, tuple(round(v) for v in q))
+        way = [(q[0], q[1]), (-60.0, 60.0)]
+    else:
+        q = here()
+        way = [(q[0], q[1]), (60.0, 75.0), (-60.0, 75.0)]
+    z = city_plan.tours["School"][25][2]
+    way = [(x + o.x, y + o.y, z) for x, y in way + [(-60.0, 190.0), (-90.0, 360.0)]] + [tuple(w) for w in tour[38:45]]
+    yield from walk_way(p, "past Bronn and down the south stairs", way, "after the scene, ")
+    n, shown, solid = barriers_shut()
+    check("the avenue is closed now", n == shown == solid > 0, f"{n} barriers, {shown} seen, {solid} solid")
+
+
+def has(a, name):
+    try:
+        a.get_editor_property(name)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def start_runs():
     q, c = me().get_actor_location(), me().capsule_component.get_scaled_capsule_half_height()
     check("you start on the landing lot", math.hypot(q.x - city_plan.START[0], q.y - city_plan.START[1]) < 100 and abs(q.z - c) < 25,
@@ -392,6 +520,8 @@ def start_runs():
         ctx["after"].append([caught(me()), 0.0])
     if "school" in WANT:
         ctx["after"].append([after_school(me()), 0.0])
+    if {"rescue", "rescue2"} & set(WANT):
+        ctx["after"].append([rescue(me(), "rescue2" in WANT), 0.0])
     if ctx["runs"]:
         GS.set_global_time_dilation(world(), FASTER)
 
@@ -414,7 +544,12 @@ def tick(dt):
             if not LES.load_level("/Game/City/Maps/L_City"):
                 raise RuntimeError("could not load L_City: run build_city first")
             robots()
-            LES.editor_request_begin_play()
+            if os.environ.get("PICTURES"):
+                os.makedirs(os.environ["PICTURES"], exist_ok=True)
+                if not unreal.GrifinikTestLibrary.start_play_in_new_window(1600, 900):
+                    raise RuntimeError("play did not start")
+            else:
+                LES.editor_request_begin_play()
             ctx.update(phase="begin", t=0.0)
         elif ctx["phase"] == "begin":
             if LES.is_in_play_in_editor() and world() and me() and now() > 1.0:

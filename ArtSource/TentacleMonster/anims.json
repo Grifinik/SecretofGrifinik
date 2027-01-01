@@ -104,6 +104,26 @@
    "loop": false,
    "speed": null,
    "note": "the grenade: thrown back at frame 5, arm and tentacles in front of the face until frame 20"
+  },
+  {
+   "name": "Land",
+   "file": "A_TentacleMonster_Land.fbx",
+   "frames": 84,
+   "fps": 30,
+   "seconds": 2.8,
+   "loop": false,
+   "speed": null,
+   "note": "the school: through the ceiling. The actor itself falls 380 cm (free fall, 0.8 s); its feet touch the floor at frame 24, it crouches and stands up into frame 0 of Idle"
+  },
+  {
+   "name": "Slain",
+   "file": "A_TentacleMonster_Slain.fbx",
+   "frames": 150,
+   "fps": 30,
+   "seconds": 5.0,
+   "loop": false,
+   "speed": null,
+   "note": "the school, at the door: leans in and looks at you, strikes (92 to 100). Grifinik's soldier cuts at frame 100 (three long tentacles), 124 (left hand) and 148 (from above); his A_GrifSoldier_Rescue begins at frame 84. Does not end in Idle. Meshes for it: school/"
   }
  ]
 }

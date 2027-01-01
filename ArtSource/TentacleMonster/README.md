@@ -36,11 +36,25 @@ that day. It has no physics asset, so it can't fall down by itself.
 | Strike | 50 | three long tentacles whip forward; they hit at frame 19 (0.63 s), 4.5 to 5 m in front of it |
 | Threat | 84 | stands up straight, arms and tentacles spread (frames 26 to 58); needs 7.5 m of height, so outside only |
 | Hurt | 42 | the grenade: thrown back at frame 5, arm and tentacles in front of its face |
+| Land | 84 | through the ceiling: falls with its arms wide, all four on the floor at frame 24, then it stands up |
+| Slain | 150 | at the hiding room's door: it leans in and reaches for you; loses its long tentacles' tips (frame 100), its right hand (124), and is cut through at 148 |
 
-Every one-shot starts and ends in the first frame of Idle; only Drop ends in the first frame of Run and DropB in the
+Every one-shot starts and ends in the first frame of Idle (Land and Slain only end or start near it); only Drop ends in the first frame of Run and DropB in the
 first frame of RunB. Use RunB and DropB in the game; no arm or leg touches another one in either. To stop, blend from
 RunB to Idle (about 0.4 s). Play rate = speed in the game / speed in the table. `scripts/manim.py`
 makes them, `scripts/mchk.py` measures them (feet don't slide, nothing goes under the floor, loops close), `scripts/mpen.py "" Run`
 lists every frame in which arms and legs go through each other, `scripts/msearch.py` looks for widths where they don't.
 
-Still to make, together with the level: coming through the ceiling, and being cut into pieces by Grifinik's soldier.
+## The scene in the school (`school/`)
+
+Grifinik's soldier cuts it to pieces (`Source/SecretOfGrifinik/GrifinikRescue.cpp`, placed by `Scripts/school_scene.py`).
+On the PC: `-Phase School`, after `-Phase TentacleMonster`.
+
+| File | What |
+|---|---|
+| `SKM_TentacleMonster_Slain.fbx` | the same body on the same skeleton, with the seams of the first two cuts. Slots: `M_TentacleMonster`, `Tips`, `Hand` (what comes off) and `Cut_Tips`, `Cut_Hand` (the stumps, hidden until then) |
+| `SKM_TentacleMonster_Pieces.fbx`, `A_TentacleMonster_Pieces.fbx` | 9 pieces, a bone for each; the animation's frame 0 is frame 99 of Slain, so both lie on each other until the cut |
+
+`scripts/school/` made them (`MONSTER_WORK` = a folder with the detailed monster): `ranim.py` the two animations, `hits.py`
+where the soldier's sword goes through, `pieces.py` cuts the mesh and closes the cuts, `fall.py` lets the pieces fall
+on a heap in the corridor (some of it sinks a little into the floor), `exp.py` writes the files. His own animation is `ArtSource/GrifSoldier/scripts/rescue.py`.

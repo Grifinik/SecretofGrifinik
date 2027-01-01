@@ -48,6 +48,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
 	void HoldStill();
 
+	/** You step to this place (your feet) in Seconds and turn to Yaw (world), then you stand still there. Again and again. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
+	void StandAt(FVector Feet, float Yaw, float Seconds);
+
+	/** While you stand, fall or sit: the view goes this much further to the right / up (degrees) in Seconds, and stays. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
+	void Steer(float Yaw, float Pitch, float Seconds);
+
 	/** The view turns by itself to Yaw / Pitch (degrees, seen from the body; - = left / down), stays, and comes back.
 	 *  Meanwhile you lean Lean cm that way and Rise cm up, to look over your own shoulder. */
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
@@ -182,5 +190,8 @@ private:
 	float LookTime = 0.0f, LookIn = 1.0f, LookHold = 1.0f, LookOut = 1.0f, LookLean = 0.0f, LookRise = 0.0f;
 	FVector2D LookTurn = FVector2D::ZeroVector;
 	double LookFloor = -56.0;                        // how far down the look back goes (degrees)
+	FVector2D SteerFrom = FVector2D::ZeroVector, SteerTo = FVector2D::ZeroVector;
+	float SteerTime = 0.0f, SteerLength = 1.0f;
+	FVector2D Steered() const;
 	float LookWeight() const;
 };

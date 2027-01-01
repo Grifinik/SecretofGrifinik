@@ -378,7 +378,8 @@ def school():
         shell(b, main, z, h, west=[door(0, 240, 260), door(-2000, 160), door(2200, 160)] if k == 0 else ())
         slab(b, main, z + h, [north.hole, south.hole] if k == 0 else [weak])
         hh = h - 30
-        wall(b, "y", aw, n1, s1, z, hh, holes=[door((p + q) / 2) for p, q in row1])
+        # (upstairs the hiding room's door is wide: through it you see what happens in the corridor, GrifinikRescue.cpp)
+        wall(b, "y", aw, n1, s1, z, hh, holes=[door((p + q) / 2, *((300, 270) if k and p == 300 else ())) for p, q in row1])
         wall(b, "y", bw1, n1, s1, z, hh)
         wall(b, "y", bw2, n1, s1, z, hh, holes=[door((p + q) / 2) for p, q in row2])
         for y in (n1, s1):

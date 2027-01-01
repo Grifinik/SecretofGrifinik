@@ -21,9 +21,10 @@ What it makes (outside /Game/Breakout and /Game/Offshore, so the other build scr
   /Game/Characters/SCP682/...                      SCP-682: SKM_SCP682 on a skeleton of its own, its material and
                                                    nine animations A_SCP682_* (ArtSource/SCP682)
   /Game/Characters/TentacleMonster/...             Mission 3's tentacle monster, the same way: SKM_TentacleMonster,
-                                                   skeleton (151 bones), material, six animations
+                                                   skeleton (151 bones), material, its animations; for the scene in the
+                                                   school also SKM_TentacleMonster_Slain and _Pieces (-Phase School)
 Only some of it:  -Phase Guard,Elite  (these characters)   -Phase fp  (only the headless _FP bodies)
-                  -Phase SCP682  or  -Phase TentacleMonster  (only that monster)
+                  -Phase SCP682  or  -Phase TentacleMonster  (only that monster)   -Phase School  (it, cut to pieces)
                   -Phase meshes  (every body, not the textures: when only the models changed)
                   -Phase "meshes,T_Guard_BaseColor"  (T_... = only that one texture; keep the quotes)
 Names: Guard (Foundation guards), Villain (the General's normal soldiers), Elite, Squad, Scientist (you), Grifinik,
@@ -50,11 +51,14 @@ MANNY = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"
 # how long (along y), wide (x) and high they may be in cm, in the pose they are built in
 BEASTS = {"SCP682": ((450.0, 700.0), (120.0, 260.0), (100.0, 230.0)),
           "TentacleMonster": ((570.0, 660.0), (380.0, 460.0), (360.0, 400.0))}
+# the monster in the school's scene, from ArtSource/TentacleMonster/school: the slots of each mesh
+SCHOOL = {"SKM_TentacleMonster_Slain": ("M_TentacleMonster", "Tips", "Hand", "Cut_Tips", "Cut_Hand"),
+          "SKM_TentacleMonster_Pieces": ("Tips", "Hand", "M_TentacleMonster", "Cut", "Line")}
 PLAYER_BP = "/Game/Breakout/Blueprints/BP_BreakoutPlayer"
 PROJ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 REPORT = os.path.join(PROJ, "Saved", "import_characters_report.txt")
 
-PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | mesh_<Name> | body_<Name> (without the head) | cloth | names and T_<Name>_<Texture>, with commas
+PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | mesh_<Name> | body_<Name> (without the head) | cloth | School | names and T_<Name>_<Texture>, with commas
 NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist", "Grifinik", "General", "Girl", "GrifSoldier",
          "Enemy", "EnemyElite", "EnemyCommander", "Mira", "Ash")
 TWO_SIDED = NAMES   # single layers of cloth (coat fronts, loose flaps, collars) show from inside too
@@ -681,6 +685,82 @@ def beast(name):
         unreal.SystemLibrary.execute_console_command(None, f"{cvar} {1 if was else 0}")
 
 
+def cut_material(d):
+    """What you see inside the monster when it is cut: dark flesh. `Heat` lets the cut glow (GrifinikRescue.cpp)."""
+    m = material(d, "M_TentacleMonster_Cut")
+    flesh = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -700, 0)
+    flesh.set_editor_property("constant", unreal.LinearColor(0.05, 0.014, 0.018, 1.0))
+    glow = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -700, 300)
+    glow.set_editor_property("constant", unreal.LinearColor(3.0, 0.84, 0.15, 1.0))
+    heat = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -700, 450)
+    heat.set_editor_property("parameter_name", "Heat")
+    heat.set_editor_property("default_value", 0.0)
+    hot = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -400, 350)
+    MEL.connect_material_expressions(glow, "", hot, "A")
+    MEL.connect_material_expressions(heat, "", hot, "B")
+    MEL.connect_material_property(flesh, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(hot, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.connect_material_property(constant(m, 0.35, 550), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+    return m
+
+
+def school():
+    """For the scene in the school: the monster with the seams of the first two cuts (on its own skeleton, so its animations
+    fit), and its pieces, which have a skeleton and an animation of their own. After the phase TentacleMonster."""
+    d, src = "/Game/Characters/TentacleMonster", os.path.join(PROJ, "ArtSource", "TentacleMonster", "school")
+    whole = unreal.load_asset(f"{d}/SKM_TentacleMonster")
+    skin = unreal.load_asset(f"{d}/M_TentacleMonster")
+    if not whole or not skin:
+        err("school: first import TentacleMonster")
+        return
+    cut = cut_material(d)
+    cvar = "Interchange.FeatureFlags.Import.FBX"
+    was = unreal.SystemLibrary.get_console_variable_bool_value(cvar)
+    unreal.SystemLibrary.execute_console_command(None, f"{cvar} 0")
+    try:
+        for mesh, slots in SCHOOL.items():
+            own = mesh.endswith("_Pieces")
+            old = unreal.load_asset(f"{d}/{mesh}") if EAL.does_asset_exist(f"{d}/{mesh}") else None
+            skel = (old.get_editor_property("skeleton") if old else None) if own else whole.get_editor_property("skeleton")
+            ui = beast_options()
+            if skel:
+                ui.set_editor_property("skeleton", skel)
+            run_task(os.path.join(src, f"{mesh}.fbx"), d, mesh, ui)
+            sk = unreal.load_asset(f"{d}/{mesh}")
+            if not isinstance(sk, unreal.SkeletalMesh):
+                err(f"import failed: {mesh} is {sk}")
+                continue
+            if not own and sk.get_editor_property("skeleton") != skel:
+                err(f"{mesh}: not on the monster's skeleton")
+            have = list(sk.get_editor_property("materials"))
+            names = [str(s.get_editor_property("material_slot_name")) for s in have]
+            if sorted(names) != sorted(slots):
+                err(f"{mesh}: slots {names}, want {slots} (the scene shows and hides them by name)")
+            for s, n in zip(have, names):
+                s.set_editor_property("material_interface", cut if n.startswith(("Cut", "Line")) else skin)
+            sk.set_editor_property("materials", have)     # (no levels of detail: it is only ever seen from close by)
+            EAL.save_loaded_asset(sk, only_if_is_dirty=False)
+            skel = sk.get_editor_property("skeleton")
+            EAL.save_loaded_asset(skel, only_if_is_dirty=False)
+            b = sk.get_bounds()
+            log(f"{mesh}: {2 * b.box_extent.x:.0f} x {2 * b.box_extent.y:.0f} x {2 * b.box_extent.z:.0f} cm, {len(bone_names(sk))} bones, slots {names}")
+            if own:
+                clip = mesh.replace("SKM_", "A_")
+                run_task(os.path.join(src, f"{clip}.fbx"), d, clip, beast_options(skel))
+                seq = unreal.load_asset(f"{d}/{clip}")
+                if not isinstance(seq, unreal.AnimSequence):
+                    err(f"import failed: {clip} is {seq}")
+                    continue
+                if seq.get_editor_property("skeleton") != skel:
+                    err(f"{clip}: on another skeleton")
+                EAL.save_loaded_asset(seq, only_if_is_dirty=False)
+                log(f"{clip}: {seq.get_play_length():.2f} s")
+    finally:
+        unreal.SystemLibrary.execute_console_command(None, f"{cvar} {1 if was else 0}")
+
+
 def texture_sizes(name, d):
     """The largest size each texture has in the game (also for textures imported earlier)."""
     for t, _kind, size in TEXTURES:
@@ -750,6 +830,11 @@ def main():
             except Exception as e:  # noqa: BLE001
                 err(f"{name}: {e!r}\n{traceback.format_exc()}")
             EAL.save_directory(f"/Game/Characters/{name}", only_if_is_dirty=True, recursive=True)
+    if PHASE == "all" or "School" in PHASE.split(","):
+        try:
+            school()
+        except Exception as e:  # noqa: BLE001
+            err(f"school: {e!r}\n{traceback.format_exc()}")
     note_player()
     os.makedirs(os.path.dirname(REPORT), exist_ok=True)
     with open(REPORT, "w", encoding="utf-8") as f:
