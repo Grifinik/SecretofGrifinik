@@ -38,7 +38,7 @@ namespace
 	constexpr double HuntReach = 330.0;            // it breaks what is this close in front of it...
 	constexpr double HuntDeep = 620.0;             // ...all the way through
 	constexpr double HuntBehind = 60.0;
-	constexpr double HuntThin = 45.0;          // less than this does not stay beside the hole
+	constexpr double HuntThin = 55.0;          // less than this does not stay beside the hole (over a loose wagon it is 50)
 
 	// how fast it is (cm/s); you sprint 600
 	constexpr double PaceFastest = 1000.0;         // further behind than LeftVeryFar
