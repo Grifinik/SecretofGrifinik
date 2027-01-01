@@ -16,4 +16,4 @@ family as the attack helicopter. Alex said yes to its look on 2026-12-31.
 | `EnemyTransport.blend` | | everything in place |
 
 The cabin floor is at Z 111.5, the door opening goes from X 62 to 252 and Z 109 to 283. The scripts are in
-`../EnemyHeli/scripts`. It has not been in Unreal yet.
+`../EnemyHeli/scripts`. Imported into Unreal 5.9 on 2027-01-01 without errors.
