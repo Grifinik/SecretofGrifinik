@@ -28,17 +28,17 @@ that day. It has no physics asset, so it can't fall down by itself.
 |---|---|---|
 | Idle | 120, loop | standing, breathing, a slow wave runs along every tentacle |
 | Walk | 40, loop, 150 cm/s | heavy steps, head still |
-| Drop | 16 | from standing down onto all fours; play it before Run |
-| Run | 18, loop, 700 cm/s | version A of the chase, a gallop on all fours: head low, the three long tentacles reach forward; hind feet wide (114 cm apart), hands close (68 cm) |
-| DropB | 16 | the same drop for RunB |
-| RunB | 18, loop, 700 cm/s | version B (Alex, 1 January 2027): hands wide (122 cm apart), elbows out, hind feet close (57 cm) |
+| Drop | 16 | from standing down onto all fours; play it before Run (version A) |
+| Run | 18, loop, 700 cm/s | version A, only a spare: a gallop on all fours: head low, the three long tentacles reach forward; hind feet wide (114 cm apart), hands close (68 cm) |
+| **DropB** | 16 | the drop for RunB; play it before RunB |
+| **RunB** | 18, loop, 700 cm/s | **the chase** (Alex picked it on 1 January 2027): the same gallop with hands wide (122 cm apart), elbows out, hind feet close (57 cm) |
 | Strike | 50 | three long tentacles whip forward; they hit at frame 19 (0.63 s), 4.5 to 5 m in front of it |
 | Threat | 84 | stands up straight, arms and tentacles spread (frames 26 to 58); needs 7.5 m of height, so outside only |
 | Hurt | 42 | the grenade: thrown back at frame 5, arm and tentacles in front of its face |
 
 Every one-shot starts and ends in the first frame of Idle; only Drop ends in the first frame of Run and DropB in the
-first frame of RunB. Alex picks one of the two runs; no arm or leg touches another one in either. To stop, blend from
-Run to Idle (about 0.4 s). Play rate = speed in the game / speed in the table. `scripts/manim.py`
+first frame of RunB. Use RunB and DropB in the game; no arm or leg touches another one in either. To stop, blend from
+RunB to Idle (about 0.4 s). Play rate = speed in the game / speed in the table. `scripts/manim.py`
 makes them, `scripts/mchk.py` measures them (feet don't slide, nothing goes under the floor, loops close), `scripts/mpen.py "" Run`
 lists every frame in which arms and legs go through each other, `scripts/msearch.py` looks for widths where they don't.
 
