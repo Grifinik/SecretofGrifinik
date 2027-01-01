@@ -213,6 +213,17 @@ def swordsman(x, y, yaw, anim, at):
             unreal.Quat(*data["sword"]["turn_xyzw"]).rotator())
 
 
+def commander(yaw, anim, at):
+    """Her head is a second mesh: in the game a component under the body's, here an actor that follows the body's pose."""
+    a = body("EnemyCommander", 0, 0, yaw, anim, at)
+    h = EAS.spawn_actor_from_class(unreal.SkeletalMeshActor, a.get_actor_location(), a.get_actor_rotation())
+    c = h.skeletal_mesh_component
+    c.set_skeletal_mesh_asset(unreal.load_asset(f"{PEOPLE_DIR}/EnemyCommander/SKM_EnemyCommander_Head"))
+    c.set_editor_property("use_bounds_from_leader_pose_component", True)   # or the head vanishes when the body lies down
+    c.set_leader_pose_component(a.skeletal_mesh_component, True, False)
+    ctx["actors"].append(h)
+
+
 def shot(camera, *who):
     """camera: x, y, z, pitch, yaw, field of view. who: (function, arguments)."""
     def fn():
@@ -264,6 +275,10 @@ def mission3():
                                            ("vanish", front, "A_GrifSoldier_Vanish", 0.5)) if there(f"{STORY_ANIMS}/{an}")]
         if there(f"{STORY_ANIMS}/A_GrifSoldier_Guard"):      # from behind nothing blue may be seen of his eyes
             shots.append(("m3_GrifSoldier_back", shot(head, (swordsman, 0, 0, 180.0, f"{STORY_ANIMS}/A_GrifSoldier_Guard", 0.1))))
+    if there(f"{PEOPLE_DIR}/EnemyCommander/SKM_EnemyCommander_Head"):
+        shots += [(f"m3_EnemyCommander_{tag}", shot(cam, (commander, yaw, IDLE, 0.2))) for tag, cam, yaw in (
+            ("front", front, 0), ("back", front, 180), ("head", (120, 0, 165, 0, 180, 32), 0),
+            ("head_side", (120, 0, 165, 0, 180, 32), 90))]
     shots += [(f"m3_TentacleMonster_{a}{tag}", shot((1350, 800, 330, -4, 211, 50), (monster, a, at))) for a, tag, at in (
         ("Idle", "", 0.2), ("Walk", "", 0.3), ("Drop", "", 0.6), ("Run", "1", 0.15), ("Run", "2", 0.55), ("Strike", "", 0.38),
         ("Threat", "", 0.5), ("Hurt", "", 0.28))
