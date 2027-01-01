@@ -11,5 +11,5 @@ for py in python3 python py \
 		exec "$py" Scripts/check.py --hook
 	fi
 done
-echo "No Python found on this computer: the checks did not run. GitHub runs them after the upload." >&2
+echo "No Python 3.9 or newer found on this computer: the checks did not run. GitHub runs them after the upload." >&2
 exit 0

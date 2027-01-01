@@ -8,6 +8,8 @@ WIDE={'SCP-682':70.0}; PERSON=22.0      # half as wide as what walks there (cm);
 OPENS=('SmashWall','Door','Gate_','Trigger','Lift','Elevator','HideZone','Invisible','Floor','Ceil','Ground','Roof','NightSky',
        'ChamberGlass','Shutter_Lockdown','Rubble_')      # (the glass breaks, the shutter closes and the ceiling falls later)
 WALL=re.compile(r'W[XY]-?\d')      # the walls make themselves from the ways; SCP-682's RouteB and C are not seen
+MUST={(w,'RouteA') for w in ('Girl_SubjectG','Grifinik','Guard_Escort','Soldier_1','Soldier_2','Soldier_3','Soldier_4')}|{
+      ('Guard_Escort','RouteB'),('Guard_Escort','RouteC'),('SCP-682','ChasePath')}      # these have to walk, or nothing was checked
 B=[]
 for a in ACT:
     if 'StaticMeshActor' not in a.cls or WALL.match(a.lab) or not isinstance(a.sc,Vec) or not isinstance(a.loc,Vec): continue
@@ -23,7 +25,7 @@ for a in ACT:
     for k in ('RouteA','RouteB','RouteC','ChasePath') if a.lab!='SCP-682' else ('ChasePath',):
         p=a._p.get(k)
         if not isinstance(p,(list,tuple)) or not p or not isinstance(p[0],Vec): continue
-        walked.add(k)
+        walked.add((a.lab,k))
         for q,t in zip(p,p[1:]):      # (from one way to the next they are moved, not walked)
             n=max(1,int(math.dist((q.x,q.y),(t.x,t.y))//15))
             for i in range(n+1):
@@ -31,5 +33,5 @@ for a in ACT:
                 for l in hit(x,y,r): found.setdefault((l,a.lab,k),(round(x),round(y)))
 for (l,who,k),at in sorted(found.items()): print(f'IN THE WAY: {l} stands in the way of {who} ({k}) at {at}')
 for e in bo_lib.ERRORS: print('BROKEN:',' '.join(e.split())[-300:])
-if not {'RouteA','RouteB','ChasePath'}<=walked: print('BROKEN: the ways are missing, only',sorted(walked))
+for w,k in sorted(MUST-walked): print(f'BROKEN: {w} has no {k} any more (renamed on purpose? then MUST in mock_ways.py too)')
 print('ways checked',len(B),'boxes')

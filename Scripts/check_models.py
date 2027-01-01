@@ -468,9 +468,10 @@ def main():
         record[name] = {"files": dict(sorted(prints.items())), "numbers": numbers}
         if bad:
             record[name]["accepted"] = o.accept
-        with open(RECORD, "w", encoding="utf-8", newline="\n") as f:
+        with open(RECORD + ".tmp", "w", encoding="utf-8", newline="\n") as f:   # (stopped in the middle: the old list stays whole)
             json.dump(dict(sorted(record.items())), f, indent=1, ensure_ascii=False)
             f.write("\n")
+        os.replace(RECORD + ".tmp", RECORD)
     if wrong:
         print("\nMend it and measure again. Look at it first: a number alone does not say how bad it looks.\n"
               "Only if it is meant to be so: --accept \"the reason\"")
