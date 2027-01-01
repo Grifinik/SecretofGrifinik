@@ -67,7 +67,7 @@ namespace
 	constexpr double ResPace = 680.0, ResPaceUp = 1400.0, ResBrakes = 2600.0, ResRunMade = 700.0;
 	constexpr double ResHeat = 8.0, ResCools = 0.9;            // how brightly a cut glows, and how fast it gets dark (s)
 	constexpr int32 ResClouds = 80;
-	constexpr double ResKnightLight = 3000.0, ResHoleLight = 9000.0;     // lumens
+	constexpr double ResKnightLight = 3000.0, ResHoleLight = 12500.0;     // lumens
 
 	FVector2D WayOf(const FVector& A, const FVector& B)
 	{
@@ -274,6 +274,7 @@ void AGrifinikRescue::Tick(float DeltaSeconds)
 			{
 				You->GetController()->SetControlRotation(FRotator::ZeroRotator);
 			}
+			UE_LOG(LogTemp, Display, TEXT("[Rescue] you start in front of the school, at %s"), *You->GetActorLocation().ToCompactString());
 		}
 		bKnown = true;
 		Call(*You);
@@ -596,8 +597,8 @@ void AGrifinikRescue::Chunks(const FVector& Middle, const FVector& Size, const F
 /** You can't walk through what is left of it. (Where the pieces lie: the last frame of A_TentacleMonster_Pieces.) */
 void AGrifinikRescue::MakeHeap()
 {
-	for (const FBox& Part : {FBox(FVector(-285.0, -465.0, 0.0), FVector(-20.0, -115.0, 78.0)), FBox(FVector(-272.0, -115.0, 0.0), FVector(-170.0, -35.0, 52.0)),
-		FBox(FVector(-66.0, -115.0, 0.0), FVector(52.0, -76.0, 45.0))})
+	for (const FBox& Part : {FBox(FVector(-286.0, -290.0, 0.0), FVector(-20.0, -115.0, 78.0)), FBox(FVector(-240.0, -115.0, 0.0), FVector(-100.0, -45.0, 62.0)),
+		FBox(FVector(-100.0, -115.0, 0.0), FVector(30.0, -50.0, 42.0))})
 	{
 		UBoxComponent* Solid = NewObject<UBoxComponent>(this);
 		Solid->SetupAttachment(RootComponent);
