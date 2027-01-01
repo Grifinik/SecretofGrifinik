@@ -78,6 +78,8 @@ def lamp(pitch, yaw, lux, colour):
 
 
 def scene():
+    # the sharp textures at once: streaming only looks at the editor's own view, not at this camera
+    unreal.SystemLibrary.execute_console_command(None, "r.TextureStreaming 0")
     unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
     f = EAS.spawn_actor_from_class(unreal.StaticMeshActor, vec(0, 0, -5), rot(0, 0))
     f.static_mesh_component.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Cube.Cube"))
@@ -243,13 +245,14 @@ def vehicle(name):
 
 
 def mission3():
-    front, hands = (420, 130, 120, -2, 197, 45), (130, 40, 140, -4, 197, 45)
+    front, hands = (520, 160, 120, -2.5, 197, 45), (130, 40, 140, -4, 197, 45)     # front: from the feet to the crest
+    lying, head = (160, 620, 330, -26, 270, 50), (150, 45, 180, -2, 197, 45)       # he falls forward, about 2 m
     shots = []
     for n in ("Enemy", "EnemyElite"):
         if there(f"{PEOPLE_DIR}/{n}/SKM_{n}_v2") and there(f"{PEOPLE_DIR}/{n}/SM_{n}_Rifle"):
             shots += [(f"m3_{n}_{tag}", shot(cam, (watcher, n, 0, 0, 0.0, an, at))) for tag, cam, an, at in (
                 ("aim", front, AIM, 0.1), ("hands", hands, AIM, 0.1), ("walk", front, WALK, 0.15),
-                ("dead", front, DEAD, 0.98))]
+                ("dead", lying, DEAD, 0.999))]
             shots.append((f"m3_{n}_back", shot(front, (watcher, n, 0, 0, 180.0, AIM, 0.1))))
     if there(f"{PEOPLE_DIR}/GrifSoldier/SKM_GrifSoldier_v2"):
         shots += [(f"m3_GrifSoldier_{tag}", shot(cam, (swordsman, 0, 0, 0.0, f"{STORY_ANIMS}/{an}", at)))
@@ -259,7 +262,9 @@ def mission3():
                                            ("cut1", front, "A_GrifSoldier_Cuts", 0.2),
                                            ("cut2", front, "A_GrifSoldier_Cuts", 0.45),
                                            ("vanish", front, "A_GrifSoldier_Vanish", 0.5)) if there(f"{STORY_ANIMS}/{an}")]
-    shots += [(f"m3_TentacleMonster_{a}", shot((1050, 620, 260, -4, 211, 50), (monster, a, at))) for a, at in (
+        if there(f"{STORY_ANIMS}/A_GrifSoldier_Guard"):      # from behind nothing blue may be seen of his eyes
+            shots.append(("m3_GrifSoldier_back", shot(head, (swordsman, 0, 0, 180.0, f"{STORY_ANIMS}/A_GrifSoldier_Guard", 0.1))))
+    shots += [(f"m3_TentacleMonster_{a}", shot((1350, 800, 330, -4, 211, 50), (monster, a, at))) for a, at in (
         ("Idle", 0.2), ("Walk", 0.3), ("Run", 0.4), ("Strike", 0.38), ("Threat", 0.5), ("Hurt", 0.28))
         if there(f"{MONSTER_DIR}/A_TentacleMonster_{a}")]
     for n, far in (("EnemyHeli", 1700), ("EnemyTransport", 2300), ("EnemyTruck", 1200)):
@@ -326,6 +331,11 @@ def step():
             ctx["ready"], ctx["t"] = True, now
         elif now - ctx["t"] > 1.5:
             aim_own_eyes()
+            for a in ctx["actors"]:
+                if isinstance(a, unreal.SkeletalMeshActor):
+                    c = a.skeletal_mesh_component
+                    log(f"{SHOTS[ctx['i']][0]}: " + ", ".join(
+                        f"{b} {c.get_socket_location(b).z:.0f}" for b in ("head", "pelvis", "foot_l", "foot_r")) + " cm above the floor")
             capture(SHOTS[ctx["i"]][0])
             ctx["i"], ctx["ready"] = ctx["i"] + 1, False
     except Exception:  # noqa: BLE001
