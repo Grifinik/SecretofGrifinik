@@ -25,7 +25,9 @@ Only some of it:  -Phase Guard,Elite  (these characters)   -Phase fp  (only the 
                   -Phase meshes  (every body, not the textures: when only the models changed)
                   -Phase "meshes,T_Guard_BaseColor"  (T_... = only that one texture; keep the quotes)
 Names: Guard (Foundation guards), Villain (the General's normal soldiers), Elite, Squad, Scientist (you), Grifinik,
-General, Girl, GrifSoldier (Grifinik's soldier with his sword), Enemy and EnemyElite (Mission 3's Watchers, with their rifles).
+General, Girl, GrifSoldier (Grifinik's soldier with his sword), Enemy and EnemyElite (Mission 3's Watchers, with their
+rifles), EnemyCommander (their commander; her head is a mesh of its own, SKM_EnemyCommander_Head, and
+-Phase head_EnemyCommander imports only that).
 Which group of characters wears what: PEOPLE in bo_lib.py.
 
 Running it again reimports the meshes and textures over the old ones and rebuilds the materials in place (nothing
@@ -51,12 +53,16 @@ REPORT = os.path.join(PROJ, "Saved", "import_characters_report.txt")
 
 PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | mesh_<Name> | cloth | names and T_<Name>_<Texture>, with commas
 NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist", "Grifinik", "General", "Girl", "GrifSoldier",
-         "Enemy", "EnemyElite")
+         "Enemy", "EnemyElite", "EnemyCommander")
 TWO_SIDED = NAMES   # single layers of cloth (coat fronts, loose flaps, collars) show from inside too
 HAIR = ("Scientist", "General", "Girl")   # these have a second slot M_<Name>_HairEyes and <Name>_Hair_Eyes.png
 MOOD_COLOR, MOOD_STRENGTH = (0.05, 1.0, 0.25), 8.0   # Grifinik's visor and chest line (calm)
 TOP = {"Grifinik": (180.0, 205.0), "General": (175.0, 200.0), "Girl": (165.0, 200.0),
-       "GrifSoldier": (180.0, 200.0)}   # how high the top may be (cm)
+       "GrifSoldier": (180.0, 200.0), "EnemyCommander": (155.0, 168.0)}   # how high the top may be (cm)
+HEADS = ("EnemyCommander",)   # the head is a second mesh SKM_<Name>_Head on the same bones, slots Head and Hair
+# its textures, like TEXTURES; Skin = where light goes into the skin (0 on eyes, brows and scalp)
+HEAD_TEXTURES = [("Head_BaseColor", "colour", 4096), ("Head_Normal", "normal", 4096), ("Head_Roughness", "mask", 2048),
+                 ("Head_Metallic", "mask", 512), ("Head_Skin", "mask", 1024), ("Hair", "colour", 4096)]
 FIRST_PERSON = ("Scientist", "Squad")   # these also have a headless SKM_<Name>_v2_FP
 # texture -> kind, largest size used in the game. colour (sRGB), normal (OpenGL normal map from Blender: green
 # flipped), mask (linear, one channel)
@@ -208,20 +214,41 @@ def body_material(name, d, tex, called=None):
     return m
 
 
-def hair_material(d, tex, name):
+def head_materials(name, d, tex):
+    """Skin (light goes into it) and hair of a head that is a mesh of its own, by slot name."""
     MP = unreal.MaterialProperty
-    m = material(d, f"M_{name}_HairEyes")
+    m = material(d, f"M_{name}_Head")
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_SUBSURFACE_PROFILE)   # the engine's skin
+    m.set_editor_property("two_sided", False)
+    for t, kind, out, prop, y in (("BaseColor", ST.SAMPLERTYPE_COLOR, "RGB", MP.MP_BASE_COLOR, -500),
+                                  ("Roughness", ST.SAMPLERTYPE_MASKS, "R", MP.MP_ROUGHNESS, 0),
+                                  ("Metallic", ST.SAMPLERTYPE_MASKS, "R", MP.MP_METALLIC, 250),
+                                  ("Normal", ST.SAMPLERTYPE_NORMAL, "RGB", MP.MP_NORMAL, 500),
+                                  ("Skin", ST.SAMPLERTYPE_MASKS, "R", MP.MP_OPACITY, 750)):
+        if not MEL.connect_material_property(sample(m, tex[f"Head_{t}"], kind, y), out, prop):
+            err(f"M_{name}_Head: {t} not connected")
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m, only_if_is_dirty=False)
+    log(f"material M_{name}_Head: skin")
+    return {"Head": m, "Hair": hair_material(d, tex["Hair"], name, f"M_{name}_Hair", 0.38, 0.5)}
+
+
+def hair_material(d, tex, name, called=None, rough=0.55, spec=0.25):
+    MP = unreal.MaterialProperty
+    called = called or f"M_{name}_HairEyes"
+    m = material(d, called)
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
     m.set_editor_property("opacity_mask_clip_value", 0.4)
     m.set_editor_property("two_sided", True)
     s = sample(m, tex, ST.SAMPLERTYPE_COLOR, 0)
     MEL.connect_material_property(s, "RGB", MP.MP_BASE_COLOR)
     MEL.connect_material_property(s, "A", MP.MP_OPACITY_MASK)
-    MEL.connect_material_property(constant(m, 0.55, 250), "", MP.MP_ROUGHNESS)
-    MEL.connect_material_property(constant(m, 0.25, 350), "", MP.MP_SPECULAR)
+    MEL.connect_material_property(constant(m, rough, 250), "", MP.MP_ROUGHNESS)
+    MEL.connect_material_property(constant(m, spec, 350), "", MP.MP_SPECULAR)
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m, only_if_is_dirty=False)
-    log(f"material M_{name}_HairEyes: masked, two-sided")
+    log(f"material {called}: masked, two-sided")
     return m
 
 
@@ -349,9 +376,13 @@ def check(sk, manny, sub):
     b = sk.get_bounds()
     lo, hi = b.origin - b.box_extent, b.origin + b.box_extent
     top = (140.0, 175.0) if name.endswith("_FP") else TOP.get(name.split("_")[1], (175.0, 195.0))
-    if not (top[0] < hi.z < top[1] and -5.0 < lo.z < 5.0):
+    if name.endswith("_Head"):   # only a head: where the body's collar ends, small, and looking forward
+        if not (172.0 < hi.z < 188.0 and 140.0 < lo.z < 152.0 and hi.x - lo.x < 30.0 and hi.y - lo.y < 35.0):
+            err(f"{name}: not where the head belongs: x {lo.x:.0f}..{hi.x:.0f}, y {lo.y:.0f}..{hi.y:.0f}, "
+                f"z {lo.z:.1f}..{hi.z:.1f}")
+    elif not (top[0] < hi.z < top[1] and -5.0 < lo.z < 5.0):
         err(f"{name}: does not stand on z 0 at a person's height: z {lo.z:.1f} .. {hi.z:.1f}")
-    if not (90.0 < hi.x - lo.x < 160.0) or not (30.0 < hi.y - lo.y < 90.0):
+    if not name.endswith("_Head") and (not 90.0 < hi.x - lo.x < 160.0 or not 30.0 < hi.y - lo.y < 90.0):
         err(f"{name}: turned? x {lo.x:.0f}..{hi.x:.0f}, y {lo.y:.0f}..{hi.y:.0f} (arms along x, facing +y)")
     n = sub.get_lod_count(sk)
     verts = [sub.get_num_verts(sk, i) for i in range(n)]
@@ -419,6 +450,8 @@ def character(name, d, src, manny):
     import_classic(f"SKM_{name}_v2", d, src, manny, mats)
     if name in FIRST_PERSON:
         import_classic(f"SKM_{name}_v2_FP", d, src, manny, mats)
+    if name in HEADS:
+        head(name, d, src, manny)
     for held, own, side, half, middle in HOLDS.get(name, ()):
         m = mats[f"M_{name}_v2"]
         if own:
@@ -428,6 +461,19 @@ def character(name, d, src, manny):
                 continue
             m = body_material(own, d, t, called=f"M_{own}")
         import_held(held, d, src, m, side, half, middle)
+
+
+def head(name, d, src, manny, textures=True):
+    """A head of its own: in the game a second mesh component under the body's, with the body as its leader pose."""
+    if textures:
+        tex = {t: import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind, size)
+               for t, kind, size in HEAD_TEXTURES}
+        if None in tex.values():
+            return
+        mats = head_materials(name, d, tex)
+    else:
+        mats = {slot: unreal.load_asset(f"{d}/M_{name}_{slot}") for slot in ("Head", "Hair")}
+    import_classic(f"SKM_{name}_Head", d, src, manny, mats)
 
 
 def import_held(name, d, src, material_, side, half, middle):
@@ -596,6 +642,8 @@ def main():
                     log(f"material M_{name}_v2: two-sided {name in TWO_SIDED}")
                 if "meshes" in PHASE.split(",") or f"mesh_{name}" in PHASE.split(","):
                     import_classic(f"SKM_{name}_v2", d, src, manny, mats)
+                    if name in HEADS:
+                        head(name, d, src, manny, textures=False)
                 if name in FIRST_PERSON:
                     import_classic(f"SKM_{name}_v2_FP", d, src, manny, mats)
             if "cloth" in PHASE.split(",") and name in SPECULAR:
@@ -609,6 +657,8 @@ def main():
                                    SIZES.get((name, t), size))
             if f"T_{name}_HairEyes" in PHASE.split(","):
                 import_texture(d, f"T_{name}_HairEyes", os.path.join(src, f"{name}_Hair_Eyes.png"), "colour", 2048)
+            if f"head_{name}" in PHASE.split(",") and name in HEADS:
+                head(name, d, src, manny)
             texture_sizes(name, d)
         except Exception as e:  # noqa: BLE001
             err(f"{name}: {e!r}\n{traceback.format_exc()}")
