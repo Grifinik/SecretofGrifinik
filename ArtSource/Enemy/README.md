@@ -7,7 +7,7 @@ bottles on his back, and a rifle of his own. Alex said yes to his look on 2026-1
 
 | File | What |
 |---|---|
-| `v2/SKM_Enemy_v2.fbx` | the body on the mannequin's skeleton (88 bones, body scale 1), 51,000 triangles, one material |
+| `v2/SKM_Enemy_v2.fbx` | the body on the mannequin's skeleton (88 bones, body scale 1), 54,000 triangles, one material |
 | `v2/Enemy_*.png` | his textures (BaseColor and Normal 4096, the others 2048; Normal is OpenGL like the others) |
 | `v2/SM_Enemy_Rifle.fbx` | the rifle, 8,500 triangles, a material of its own; origin and direction (muzzle +X) are the same as `SM_Rifle_Faction`, so it fits every pose and socket that holds the old rifle |
 | `v2/EnemyRifle_*.png` | the rifle's textures (2048) |
@@ -25,3 +25,7 @@ version in a pose. `rifle/`: `rgeo.py` the shape, `rtex.py` the textures, `rlook
 
 The same scripts make the elite (`../EnemyElite`): start them with `ELITE=1`. `rifle_big/` is his gun (`mkgeo.py` writes the
 other three from `rifle/`).
+
+Fixed on 1 January 2027 after the first look in Unreal: while he aims, holes showed at the armpits, the waist and the collar (triangles
+that are hidden while he stands had been left out), and the sleeve's folds at the elbow turned into steps. Now everything stays in, there
+is a cloth tube under the vest and the sleeve is smooth at the elbow. `Enemy/scripts/elbow.py` draws that place. Import him again.
