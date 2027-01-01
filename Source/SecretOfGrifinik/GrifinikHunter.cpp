@@ -562,8 +562,9 @@ void AGrifinikHunter::Steps(float Dt)
 void AGrifinikHunter::RunOn(const ACharacter& You, float Dt)
 {
 	const FVector P = Feet(You);
-	const double Gap = FlatGap(GetActorLocation(), P);
 	const double Left = Way.Length() - S + FlatGap(Way.Points.Last(), P);
+	const bool bOtherFloor = FMath::Abs(P.Z - GetActorLocation().Z) > 150.0;       // (right above it you are still far away)
+	const double Gap = bOtherFloor ? FMath::Max(Left, FlatGap(GetActorLocation(), P)) : FlatGap(GetActorLocation(), P);
 
 	// nothing in between: straight at you
 	if (Since > NextLook)
@@ -603,7 +604,7 @@ void AGrifinikHunter::RunOn(const ACharacter& You, float Dt)
 		{
 			Want = SlipPace * YourSpeed;
 		}
-		const double Soon = FMath::Min(Gap, FlatGap(GetActorLocation(), P + YourVelocity * 0.5));
+		const double Soon = bOtherFloor ? Gap : FMath::Min(Gap, FlatGap(GetActorLocation(), P + YourVelocity * 0.5));
 		if (Left < TouchAt || Soon < TouchAt)
 		{
 			Want = Soon < TouchStop ? 0.0 : 0.3 * YourSpeed;
