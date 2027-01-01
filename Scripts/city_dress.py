@@ -742,6 +742,8 @@ class Dress:
                     q = random.Random(n)
                     if burnt or q.random() < .35:
                         self.put(q.choice(("Env:CarWreck_A", "Env:CarWreck_B")), x, y, 1.5, yaw, group="Cars")
+                        if burnt:
+                            self.fires.append((round(x, 1), round(y, 1), 12.0, round(q.uniform(.92, 1.12), 3)))
                     else:
                         self.put(q.choice(("CarSedan", "CarHatch", "CarVan")), x, y, 1.5, yaw, group="Cars", glass=q.choice((2, 3, 4, 0)),
                                  paint=q.choice(((.80, .78, .70), (.34, .44, .56), (.56, .20, .15), (.42, .50, .36), (.80, .68, .38))))
@@ -854,17 +856,58 @@ class Dress:
                         self.clad(b, cf, lid, top)
                 elif kind == "Floor":
                     self.boxes[n] = (cf["floor"], WHITE)
-                    self.put("Cube", x, y, z - h / 2 - 1.2, 0, (w / 100 - .02, d / 100 - .02, .024), "CityCeiling", group="Ceilings")
+                    self.ceiling(x, y, z - h / 2, w, d, "CityCeiling")
                 elif kind == "Roof":
                     self.boxes[n] = ("CityRoof" if h < 80 else "CityConcrete", WHITE)
                     if z + h / 2 > top - 60:
-                        self.put("Cube", x, y, z - h / 2 - 1.2, 0, (w / 100 - .02, d / 100 - .02, .024), cf.get("ceiling", "CityCeiling"), group="Ceilings")
+                        self.ceiling(x, y, z - h / 2, w, d, cf.get("ceiling", "CityCeiling"))
                 elif kind == "Stair":
                     self.boxes[n] = ("CityConcrete", (.9, .9, .88))
                 elif kind == "Rubble" and not n.startswith("School_WeakCeiling"):
-                    self.boxes[n] = ("CityDebris", WHITE)
+                    self.fallen(b, n, x, y, z, w, d, h)
             self.ground_floor(name, rc, cf, floors)
         self.openings_()
+
+    def fallen(self, b, n, x, y, z, w, d, h):
+        """What came down inside a house: no smooth boxes, but heaps and broken slabs over them."""
+        r = self.r
+
+        def slab(px, py, pz, sx, sy, sz, yaw=None, tilt=30.0):
+            self.put("Chunk", px, py, pz, r.uniform(0, 360) if yaw is None else yaw, (sx / 145, sy / 115, sz / 100), "CityConcrete", group="Heaps", pitch=r.uniform(-tilt, tilt), roll=r.uniform(-tilt, tilt))
+        if "Stone" in n:
+            self.hide.add(n)
+            self.put("Chunk", x, y, z, b["yaw"], (w / 145, d / 115, h / 100), "CityConcrete", group="Heaps")
+        elif "_Ceiling" in n:                      # (a corridor full to the ceiling; its box stays as something to bump into)
+            self.hide.add(n)
+            L, across = (w, d) if w > d else (d, w)
+            ax, ay = (1, 0) if w > d else (0, 1)
+            base = z - h / 2
+            self.put("Cube", x, y, z, 0, ((L - 330 if ax else across - 4) / 100, (L - 330 if ay else across - 4) / 100, (h - 6) / 100), "CityDebris", group="Heaps")
+            for s in (-1, 1):
+                px, py = x + ax * s * (L / 2 - 165), y + ay * s * (L / 2 - 165)
+                self.put("Pile", px, py, base, (0 if ax else 90) + r.choice((0, 180)), (.86, across / 400, h / 318), "CityDebris", group="Heaps")
+                for _ in range(5):
+                    u, v = r.uniform(-90, 120), r.uniform(-.36, .36) * across
+                    slab(px + ax * s * u + ay * v, py + ay * s * u + ax * v, base + max(30, h * .62 - max(0, u) * 1.5) + r.uniform(-20, 30), r.uniform(90, 190), r.uniform(60, 120), r.uniform(18, 30), None, 42)
+                slab(px + ax * s * 60, py + ay * s * 60, base + h - 62, 230, across * .7, 22, 0 if ax else 90, 24)
+        else:                                      # on the stairs, in a door
+            self.boxes[n] = ("CityDebris", WHITE)
+            thin_x = w < d
+            for s in (-1, 1):
+                for _ in range(3 if "Door" in n else 1):
+                    u, k = r.uniform(-.4, .4) * max(w, d), r.uniform(.2, .95)
+                    slab(x + (s * w / 2 if thin_x else u), y + (u if thin_x else s * d / 2), z - h / 2 + h * k, r.uniform(40, 90), r.uniform(35, 70), r.uniform(14, 34), None, 50)
+            slab(x + r.uniform(-.2, .2) * w, y + r.uniform(-.3, .3) * d, z + h / 2, r.uniform(50, 90), r.uniform(45, 80), r.uniform(16, 36), None, 30)
+            if "Door" in n:
+                for s in (-1, 1):
+                    self.put("Heap", x + (s * 34 if thin_x else 0), y + (0 if thin_x else s * 34), z - h / 2, r.uniform(0, 360), (.36, .36, .7), "CityDebris", group="Heaps")
+
+    def ceiling(self, x, y, z, w, d, tile):
+        """In pieces of up to 12 m: Unreal hides a piece by the distance of its middle."""
+        nx, ny = math.ceil(w / 1200), math.ceil(d / 1200)
+        for i in range(nx):
+            for j in range(ny):
+                self.put("Cube", x - w / 2 + w * (i + .5) / nx, y - d / 2 + d * (j + .5) / ny, z - 1.2, 0, (w / nx / 100 - (.02 if nx == 1 else 0), d / ny / 100 - (.02 if ny == 1 else 0), .024), tile, group="Ceilings")
 
     def indoors(self, lid, x, y, z):
         """Is there a ceiling above this point? (the roof of a lower wing beside it does not count)"""
@@ -958,7 +1001,8 @@ class Dress:
             if "Shelf" in n:
                 self.over(b, r.choice(("Env:ShelfRow", "Env:Shelf_A", "Env:Shelf_B")), group="Rooms")
             elif "Stall" in n:
-                self.over(b, "Env:Stall", group="Rooms")
+                self.hide.add(n)
+                self.put("MarketStall", x, y, base, (90 if d > w else 0) + r.choice((0, 180)), (max(w, d) / 300, min(w, d) / 220, 1), group="Rooms", paint=r.choice(PAINTS))
             elif "Crates" in n:
                 self.over(b, r.choice(("Env:Crate_A", "Env:Crate_B", "Env:Crate_C")), group="Rooms")
             elif n.startswith("School_Desk"):
@@ -991,6 +1035,125 @@ class Dress:
                 self.over(b, "Env:Machine", group="Rooms")
         for name in self.enter:
             self.fill(name)
+            self.isles(name)
+            self.hang(name)
+        self.ceiling_lamps()
+
+    def isles(self, name):
+        """What stands in the middle of a room: beds, desks, tables with chairs, screens. Further from the ways than the things along the walls."""
+        some = ISLES.get(name)
+        if not some:
+            return
+        r = self.r
+        floors, lid = self.rooms[name]
+        sets, step, much = some
+        x0, y0, x1, y1 = self.enter[name]
+        opens = [o for o in self.C.openings if o[0] == name]
+        levels = sorted({0.5, *(round(b["c"][2] + b["s"][2] / 2, 1) for b in floors if b["kind"] == "Floor")})
+        for floor in levels:
+            turn = {}
+            for i in range(int((x1 - x0) / step)):
+                for j in range(int((y1 - y0) / step)):
+                    x, y, base = x0 + (i + .5) * step + r.uniform(-25, 25), y0 + (j + .5) * step + r.uniform(-25, 25), floor
+                    if r.random() > much or not self.indoors(lid, x, y, base + 50) or base > 1 and not any(abs(q[4] + 15 - base) < 5 for q in lid.at(x, y)):
+                        continue
+                    yaw = turn.setdefault((i // 4, j // 4), r.choice((0, 90, 180, 270))) + r.gauss(0, 3)
+                    c, k = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+                    parts = r.choice(sets)
+                    across = round(yaw / 90) % 2
+                    hw = max(abs(q[2]) + q[1][0] / 2 for q in parts)
+                    hd = max(abs(q[3]) + q[1][1] / 2 for q in parts)
+                    if across:
+                        hw, hd = hd, hw
+                    if any(abs(x - o[2]) < hw + o[5] / 2 + 110 and abs(y - o[3]) < hd + o[5] / 2 + 110 and o[6] < base + 200 and o[7] > base + 20 for o in opens) or not self.spot_free(x, y, base, hw, hd):
+                        continue
+                    for mesh, size, u, v, more, solid, fallen in parts:
+                        base = floor + (90 if mesh == "Env:Equipment_A" else 0)          # (it stands on the table)
+                        px, py, w = x + c * u - k * v + r.uniform(-4, 4), y + k * u + c * v + r.uniform(-4, 4), yaw + more + r.gauss(0, 5)
+                        if fallen and r.random() < .4:        # (lies on its side)
+                            self.put(mesh, px, py, base + size[0] / 2, w + r.uniform(-60, 60), group="Rooms", roll=90.0, paint=r.choice(PAINTS))
+                        elif mesh.startswith("Env:"):
+                            self.put(mesh, px, py, base + size[2] / 2 + .5, w, tuple(q / 100 for q in size), group="Rooms")
+                        else:
+                            self.put(mesh, px, py, base + .5, w, group="Rooms", paint=r.choice(PAINTS))
+                        if solid:
+                            q = (size[1], size[0]) if (across + round(more / 90)) % 2 else size[:2]
+                            self.posts.append((round(px, 1), round(py, 1), base + size[2] / 2, *q, size[2], 0.0))
+                    self.isle_used.append((x, y, floor, hw, hd))
+
+    def spot_free(self, px, py, base, hw, hd, gap=95.0):
+        if not hasattr(self, "isle_used"):
+            self.isle_used = []
+        self.room_free(px, py, base, 2, 2, (1, 0), 0, 1, "")         # (makes its lists)
+        i0, j0 = int(px // 2000), int(py // 2000)
+        for i in (i0 - 1, i0, i0 + 1):
+            for j in (j0 - 1, j0, j0 + 1):
+                for q in self.inner.get((i, j), ()):
+                    if q[4] < base + 170 and q[5] > base + 10 and q[0] < px + hw + gap and q[2] > px - hw - gap and q[1] < py + hd + gap and q[3] > py - hd - gap:
+                        return False
+        for q in self.posts:
+            if abs(q[2] - base) < 200 and abs(q[0] - px) < hw + q[3] / 2 + 75 and abs(q[1] - py) < hd + q[4] / 2 + 75:
+                return False
+        if any(abs(q[2] - base) < 100 and abs(q[0] - px) < hw + q[3] + 80 and abs(q[1] - py) < hd + q[4] + 80 for q in self.isle_used):
+            return False
+        for i in range(int((px - 400) // 400), int((px + 400) // 400) + 1):
+            for j in range(int((py - 400) // 400), int((py + 400) // 400) + 1):
+                for v in self.way3.get((i, j), ()):
+                    if abs(v[2] - base) < 120 and abs(v[0] - px) < hw + 80 and abs(v[1] - py) < hd + 80:
+                        return False
+        return not any(base - 50 < q[2] < base + 250 and abs(q[0] - px) < 300 and abs(q[1] - py) < 300 for q in KEEP_FREE)
+
+    def hang(self, name):
+        """On the walls: boards, clocks, pictures, a fire extinguisher."""
+        some = WALLS.get(name)
+        if not some:
+            return
+        r = self.r
+        floors, lid = self.rooms[name]
+        opens = [o for o in self.C.openings if o[0] == name]
+        walls = [b for b in self.C.boxes if b["folder"].split("/")[-1] == name and b["kind"] == "Wall" and b["s"][2] > 250]
+        hung = []
+        for b in walls:
+            (x, y, z), (w, d, h) = b["c"], b["s"]
+            L, t, along = (w, d, (1, 0)) if w > d else (d, w, (0, 1))
+            base = z - h / 2
+            for s in (-1, 1):
+                nx, ny = (0, s) if along == (1, 0) else (s, 0)
+                if L < 130 or not self.indoors(lid, x + nx * (t / 2 + 50), y + ny * (t / 2 + 50), z):
+                    continue
+                yaw = {(0, 1): 0.0, (0, -1): 180.0, (1, 0): -90.0, (-1, 0): 90.0}[(nx, ny)]
+                a = -L / 2 + r.uniform(20, 300)
+                while a < L / 2 - 40:
+                    mesh, wide, tall, up = r.choice(some)
+                    c = a + wide / 2
+                    a += wide + r.uniform(160, 900)
+                    if c + wide / 2 > L / 2 - 12:
+                        continue
+                    px, py = x + along[0] * c + nx * (t / 2 + .6), y + along[1] * c + ny * (t / 2 + .6)
+                    if any(abs(px - o[2]) * along[0] + abs(py - o[3]) * along[1] < wide / 2 + o[5] / 2 + 14 and abs(px - o[2]) * along[1] + abs(py - o[3]) * along[0] < 40
+                           and o[6] < base + up + tall / 2 and o[7] > base + up - tall / 2 for o in opens):
+                        continue
+                    if any(q[0] == mesh and abs(q[3] - base) < 50 and math.dist(q[1:3], (px, py)) < (600 if mesh == "Env:PosterFrame" else 1500) for q in hung):
+                        continue
+                    hung.append((mesh, px, py, base))
+                    if mesh.startswith("Env:"):
+                        self.put(mesh, px, py, base + up, yaw, group="Rooms")
+                    else:
+                        self.put(mesh, px, py, base + up - tall / 2, yaw, group="Rooms", paint=(.24, .36, .29) if mesh == "Blackboard" else r.choice(PAINTS))
+
+    def ceiling_lamps(self):
+        """Every light in a room hangs on something."""
+        r = self.r
+        for x, y, z, _radius in self.C.lights:
+            for name, (floors, lid) in self.rooms.items():
+                under = min((q[4] - 17.4 for q in lid.at(x, y) if q[4] > z - 40), default=None)
+                if under is None:
+                    continue
+                if name in ("Apartments", "Church", "Shop"):
+                    self.put("HangLamp", x, y, under, r.uniform(0, 360), group="Rooms", paint=r.choice(PAINTS))
+                else:
+                    self.put("Env:CeilingLamp", x, y, under, 90.0 * r.randint(0, 1), group="Rooms")
+                break
 
     def fill(self, name):
         """Furniture along the walls of the rooms: only where nobody walks, and with room to pass in front."""
@@ -1026,7 +1189,9 @@ class Dress:
                     if not self.room_free(px, py, base, fw, fd, along, nx, ny, name) or not lid.at(px, py):
                         continue
                     used.append((px, py, base, max(fw, fd)))
-                    if mesh.startswith("Env:"):
+                    if mesh.startswith("Env:") and fd > fw:         # (the long side of the mesh is its x: a bed stands with its head to the wall)
+                        self.put(mesh, px, py, base + fh / 2 + .5, yaw + 90, (fd / 100, fw / 100, fh / 100), group="Rooms")
+                    elif mesh.startswith("Env:"):
                         self.put(mesh, px, py, base + fh / 2 + .5, yaw, (fw / 100, fd / 100, fh / 100), group="Rooms")
                     else:
                         self.put(mesh, px, py, base + .5, yaw, group="Rooms", paint=r.choice(PAINTS), glass=r.choice(GLASS))
@@ -1082,35 +1247,100 @@ class Dress:
         return not any(base - 50 < q[2] < base + 250 and abs(q[0] - px) < 300 and abs(q[1] - py) < 300 for q in KEEP_FREE)
 
 
+# tall columns of smoke behind the houses, seen from far away: x, y, how big (1: 16 m wide, 36 m high). The two biggest stand outside the city.
+SMOKES = [(26200, 21800, 2.6), (47200, -33900, 2.2), (-8200, -20500, 2.4), (69300, 15400, 2.8), (31200, -14300, 1.7), (93000, -43000, 6.0), (-34000, 21000, 5.0)]
+def later_looks(d):
+    """What stands in the closed streets after you were in the school: {box: [(mesh, wall, x, y, z, yaw, pitch, roll, (sx, sy, sz))]}. A mesh with a / is an asset of its own."""
+    r, out = random.Random(77), {}
+    for b in d.C.later:
+        (x, y, z), (w, l, h), rows = b["c"], b["s"], []
+        if b["kind"] == "Vehicle":                 # two of the Watchers' trucks across the avenue, their guns on you
+            for s, yaw in ((-1, 78.0), (1, -84.0)):
+                tx, ty = x + 40 * s, y + 455 * s
+                c, k = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+                for part, at, turn in [("Body", (0, 0, 0), 0)] + [("Wheel", (px, q * 124, 64), 0 if q < 0 else 180) for px in (285, -152, -306) for q in (-1, 1)] + \
+                        [("DoorL", (-409.5, -84, 226), 0), ("DoorR", (-409.5, 84, 226), 0), ("Turret", (-72, 0, 330.5), -yaw + 6 * s), ("Gun", (-68, 0, 368), -yaw + 6 * s)]:
+                    rows.append((f"/Game/Vehicles/EnemyTruck/SM_EnemyTruck_{part}", "", tx + c * at[0] - k * at[1], ty + k * at[0] + c * at[1], at[2], yaw + turn, 0, 0, (1, 1, 1)))
+            for i in range(4):
+                rows.append(("Sandbags", "", x + 330 + r.uniform(-20, 20), y - 560 + 370 * i, 2, -90 + r.uniform(-8, 8), 0, 0, (1, 1, 1)))
+            for i in range(3):
+                rows.append(("Hedgehog", "", x + 560 + r.uniform(-60, 60), y - 500 + 480 * i, 2, r.uniform(0, 90), 0, 0, (1, 1, 1)))
+        else:                                      # a house that fell across the street
+            nx, ny = max(1, round(w / 400)), max(1, round(l / 400))
+            for i in range(nx):
+                for j in range(ny):
+                    rows.append(("Pile", "CityDebris", x - w / 2 + w * (i + .5) / nx, y - l / 2 + l * (j + .5) / ny, 0, r.uniform(0, 360), 0, 0,
+                                 (w / nx / 330, l / ny / 330, h / 318 * r.uniform(.62, .95))))
+            for i in range(9 if h > 600 else 5):
+                size = (r.uniform(220, 420), r.uniform(140, 300), r.uniform(20, 32))
+                rows.append(("Chunk", "CityPanel" if i % 2 else "CityConcrete", x + r.uniform(-.42, .42) * w, y + r.uniform(-.42, .42) * l, h * r.uniform(.3, .72), r.uniform(0, 360), r.uniform(-48, 48), r.uniform(-30, 30),
+                             (size[0] / 145, size[1] / 115, size[2] / 100)))
+        out[b["name"]] = rows
+    return out
+
+
 STOREY = ("CityDado", "CityWallpaper")
 OIL = [(.56, .72, .62), (.60, .70, .74), (.78, .74, .56)]
 PAPERS = [(1, 1, 1), (.84, .94, .86), (1.0, .86, .78), (.84, .90, 1.0)]
 KEEP_FREE = []                   # (x, y, z): where a scene happens
-SCHOOL_T = [("Env:Lockers", (180, 50, 190), 1), ("Env:Cabinet_A", (100, 50, 180), 1), ("Env:Shelf_A", (120, 40, 190), 1), ("Plant", (60, 60, 90), 0), ("Env:Drawers", (90, 50, 100), 1), ("Radiator", (110, 14, 62), 0),
+SCHOOL_T = [("Env:Lockers", (180, 50, 190), 1), ("Env:Cabinet_A", (100, 50, 180), 1), ("Env:Shelf_A", (120, 40, 190), 1), ("Plant", (60, 60, 90), 0), ("BookCase", (92, 32, 190), 1), ("Radiator", (110, 14, 62), 0),
             ("Radiator", (110, 14, 62), 0)]
 ROOMS = {
     "Shop": dict(h=380.0, out=("CityPlaster", (.90, .76, .60)), wall=("CityDado", [OIL[2]]), floor="CityLino", ground="CityLino", paint=(.46, .56, .46),
                  things=[("Env:Fridge", (80, 75, 190), 1), ("Env:Shelf_B", (120, 40, 190), 1), ("Env:Crate_A", (100, 80, 80), 1), ("Pallets", (124, 90, 44), 0), ("Env:Shelf_A", (120, 40, 190), 1)]),
     "Apartments": dict(h=320.0, out=("CityPanel", (1.08, 1.04, .96)), wall=("CityWallpaper", PAPERS), floor="CityParquet", ground="CityLino", paint=(.95, .95, .92),
-                       things=[("Sofa", (190, 85, 80), 1), ("Env:Bed", (100, 200, 55), 1), ("Env:Cabinet_A", (100, 50, 180), 1), ("Env:Fridge", (70, 65, 170), 1), ("Env:Drawers", (90, 50, 100), 1), ("Env:Shelf_A", (120, 40, 190), 1),
+                       things=[("Sofa", (190, 85, 80), 1), ("Env:Bed", (100, 200, 55), 1), ("Wardrobe", (116, 60, 197), 1), ("Env:Fridge", (70, 65, 170), 1), ("Dresser", (108, 60, 87), 1), ("BookCase", (92, 32, 190), 1),
                                ("TvSet", (90, 50, 110), 1), ("Radiator", (110, 14, 62), 0), ("Radiator", (110, 14, 62), 0), ("Plant", (60, 60, 90), 0)], much=.9),
     "Tower": dict(h=340.0, out=("CityPanel", (.90, .96, 1.04)), wall=("CityDado", [(.72, .74, .74), (.64, .68, .70)]), floor="Carpet", ground="CityLino", paint=(.48, .56, .64),
-                  things=[("Env:Desk_A", (160, 80, 75), 1), ("Env:Desk_B", (160, 80, 75), 1), ("Env:Cabinet_C", (100, 50, 180), 1), ("Plant", (60, 60, 90), 0), ("Env:Shelf_B", (120, 40, 190), 1), ("Radiator", (110, 14, 62), 0)]),
+                  things=[("Env:Desk_A", (160, 80, 75), 1), ("Env:Desk_B", (160, 80, 75), 1), ("Env:Cabinet_B", (100, 50, 150), 1), ("Env:Cabinet_A", (100, 50, 180), 1), ("Plant", (60, 60, 90), 0), ("Env:Shelf_B", (120, 40, 190), 1), ("Radiator", (110, 14, 62), 0)]),
     "Market": dict(h=700.0, out=("CityBrick", (.95, .86, .80)), wall=("CityTiles", [(1, 1, 1), (.94, .97, .95)]), floor="BareConcrete", ground="BareConcrete", paint=(.42, .5, .44), ceiling="CitySheet",
                    things=[("Env:Crate_A", (100, 80, 80), 1), ("Env:Crate_C", (120, 90, 90), 1), ("Pallets", (124, 90, 44), 0), ("Barrel", (60, 60, 90), 1), ("Env:Fridge", (80, 75, 190), 1)], much=.6),
     "School": dict(h=380.0, out=("CityPlaster", (.92, .80, .54)), wall=("CityDado", OIL[:2]), floor="CityParquet", ground="CityLino", paint=(.95, .95, .92), things=SCHOOL_T),
     "Institute": dict(h=400.0, out=("CityConcrete", (1, 1, 1)), wall=("CityTiles", [(1, 1, 1), (.92, .97, .95)]), floor="CityLino", ground="CityLino", paint=(.48, .56, .64),
-                      things=[("Env:Fridge", (80, 75, 190), 1), ("Env:Equipment_A", (90, 70, 120), 1), ("Env:Cabinet_C", (100, 50, 180), 1), ("Env:Shelf_B", (120, 40, 190), 1), ("Env:Lockers", (180, 50, 190), 1), ("Env:Machine", (160, 90, 150), 1),
-                              ("Env:ServerRack", (70, 90, 200), 1)]),
+                      things=[("Env:Fridge", (80, 75, 190), 1), ("Env:Cabinet_C", (100, 50, 180), 1), ("Env:Shelf_B", (120, 40, 190), 1), ("Env:Lockers", (180, 50, 190), 1), ("Env:Machine", (160, 90, 150), 1),
+                              ("Env:ServerRack", (120, 80, 200), 1)]),
     "Hospital": dict(h=360.0, out=("CityPlaster", (.80, .86, .84)), wall=("CityDado", [(.58, .76, .72), (.62, .76, .68)]), floor="CityLino", ground="CityTiles", paint=(.95, .95, .92),
-                     things=[("Env:MedBed", (90, 200, 80), 1), ("Env:Cabinet_B", (100, 50, 180), 1), ("Env:Counter_A", (160, 60, 90), 1), ("Env:Lockers", (180, 50, 190), 1), ("Radiator", (110, 14, 62), 0), ("Wheelchair", (70, 90, 92), 0),
+                     things=[("Env:MedBed", (90, 200, 80), 1), ("Env:Cabinet_C", (100, 50, 180), 1), ("Env:Cabinet_B", (100, 50, 150), 1), ("Env:Counter_A", (160, 60, 90), 1), ("Env:Lockers", (180, 50, 190), 1), ("Radiator", (110, 14, 62), 0), ("Wheelchair", (70, 90, 92), 0),
                              ("Drip", (50, 50, 180), 0)]),
     "Cinema": dict(h=650.0, out=("CityPlaster", (.62, .30, .26)), wall=("CityPlaster", [(.42, .16, .15)]), floor="Carpet", ground="Carpet", paint=(.52, .42, .34), ceiling="CityCeiling",
                    things=[("Plant", (60, 60, 90), 0), ("Env:Bench", (180, 50, 45), 1)], much=.4),
     "Police": dict(h=340.0, out=("CityPlaster", (.64, .70, .78)), wall=("CityDado", [(.52, .60, .68)]), floor="CityLino", ground="CityLino", paint=(.48, .56, .64),
-                   things=[("Env:Lockers", (180, 50, 190), 1), ("Env:Desk_A", (160, 80, 75), 1), ("Env:Cabinet_C", (100, 50, 180), 1), ("Env:Shelf_A", (120, 40, 190), 1), ("Radiator", (110, 14, 62), 0), ("Env:Bench", (180, 50, 45), 1)]),
+                   things=[("Env:Lockers", (180, 50, 190), 1), ("Env:Desk_A", (160, 80, 75), 1), ("Env:Cabinet_B", (100, 50, 150), 1), ("Env:Cabinet_A", (100, 50, 180), 1), ("Env:Shelf_A", (120, 40, 190), 1), ("Radiator", (110, 14, 62), 0), ("Env:Bench", (180, 50, 45), 1)]),
     "Church": dict(h=900.0, out=("RuinWall", (1, 1, 1)), wall=("CityPlaster", [(.94, .90, .82)]), floor="CityPavement", ground="CityPavement", paint=(.52, .42, .34), ceiling="CityParquet",
                    things=[("Candles", (60, 30, 110), 0), ("Env:Bench", (180, 50, 45), 1)], much=.3),
+}
+
+
+CHAIR = (42, 42, 88)
+_desk = [("Env:Desk_A", (170, 80, 75), 0, 0, 0, 1, 0), ("Chair", CHAIR, 10, -72, 180, 0, 1)]
+_desk2 = [("Env:Desk_B", (170, 80, 75), 0, 0, 0, 1, 0), ("Chair", CHAIR, -20, -80, 200, 0, 1)]
+_bed = [("Env:MedBed", (200, 90, 80), 0, 0, 0, 1, 0), ("Drip", (50, 50, 180), 85, -75, 30, 0, 0)]
+_bed2 = [("Env:MedBed", (200, 90, 80), 0, 0, 0, 1, 0), ("Curtain", (180, 40, 180), 0, 88, 0, 0, 0)]
+_lab = [("Env:LabTable", (300, 120, 90), 0, 0, 0, 1, 0), ("Env:Equipment_A", (60, 50, 60), 96, 0, 0, 0, 0)]
+_table = [("Table", (120, 76, 76), 0, 0, 0, 1, 0), ("Chair", CHAIR, -28, 62, 0, 0, 1), ("Chair", CHAIR, 26, -64, 180, 0, 1)]
+# (parts of a set: mesh, its size, where (right, front), turned, solid?, may it lie on its side?), how far apart the sets are, how many of the places are used
+ISLES = {
+    "Hospital": ((_bed, _bed2, _bed2, [("Wheelchair", (70, 90, 92), 0, 0, 0, 0, 0)], [("Env:Cart", (110, 70, 98), 0, 0, 0, 1, 0)]), 330.0, .72),
+    "Tower": ((_desk, _desk, _desk2, _desk2, [("Env:CafeTable", (160, 100, 76), 0, 0, 0, 1, 0)]), 330.0, .62),
+    "Institute": ((_lab, [("Env:LabTable", (300, 120, 90), 0, 0, 0, 1, 0), ("Chair", CHAIR, 60, 92, 0, 0, 1)], [("Env:Cart", (110, 70, 98), 0, 0, 0, 1, 0)], _desk), 400.0, .6),
+    "Police": ((_desk, _desk, _desk2, _table), 340.0, .6),
+    "Apartments": ((_table, _table, [("Chair", CHAIR, 0, 0, 0, 0, 1)], [("Suitcase", (60, 40, 30), 0, 0, 0, 0, 0)]), 340.0, .6),
+    "Shop": (([("Env:Crate_A", (90, 90, 80), 0, 0, 0, 1, 0)], [("Trolley", (60, 100, 100), 0, 0, 0, 0, 0)], [("Trolley", (60, 100, 100), 0, 0, 0, 0, 0)]), 320.0, .5),
+    "Market": (([("Pallets", (124, 90, 44), 0, 0, 0, 1, 0)], [("Env:Crate_A", (100, 100, 90), 0, 0, 0, 1, 0)], [("Trolley", (60, 100, 100), 0, 0, 0, 0, 0)], [("Barrel", (60, 60, 90), 0, 0, 0, 1, 0)]), 420.0, .55),
+    "School": ((_table, [("Chair", CHAIR, 0, 0, 0, 0, 1)], [("Chair", CHAIR, 0, 0, 0, 0, 1)]), 420.0, .35),
+}
+_board, _clock, _hose, _aid, _fire = ("Env:NoticeBoard", 184, 114, 165), ("Env:WallClock", 40, 40, 262), ("Env:HoseCabinet", 80, 90, 130), ("Env:FirstAid", 46, 46, 150), ("Env:Extinguisher", 30, 66, 110)
+# mesh, how wide and tall, its middle above the floor
+WALLS = {
+    "School": (_board, _board, _clock, ("Blackboard", 312, 134, 150), ("Blackboard", 312, 134, 150), ("Env:PosterFrame", 70, 100, 160), _fire),
+    "Hospital": (_board, _clock, _hose, _aid, _aid, _fire, ("Env:PosterFrame", 70, 100, 160)),
+    "Police": (_board, _board, _clock, ("Env:Whiteboard", 224, 124, 165), _fire, ("Env:PosterFrame", 70, 100, 160)),
+    "Tower": (_board, _clock, ("Env:Whiteboard", 224, 124, 165), ("Env:PosterFrame", 70, 100, 160), _hose, _fire),
+    "Institute": (_board, _clock, ("Env:Whiteboard", 224, 124, 165), _hose, _fire, _aid, ("Env:WallPhone", 26, 50, 150)),
+    "Apartments": (("Env:PosterFrame", 70, 100, 160), ("Env:PosterFrame", 70, 100, 155), _clock, ("Env:WallPhone", 26, 50, 145)),
+    "Shop": (_board, _clock, ("Env:PosterFrame", 70, 100, 160)),
+    "Cinema": (("Env:PosterFrame", 70, 100, 160), ("Env:PosterFrame", 70, 100, 160), _fire),
+    "Market": (_board, _fire, _hose),
 }
 
 
@@ -1164,7 +1394,7 @@ def finish(d):
 
 def make(plan):
     d = Dress(plan)
-    d.posts = []
+    d.posts, d.fires = [], []
     d.ground()
     d.pavements()
     d.houses()
@@ -1177,7 +1407,7 @@ def make(plan):
     d.buildings()
     d.furniture()
     finish(d)
-    return {"items": d.items, "boxes": d.boxes, "hide": d.hide, "drop": d.drop, "solid": d.solid, "posts": d.posts}
+    return {"items": d.items, "boxes": d.boxes, "hide": d.hide, "drop": d.drop, "solid": d.solid, "posts": d.posts, "fires": d.fires, "smokes": SMOKES, "later": later_looks(d)}
 
 
 if __name__ == "__main__":

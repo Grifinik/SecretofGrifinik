@@ -89,16 +89,24 @@ def barrier_bp():
         L.mesh_comp(bp, "Wall", L.CUBE, collision="NoCollision")
         L.compile_bp(bp)
     bp = L.load_bp("BP_CityBarrier")
+    try:
+        L.BT.get_default_object(bp).get_editor_property("Look")
+    except Exception:  # noqa: BLE001          (the thing you see instead of the gray box; older ones don't have it)
+        L.add_var(bp, "Look", unreal.Actor.static_class(), editable=True)
+        L.compile_bp(bp)
     T.write_dsl(bp, """(event `self.ReceiveActorBeginOverlap`
   (params (OtherActor :type "Actor Object Reference"))
   (cast `/Game/Breakout/Blueprints/BP_BreakoutPlayer` OtherActor)
   (`SceneComponent.SetVisibility` (`self.Wall`) true false)
-  (`PrimitiveComponent.SetCollisionProfileName` (`self.Wall`) "BlockAll" true))""", "EventGraph")
+  (`PrimitiveComponent.SetCollisionProfileName` (`self.Wall`) "BlockAll" true)
+  (if (`KismetSystemLibrary.IsValid` (`self.Look`))
+    (`SceneComponent.SetVisibility` (`self.Wall`) false false)
+    (`Actor.SetActorHiddenInGame` (`self.Look`) false)))""", "EventGraph")
     L.compile_bp(bp)
     L.save_dir(L.BP_DIR)
 
 
-def barriers(later):
+def barriers(later, looks=None, D=None):
     """city_plan.py's `later`: they appear when you have been on floor 2 of the school."""
     x0, y0, x1, y1 = next(city_plan.rect(b) for b in city_plan.plan["buildings"] if b["name"] == "School")
     z0, z1 = city_plan.SCHOOL_UP
@@ -108,6 +116,8 @@ def barriers(later):
         wall.set_relative_scale3d(vec(*(v / 100.0 for v in b["s"])))
         wall.set_material(0, unreal.load_asset(f"{L.MAT_DIR}/MI_City_{b['kind']}"))
         wall.set_visibility(False)
+        if D:
+            B.setp(a, Look=looks.barrier_look(b["name"], D))
         t = a.get_component_by_class(unreal.BoxComponent)
         t.set_box_extent(vec((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2))
         t.set_world_location(vec((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), False, True)
@@ -149,6 +159,39 @@ def daylight():
     actors = {a.get_actor_label(): a for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors()}
     actors["Sun"].set_actor_rotation(B.rot(-48.0, -50.0), False)
     B.setp(actors["SkyLight"].get_component_by_class(unreal.SkyLightComponent), intensity=6.0)
+
+
+# The mood of the city with its art: a cold, hazy morning, a low warm sun that reaches only the upper floors and the crossings, smoke in the air.
+MOOD = {"sun_yaw": -38.0, "sun_height": -33.0, "sun": 9.0, "sun_colour": (255, 212, 164), "sky": 3.6, "sky_colour": (214, 226, 240),
+        "fog": 0.034, "fog_falloff": 0.09, "fog_start": 500.0, "fog_colour": (0.36, 0.40, 0.45), "fog_sun": (1.0, 0.66, 0.38), "volumetric": True, "clouds": True,
+        "exposure": -0.75, "saturation": 0.84, "contrast": 1.08, "shadows": (0.93, 0.99, 1.06), "lights": (1.05, 1.0, 0.94), "grain": 0.16, "vignette": 0.5, "bloom": 0.6}
+
+
+def mood():
+    """After daylight(): the same sun, sky and haze, set for the finished look. Every number stands in MOOD."""
+    M = MOOD
+    actors = {a.get_actor_label(): a for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors()}
+    actors["Sun"].set_actor_rotation(B.rot(M["sun_yaw"], M["sun_height"]), False)
+    sun = actors["Sun"].get_component_by_class(unreal.DirectionalLightComponent)
+    r, g, b = M["sun_colour"]
+    B.setp(sun, intensity=M["sun"], light_color=unreal.Color(r=r, g=g, b=b, a=255), light_source_angle=1.2, volumetric_scattering_intensity=1.6,
+           enable_light_shaft_bloom=True, bloom_scale=0.12, bloom_threshold=0.0, cast_shadows_on_clouds=False)
+    r, g, b = M["sky_colour"]
+    B.setp(actors["SkyLight"].get_component_by_class(unreal.SkyLightComponent), intensity=M["sky"], light_color=unreal.Color(r=r, g=g, b=b, a=255))
+    fog = actors["Haze"].get_component_by_class(unreal.ExponentialHeightFogComponent)
+    B.setp(fog, fog_density=M["fog"], fog_height_falloff=M["fog_falloff"], start_distance=M["fog_start"], fog_inscattering_luminance=unreal.LinearColor(*M["fog_colour"], 1.0),
+           directional_inscattering_luminance=unreal.LinearColor(*M["fog_sun"], 1.0), directional_inscattering_exponent=7.0, directional_inscattering_start_distance=1500.0,
+           enable_volumetric_fog=M["volumetric"], volumetric_fog_scattering_distribution=0.55, volumetric_fog_extinction_scale=0.9, volumetric_fog_distance=7000.0)
+    if M["clouds"] and hasattr(unreal, "VolumetricCloud"):
+        B.spawn(unreal.VolumetricCloud, (0, 0, 0), 0.0, "Clouds", "Lights")
+    v = actors["PostProcess"]
+    st = v.get_editor_property("settings")
+    V4 = lambda c, k=1.0: unreal.Vector4(c[0], c[1], c[2], k)  # noqa: E731
+    for k, x in (("auto_exposure_bias", M["exposure"]), ("color_saturation", V4((1, 1, 1), M["saturation"])), ("color_contrast", V4((1, 1, 1), M["contrast"])), ("color_gain_shadows", V4(M["shadows"])),
+                 ("color_gain_highlights", V4(M["lights"])), ("film_grain_intensity", M["grain"]), ("vignette_intensity", M["vignette"]), ("bloom_intensity", M["bloom"])):
+        L.try_set(st, "override_" + k, True)
+        L.try_set(st, k, x)
+    B.setp(v, settings=st)
 
 
 def lamps(lights):
@@ -294,17 +337,20 @@ def main():
                 looks.pavements(D)
                 looks.posts(D)
                 looks.dress(D)
+                looks.fires(D)
             else:
                 log("no city art imported (run import_city_art): the city stays gray")
-            barriers(city_plan.later)
+            barriers(city_plan.later, looks, D)
             daylight()
+            if D:
+                mood()
             lamps(city_plan.lights)
             flares(city_plan.flares)
             if not D:
                 names(city_plan.signs)
             scares()
             hunter()
-            importlib.reload(school_scene).place(weak[0])
+            importlib.reload(school_scene).place(weak[0], looks.A.surface("CityCeiling") if D else None)
             x, y, yaw = city_plan.START
             B.spawn(unreal.PlayerStart, (x, y, 100), yaw, "PlayerStart", "City")
             world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()

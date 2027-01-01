@@ -81,6 +81,7 @@ AGrifinikRescue::AGrifinikRescue()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickGroup = TG_PrePhysics;
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneMesh(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BallMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Base"));
 	RootComponent->SetMobility(EComponentMobility::Movable);
@@ -140,6 +141,15 @@ AGrifinikRescue::AGrifinikRescue()
 	Muzzle->SetCastShadows(false);
 	Muzzle->SetVisibility(false);
 
+	Flash = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Flash"));
+	Flash->SetupAttachment(Rifle);
+	Flash->SetRelativeLocation(FVector(60.0, 0.0, -1.3));          // (the end of the barrel)
+	Flash->SetStaticMesh(PlaneMesh.Object);
+	Flash->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Flash->SetCanEverAffectNavigation(false);
+	Flash->SetCastShadow(false);
+	Flash->SetVisibility(false);
+
 	HoleLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("HoleLight"));
 	HoleLight->SetupAttachment(RootComponent);
 	HoleLight->SetRelativeLocation(FVector(ResHole.X, ResHole.Y + 60.0, 540.0));      // (above the ceiling)
@@ -151,7 +161,7 @@ AGrifinikRescue::AGrifinikRescue()
 	HoleLight->SetCastShadows(true);
 	HoleLight->SetVisibility(false);
 
-	for (USceneComponent* Part : TArray<USceneComponent*>{Monster, Pieces, Bronn, Rifle, BronnSolid, Ceiling, Dust, Muzzle, HoleLight})
+	for (USceneComponent* Part : TArray<USceneComponent*>{Monster, Pieces, Bronn, Rifle, BronnSolid, Ceiling, Dust, Muzzle, Flash, HoleLight})
 	{
 		Part->SetMobility(EComponentMobility::Movable);
 	}
@@ -715,17 +725,26 @@ void AGrifinikRescue::MoveBronn(float Dt)
 	if (At(ResLanded + 0.3)) { FiresUntil = ResShove - 0.4; NextShot = Clock; }
 	if (At(ResShove - 0.28))
 	{
-		Play(BronnRun, 0.1f, 1.3f);
-		BronnGoal = FVector(-126.0, 6.0, 0.0);
+		// in front of you, and his left hand on your chest (at 0.45 s of the animation; 0.61 s: his arm is straight, and you fly)
+		if (BronnShove)
+		{
+			UGrifinikStoryLibrary::PlaySmooth(Bronn, BronnShove, false, 0.1f);
+			UGrifinikStoryLibrary::SetSmoothRate(Bronn, 1.0f);
+		}
+		else
+		{
+			Play(BronnRun, 0.1f, 1.3f);
+		}
+		BronnGoal = FVector(-158.0, 6.0, 0.0);
 		BronnSpeed = 620.0;
-		BronnLooks = 20.0;
+		BronnLooks = 0.0;
 	}
 	if (At(ResFall + 0.05))
 	{
 		// in after you, away from the door and with his back to the wall
-		Play(BronnRun, 0.1f, 1.4f);
+		Play(BronnRun, 0.16f, 1.4f);
 		BronnGoal = FVector(45.0, -70.0, 0.0);
-		BronnSpeed = 700.0;
+		BronnSpeed = 840.0;
 		BronnLooks = -24.0;
 	}
 	if (At(ResFall + 0.31))
@@ -759,7 +778,7 @@ void AGrifinikRescue::MoveBronn(float Dt)
 	}
 	if (At(ResBack + 1.5))
 	{
-		BronnLooks = 165.0;                                        // (to what is left of it)
+		BronnLooks = 112.0;                                        // (to what is left of it, but you see his face)
 		Hud(TEXT("ShowSubtitle"), TEXT("Bronn: ...What the hell was that?"), 2.4);
 	}
 	if (At(ResBack + 4.0))
@@ -779,7 +798,7 @@ void AGrifinikRescue::MoveBronn(float Dt)
 	if (Left > 0.5)
 	{
 		BronnAt = Step >= Left ? BronnGoal : BronnAt + FVector(Way / Left * Step, 0.0);
-		if (Step >= Left && Clock > ResThud1)
+		if (Step >= Left && Clock > ResThud1 && (Clock < ResShove - 0.28 || Clock > ResFall + 0.05))      // (not while he pushes you)
 		{
 			Play(Clock > ResBack ? BronnIdle : BronnAim, 0.25f);
 		}
@@ -796,7 +815,23 @@ void AGrifinikRescue::MoveBronn(float Dt)
 		LastShot = Clock;
 		Hear(TEXT("Shot"), BronnAt + FVector(0.0, 0.0, 140.0), 0.75f, FMath::FRandRange(0.94f, 1.05f));
 	}
-	Muzzle->SetVisibility(LastShot >= 0.0 && Clock - LastShot < 0.045);
+	const bool bFlash = LastShot >= 0.0 && Clock - LastShot < 0.05;
+	Muzzle->SetVisibility(bFlash);
+	if (bFlash && LastShot != FlashOf)
+	{
+		// every shot has a flame of its own, and it looks at you
+		FlashOf = LastShot;
+		Flash->SetCustomPrimitiveDataFloat(0, FMath::FRandRange(0.0f, 10.0f));
+		Flash->SetWorldScale3D(FVector(FMath::FRandRange(0.42, 0.66)));
+	}
+	if (const APlayerController* Eyes = bFlash ? GetWorld()->GetFirstPlayerController() : nullptr)
+	{
+		FVector Eye;
+		FRotator Look;
+		Eyes->GetPlayerViewPoint(Eye, Look);
+		Flash->SetWorldRotation(FRotationMatrix::MakeFromZ(Eye - Flash->GetComponentLocation()).Rotator());
+	}
+	Flash->SetVisibility(bFlash);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

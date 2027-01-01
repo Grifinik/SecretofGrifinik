@@ -63,6 +63,13 @@ def component(actor, mesh, cull, shadow, tags=(), profile="NoCollision", numbers
     return c
 
 
+def paint_walls(c, sm, wall):
+    """The slots called W get the surface of this house."""
+    for k, s in enumerate(sm.get_editor_property("static_materials")):
+        if str(s.get_editor_property("material_slot_name")).split(".")[0] == "W":
+            c.set_material(k, asset(A.surface(wall)))
+
+
 def fill(c, rows, what):
     """rows: [(transform, numbers)]"""
     c.add_instances([r[0] for r in rows], False, True)
@@ -154,10 +161,53 @@ def dress(D):
                 continue
             c = component(a, sm, cull, shadow, ("Thrown",) if thrown else (), "NoCollision", 7 if own else 0)
             if own and wall:
-                for k, s in enumerate(sm.get_editor_property("static_materials")):
-                    if str(s.get_editor_property("material_slot_name")).split(".")[0] == "W":
-                        c.set_material(k, asset(A.surface(wall)))
+                paint_walls(c, sm, wall)
             fill(c, [(env_art.transform(r[:3], (r[5], r[4], r[3]), r[6:9]), (*r[9:12], r[12], *r[13:16]) if own else ()) for r in rows], f"{group} {mesh}")
             parts += 1
             pieces += len(rows)
     log(f"the city's look: {pieces} pieces in {parts} parts, {len(cells)} actors")
+
+
+def fires(D):
+    """Burning cars, and tall smoke behind the houses (GrifinikFire.cpp)."""
+    if not hasattr(unreal, "GrifinikFire"):
+        err("no fires: compile the game's C++ code first (GrifinikFire)")
+        return
+    card, sound = asset(f"{A.MESH}/SM_City_Card"), "/Game/Breakout/Audio/S_Fire"
+    for i, (x, y, z, k) in enumerate([(*f[:3], f[3]) for f in D["fires"]] + [(x, y, 0.0, k) for x, y, k in D["smokes"]]):
+        smoke = i >= len(D["fires"])
+        a = B.spawn(unreal.GrifinikFire, (x, y, z), 0.0, f"Smoke_{i - len(D['fires']) + 1}" if smoke else f"Fire_{i + 1}", "City/Fires")
+        c = a.get_editor_property("card")
+        c.set_static_mesh(card)
+        c.set_material(0, asset(f"{A.E.MAT}/MI_City{'Smoke' if smoke else 'Fire'}"))
+        c.set_relative_scale3d(unreal.Vector(16.0 * k, 1.0, 36.0 * k) if smoke else unreal.Vector(4.6 * k, 1.0, 6.9 * k))
+        c.set_default_custom_primitive_data_float(0, (i * 0.37) % 1.0)
+        c.set_editor_property("translucency_sort_priority", -1 if smoke else 0)
+        if smoke:
+            a.set_editor_property("brightness", 0.0)
+            a.get_editor_property("glow").set_visibility(False)
+            a.get_editor_property("crackle").set_auto_activate(False)
+        elif EAL.does_asset_exist(sound):
+            a.get_editor_property("crackle").set_editor_property("sound", unreal.load_asset(sound))
+        else:
+            err("no S_Fire: run build_fx")
+    log(f"{len(D['fires'])} fires, {len(D['smokes'])} columns of smoke")
+
+
+def barrier_look(name, D):
+    """What you see in a street that closes after the school: its own actor, hidden until BP_CityBarrier shows it."""
+    a = B.spawn(unreal.Actor, (0, 0, 0), 0.0, f"{name}_Look", "City/Closed")
+    groups = {}
+    for mesh, wall, x, y, z, yaw, pitch, roll, scale in D["later"][name]:
+        groups.setdefault((mesh, wall), []).append((env_art.transform((x, y, z), (roll, pitch, yaw), scale), () if "/" in mesh else (1, 1, 1, 0, .42, .44, .36)))
+    for (mesh, wall), rows in sorted(groups.items()):
+        own = "/" not in mesh
+        sm = asset(f"{A.MESH}/SM_City_{mesh}" if own else mesh)
+        if sm is None:
+            continue
+        c = component(a, sm, 0, True, (), "NoCollision", 7 if own else 0)
+        if wall:
+            paint_walls(c, sm, wall)
+        fill(c, rows, f"{name} {mesh}")
+    a.set_actor_hidden_in_game(True)
+    return a

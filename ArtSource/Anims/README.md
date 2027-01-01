@@ -36,3 +36,5 @@ Unreal animations in `/Game/Characters/Anims`.
 - `scripts/`: the poses (`fall.py`, `girl.py`, `step.py`, `pistol.py`, `seat.py`, `climb.py`, `handover.py`) on a small rig (`rig.py`), `export.py` writes the JSON;
   `grips.py` and `grips2.py` close the hands round the pistol; `prev.py`, `prev_climb.py`, `duo.py`, `scene.py` and `scene_handover.py` draw them with Blender. `trou.py` keeps the scientist's trousers under the coat in these poses
   (only in the first-person body).
+- `soldier_anims.json` also holds `A_Bronn_Shove` (1 s, `scripts/shove.py`): Bronn throws you into the room with his left palm, the rifle pulled aside. It touches
+  your chest at 0.45 s when you stand 94 cm in front of him (he is scaled 1.1 in the game).

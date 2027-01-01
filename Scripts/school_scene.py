@@ -28,7 +28,8 @@ RIFLE_AT = (-15.2, 22.5, 148.3)
 ANIMS = {"land": f"{MONSTER}/A_TentacleMonster_Land", "drop": f"{MONSTER}/A_TentacleMonster_DropB", "run_inside": f"{MONSTER}/A_TentacleMonster_RunIn",
          "slain": f"{MONSTER}/A_TentacleMonster_Slain", "apart": f"{MONSTER}/A_TentacleMonster_Pieces",
          "soldier_walk": f"{STORY}/A_GrifSoldier_Walk", "soldier_rescue": f"{STORY}/A_GrifSoldier_Rescue", "bronn_idle": f"{STORY}/A_Rifle_Calm_Idle",
-         "bronn_aim": f"{RIFLE}/MF_Rifle_Idle_ADS", "bronn_run": f"{RIFLE}/Jog/MF_Rifle_Jog_Fwd", "bronn_back": f"{RIFLE}/Jog/MF_Rifle_Jog_Bwd"}
+         "bronn_aim": f"{RIFLE}/MF_Rifle_Idle_ADS", "bronn_run": f"{RIFLE}/Jog/MF_Rifle_Jog_Fwd", "bronn_back": f"{RIFLE}/Jog/MF_Rifle_Jog_Bwd",
+         "bronn_shove": f"{STORY}/A_Bronn_Shove"}
 SOUNDS = {"Thud": "S_Thud", "Crash": "S_Explosion", "Roar": "S_Roar", "Sniff": "S_Sniff", "Heart": "S_Heartbeat", "Breath": "S_Breath_Scared",
           "Shot": "S_Gunshot", "Fight": "S_Gunfire_Muffled", "Reload": "S_Reload", "Glow": "S_Glow", "Slash": "S_Slash"}
 
@@ -90,14 +91,14 @@ def in_hand(comp, hand, at, turn):
     comp.set_relative_location_and_rotation(rel.translation, rel.rotation.rotator(), False, True)
 
 
-def place(weak):
-    """weak: city_plan.py's box of the weak ceiling."""
+def place(weak, surface=None):
+    """weak: city_plan.py's box of the weak ceiling; surface: what it is made of when the city has its art."""
     with open(os.path.join(PROJ, "ArtSource", "Anims", "soldier_anims.json"), encoding="utf-8") as f:
         soldier = json.load(f)
     x0, y0, x1, y1 = next(city_plan.rect(b) for b in city_plan.plan["buildings"] if b["name"] == "School")
     at = (weak["c"][0] + FROM_WEAK[0], weak["c"][1] + FROM_WEAK[1], 380.0)
     a = B.spawn(unreal.GrifinikRescue, at, 0.0, "SchoolScene", "City/Scene")
-    part = {n: a.get_editor_property(n) for n in ("monster", "pieces", "bronn", "rifle", "ceiling", "dust")}
+    part = {n: a.get_editor_property(n) for n in ("monster", "pieces", "bronn", "rifle", "ceiling", "dust", "flash")}
     part["monster"].set_skeletal_mesh_asset(asset(f"{MONSTER}/SKM_TentacleMonster_Slain"))
     part["pieces"].set_skeletal_mesh_asset(asset(f"{MONSTER}/SKM_TentacleMonster_Pieces"))
 
@@ -115,8 +116,9 @@ def place(weak):
     c = part["ceiling"]
     c.set_relative_location(vec(*(w - o for w, o in zip(weak["c"], at))), False, True)
     c.set_relative_scale3d(vec(*(v / 100.0 for v in weak["s"])))
-    c.set_material(0, unreal.load_asset(f"{L.MAT_DIR}/MI_City_{weak['kind']}"))
+    c.set_material(0, unreal.load_asset(surface or f"{L.MAT_DIR}/MI_City_{weak['kind']}"))
     part["dust"].set_material(0, dust())
+    part["flash"].set_material(0, asset("/Game/Art/City/Materials/M_MuzzleFlash"))
 
     for name, path in ANIMS.items():
         a.set_editor_property(name, asset(path))

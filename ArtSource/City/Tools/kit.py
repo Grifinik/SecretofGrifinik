@@ -193,13 +193,13 @@ def mask(holes,nx=12,nz=10,top=None,seed=0,ragged=.5):
         for i in range(nx): k[i,int(top[i]):]=False
     return k
 @kit
-def R_Win(m): broken(m,mask([(4,8,2,8)],seed=1,ragged=.35),seed=1,y0=1,back=False); m.quad([(-90,2,40),(90,2,40),(90,2,290),(-90,2,290)],'Black'); m.box(-56,-51,4,9,70,256,'WoodBrown','flr'); m.obox((10,9,150),(120,4,5),0,'WoodBrown',0,38); m.box(-62,62,D-1,D+9,56,64,'Concrete','flrtd')
+def R_Win(m): broken(m,mask([(4,8,2,8)],seed=1,ragged=.35),seed=1,y0=1,back=False); m.quad([(-90,2,40),(90,2,40),(90,2,290),(-90,2,290)],'Black',None,'K'); m.box(-56,-51,4,9,70,256,'WoodBrown','flr'); m.obox((10,9,150),(120,4,5),0,'WoodBrown',0,38); m.box(-62,62,D-1,D+9,56,64,'Concrete','flrtd')
 @kit
-def R_Win2(m): broken(m,mask([(2,10,1,8)],seed=2,ragged=.7),seed=2,y0=1,back=False); m.quad([(-150,2,6),(150,2,6),(150,2,300),(-150,2,300)],'Black'); rebar(m,[(-60,8,250,60),(20,8,262,50),(74,8,252,70),(-96,8,60,50)],2); [m.obox((x,10,z),(s,16,s*.7),y,'Concrete',r,p) for x,z,s,y,r,p in ((-70,44,46,20,10,12),(-10,40,60,-15,0,-8),(60,46,50,35,14,20))]
+def R_Win2(m): broken(m,mask([(2,10,1,8)],seed=2,ragged=.7),seed=2,y0=1,back=False); m.quad([(-150,2,6),(150,2,6),(150,2,300),(-150,2,300)],'Black',None,'K'); rebar(m,[(-60,8,250,60),(20,8,262,50),(74,8,252,70),(-96,8,60,50)],2); [m.obox((x,10,z),(s,16,s*.7),y,'Concrete',r,p) for x,z,s,y,r,p in ((-70,44,46,20,10,12),(-10,40,60,-15,0,-8),(60,46,50,35,14,20))]
 @kit
 def R_Blank(m): broken(m,mask([],seed=3),seed=3,y0=1,back=False)
 @kit
-def R_Hole(m): broken(m,mask([(5,9,4,8),(1,3,1,3)],seed=4,ragged=.9),seed=4,y0=1,back=False); m.quad([(-172,2,6),(172,2,6),(172,2,310),(-172,2,310)],'Black'); rebar(m,[(0,8,250,40),(40,8,250,60),(70,8,140,50)],4)
+def R_Hole(m): broken(m,mask([(5,9,4,8),(1,3,1,3)],seed=4,ragged=.9),seed=4,y0=1,back=False); m.quad([(-172,2,6),(172,2,6),(172,2,310),(-172,2,310)],'Black',None,'K'); rebar(m,[(0,8,250,40),(40,8,250,60),(70,8,140,50)],4)
 def crown(m,holes,top,seed): k=mask(holes,top=top,seed=seed,ragged=.4); broken(m,k,seed=seed,y0=-14,y1=D,goes_on=False); rebar(m,[(-W2+30*i+15,2,32*int(top[i])-10,70) for i in range(0,12,3) if top[i]>1],seed)
 @kit
 def C_Full(m): crown(m,[(4,8,3,8)],[10]*12,11)

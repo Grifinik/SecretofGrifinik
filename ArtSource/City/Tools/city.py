@@ -61,5 +61,9 @@ def main(names,spp,wh):
                     from mathutils import Matrix
                     R=Matrix.Rotation(-math.radians(a[3]),4,'Z')@Matrix.Rotation(-math.radians(a[4]),4,'Y')@Matrix.Rotation(math.radians(a[5]),4,'X'); o.rotation_euler=R.to_euler()
                 o['tint']=a[9:12]; o['variant']=a[12]+.01; o['paint']=a[13:16]; s.collection.objects.link(o); n+=1
+        INSIDE=nm in ('schoolin','flat','hospin','hospup','towerin','instin','cinin','policein','churchin','shopin','marketin'); s.view_settings.exposure=1.6 if INSIDE else .8
+        for o in [o for o in bpy.data.objects if o.type=='LIGHT' and o.name.startswith('L_')]: bpy.data.objects.remove(o)
+        for x,y,z,rad in C.lights:
+            if math.hypot(x-at[0],y-at[1])<3500: l=bpy.data.lights.new('L_','POINT'); l.energy=2.5e5*(rad/1100)**2; l.color=(1,.9,.76); l.shadow_soft_size=12; o=bpy.data.objects.new('L_',l); o.location=(x,-y,z); s.collection.objects.link(o)
         print('placed',n,round(time.time()-T0),flush=True); t=time.time(); shot(OUT+f'city_{nm}.jpg',at,yaw,pitch,fov,wh,spp); print(nm,n,'objects',round(time.time()-t),'s',flush=True)
 a=sys.argv; names=a[1].split(','); main(names,int(a[2]) if len(a)>2 else 16,(int(a[3]),int(a[4])) if len(a)>4 else (1280,720))

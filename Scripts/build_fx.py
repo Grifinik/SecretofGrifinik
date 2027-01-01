@@ -351,6 +351,20 @@ def loopify(x, overlap):
     return body
 
 
+def snd_fire():
+    # 9 s loop: a low roar that breathes, and wood and metal that crack
+    rng = random.Random(21)
+    n = int(10.0 * RATE)
+    roar = lowpass([rng.uniform(-1, 1) for _ in range(n)], 260, 2)
+    hiss = highpass(lowpass([rng.uniform(-1, 1) for _ in range(n)], 3500), 900)
+    x = [r * (0.8 + 0.25 * math.sin(i / RATE * 3.1) + 0.15 * math.sin(i / RATE * 7.9 + 1)) * 2.2 + h * 0.05 for i, (r, h) in enumerate(zip(roar, hiss))]
+    for _ in range(230):
+        i0, a, d = rng.randrange(n - 900), rng.uniform(0.05, 0.5) ** 1.6 * 2, rng.uniform(0.0008, 0.004)
+        for i in range(800):
+            x[i0 + i] += a * rng.uniform(-1, 1) * math.exp(-i / RATE / d)
+    return normalize(loopify(x, 1.0), 0.55)
+
+
 def snd_click():
     # a small mechanical click (flashlight switch, empty gun)
     rng = random.Random(11)
@@ -512,6 +526,8 @@ SOUNDS = {   # name: (generator, looping)
     "S_Explosion": (snd_explosion, False),
     # Grifinik's soldier in the school
     "S_Slash": (snd_slash, False),
+    # the burning cars in the abandoned city
+    "S_Fire": (snd_fire, True),
 }
 
 

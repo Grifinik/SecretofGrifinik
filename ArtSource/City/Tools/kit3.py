@@ -187,6 +187,52 @@ def RoofEnd(m):
     for s in (1,-1): a=[(8,s*500,-2),(8,0,101),(-14,0,101),(-14,s*500,-2)]; m.quad(a if s<0 else a[::-1],'WoodBrown'); b=[(8,s*500,-9),(8,0,94),(8,0,102),(8,s*500,-1)]; m.quad(b if s>0 else b[::-1],'WoodBrown')
 @kit
 def Poster(m): m.face([(-21,0,0),(21,0,0),(21,0,60),(-21,0,60)],m.tuv('Cloth',.05,.05,.95,.6),'T')
+# ---- more for the rooms and the market
+@kit
+def MarketStall(m):
+    for x in (-142,142):
+        for y,h in ((-100,236),(100,214)): m.box(x-3,x+3,y-3,y+3,0,h,'MetalPaint','flrb')
+        m.obox((x,0,225),(4,204,4),0,'MetalPaint',-6)
+    m.box(-140,140,-20,96,80,86,'Planks','flrbtd'); m.box(-138,138,93,96,10,80,'PanelPaint','fb'); [m.box(s*138-2,s*138+2,-20,94,10,80,'PanelPaint','lr') for s in (1,-1)]; m.box(-136,136,-18,90,30,33,'Planks','ft')
+    r=R(91)
+    for i in range(6):
+        a,b=-150+50*i,-100+50*i; z=[226,222,219,221,225,228][i]; z2=[222,219,221,225,228,230][i]; t=r.uniform(0,16); u=(i/6,0,(i+1)/6,1)
+        m.quad([(a,118,z-22-t),(b,118,z2-22-t),(b,-108,z2+20),(a,-108,z+20)],'Awning',u); m.quad([(b,118,z2-22.4-t),(a,118,z-22.4-t),(a,-108,z+19.6),(b,-108,z2+19.6)],'Awning',u)
+        if i not in (2,): m.quad([(a,119,z-44-t),(b,119,z2-40-t),(b,118,z2-22-t),(a,118,z-22-t)],'Awning',(i/6,0,(i+1)/6,.14)); m.quad([(b,117.6,z2-40-t),(a,117.6,z-44-t),(a,117.6,z-22-t),(b,117.6,z2-22-t)],'Awning',(i/6,0,(i+1)/6,.14))
+@kit
+def Curtain(m):
+    x=-90
+    for w,y0,y1 in ((60,-14,14),(60,14,-12),(60,-12,16)):
+        a=np.degrees(np.arctan2(y1-y0,w)); q=M(); [q.box(k-1.2,k+1.2,-1.2,1.2,6,176,'Zinc','flrb') for k in (0,60)]; q.box(0,60,-1.2,1.2,174,176.4,'Zinc','fbt'); q.quad([(2,.4,26),(58,.4,26),(58,.4,172),(2,.4,172)],'Cloth'); q.quad([(58,-.4,26),(2,-.4,26),(2,-.4,172),(58,-.4,172)],'Cloth'); q.box(-1,3,-14,14,3,6,'Zinc','fblrt'); m.addr(q,(x,y0,0),a); x+=w*np.cos(np.radians(a))
+@kit
+def Chair(m): [m.box(x-1.6,x+1.6,y-1.6,y+1.6,0,44 if y>0 else 88,'WoodBrown','fblrt') for x in (-18,18) for y in (-18,18)]; m.box(-21,21,-20,22,43,47,'Planks'); m.box(-17,17,-19.4,-17,62,86,'Planks','fbtd'); m.box(-17,17,-1,1,18,21,'WoodBrown','fbt')
+@kit
+def Table(m): m.box(-60,60,-38,38,72,76,'Planks'); [m.box(x-2.5,x+2.5,y-2.5,y+2.5,0,72,'WoodWhite','fblr') for x in (-54,54) for y in (-32,32)]; m.box(-54,54,30,33,62,72,'WoodWhite','fb'); m.box(-54,54,-33,-30,62,72,'WoodWhite','fb'); [m.box(x-1,x+1,-32,32,62,72,'WoodWhite','lr') for x in (-54,54)]
+@kit
+def Blackboard(m): m.quad([(-150,3,0),(150,3,0),(150,3,120),(-150,3,120)],'PanelPaint'); [m.box(a,b,0,5,c,d,'WoodBrown','flrtd') for a,b,c,d in ((-155,155,-5,0),(-155,155,120,125),(-155,-150,0,120),(150,155,0,120))]; m.box(-150,150,4,13,-7,-4,'WoodBrown','ftd')
+@kit
+def HangLamp(m): m.tube((0,0,0),(2,1,-62),.5,'Rubber',4); m.tube((0,0,0),(0,0,-4),5,'WoodWhite',8,3); m.tube((2,1,-62),(2,1,-80),5,'MetalPaint',10,21); m.tube((2,1,-80),(2,1,-63),20,'WoodWhite',10,4.4); m.tube((2,1,-66),(2,1,-79),4,'Cloth',7,2.5,caps=True)
+@kit
+def Wardrobe(m):
+    m.box(-55,55,-28,26,8,192,'Planks','blrtd'); m.box(-52,52,-26,24,0,8,'WoodBrown','flr'); m.box(-58,58,-30,30,192,197,'WoodBrown'); m.quad([(-53,24,10),(53,24,10),(53,24,190),(-53,24,190)],'Black'); m.box(-53,-1,26,28.5,10,190,'Planks'); q=M(); q.box(0,51,0,2.5,10,190,'Planks'); m.addr(q,(53,26,0),180-34,0,0); [m.box(a,a+2,28.5,31,92,106,'Zinc') for a in (-7,)]; m.quad([(-20,25,14),(20,25,14),(14,10,40),(-16,10,40)],'Cloth')
+@kit
+def Dresser(m):
+    m.box(-52,52,-22,20,6,84,'Planks','blrtd'); m.box(-54,54,-23,23,84,87,'WoodBrown'); [m.box(x-3,x+3,y-3,y+3,0,6,'WoodBrown','flrb') for x in (-48,48) for y in (-18,16)]
+    for k,z in enumerate((8,34,60)):
+        o=(0,0,13)[k]; m.box(-51,51,20,22+o,z,z+24,'Planks','flrtd'); [m.box(x-5,x+5,22+o,24.5+o,z+11,z+13,'Zinc') for x in (-24,24)]
+    m.quad([(-40,34,82),(-4,34,82),(-4,20,86),(-40,20,86)],'Cloth')
+@kit
+def BookCase(m):
+    m.box(-46,46,-16,-14,0,190,'Planks','fb'); [m.box(x-1.5,x+1.5,-16,16,0,190,'WoodBrown','flrb') for x in (-45,45)]; [m.box(-44,44,-15,15,z,z+2.5,'WoodBrown','ftd') for z in (6,44,82,120,158,187)]; r=R(93)
+    for z in (8.5,46.5,84.5,122.5,160.5):
+        x=-43
+        while x<40:
+            w=r.uniform(2.4,5.5); h=r.uniform(17,27)
+            if r.random()<.72: m.obox((x+w/2,2,z+h/2),(w-.3,r.uniform(15,21),h),0,('PanelPaint','Tarp','Rust','Cloth','WoodBrown')[r.integers(5)],0,r.choice((0,0,0,9,-7)),'flrt')
+            else: x+=r.uniform(3,16)
+            x+=w
+@kit
+def Card(m): m.face([(-50,0,0),(50,0,0),(50,0,100),(-50,0,100)],[(0,0),(1,0),(1,1),(0,1)],'F')
 if __name__=='__main__':
     import sys
     for n,f in list(KIT.items())[list(KIT).index('OpenWinA')-1:]: m=M(); f(m); v=np.array(m.v); print(n,m.tris(),v.min(0).round(),v.max(0).round())
