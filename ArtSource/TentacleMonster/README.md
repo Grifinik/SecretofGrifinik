@@ -21,8 +21,8 @@ Bones: `pelvis`, `spine_01`..`04`, `neck_01`..`03`, `head`, `tail_01`..`07`, arm
 `tentacle_<a to d><number>_<l or r>`, a at the top; `a_l`, `c_l` and `b_r` are the long ones with 13 bones, the others have 10.
 
 On the PC: `.\Scripts\run_build.ps1 import_characters -Phase TentacleMonster` (makes `/Game/Characters/TentacleMonster`).
-Imported into Unreal 5.9 on 2027-01-01 without errors; Run, Drop and Threat changed later that day (legs further apart): import again
-with the same command. It has no physics asset, so it can't fall down by itself.
+Imported into Unreal 5.9 on 2027-01-01 without errors; the wider Run, Drop and Threat too, later
+that day. It has no physics asset, so it can't fall down by itself.
 
 | Animation | Frames | What |
 |---|---|---|
