@@ -52,7 +52,7 @@ def tracked():
 
 def read(path):
     try:
-        with open(os.path.join(ROOT, path), encoding="utf-8-sig") as f:
+        with open(os.path.join(ROOT, path), encoding="utf-8-sig", errors="replace") as f:   # (Windows may save a file in its own letters)
             return f.read()
     except FileNotFoundError:   # (deleted, not committed yet)
         return None
@@ -252,14 +252,18 @@ def names():
 @check("syntax", r"\.(?:py|json|uproject)$", "a script or a list that can't even be read")
 def syntax():
     for path in tracked():
-        if path.endswith(".py") and (text := read(path)) is not None:
+        if not path.endswith((".py", ".json", ".uproject")) or not os.path.exists(os.path.join(ROOT, path)):
+            continue
+        with open(os.path.join(ROOT, path), "rb") as f:   # (as bytes: a file that isn't UTF-8 has to be found here)
+            data = f.read()
+        if path.endswith(".py"):
             try:
-                compile(text, path, "exec", dont_inherit=True)
+                compile(data, path, "exec", dont_inherit=True)
             except SyntaxError as e:
                 yield f"{path}:{e.lineno}: {e.msg}"
-        elif path.endswith((".json", ".uproject")) and (text := read(path)) is not None and not text.startswith("version https://git-lfs"):
+        elif not data.startswith(b"version https://git-lfs"):
             try:
-                json.loads(text)
+                json.loads(data)
             except ValueError as e:
                 yield f"{path}: {e}"
 
