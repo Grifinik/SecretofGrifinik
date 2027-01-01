@@ -4,7 +4,9 @@
 // you, otherwise along your own way, also through houses and up the stairs. It is faster than you: right behind you it snaps at
 // you, falls back a little and comes again. Your breath only lasts to the next place to hide; out of breath, if you dawdle, go
 // backwards or try to run round it, it has you at once. What is too narrow for it (a door, a bus across the street) it breaks:
-// the gray boxes of actors with the tag "Breaks" get a hole. In a small room you can hold your breath: it listens at the wall
+// the gray boxes of actors with the tag "Breaks" get a hole, and what the city looks like there goes with them: instances of actors
+// with the tag "Dress" that the hole touches are gone; those of components with the tag "Thrown" (cars, fences) fly aside as a
+// whole. Boxes of "Breaks" actors with the tag "Unseen" too are never seen (a "Dress" mesh is their look) and go as a whole. In a small room you can hold your breath: it listens at the wall
 // and gives up if you don't move. In the other rooms of the list (the shop) it only waits outside. Caught: the screen goes black
 // and you start again a little way back. The safe house ends the hunt.
 //
@@ -17,6 +19,7 @@
 #include "GrifinikHunter.generated.h"
 
 class ACharacter;
+class AStaticMeshActor;
 class UAnimSequence;
 class UCapsuleComponent;
 class UInstancedStaticMeshComponent;
@@ -128,6 +131,29 @@ private:
 		int32 Index = INDEX_NONE;
 		FTransform Place;
 		FBox Bounds;
+		bool bUnseen = false;              // only its "Dress" is seen: it goes as a whole
+	};
+
+	/** One instance of what the city looks like (no collision). */
+	struct FDress
+	{
+		int32 Of = INDEX_NONE;             // in DressOf
+		int32 Index = INDEX_NONE;
+		FBox3f Bounds;
+		bool bGone = false;
+	};
+
+	/** Something big that flies aside and stays there. */
+	struct FThrown
+	{
+		TWeakObjectPtr<AStaticMeshActor> Thing;
+		FVector Half, Middle;              // its size, and where its middle is from its pivot
+		FVector From, To, Slide;           // of its middle
+		FQuat Start, End;
+		FVector Axis;
+		double Spin = 0.0, High = 0.0, Ground = 0.0;
+		double Time = 0.0, Long = 1.0;
+		bool bLanded = false;
 	};
 
 	/** A way on the ground, from point to point, with how far each point is from the first one. */
@@ -157,6 +183,11 @@ private:
 	void BreakThrough();
 	void Cut(int32 PieceIndex, const FVector& Ahead, const FVector& Side);
 	void Throw(UInstancedStaticMeshComponent& Of, const FBox& Hole, const FTransform& Frame, const FVector& Ahead);
+	void FindDress();
+	void Undress(const FTransform& Frame, const FVector& Half, const FBox& Hole, const FVector& Ahead, const FVector& Side);
+	void ThrowAside(const UInstancedStaticMeshComponent& Of, const FTransform& Place, const FVector& Ahead, const FVector& Side);
+	void FlyOn(float Dt);
+	void Loosen(float Amount, float Seconds);
 	void Remember(const ACharacter& You, bool bEvenNow);
 	void Catch(ACharacter& You);
 	void CatchOn(ACharacter& You);
@@ -218,6 +249,11 @@ private:
 
 	TArray<FPiece> Pieces;
 	TArray<TWeakObjectPtr<AActor>> Flying;
+	TArray<FDress> Dress;
+	TArray<TPair<TWeakObjectPtr<UInstancedStaticMeshComponent>, bool>> DressOf;      // (and: is it thrown?)
+	TMap<FIntPoint, TArray<int32>> DressAt;      // which ones are in which square of the city
+	TArray<int32> DressBig;                // ...and those that are in too many
+	TArray<FThrown> Thrown;
 	double NextRoof = 0.0;
 	bool bUnderRoof = false;
 

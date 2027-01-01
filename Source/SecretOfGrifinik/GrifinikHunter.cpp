@@ -30,6 +30,20 @@
 namespace
 {
 	const FName BreaksTag(TEXT("Breaks"));
+	const FName UnseenTag(TEXT("Unseen"));
+	const FName DressTag(TEXT("Dress"));
+	const FName ThrownTag(TEXT("Thrown"));
+
+	constexpr double DressSquare = 500.0;      // (cm)
+	constexpr int32 DressMostSquares = 60;
+	constexpr double DressFace = 30.0;         // what hangs on a wall is this far in front of it at most
+	constexpr double DressEdge = 3.0;          // what only touches the hole's edge stays
+	constexpr double DressGround = 6.0;        // ...and what lies on the ground
+
+	constexpr int32 ThrownMost = 8;            // in the air at once
+	constexpr double ThrownSlide = 0.3;        // it slides on after it has come down (s)
+
+	constexpr float LooseRun = 1.0f, LooseInside = 0.25f, LooseStand = 0.6f, LooseHit = 0.08f;      // its tentacles
 
 	// its body (cm): on all fours the head is 2.5 m in front of its middle, the long tentacles 5.2 m; 2.3 m wide, 3.2 m high
 	constexpr double HuntHalfWide = 125.0;
@@ -186,6 +200,7 @@ AGrifinikHunter::AGrifinikHunter()
 void AGrifinikHunter::BeginPlay()
 {
 	Super::BeginPlay();
+	Body->AddTickPrerequisiteActor(this);                          // (first it moves, then the tentacles follow)
 	Home = GetActorLocation();
 	HomeYaw = GetActorRotation().Yaw;
 	Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -201,6 +216,11 @@ void AGrifinikHunter::BeginPlay()
 		{
 			continue;
 		}
+		const bool bUnseen = It->ActorHasTag(UnseenTag);
+		if (bUnseen)
+		{
+			It->SetActorHiddenInGame(true);
+		}
 		TArray<UInstancedStaticMeshComponent*> Boxes;
 		It->GetComponents(Boxes);
 		for (UInstancedStaticMeshComponent* Of : Boxes)
@@ -211,12 +231,14 @@ void AGrifinikHunter::BeginPlay()
 				FTransform T;
 				if (Of->GetInstanceTransform(i, T, true))
 				{
-					Pieces.Add({Of, i, T, Shape.TransformBy(T)});
+					Pieces.Add({Of, i, T, Shape.TransformBy(T), bUnseen});
 				}
 			}
 		}
 	}
-	UE_LOG(LogTemp, Display, TEXT("[Hunter] %d boxes can break, %d rooms (%d small)"), Pieces.Num(), RoomMiddles.Num(), SmallRooms);
+	FindDress();
+	UE_LOG(LogTemp, Display, TEXT("[Hunter] %d boxes can break, %d rooms (%d small), %d pieces of decoration"), Pieces.Num(), RoomMiddles.Num(), SmallRooms,
+		Dress.Num());
 	Go(EGrifinikHunt::Waits);
 }
 
@@ -323,6 +345,12 @@ void AGrifinikHunter::PlayOn(UAnimSequence* Anim, bool bLoop, float Fade, float 
 	UGrifinikStoryLibrary::SetSmoothRate(Body, Rate);
 }
 
+/** How freely its tentacles swing. Under a ceiling they stay close. */
+void AGrifinikHunter::Loosen(float Amount, float Seconds)
+{
+	UGrifinikStoryLibrary::LoosenTentacles(Body, bUnderRoof ? FMath::Min(Amount, LooseInside) : Amount, Seconds);
+}
+
 void AGrifinikHunter::GetHunt(EGrifinikHunt& OutNow, double& Gap, double& OutWay, double& Speed, int32& OutCatches, int32& Breaks, int32& Heard,
 	int32& FooledIt, bool& bOutOver) const
 {
@@ -360,33 +388,41 @@ void AGrifinikHunter::Go(EGrifinikHunt To)
 	case EGrifinikHunt::Lurks:
 		Pace = 0.0;
 		PlayOn(Idle, true, 0.4f);
+		Loosen(LooseStand, 0.6f);
 		break;
 	case EGrifinikHunt::Roars:
 		Pace = 0.0;
 		PlayOn(Threat, false, 0.25f);
+		Loosen(LooseStand, 0.4f);
 		break;
 	case EGrifinikHunt::Drops:
 		PlayOn(Drop, false, 0.15f, 1.2f);
+		Loosen(LooseRun, 0.4f);
 		break;
 	case EGrifinikHunt::Runs:
 		bUnderRoof = false;
 		NextRoof = 0.0;
 		PlayOn(Run, true, 0.1f);
+		Loosen(LooseRun, 0.3f);
 		break;
 	case EGrifinikHunt::Bangs:
 		PlayOn(Strike, false, 0.16f);
+		Loosen(LooseHit, float(0.45 * StrikeTime * StrikeRate));         // (they hit where the animation hits)
 		break;
 	case EGrifinikHunt::Strikes:
 		PlayOn(Strike, false, 0.1f, StrikeRate);
+		Loosen(LooseHit, float(0.45 * StrikeTime));
 		break;
 	case EGrifinikHunt::Listens:
 		Noise = Calm = 0.0;
 		NextSniff = 0.6;
 		NextHeart = 0.2;
 		PlayOn(Idle, true, 0.4f);
+		Loosen(LooseStand, 0.6f);
 		break;
 	case EGrifinikHunt::GoesAway:
 		PlayOn(Walk, true, 0.4f, 1.1f);
+		Loosen(LooseRun, 0.5f);
 		break;
 	case EGrifinikHunt::Caught:
 		break;
@@ -713,6 +749,7 @@ void AGrifinikHunter::RunOn(const ACharacter& You, float Dt)
 		{
 			bUnderRoof = bRoof;
 			UGrifinikStoryLibrary::PlayInStep(Body, bRoof ? RunInside : Run, 0.3f);
+			Loosen(LooseRun, bRoof ? 0.2f : 0.5f);
 		}
 	}
 	UGrifinikStoryLibrary::SetSmoothRate(Body, FMath::Clamp(Pace / PaceOfRun, 0.55, 1.45));
@@ -723,6 +760,7 @@ void AGrifinikHunter::RunOn(const ACharacter& You, float Dt)
 void AGrifinikHunter::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	FlyOn(Dt);
 	ACharacter* You = UGameplayStatics::GetPlayerCharacter(this, 0);
 	if (!You)
 	{
@@ -828,6 +866,7 @@ void AGrifinikHunter::Tick(float Dt)
 		if (!bHit && Since > StrikeTime * StrikeRate)
 		{
 			bHit = true;
+			Loosen(LooseRun, 0.35f);                               // (and now they swing on)
 			Hear(StepSound, 1.0f, 0.5f);
 			Shake(TEXT("BP_FlinchShake"), 0.9f);
 		}
@@ -847,6 +886,7 @@ void AGrifinikHunter::Tick(float Dt)
 		if (!bHit && Since > StrikeTime)
 		{
 			bHit = true;
+			Loosen(LooseRun, 0.35f);
 			Hear(StepSound, 1.0f, 0.5f);
 			if (!bOver && Gap < StrikeHits && FMath::Abs(P.Z - GetActorLocation().Z) < 250.0 && Sees(*You))
 			{
@@ -1090,6 +1130,10 @@ void AGrifinikHunter::Cut(int32 PieceIndex, const FVector& Ahead, const FVector&
 		Left.Min[Axis] = Hole.Min[Axis];
 		Left.Max[Axis] = Hole.Max[Axis];
 	}
+	if (Piece.bUnseen)                                             // (nobody would see what is left of it)
+	{
+		Rest.Reset();
+	}
 	Of->UpdateInstanceTransform(Piece.Index, FTransform(Piece.Place.GetRotation(), Piece.Place.GetLocation(), FVector::ZeroVector), true, true, true);
 	Pieces[PieceIndex].Bounds.Init();
 	for (const FBox& B : Rest)
@@ -1100,9 +1144,15 @@ void AGrifinikHunter::Cut(int32 PieceIndex, const FVector& Ahead, const FVector&
 		}
 		const FTransform T(Piece.Place.GetRotation(), Frame.TransformPosition(B.GetCenter()), B.GetSize() / 100.0);
 		const int32 New = Of->AddInstance(T, true);
+		if (const int32 Floats = Of->NumCustomDataFloats; Floats > 0 && Of->PerInstanceSMCustomData.IsValidIndex((Piece.Index + 1) * Floats - 1))
+		{
+			const TArray<float> Own(&Of->PerInstanceSMCustomData[Piece.Index * Floats], Floats);      // (its colour and the like)
+			Of->SetCustomData(New, Own, true);
+		}
 		Pieces.Add({Of, New, T, FBox(FVector(-50.0), FVector(50.0)).TransformBy(T)});
 	}
 	Throw(*Of, Hole, Frame, Ahead);
+	Undress(Frame, Half, Piece.bUnseen ? All : Hole, Ahead, Side);
 	if (GetWorld()->GetTimeSeconds() - LastBreak > 0.35)
 	{
 		LastBreak = GetWorld()->GetTimeSeconds();
@@ -1165,6 +1215,279 @@ void AGrifinikHunter::Throw(UInstancedStaticMeshComponent& Of, const FBox& Hole,
 					+ FVector(0.0, 0.0, FMath::FRandRange(150.0, 480.0)));
 				C->SetPhysicsAngularVelocityInDegrees(FMath::VRand() * FMath::FRandRange(60.0, 320.0));
 			}
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// What the city looks like breaks with it
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Notes once where every instance of the "Dress" actors is, in squares: a hole then only asks those near it. */
+void AGrifinikHunter::FindDress()
+{
+	const double Began = FPlatformTime::Seconds();
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (!It->ActorHasTag(DressTag) || It->ActorHasTag(BreaksTag))
+		{
+			continue;
+		}
+		TArray<UInstancedStaticMeshComponent*> All;
+		It->GetComponents(All);
+		for (UInstancedStaticMeshComponent* Of : All)
+		{
+			if (!Of->GetStaticMesh())
+			{
+				continue;
+			}
+			const int32 Which = DressOf.Add({Of, Of->ComponentHasTag(ThrownTag)});
+			const FBox Shape = Of->GetStaticMesh()->GetBoundingBox();
+			Dress.Reserve(Dress.Num() + Of->GetInstanceCount());
+			for (int32 i = 0; i < Of->GetInstanceCount(); ++i)
+			{
+				FTransform T;
+				if (!Of->GetInstanceTransform(i, T, true) || T.GetScale3D().IsNearlyZero())
+				{
+					continue;
+				}
+				const FBox Bounds = Shape.TransformBy(T);
+				const int32 Me = Dress.Add({Which, i, FBox3f(Bounds)});
+				const FIntPoint A(FMath::FloorToInt32(Bounds.Min.X / DressSquare), FMath::FloorToInt32(Bounds.Min.Y / DressSquare));
+				const FIntPoint B(FMath::FloorToInt32(Bounds.Max.X / DressSquare), FMath::FloorToInt32(Bounds.Max.Y / DressSquare));
+				if ((B.X - A.X + 1) * (B.Y - A.Y + 1) > DressMostSquares)
+				{
+					DressBig.Add(Me);
+					continue;
+				}
+				for (int32 x = A.X; x <= B.X; ++x)
+				{
+					for (int32 y = A.Y; y <= B.Y; ++y)
+					{
+						DressAt.FindOrAdd({x, y}).Add(Me);
+					}
+				}
+			}
+		}
+	}
+	if (Dress.Num() > 0)
+	{
+		UE_LOG(LogTemp, Display, TEXT("[Hunter] %d pieces of decoration in %d parts and %d squares (%d big ones), found in %.1f ms"), Dress.Num(), DressOf.Num(),
+			DressAt.Num(), DressBig.Num(), (FPlatformTime::Seconds() - Began) * 1000.0);
+	}
+}
+
+/** A box of the city has a hole now (in the box's own directions): the decoration there is gone too, or flies aside. */
+void AGrifinikHunter::Undress(const FTransform& Frame, const FVector& Half, const FBox& Hole, const FVector& Ahead, const FVector& Side)
+{
+	if (Dress.Num() == 0)
+	{
+		return;
+	}
+	// what hangs in front of the wall counts too; what only touches the hole's edge, or lies on the ground, doesn't.
+	// Wide: also what hangs on the box's ends or lies on top of it, but not what goes on over the next box (that one still stands)
+	FBox Touch = Hole, Wide = Hole;
+	const bool bWhole[2] = {Hole.GetSize().X > 2.0 * Half.X - 1.0, Hole.GetSize().Y > 2.0 * Half.Y - 1.0};
+	const int32 Through = bWhole[0] && (!bWhole[1] || Half.X <= Half.Y) ? 0 : 1;
+	for (int32 Axis = 0; Axis < 3; ++Axis)
+	{
+		const bool bThrough = Axis == Through && bWhole[Axis];
+		const double Less = FMath::Min(DressEdge, 0.25 * Hole.GetSize()[Axis]);
+		const bool bLow = Axis < 2 && Hole.Min[Axis] < -Half[Axis] + 1.0, bHigh = Hole.Max[Axis] > Half[Axis] - 1.0;
+		Touch.Min[Axis] -= bThrough ? DressFace : Axis == 2 ? -FMath::Min(DressGround, 0.25 * Hole.GetSize().Z) : -Less;
+		Touch.Max[Axis] += bThrough ? DressFace : -Less;
+		Wide.Min[Axis] = bLow ? Hole.Min[Axis] - DressFace : Touch.Min[Axis];
+		Wide.Max[Axis] = bHigh ? Hole.Max[Axis] + DressFace : Touch.Max[Axis];
+	}
+
+	const FBox World = Wide.TransformBy(Frame);
+	const FBox3f Near(World);
+	TArray<int32> Ask = DressBig;
+	for (int32 x = FMath::FloorToInt32(World.Min.X / DressSquare); x <= FMath::FloorToInt32(World.Max.X / DressSquare); ++x)
+	{
+		for (int32 y = FMath::FloorToInt32(World.Min.Y / DressSquare); y <= FMath::FloorToInt32(World.Max.Y / DressSquare); ++y)
+		{
+			if (const TArray<int32>* Here = DressAt.Find({x, y}))
+			{
+				Ask.Append(*Here);
+			}
+		}
+	}
+	for (const int32 i : Ask)
+	{
+		FDress& D = Dress[i];
+		UInstancedStaticMeshComponent* Of = D.bGone || !D.Bounds.Intersect(Near) ? nullptr : DressOf[D.Of].Key.Get();
+		FTransform T;
+		if (!Of || !Of->GetStaticMesh() || !Of->GetInstanceTransform(D.Index, T, true))
+		{
+			continue;
+		}
+		// really touched? (each one seen in the other one's directions)
+		const FBox Shape = Of->GetStaticMesh()->GetBoundingBox();
+		const FTransform Own(T.GetRotation(), T.GetLocation());
+		const FBox Sized = Shape.TransformBy(FTransform(FQuat::Identity, FVector::ZeroVector, T.GetScale3D()));
+		const FBox Seen = Sized.TransformBy(Own.GetRelativeTransform(Frame));
+		const auto Touches = [&](const FBox& What)
+		{
+			return Seen.Intersect(What) && What.TransformBy(Frame.GetRelativeTransform(Own)).Intersect(Sized);
+		};
+		bool bGone = Touches(Touch);
+		if (!bGone && Touches(Wide))
+		{
+			bGone = true;
+			for (int32 Axis = 0; Axis < 3; ++Axis)
+			{
+				bGone = bGone && (Seen.Max[Axis] <= Wide.Max[Axis] || Wide.Max[Axis] <= Touch.Max[Axis] || Seen.Min[Axis] < Touch.Max[Axis])
+					&& (Seen.Min[Axis] >= Wide.Min[Axis] || Wide.Min[Axis] >= Touch.Min[Axis] || Seen.Max[Axis] > Touch.Min[Axis]);
+			}
+		}
+		if (!bGone)
+		{
+			continue;
+		}
+		D.bGone = true;
+		if (DressOf[D.Of].Value)
+		{
+			ThrowAside(*Of, T, Ahead, Side);
+		}
+		Of->UpdateInstanceTransform(D.Index, FTransform(T.GetRotation(), T.GetLocation(), FVector::ZeroVector), true, false, true);
+		Of->MarkRenderInstancesDirty();
+	}
+}
+
+/** A car, a bus, a piece of fence: it flies out of the monster's way as a whole, turns over and stays where it comes down.
+ *  It is only to look at: nobody can get stuck on it. */
+void AGrifinikHunter::ThrowAside(const UInstancedStaticMeshComponent& Of, const FTransform& Place, const FVector& Ahead, const FVector& Side)
+{
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AStaticMeshActor* Thing = GetWorld()->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Place, Params);
+	if (!Thing)
+	{
+		return;
+	}
+	UStaticMeshComponent* C = Thing->GetStaticMeshComponent();
+	C->SetMobility(EComponentMobility::Movable);
+	C->SetStaticMesh(Of.GetStaticMesh());
+	C->SetWorldScale3D(Place.GetScale3D());
+	for (int32 i = 0; i < Of.GetNumMaterials(); ++i)
+	{
+		C->SetMaterial(i, Of.GetMaterial(i));
+	}
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetCanEverAffectNavigation(false);
+	C->SetCastShadow(Of.CastShadow);
+	Thing->Tags.Add(ThrownTag);
+
+	const FBox Shape = Of.GetStaticMesh()->GetBoundingBox();
+	FThrown T;
+	T.Thing = Thing;
+	T.Half = Shape.GetExtent() * Place.GetScale3D().GetAbs();
+	T.Middle = Shape.GetCenter() * Place.GetScale3D();
+	T.Start = Place.GetRotation();
+	T.From = Place.TransformPosition(Shape.GetCenter());
+
+	// it comes down lengthwise beside the way: on its side, on its roof, sometimes on its wheels; thin things lie flat
+	const bool bAlongX = T.Half.X >= T.Half.Y;
+	const double Wide = bAlongX ? T.Half.Y : T.Half.X, Long = bAlongX ? T.Half.X : T.Half.Y;
+	const bool bThin = Wide < 0.35 * T.Half.Z;
+	const float Dice = FMath::FRand();
+	const double Roll = bThin || Dice < 0.5f ? (FMath::RandBool() ? 90.0 : -90.0) : Dice < 0.75f ? 180.0 : 0.0;
+	const FVector Lengthwise = T.Start.RotateVector(bAlongX ? FVector::XAxisVector : FVector::YAxisVector).GetSafeNormal2D();
+	double Yaw = FMath::FindDeltaAngleDegrees(Lengthwise.Rotation().Yaw, Ahead.Rotation().Yaw);
+	Yaw = (FMath::Abs(Yaw) > 90.0 ? Yaw - 180.0 * FMath::Sign(Yaw) : Yaw) + FMath::FRandRange(-22.0, 22.0);      // (the shorter way round)
+	const double StartYaw = T.Start.Rotator().Yaw;
+	T.End = FQuat(FVector::UpVector, FMath::DegreesToRadians(StartYaw + Yaw)) * FQuat(bAlongX ? FVector::XAxisVector : FVector::YAxisVector, FMath::DegreesToRadians(Roll));
+	const double EndWide = FMath::Abs(Roll) == 90.0 ? T.Half.Z : Wide, EndHigh = FMath::Abs(Roll) == 90.0 ? Wide : T.Half.Z;
+
+	// to the side it is on already, if there is room
+	const FCollisionObjectQueryParams Walls(ECC_WorldStatic);
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(HunterThrows), false, this);
+	const double Off0 = (T.From - GetActorLocation()) | Side;
+	const double Away = HuntHalfWide + EndWide + FMath::FRandRange(50.0, 170.0);
+	double Best = 0.0, BestLack = 1.0e9;
+	const double Own = FMath::Abs(Off0) > 20.0 ? FMath::Sign(Off0) : FMath::RandBool() ? 1.0 : -1.0;
+	for (const double Sign : {Own, -Own})
+	{
+		const double Need = FMath::Max(Away - Sign * Off0, 0.0);      // from where it is now
+		const FVector At = T.From + FVector(0.0, 0.0, FMath::Max(60.0, T.Half.Z * 0.5));
+		FHitResult Hit;
+		const bool bWall = GetWorld()->LineTraceSingleByObjectType(Hit, At, At + Side * Sign * (Need + EndWide + 10.0), Walls, Query);
+		const double Space = bWall && !Hit.bStartPenetrating ? FMath::Max(Hit.Distance - EndWide - 10.0, 0.0) : Need;
+		const double Lack = Need - FMath::Min(Space, Need);
+		if (Lack < BestLack - 1.0)
+		{
+			BestLack = Lack;
+			Best = Sign * FMath::Min(Space, Need);
+		}
+	}
+	// ...and a bit further on, but never in a wall
+	const double On = FMath::FRandRange(120.0, 330.0);
+	const FQuat Lying(FVector::UpVector, FMath::DegreesToRadians(Lengthwise.Rotation().Yaw + Yaw));
+	const FCollisionShape Lies = FCollisionShape::MakeBox(FVector(Long, EndWide, EndHigh) * 0.9);
+	for (const double Part : {1.0, 0.4, 0.0, -0.6})
+	{
+		T.To = T.From + Side * Best + Ahead * On * Part;
+		T.Ground = GetActorLocation().Z;
+		FHitResult Floor;
+		const FVector Over(T.To.X, T.To.Y, GetActorLocation().Z + 120.0);
+		if (GetWorld()->LineTraceSingleByObjectType(Floor, Over, Over - FVector(0.0, 0.0, 900.0), Walls, Query) && !Floor.bStartPenetrating)
+		{
+			T.Ground = Floor.ImpactPoint.Z;
+		}
+		T.To.Z = T.Ground + EndHigh;
+		if (!GetWorld()->OverlapAnyTestByObjectType(T.To + FVector(0.0, 0.0, 0.1 * EndHigh + 5.0), Lying, Walls, Lies, Query))
+		{
+			break;
+		}
+	}
+	T.Slide = (T.To - T.From).GetSafeNormal2D() * FMath::Min(45.0, 0.15 * FVector::Dist2D(T.To, T.From));
+	T.To -= T.Slide;
+	const bool bHeavy = Long > 330.0;
+	T.Axis = Ahead;
+	T.Spin = bHeavy || (bThin && FMath::RandBool()) ? 0.0 : (Best >= 0.0 ? 1.0 : -1.0) * UE_DOUBLE_TWO_PI;
+	T.High = bUnderRoof ? 20.0 : bHeavy ? FMath::FRandRange(70.0, 120.0) : FMath::FRandRange(130.0, 230.0);
+	T.Long = bHeavy ? FMath::FRandRange(0.95, 1.15) : FMath::FRandRange(0.8, 1.05);
+
+	while (Thrown.Num() >= ThrownMost)                             // (the oldest one is almost down)
+	{
+		Thrown[0].Time = 1000.0;
+		FlyOn(0.0f);
+	}
+	Thrown.Add(MoveTemp(T));
+}
+
+void AGrifinikHunter::FlyOn(float Dt)
+{
+	for (int32 i = Thrown.Num() - 1; i >= 0; --i)
+	{
+		FThrown& T = Thrown[i];
+		AStaticMeshActor* Thing = T.Thing.Get();
+		if (!Thing)
+		{
+			Thrown.RemoveAt(i);
+			continue;
+		}
+		T.Time += Dt;
+		const double A = FMath::Min(T.Time / T.Long, 1.0);
+		const double B = FMath::Clamp((T.Time - T.Long) / ThrownSlide, 0.0, 1.0);
+		const FQuat Q = FQuat(T.Axis, T.Spin * (A - 1.0)) * FQuat::Slerp(T.Start, T.End, A);
+		FVector P = FMath::Lerp(T.From, T.To, A) + T.Slide * (1.0 - FMath::Square(1.0 - B));
+		P.Z += 4.0 * T.High * A * (1.0 - A) + 4.0 * 0.06 * T.High * B * (1.0 - B);      // (and it jumps once more, a little)
+		const double Under = FMath::Abs(Q.GetAxisX().Z) * T.Half.X + FMath::Abs(Q.GetAxisY().Z) * T.Half.Y + FMath::Abs(Q.GetAxisZ().Z) * T.Half.Z;
+		P.Z = FMath::Max(P.Z, T.Ground + Under);                       // (turning over, no corner goes into the ground)
+		Thing->SetActorLocationAndRotation(P - Q.RotateVector(T.Middle), Q);
+		if (A >= 1.0 && !T.bLanded)
+		{
+			T.bLanded = true;
+			if (StepSound)
+			{
+				UGameplayStatics::PlaySoundAtLocation(this, StepSound, T.To, FRotator::ZeroRotator, 1.0f, FMath::FRandRange(0.5f, 0.65f), 0.0f, Around);
+			}
+		}
+		if (B >= 1.0)
+		{
+			Thrown.RemoveAt(i);
 		}
 	}
 }
