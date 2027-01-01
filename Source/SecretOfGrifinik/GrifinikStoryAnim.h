@@ -11,6 +11,7 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "GrifinikStoryAnim.generated.h"
 
+class FGrifinikTentacles;
 class UAnimSequenceBase;
 class USkeletalMeshComponent;
 
@@ -53,6 +54,7 @@ private:
 	TArray<FPlaying, TInlineAllocator<4>> Playing;
 	float LookYaw = 0.0f;
 	float LookPitch = 0.0f;
+	TSharedPtr<FGrifinikTentacles> Tentacles;      // only the monster has them
 
 	void TurnBone(FPoseContext& Output, const TCHAR* Bone, const FQuat& Turn) const;
 };
@@ -90,6 +92,11 @@ public:
 	float BodyRate = 0.0f;
 	FVector LastPlace = FVector::ZeroVector;
 
+	/** How loose the tentacles are (0..1), what that is on its way to, and how fast (1/s). Below 0: this body has none. */
+	float Loose = -1.0f;
+	float LooseWant = 0.0f;
+	float LooseRate = 4.0f;
+
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
 
@@ -120,6 +127,11 @@ public:
 	/** How fast the newest animation runs (1 = as made). */
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
 	static void SetSmoothRate(USkeletalMeshComponent* Body, float Rate);
+
+	/** The monster's tentacles move by themselves from now on, with a weight of their own (GrifinikTentacles.h): how loose
+	 *  they are (0 = exactly the animation, 1 = all of it), and how long the change takes. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
+	static void LoosenTentacles(USkeletalMeshComponent* Body, float Amount, float Seconds = 0.25f);
 
 	/** Head and chest turn softly toward this actor's eyes (none = back to straight ahead). */
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")

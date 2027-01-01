@@ -13,6 +13,8 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Engine/StaticMeshActor.h"
+#include "GrifinikTentacles.h"
+#include "HAL/IConsoleManager.h"
 
 namespace
 {
@@ -27,6 +29,13 @@ namespace
 	const FVector FittedAt(-0.7, -24.0, 117.5);
 	constexpr double RifleCloser = 2.2;    // the rifle itself lies this much closer: it touches the pack's lower pouch (cm)
 	constexpr double FittedPitch = 58.0;
+
+	constexpr double StepLoop = 1.0;       // a loop shorter than this (s) is a run: its tentacles swing the same way with every step
+	constexpr float StepCalm = 0.55f;       // ...so this much of that is left out where they move by themselves
+
+	int32 bTentaclesSwing = 1;
+	FAutoConsoleVariableRef TentaclesSwing(TEXT("grifinik.Tentacles"), bTentaclesSwing,
+		TEXT("1: the monster's tentacles move by themselves. 0: only as in its animations."));
 
 	UGrifinikStoryAnim* StoryAnim(const USkeletalMeshComponent* Body)
 	{
@@ -56,6 +65,19 @@ void FGrifinikStoryProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSe
 	}
 	LookYaw = Story->LookYaw;
 	LookPitch = Story->LookPitch;
+	if (Story->Loose >= 0.0f)
+	{
+		if (!Tentacles)
+		{
+			Tentacles = MakeShared<FGrifinikTentacles>();
+		}
+		float Steps = 0.0f;
+		for (const FPlaying& P : Playing)      // (each one covers those below it)
+		{
+			Steps = FMath::Lerp(Steps, P.bLoop && P.Anim->GetPlayLength() < StepLoop ? 1.0f : 0.0f, &P == &Playing[0] ? 1.0f : P.Weight);
+		}
+		Tentacles->Tell(GetComponentTransform(), DeltaSeconds, bTentaclesSwing ? FMath::SmoothStep(0.0f, 1.0f, Story->Loose) : 0.0f, StepCalm * Steps);
+	}
 }
 
 bool FGrifinikStoryProxy::Evaluate(FPoseContext& Output)
@@ -102,6 +124,10 @@ bool FGrifinikStoryProxy::Evaluate(FPoseContext& Output)
 		{
 			TurnBone(Output, N.Key, FQuat(Across, FMath::DegreesToRadians(LookPitch * N.Value)) * Turn(Head * N.Value));
 		}
+	}
+	if (Tentacles)
+	{
+		Tentacles->Swing(Output.Pose);
 	}
 	return true;
 }
@@ -218,6 +244,11 @@ void UGrifinikStoryAnim::NativeUpdateAnimation(float DeltaSeconds)
 		Tracks.RemoveAt(0, Full);
 	}
 
+	if (Loose >= 0.0f)
+	{
+		Loose = FMath::FInterpConstantTo(Loose, LooseWant, DeltaSeconds, LooseRate);
+	}
+
 	float WantYaw = 0.0f, WantPitch = 0.0f;
 	const USkeletalMeshComponent* Body = GetSkelMeshComponent();
 	if (Body && LookTarget.IsValid())
@@ -285,6 +316,16 @@ void UGrifinikStoryLibrary::SetSmoothRate(USkeletalMeshComponent* Body, float Ra
 	if (UGrifinikStoryAnim* Story = StoryAnim(Body))
 	{
 		Story->SetRate(Rate);
+	}
+}
+
+void UGrifinikStoryLibrary::LoosenTentacles(USkeletalMeshComponent* Body, float Amount, float Seconds)
+{
+	if (UGrifinikStoryAnim* Story = StoryAnim(Body))
+	{
+		Story->LooseWant = FMath::Clamp(Amount, 0.0f, 1.0f);
+		Story->Loose = Story->Loose < 0.0f || Seconds <= 0.0f ? Story->LooseWant : Story->Loose;
+		Story->LooseRate = FMath::Abs(Story->LooseWant - Story->Loose) / FMath::Max(Seconds, 0.01f);
 	}
 }
 
