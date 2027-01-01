@@ -554,7 +554,7 @@ def cinema():
     slab(b, r, h + 30, kind="Roof")
     for i in range(8):
         box("Cinema_Seats", 32800 + i * 150, -4450, 0, 32850 + i * 150, -1900, 100, "Thing", "City/Cinema")
-    box("Cinema_Screen", 34590, -4700, 150, 34610, -3200, 560, "Mark", "City/Cinema")
+    box("Cinema_Screen", 34617, -4700, 150, 34637, -3200, 560, "Mark", "City/Cinema")
     thing("Cinema_Counter", 32000, -2200, 0, 90, 700, 105)
     light(32000, -3400, 500, 1500)
     for x, y in ((32700, -4400), (32700, -2000), (34000, -4400), (34000, -2000)):

@@ -13,6 +13,7 @@ a reason that somebody else can understand later. Never leave a check out to get
 """
 
 import ast
+import concurrent.futures
 import io
 import json
 import os
@@ -397,6 +398,20 @@ def city():
             yield f"Scripts/city_plan.py: {line}"
 
 
+@check("levels", r"^Scripts/(?:build_(?:breakout|offshore|city)|bo_lib|env_art|city_plan|check_level|check_shapes)|^ArtSource/(?:Env|Items)/|^Docs/Mission3/|"
+       r"^ArtSource/.*\.json$", "things and guns that hang in the air, people who stand in a wall or walk through one. Alex saw rifles that floated on backs and "
+       "soldiers who ran into the hangar's wall (29 Dec 2026)")
+def levels():
+    known = accepted("levels")
+    run = subprocess.run([sys.executable, os.path.join(ROOT, "Scripts", "check_level.py")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         encoding="utf-8", errors="replace")
+    if len(re.findall(r"(?m)^looked at \w+: [1-9]", run.stdout)) < 4:
+        yield f"Scripts/check_level.py: does not run through: {run.stdout.strip()[-700:]}"
+    for line in run.stdout.splitlines():
+        if re.match(r"(?:breakout|offshore|teaser|city): ", line) and not any(line.startswith(k) for k in known):
+            yield line
+
+
 @check("models", r"^ArtSource/.*(?:SKM_|/A_)[^/]*\.fbx$", "a changed model that nobody looked at while it moves: clothes through clothes, holes at the "
        "armpits, legs through legs. The most frequent mistake of all")
 def models():
@@ -460,22 +475,25 @@ def main(args):
         LATER.update(git("diff", "--name-only").splitlines())
         if both := sorted(LATER & set(changed)):
             print(f"(changed again after git add: {', '.join(both[:5])}{' ...' if len(both) > 5 else ''}. The commit gets the older version, and that one is "
-                  "checked here. Only furniture, ways, imports and city start the scripts as they are now)")
+                  "checked here. Only furniture, ways, imports, city and levels start the scripts as they are now)")
         todo = [n for n in CHECKS if any(CHECKS[n][1].search(p) for p in changed) or any(p.startswith("Scripts/check") for p in changed)]
     else:
         install()
-    bad = 0
-    for name in todo:
+    def one(name):
         t = time.time()
-        found = list(dict.fromkeys(CHECKS[name][0]()))
-        bad += len(found)
-        print(f"{'ok  ' if not found else 'STOP'} {name:10} {time.time() - t:4.1f} s" + (f"   {len(found)} found" if found else ""), flush=True)
-        for line in found[:25]:
-            print("       " + line)
-        if len(found) > 25:
-            print(f"       ... and {len(found) - 25} more")
-        if found:
-            print(f"     Why: {CHECKS[name][2]}.")
+        return list(dict.fromkeys(CHECKS[name][0]())), time.time() - t
+    bad = 0
+    tracked()
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:       # (side by side: most of them wait for a script they started)
+        for name, (found, sec) in zip(todo, pool.map(one, todo)):
+            bad += len(found)
+            print(f"{'ok  ' if not found else 'STOP'} {name:10} {sec:4.1f} s" + (f"   {len(found)} found" if found else ""), flush=True)
+            for line in found[:25]:
+                print("       " + line)
+            if len(found) > 25:
+                print(f"       ... and {len(found) - 25} more")
+            if found:
+                print(f"     Why: {CHECKS[name][2]}.")
     if bad:
         print(f"\n{bad} problem(s). Mend them. Only if something is meant to be so, write it with its reason into Scripts/check_accepted.json.")
     return 1 if bad else 0

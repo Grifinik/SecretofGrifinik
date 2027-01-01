@@ -713,6 +713,9 @@ def main():
                      (["M_Grifinik_Mood"] if name == "Grifinik" else [])}
                 if name in FACES:
                     mats.update(face_materials(name, d, src, textures=False))
+                if None in mats.values():    # (better the old mesh than one without a face or clothes)
+                    err(f"{name}: not imported, {[m for m, v in mats.items() if v is None]} missing: run the phase {name} first")
+                    continue
                 body = mats.get(f"M_{name}_v2")
                 if body and body.get_editor_property("two_sided") != (name in TWO_SIDED):
                     body.set_editor_property("two_sided", name in TWO_SIDED)
