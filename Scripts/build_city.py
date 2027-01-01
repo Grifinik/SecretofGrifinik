@@ -37,8 +37,9 @@ GRAYS = {"Wall": (0.42, 0.42, 0.42), "Floor": (0.25, 0.25, 0.26), "Roof": (0.2, 
          "Mark": (0.6, 0.35, 0.05)}
 # from how far away (cm) you don't see them any more: small things inside houses, not the big shapes of the city
 CULL = {"Thing": 9000, "Stair": 14000, "Fence": 20000, "Rubble": 40000, "Vehicle": 40000, "Fire": 40000}
-# what the monster of the chase may run through (the houses with rooms inside stay whole)
+# what the monster of the chase may run through; of the houses with rooms only the walls (it comes after you, also upstairs)
 BREAKS = ("Chase", "Hiding", "Market", "Cinema", "Vehicles", "Things", "Plots", "Houses", "Gaps", "Ruins", "Rubble", "Closed")
+HOUSES = ("Apartments", "Tower", "Institute", "Hospital", "Police", "Church")      # (not the shop: there you are safe)
 MONSTER = "/Game/Characters/TentacleMonster"
 SPRINT_FOREVER = 100000.0        # seconds: while you try out the city you never get out of breath
 
@@ -118,7 +119,8 @@ def place(boxes):
     cube = unreal.load_asset(L.CUBE)
     for (folder, kind), some in sorted(groups.items()):
         a = B.spawn(unreal.Actor, (0, 0, 0), 0.0, f"{folder.split('/')[-1]}_{kind}", folder)
-        if folder.split("/")[-1] in BREAKS and kind != "Mark":
+        part = folder.split("/")[-1]
+        if part in BREAKS and kind != "Mark" or part in HOUSES and kind in ("Wall", "Thing"):
             a.set_editor_property("tags", ["Breaks"])
         c = env_art.add_component(a, unreal.InstancedStaticMeshComponent.static_class())
         c.set_static_mesh(cube)
@@ -193,12 +195,12 @@ def hunter():
     for b in plan["buildings"]:
         if b["name"] == "School":
             sx0, sy0, sx1, sy1 = city_plan.rect(b)
-        elif b["name"] not in ("Market", "Cinema"):              # (the way goes through these two)
+        elif b["name"] == "Shop":
             rooms.append((*city_plan.rect(b), 6000.0))
     B.setp(h, room_middles=[vec((x0 + x1) / 2, (y0 + y1) / 2, z / 2) for x0, y0, x1, y1, z in rooms],
            room_halves=[vec((x1 - x0) / 2, (y1 - y0) / 2, z / 2) for x0, y0, x1, y1, z in rooms], small_rooms=small,
            safe_middle=vec((sx0 + sx1) / 2, (sy0 + sy1) / 2, 0), safe_half=vec((sx1 - sx0) / 2, (sy1 - sy0) / 2, 3000))
-    log(f"the monster waits at ({x:.0f}, {y:.0f}); {small} small rooms, {len(rooms) - small} houses")
+    log(f"the monster waits at ({x:.0f}, {y:.0f}); {small} small rooms, {len(rooms) - small} safe house")
 
 
 def main():
