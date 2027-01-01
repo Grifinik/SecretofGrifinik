@@ -54,7 +54,7 @@ PLAYER_BP = "/Game/Breakout/Blueprints/BP_BreakoutPlayer"
 PROJ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 REPORT = os.path.join(PROJ, "Saved", "import_characters_report.txt")
 
-PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | mesh_<Name> | cloth | names and T_<Name>_<Texture>, with commas
+PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | mesh_<Name> | body_<Name> (without the head) | cloth | names and T_<Name>_<Texture>, with commas
 NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist", "Grifinik", "General", "Girl", "GrifSoldier",
          "Enemy", "EnemyElite", "EnemyCommander", "Mira", "Ash")
 TWO_SIDED = NAMES   # single layers of cloth (coat fronts, loose flaps, collars) show from inside too
@@ -84,6 +84,7 @@ HOLDS = {"GrifSoldier": (("SM_GrifSoldier_Sword", None, "y", (55.0, 72.0), (-90.
          "EnemyElite": (("SM_EnemyElite_Rifle", "EnemyEliteRifle", "x", (46.0, 56.0), (18.0, 28.0)),)}
 HELD_SIZE = {"BaseColor": 2048, "Normal": 2048}   # the others 1024
 LODS = 4                 # 100 %, 50 %, 25 %, 12.5 % of the triangles
+FACE_LODS = 3            # meshes with one of the new heads: at 12.5 % the face gets holes at the eyes and the mouth
 EMISSIVE_STRENGTH = 4.0
 # cloth and gloves shine less than Unreal's usual 0.5: under a bright lamp it made your own dark sleeves pale grey
 SPECULAR = {"Squad": 0.2}
@@ -358,7 +359,9 @@ def import_mesh(name, d, fbx, manny, mats):
     except Exception as e:  # noqa: BLE001
         log(f"  ({name}: full precision UVs not set: {e})")
     try:
-        if not sub.regenerate_lod(sk, LODS, True, False):
+        if sub.get_lod_count(sk) > levels(name):   # had more before: this call only takes them away, the next makes the rest anew
+            sub.regenerate_lod(sk, levels(name), True, False)
+        if not sub.regenerate_lod(sk, levels(name), True, False):
             err(f"{name}: levels of detail not made")
     except Exception as e:  # noqa: BLE001
         err(f"{name}: levels of detail: {e}")
@@ -371,6 +374,11 @@ def bone_names(sk):
     mod = unreal.SkeletonModifier()   # read only: nothing is committed back
     mod.set_skeletal_mesh(sk)
     return [str(b) for b in mod.get_all_bone_names()]
+
+
+def levels(mesh):
+    """How many levels of detail: SKM_<Name>_v2 of a character in FACES and the heads of their own get fewer."""
+    return FACE_LODS if mesh.endswith("_Head") or mesh.split("_")[1] in FACES else LODS
 
 
 def check(sk, manny, sub):
@@ -399,8 +407,8 @@ def check(sk, manny, sub):
         err(f"{name}: turned? x {lo.x:.0f}..{hi.x:.0f}, y {lo.y:.0f}..{hi.y:.0f} (arms along x, facing +y)")
     n = sub.get_lod_count(sk)
     verts = [sub.get_num_verts(sk, i) for i in range(n)]
-    if n != LODS or any(b_ >= a for a, b_ in zip(verts, verts[1:])):
-        err(f"{name}: {n} levels of detail with {verts} vertices, want {LODS}, each smaller")
+    if n != levels(name) or any(b_ >= a for a, b_ in zip(verts, verts[1:])):
+        err(f"{name}: {n} levels of detail with {verts} vertices, want {levels(name)}, each smaller")
     slots = [(str(s.get_editor_property("material_slot_name")), s.get_editor_property("material_interface").get_name()
               if s.get_editor_property("material_interface") else None) for s in sk.get_editor_property("materials")]
     log(f"{name}: x {lo.x:.0f}..{hi.x:.0f}, y {lo.y:.0f}..{hi.y:.0f}, z {lo.z:.1f}..{hi.z:.1f} cm; vertices per "
@@ -678,7 +686,7 @@ def main():
         try:
             if PHASE == "all" or name in PHASE.split(","):
                 character(name, d, src, manny)
-            elif "meshes" in PHASE.split(",") or f"mesh_{name}" in PHASE.split(",") or ("fp" in PHASE.split(",") and name in FIRST_PERSON):
+            elif {"meshes", f"mesh_{name}", f"body_{name}"} & set(PHASE.split(",")) or ("fp" in PHASE.split(",") and name in FIRST_PERSON):
                 # the textures and materials are there already
                 mats = borrowed_body(name) if name in BODY_OF else \
                     {m: unreal.load_asset(f"{d}/{m}") for m in
@@ -692,9 +700,9 @@ def main():
                     MEL.recompile_material(body)
                     EAL.save_loaded_asset(body, only_if_is_dirty=False)
                     log(f"material M_{name}_v2: two-sided {name in TWO_SIDED}")
-                if "meshes" in PHASE.split(",") or f"mesh_{name}" in PHASE.split(","):
+                if {"meshes", f"mesh_{name}", f"body_{name}"} & set(PHASE.split(",")):
                     import_classic(f"SKM_{name}_v2", d, src, manny, mats)
-                    if name in HEADS:
+                    if name in HEADS and {"meshes", f"mesh_{name}"} & set(PHASE.split(",")):
                         head(name, d, src, manny, textures=False)
                 if name in FIRST_PERSON:
                     import_classic(f"SKM_{name}_v2_FP", d, src, manny, mats)
