@@ -1,5 +1,5 @@
 # does build_gameplay.py still run through (fake editor), with and without art
-import sys; src=open('/home/user/SecretofGrifinik/ArtSource/Env/Tools/mock.py').read(); pre,_=src.split("src=open(sys.argv[0]).read()"); exec(pre)
+import sys,os; src=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'mock.py')).read(); pre,_=src.split("src=open(sys.argv[0]).read()"); exec(pre)
 ART=sys.argv[0] and os.environ.get('ART')=='1'
 bo_lib.EAL.does_asset_exist=lambda p: ART or not ('/Art/' in str(p) or '/SCP682/' in str(p))
 import unreal as U
