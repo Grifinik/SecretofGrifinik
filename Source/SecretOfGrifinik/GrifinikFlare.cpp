@@ -11,11 +11,11 @@
 
 namespace
 {
-	constexpr int32 FlareClouds = 22;
+	constexpr int32 FlareClouds = 44;
 	constexpr double FlareLife = 5.5;              // seconds that one cloud can be seen
-	constexpr double FlareRise = 135.0;            // cm/s
+	constexpr double FlareRise = 165.0;            // cm/s
 	constexpr double FlareFar = 12000.0;           // further away than this it stands still (cm)
-	constexpr float FlareLight = 45000.0f;         // lumens
+	constexpr float FlareLight = 2400.0f;          // lumens (more than this burns the ground white)
 	const FVector FlareTip(15.0, 0.0, 9.0);
 	const FVector FlareWind(28.0, 14.0, 0.0);      // cm/s, the same for the whole city
 }
@@ -40,11 +40,12 @@ AGrifinikFlare::AGrifinikFlare()
 
 	Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
 	Light->SetupAttachment(RootComponent);
-	Light->SetRelativeLocation(FlareTip + FVector(0.0, 0.0, 45.0));
+	Light->SetRelativeLocation(FlareTip + FVector(0.0, 0.0, 110.0));
 	Light->SetIntensityUnits(ELightUnits::Lumens);
 	Light->SetIntensity(FlareLight);
 	Light->SetAttenuationRadius(900.0f);
-	Light->SetLightColor(FLinearColor(1.0f, 0.06f, 0.03f));
+	Light->SetLightColor(FLinearColor(1.0f, 0.03f, 0.015f));
+	Light->bAffectTranslucentLighting = false;       // (so close to it the smoke would turn yellow)
 	Light->SetCastShadows(false);
 	Light->MaxDrawDistance = 8000.0f;
 	Light->MaxDistanceFadeRange = 1500.0f;
@@ -90,7 +91,7 @@ void AGrifinikFlare::Tick(float DeltaSeconds)
 	Age += DeltaSeconds;
 	const float Flicker = 0.78f + 0.14f * FMath::Sin(Age * 23.0) + 0.1f * FMath::Sin(Age * 37.0 + 1.3) + 0.06f * FMath::Sin(Age * 7.0);
 	Light->SetIntensity(FlareLight * Flicker);
-	Tip->SetRelativeScale3D(FVector(0.075 + 0.04 * Flicker));
+	Tip->SetRelativeScale3D(FVector(0.09 + 0.05 * Flicker));
 	const FVector Wind = GetActorTransform().InverseTransformVectorNoScale(FlareWind);
 	for (int32 i = 0; i < Places.Num(); ++i)
 	{
@@ -100,8 +101,8 @@ void AGrifinikFlare::Tick(float DeltaSeconds)
 		const double Time = T * FlareLife;
 		const FVector At = FlareTip + Wind * (Time * (0.5 + 0.5 * T))
 			+ FVector(FMath::Sin(Own) * (8.0 + 75.0 * T), FMath::Cos(Own * 1.3) * (8.0 + 75.0 * T), FlareRise * Time * (1.0 - 0.18 * T));
-		Places[i] = FTransform(FRotator(Own * 40.0, Own * 70.0, 0.0), At, FVector(0.16 + 1.75 * FMath::Pow(T, 0.8)));
-		const double Thick = FMath::SmoothStep(0.0, 0.06, T) * FMath::Pow(1.0 - T, 0.9);
+		Places[i] = FTransform(FRotator(Own * 40.0, Own * 70.0, 0.0), At, FVector(0.3 + 2.7 * FMath::Pow(T, 0.8)));
+		const double Thick = FMath::SmoothStep(0.0, 0.06, T) * FMath::Pow(1.0 - T, 0.75);
 		Smoke->SetCustomDataValue(i, 0, static_cast<float>(Thick), false);
 	}
 	Smoke->BatchUpdateInstancesTransforms(0, Places, false, true, true);

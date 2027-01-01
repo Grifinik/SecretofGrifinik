@@ -170,22 +170,30 @@ def flare_smoke():
         for k, v in values.items():
             n.set_editor_property(k, v)
         return n
-    base = node(unreal.MaterialExpressionConstant3Vector, -500, 0, constant=unreal.LinearColor(0.62, 0.045, 0.03, 1.0))
-    glow = node(unreal.MaterialExpressionConstant3Vector, -500, 150, constant=unreal.LinearColor(0.16, 0.006, 0.004, 1.0))
-    edge = node(unreal.MaterialExpressionFresnel, -800, 300, exponent=1.1)
-    middle = node(unreal.MaterialExpressionOneMinus, -600, 300)
+
+    def link(a, out, b, pin):
+        if not mel.connect_material_expressions(a, out, b, pin):
+            err(f"M_FlareSmoke: {b.get_class().get_name()} has no pin {pin!r}")
+    base = node(unreal.MaterialExpressionConstant3Vector, -500, 0, constant=unreal.LinearColor(0.7, 0.02, 0.012, 1.0))
+    glow = node(unreal.MaterialExpressionConstant3Vector, -500, 150, constant=unreal.LinearColor(0.2, 0.004, 0.002, 1.0))
+    edge = node(unreal.MaterialExpressionFresnel, -1100, 300, exponent=1.0, base_reflect_fraction=0.0)
+    middle = node(unreal.MaterialExpressionOneMinus, -950, 300)
+    soft = node(unreal.MaterialExpressionPower, -800, 300, const_exponent=2.6)     # (1 would be a ball with a hard edge)
+    near = node(unreal.MaterialExpressionDepthFade, 0, 400, fade_distance_default=70.0)     # (no line where a cloud touches a wall)
     thick = node(unreal.MaterialExpressionPerInstanceCustomData, -800, 450, const_default_value=0.5) \
         if hasattr(unreal, "MaterialExpressionPerInstanceCustomData") else None
-    most = node(unreal.MaterialExpressionConstant, -800, 600, r=0.62)
+    most = node(unreal.MaterialExpressionConstant, -800, 600, r=0.85)
     a, b = node(unreal.MaterialExpressionMultiply, -400, 350), node(unreal.MaterialExpressionMultiply, -200, 400)
-    mel.connect_material_expressions(edge, "", middle, "")
-    mel.connect_material_expressions(middle, "", a, "A")
-    mel.connect_material_expressions(most, "", a, "B")
-    mel.connect_material_expressions(a, "", b, "A")
-    mel.connect_material_expressions(thick or most, "", b, "B")
+    link(edge, "", middle, "")
+    link(middle, "", soft, "Base")
+    link(soft, "", a, "A")
+    link(most, "", a, "B")
+    link(a, "", b, "A")
+    link(thick or most, "", b, "B")
     mel.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
     mel.connect_material_property(glow, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    mel.connect_material_property(b, "", unreal.MaterialProperty.MP_OPACITY)
+    link(b, "", near, "Opacity")
+    mel.connect_material_property(near, "", unreal.MaterialProperty.MP_OPACITY)
     mel.recompile_material(m)
     L.EAL.save_loaded_asset(m)
     return m
