@@ -183,6 +183,15 @@ void UGrifinikStoryAnim::Skip(float Seconds)
 	}
 }
 
+void UGrifinikStoryAnim::HoldAt(double Seconds)
+{
+	if (Tracks.Num() > 0)
+	{
+		Tracks.Last().Rate = 0.0f;
+		Tracks.Last().Time = Seconds;
+	}
+}
+
 UAnimSequenceBase* UGrifinikStoryAnim::GetAnimationAsset() const
 {
 	return Tracks.Num() > 0 ? Tracks.Last().Anim.Get() : nullptr;

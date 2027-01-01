@@ -1,6 +1,7 @@
 #include "GrifinikRescue.h"
 
 #include "Animation/AnimSequence.h"
+#include "Blueprint/UserWidget.h"
 #include "Camera/CameraShakeBase.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -31,6 +32,7 @@
 #include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UObject/StructOnScope.h"
+#include "UObject/UObjectIterator.h"
 #include "UObject/UnrealType.h"
 
 namespace
@@ -55,16 +57,17 @@ namespace
 	const FVector ResHole(-150.0, -600.0, 0.0);                // where it comes down
 	constexpr double ResAttic = 380.0, ResCeiling = 350.0;
 	constexpr double ResDoorY = 40.0;                          // it stops here, beside the middle of the door (x like the hole)
-	const FVector ResWindowYou(-212.0, -190.0, 0.0), ResWindowBronn(-226.0, -272.0, 0.0);
+	const FVector ResWindowYou(-165.0, -190.0, 0.0), ResWindowBronn(-245.0, -272.0, 0.0);     // (he must not stand before the hole)
 	const FVector ResStepBack(-118.0, -35.0, 0.0);             // you back away from it
 	const FVector ResInDoor(-64.0, 4.0, 0.0);
 	const FVector ResThrown(264.0, 6.0, 0.0);                  // how far you fly into the room
 	constexpr double ResSoldierX = -120.0, ResSoldierY = 235.0, ResSoldierWalks = 115.0;
-	const FVector ResBronnAfter(-140.0, 185.0, 0.0);
+	const FVector ResBronnAfter(-195.0, 70.0, 0.0);              // (between the cut-off tentacles and the heap)
 
 	constexpr double ResPace = 680.0, ResPaceUp = 1400.0, ResBrakes = 2600.0, ResRunMade = 700.0;
-	constexpr double ResHeat = 1.0, ResCools = 1.5;            // how brightly a cut glows, and how fast it gets dark (s)
-	constexpr int32 ResClouds = 40;
+	constexpr double ResHeat = 8.0, ResCools = 0.9;            // how brightly a cut glows, and how fast it gets dark (s)
+	constexpr int32 ResClouds = 80;
+	constexpr double ResKnightLight = 3000.0, ResHoleLight = 9000.0;     // lumens
 
 	FVector2D WayOf(const FVector& A, const FVector& B)
 	{
@@ -136,7 +139,18 @@ AGrifinikRescue::AGrifinikRescue()
 	Muzzle->SetCastShadows(false);
 	Muzzle->SetVisibility(false);
 
-	for (USceneComponent* Part : TArray<USceneComponent*>{Monster, Pieces, Bronn, Rifle, BronnSolid, Ceiling, Dust, Muzzle})
+	HoleLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("HoleLight"));
+	HoleLight->SetupAttachment(RootComponent);
+	HoleLight->SetRelativeLocation(FVector(ResHole.X, ResHole.Y + 60.0, 540.0));      // (above the ceiling)
+	HoleLight->SetIntensityUnits(ELightUnits::Lumens);
+	HoleLight->SetIntensity(ResHoleLight);
+	HoleLight->SetAttenuationRadius(1100.0f);
+	HoleLight->SetSpecularScale(0.3f);
+	HoleLight->SetLightColor(FLinearColor(0.72f, 0.85f, 1.0f));
+	HoleLight->SetCastShadows(true);
+	HoleLight->SetVisibility(false);
+
+	for (USceneComponent* Part : TArray<USceneComponent*>{Monster, Pieces, Bronn, Rifle, BronnSolid, Ceiling, Dust, Muzzle, HoleLight})
 	{
 		Part->SetMobility(EComponentMobility::Movable);
 	}
@@ -151,6 +165,11 @@ void AGrifinikRescue::BeginPlay()
 	Around->Attenuation.AttenuationShapeExtents = FVector(600.0, 0.0, 0.0);
 	Around->Attenuation.FalloffDistance = 4000.0f;
 
+	// (first the clock, then the bodies: so all of them show the same moment)
+	for (USkeletalMeshComponent* Body : {Monster.Get(), Pieces.Get(), Bronn.Get()})
+	{
+		Body->AddTickPrerequisiteActor(this);
+	}
 	BronnAt = BronnGoal = ResWindowBronn;
 	UGrifinikStoryLibrary::PlaySmooth(Bronn, BronnIdle, true, 0.0f);
 	for (const TCHAR* Slot : {TEXT("Cut_Tips"), TEXT("Cut_Hand")})
@@ -201,6 +220,7 @@ void AGrifinikRescue::MakeKnight()
 	KnightBody->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	KnightBody->SetBoundsScale(1.6f);
 	KnightBody->RegisterComponent();
+	KnightBody->AddTickPrerequisiteActor(this);
 
 	UStaticMeshComponent* Sword = NewObject<UStaticMeshComponent>(Knight, TEXT("Sword"));
 	Sword->SetupAttachment(KnightBody, TEXT("hand_r"));
@@ -217,6 +237,7 @@ void AGrifinikRescue::MakeKnight()
 	KnightLight->SetAttenuationRadius(1000.0f);
 	KnightLight->SetLightColor(FLinearColor(1.0f, 0.34f, 0.07f));
 	KnightLight->SetCastShadows(true);
+	KnightLight->SetSpecularScale(0.06f);                         // (on his black plates it would shine like copper)
 	KnightLight->RegisterComponent();
 	UGrifinikStoryLibrary::PlaySmooth(KnightBody, SoldierWalk, true, 0.0f);
 	Knight->SetActorHiddenInGame(true);
@@ -318,6 +339,7 @@ void AGrifinikRescue::Begin(ACharacter& You)
 	Ask(&You, TEXT("Freeze"), FString(), 0.0, true);
 	Hud(TEXT("SetObjective"), FString());
 	Hud(TEXT("SetLetterbox"), FString(), 0.0, true);
+	ShowBreath(false);
 	if (UGrifinikSceneView* View = UGrifinikSceneView::Of(&You))
 	{
 		View->StandAt(GetActorLocation() + ResWindowYou, 180.0f, 0.9f);
@@ -333,6 +355,7 @@ void AGrifinikRescue::End(ACharacter& You)
 	bOver = true;
 	Ask(&You, TEXT("Freeze"), FString(), 0.0, false);
 	Hud(TEXT("SetLetterbox"), FString(), 0.0, false);
+	ShowBreath(true);
 	Hud(TEXT("SetObjective"), TEXT("The avenue is closed: go down and through the hospital"));
 	UE_LOG(LogTemp, Display, TEXT("[Rescue] over after %.1f s"), Clock);
 }
@@ -354,6 +377,7 @@ void AGrifinikRescue::MoveYou(ACharacter& You)
 		Hear(TEXT("Fight"), FVector(-2500.0, 600.0, 0.0), 0.9f, 0.94f);
 	}
 	// the view: to the ceiling, to the monster, through the door, after the fight, to the soldier, to Bronn
+	if (At(0.95)) { View->Steer(34.0f, -1.0f, 0.7f); }                 // (Bronn and the window)
 	if (At(ResThud1 + 0.25)) { View->Steer(84.0f, 16.0f, 0.8f); }
 	if (At(ResBreak - 0.2)) { View->Steer(96.0f, 24.0f, 0.3f); }
 	if (At(ResBreak + 0.12)) { View->StandAt(O + ResStepBack, -90.0f, 0.95f); }
@@ -376,11 +400,12 @@ void AGrifinikRescue::MoveYou(ACharacter& You)
 	}
 	if (At(ResFall + 0.95)) { View->Steer(0.0f, 50.0f, 0.75f); }   // (up from your own legs: it is there)
 	if (At(ResFall + 2.7)) { View->Steer(2.0f, 18.0f, 1.2f); }
-	if (At(ResCut1 + 0.15)) { View->Steer(7.0f, 18.0f, 1.3f); }
+	if (At(ResSlain + 2.65)) { View->Steer(4.0f, 28.0f, 0.5f); }   // (it rears up)
+	if (At(ResCut1 + 0.3)) { View->Steer(7.0f, 21.0f, 0.6f); }
 	if (At(ResCut3 - 0.1)) { View->Steer(9.0f, 22.0f, 0.6f); }
 	if (At(ResApart + 0.8)) { View->Steer(8.0f, 5.0f, 1.1f); }
 	if (At(ResSword + 4.0)) { View->Steer(-5.0f, 15.0f, 1.1f); }
-	if (At(ResBack + 0.3)) { View->Steer(-20.0f, 13.0f, 1.1f); }
+	if (At(ResBack + 0.3)) { View->Steer(-5.0f, 12.0f, 1.1f); }
 
 	if (At(ResSlain + 0.3)) { Hear(TEXT("Breath"), FVector(215.0, 0.0, 80.0), 0.7f); }
 	for (int32 i = 0; i < 5; ++i)
@@ -432,7 +457,7 @@ void AGrifinikRescue::MoveMonster(float Dt)
 	{
 		Hear(TEXT("Thud"), ResHole, 1.6f, 0.55f);
 		Shake(TEXT("BP_ExplosionShake"), 0.8f);
-		Puffs(ResHole + FVector(0.0, 0.0, 15.0), FVector(130.0, 150.0, 5.0), 12, 95.0, 40.0);
+		Puffs(ResHole + FVector(0.0, 0.0, 15.0), FVector(130.0, 150.0, 5.0), 22, 80.0, 40.0);
 	}
 	if (At(ResLanded + 0.5))
 	{
@@ -470,9 +495,13 @@ void AGrifinikRescue::MoveMonster(float Dt)
 	// ---- the cuts
 	if (At(ResPieces))
 	{
-		Pieces->PlayAnimation(Apart, false);
+		UGrifinikStoryLibrary::PlaySmooth(Pieces, Apart, false, 0.0f);
 		Pieces->SetVisibility(true);                               // (so far all its parts are hidden)
 	}
+	// (the pieces must lie on it exactly: with a clock of their own the cut faces stick out of it when it moves fast)
+	if (Clock < ResDrop) { Keep(Monster, ResBreak); }
+	else if (Clock >= ResSlain) { Keep(Monster, ResSlain); }
+	if (Clock >= ResPieces) { Keep(Pieces, ResPieces); }
 	for (const double Cut : {ResCut1, ResCut2, ResCut3})
 	{
 		if (!At(Cut))
@@ -520,11 +549,12 @@ void AGrifinikRescue::MoveMonster(float Dt)
 void AGrifinikRescue::Break()
 {
 	Ceiling->SetVisibility(false);
+	HoleLight->SetVisibility(true);                                // (the gray morning comes in)
 	Ceiling->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Hear(TEXT("Crash"), ResHole + FVector(0.0, 0.0, ResCeiling), 0.9f, 1.35f);
 	Shake(TEXT("BP_ExplosionShake"), 0.6f);
 	Chunks(ResHole + FVector(0.0, 0.0, ResCeiling + 15.0), FVector(280.0, 300.0, 30.0), FIntVector(4, 5, 1), 260.0);
-	Puffs(ResHole + FVector(0.0, 0.0, ResCeiling - 30.0), FVector(130.0, 140.0, 20.0), 12, 90.0, -140.0);
+	Puffs(ResHole + FVector(0.0, 0.0, ResCeiling - 30.0), FVector(135.0, 145.0, 30.0), 26, 70.0, -140.0);
 	UE_LOG(LogTemp, Display, TEXT("[Rescue] the ceiling breaks"));
 }
 
@@ -614,6 +644,7 @@ void AGrifinikRescue::MoveSoldier()
 	}
 	if (Clock >= ResSword)
 	{
+		Keep(KnightBody, ResSword);
 		const double Frame = (Clock - ResSword) * 30.0;
 		const int32 i = FMath::FloorToInt(Frame), Last = SoldierForward.Num() - 1;
 		const double Far = Last < 0 ? 0.0 : i >= Last ? SoldierForward[Last] : FMath::Lerp(double(SoldierForward[i]), double(SoldierForward[i + 1]), Frame - i);
@@ -627,7 +658,7 @@ void AGrifinikRescue::MoveSoldier()
 	{
 		Light *= Clock > Cut ? 1.0 + 1.5 * FMath::Exp(-(Clock - Cut) / 0.14) : 1.0;
 	}
-	KnightLight->SetIntensity(5200.0 * Light * (0.94 + 0.06 * FMath::Sin(Clock * 21.0)));
+	KnightLight->SetIntensity(ResKnightLight * Light * (0.94 + 0.06 * FMath::Sin(Clock * 21.0)));
 
 	if (At(ResGone))
 	{
@@ -656,7 +687,11 @@ void AGrifinikRescue::MoveBronn(float Dt)
 		UGrifinikStoryLibrary::PlaySmooth(Bronn, Anim, true, Fade);
 		UGrifinikStoryLibrary::SetSmoothRate(Bronn, Rate);
 	};
-	if (At(1.7)) { UGrifinikStoryLibrary::LookAtActor(Bronn, nullptr); }
+	if (At(2.0))
+	{
+		UGrifinikStoryLibrary::LookAtActor(Bronn, nullptr);
+		BronnLooks = 180.0;                                        // ("out there": to the window)
+	}
 	if (At(ResThud1 + 0.3))
 	{
 		Play(BronnAim, 0.35f);
@@ -702,7 +737,7 @@ void AGrifinikRescue::MoveBronn(float Dt)
 	}
 	if (At(ResBack + 4.0))
 	{
-		BronnLooks = -28.0;
+		BronnLooks = -14.0;
 		if (ACharacter* You = UGameplayStatics::GetPlayerCharacter(this, 0))
 		{
 			UGrifinikStoryLibrary::LookAtActor(Bronn, You);
@@ -794,6 +829,14 @@ void AGrifinikRescue::Show(USkeletalMeshComponent* Body, const TCHAR* Slot, bool
 	}
 }
 
+void AGrifinikRescue::Keep(USkeletalMeshComponent* Body, double Start) const
+{
+	if (UGrifinikStoryAnim* Story = Cast<UGrifinikStoryAnim>(Body->GetAnimInstance()))
+	{
+		Story->HoldAt(FMath::Max(Clock - Start, 0.0));
+	}
+}
+
 /** These faces were just cut: they glow and cool down. */
 void AGrifinikRescue::Glow(USkeletalMeshComponent* Body, const TCHAR* Slot, double Cut)
 {
@@ -860,6 +903,26 @@ void AGrifinikRescue::Hud(const TCHAR* Function, const FString& Text, double Sec
 {
 	const APlayerController* Controller = GetWorld()->GetFirstPlayerController();
 	Ask(Controller ? Controller->GetHUD() : nullptr, Function, Text, Seconds, bOn);
+}
+
+/** The bar of your breath (UI_Horror): it has no place in the black stripe below the picture. */
+void AGrifinikRescue::ShowBreath(bool bShow)
+{
+	for (TObjectIterator<UUserWidget> It; It && !bShow; ++It)
+	{
+		if (It->GetWorld() == GetWorld() && It->GetClass()->GetName().StartsWith(TEXT("UI_Horror")))
+		{
+			Bars.Add(*It, It->GetVisibility());
+			It->SetVisibility(ESlateVisibility::Hidden);           // (its rim stays when it is only made transparent)
+		}
+	}
+	for (const auto& [Bar, Was] : Bars)
+	{
+		if (bShow && Bar.IsValid())
+		{
+			Bar->SetVisibility(Was);
+		}
+	}
 }
 
 void AGrifinikRescue::Hear(const TCHAR* Sound, const FVector& Place, float Volume, float Pitch) const

@@ -68,6 +68,8 @@ public:
 	void PlayInStep(UAnimSequenceBase* Anim, float Fade);
 	void SetRate(float Rate);
 	void Skip(float Seconds);
+	/** The newest animation stands at this second, and somebody else's clock moves it on from now on (call it every frame). */
+	void HoldAt(double Seconds);
 
 	/** The animation on top. (The play tests ask every body for it by this name.) */
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")

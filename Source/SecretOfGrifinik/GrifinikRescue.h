@@ -9,6 +9,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Components/SlateWrapperTypes.h"
 #include "GameFramework/Actor.h"
 #include "GrifinikRescue.generated.h"
 
@@ -23,6 +24,7 @@ class USkeletalMesh;
 class USkeletalMeshComponent;
 class USoundAttenuation;
 class USoundBase;
+class UUserWidget;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -63,6 +65,10 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Body")
 	TObjectPtr<UPointLightComponent> Muzzle;
+
+	/** The gray light that falls through the hole as soon as the ceiling is gone. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Body")
+	TObjectPtr<UPointLightComponent> HoleLight;
 
 	/** Grifinik's soldier is an actor of his own (only he dissolves), made when the game starts. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Soldier")
@@ -170,6 +176,8 @@ private:
 	bool At(double Time) const { return Before < Time && Clock >= Time; }
 	FVector Here(double X, double Y, double Z = 0.0) const { return GetActorLocation() + FVector(X, Y, Z); }
 	void Show(USkeletalMeshComponent* Body, const TCHAR* Slot, bool bShow) const;
+	/** Its animation began at Start (on the clock) and keeps to the clock, also when the picture stutters. */
+	void Keep(USkeletalMeshComponent* Body, double Start) const;
 	void Glow(USkeletalMeshComponent* Body, const TCHAR* Slot, double Cut);
 	void Chunks(const FVector& Middle, const FVector& Size, const FIntVector& Parts, double Down);
 	void MakeKnight();
@@ -178,6 +186,7 @@ private:
 	void Hud(const TCHAR* Function, const FString& Text, double Seconds = 0.0, bool bOn = false) const;
 	void Hear(const TCHAR* Sound, const FVector& Place, float Volume, float Pitch = 1.0f) const;
 	void Shake(const TCHAR* Name, float Scale) const;
+	void ShowBreath(bool bShow);
 
 	double Clock = -1.0, Before = -1.0;
 	double Called = -1.0;                  // since you came into the school (s)
@@ -185,15 +194,16 @@ private:
 	FVector MonsterAt = FVector::ZeroVector;     // (all places here are in the scene)
 	double MonsterYaw = 90.0, MonsterPace = 0.0;
 	FVector BronnAt = FVector::ZeroVector;
-	double BronnYaw = 180.0;
+	double BronnYaw = 85.0;                          // (half towards you while he says hello)
 	FVector BronnGoal = FVector::ZeroVector;
-	double BronnSpeed = 0.0, BronnLooks = 180.0;     // how fast he goes there, and where he turns
+	double BronnSpeed = 0.0, BronnLooks = 85.0;     // how fast he goes there, and where he turns
 	FVector FallFrom = FVector::ZeroVector;
 	double FallStart = -1.0;
 	double FiresUntil = -1.0, NextShot = 0.0, LastShot = -1.0;
 	int32 Shots = 0, NextCloud = 0;
 	TArray<FPuff> Clouds;
 	TArray<FHeat> Hot;
+	TMap<TWeakObjectPtr<UUserWidget>, ESlateVisibility> Bars;      // (how they were)
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Skins;      // (so that they live as long as the scene)

@@ -384,7 +384,7 @@ def after_school(p):
 
 
 # the scene: (second, what you should see then, how far from the middle of your view at most, in degrees)
-RESCUE = ((3.2, "Bronn", 60), (7.45, "head", 38), (8.6, "head", 30), (9.25, "head", 30), (11.9, "head", 32), (13.9, "head", 32), (14.5, "soldier", 40),
+RESCUE = ((3.2, "Bronn", 40), (7.45, "head", 38), (8.6, "head", 30), (9.25, "head", 30), (11.9, "head", 32), (13.9, "head", 32), (14.5, "soldier", 40),
           (15.3, "soldier", 40), (17.2, "soldier", 30), (19.5, "soldier", 30), (26.5, "Bronn", 40))
 
 
@@ -469,7 +469,7 @@ def rescue(p, rude):
     def was(second):
         return places.get(second) or places.get(round(second + 0.1, 1)) or (9999.0, 9999.0, 9999.0)
     a, b, c = was(4.0), was(6.3), was(14.0)
-    check("you stand still at the window", math.hypot(a[0] - b[0], a[1] - b[1]) < 8 and math.hypot(a[0] + 212, a[1] + 190) < 30,
+    check("you stand still at the window", math.hypot(a[0] - b[0], a[1] - b[1]) < 8 and math.hypot(a[0] + 165, a[1] + 190) < 30,
           f"({a[0]:.0f}, {a[1]:.0f}) and ({b[0]:.0f}, {b[1]:.0f})")
     check("you lie in the room", 130 < c[0] < 330 and abs(c[1]) < 80 and abs(c[2]) < 15, tuple(round(v) for v in c))
     check("it ends and you have your hands back", over and not prop(p, "bFrozen") if over and has(p, "bFrozen") else over, f"{clock:.1f} s")

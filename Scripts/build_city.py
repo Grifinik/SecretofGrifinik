@@ -203,13 +203,17 @@ def flare_smoke():
 
 def flares(places):
     """Red signal flares that show the way of the chase (GrifinikFlare.cpp)."""
-    smoke, red = flare_smoke(), unreal.load_asset("/Game/Offshore/Materials/MI_LampRed")
-    if not smoke or not red:
-        err(f"the flares miss a material: smoke {smoke is not None}, red {red is not None}")
+    smoke, glow = flare_smoke(), "/Game/Offshore/Materials/M_OffGlow"
+    part_of = {"stick": B.make_mi("MI_FlareStick", glow, {"Color": (0.02, 0.004, 0.003)}, {"Glow": 1.0}),
+               "tip": B.make_mi("MI_FlareTip", glow, {"Color": (1.0, 0.04, 0.015)}, {"Glow": 2.0})}     # (brighter it looks like salmon)
+    for look in part_of.values():
+        L.EAL.save_loaded_asset(look, only_if_is_dirty=False)     # (make_mi does not save a new one: then the level loses it)
+    if not smoke or not L.EAL.does_asset_exist(glow):
+        err("the flares miss a material")
     for i, (x, y, z) in enumerate(places):
         a = B.spawn(unreal.GrifinikFlare, (x, y, z), (i * 67) % 360, f"Flare_{i + 1}", "City/Flares")
-        for part in ("stick", "tip"):
-            a.get_editor_property(part).set_material(0, red)
+        for part, look in part_of.items():
+            a.get_editor_property(part).set_material(0, look)
         a.get_editor_property("smoke").set_material(0, smoke)
     log(f"{len(places)} red flares")
 

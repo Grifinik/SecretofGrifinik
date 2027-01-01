@@ -706,6 +706,21 @@ def cut_material(d):
     return m
 
 
+def inside_out(d, skin):
+    """The monster's skin for its pieces: seen from the inside too, where a piece is not closed."""
+    name = "MI_TentacleMonster_Pieces"
+    mi = (unreal.load_asset(f"{d}/{name}") if EAL.does_asset_exist(f"{d}/{name}") else unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+        name, d, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew()))
+    mi.set_editor_property("parent", skin)
+    how = mi.get_editor_property("base_property_overrides")
+    how.set_editor_property("override_two_sided", True)
+    how.set_editor_property("two_sided", True)
+    mi.set_editor_property("base_property_overrides", how)
+    MEL.update_material_instance(mi)
+    EAL.save_loaded_asset(mi, only_if_is_dirty=False)
+    return mi
+
+
 def school():
     """For the scene in the school: the monster with the seams of the first two cuts (on its own skeleton, so its animations
     fit), and its pieces, which have a skeleton and an animation of their own. After the phase TentacleMonster."""
@@ -715,7 +730,7 @@ def school():
     if not whole or not skin:
         err("school: first import TentacleMonster")
         return
-    cut = cut_material(d)
+    cut, both = cut_material(d), inside_out(d, skin)
     cvar = "Interchange.FeatureFlags.Import.FBX"
     was = unreal.SystemLibrary.get_console_variable_bool_value(cvar)
     unreal.SystemLibrary.execute_console_command(None, f"{cvar} 0")
@@ -739,7 +754,7 @@ def school():
             if sorted(names) != sorted(slots):
                 err(f"{mesh}: slots {names}, want {slots} (the scene shows and hides them by name)")
             for s, n in zip(have, names):
-                s.set_editor_property("material_interface", cut if n.startswith(("Cut", "Line")) else skin)
+                s.set_editor_property("material_interface", cut if n.startswith(("Cut", "Line")) else both if own else skin)
             sk.set_editor_property("materials", have)     # (no levels of detail: it is only ever seen from close by)
             EAL.save_loaded_asset(sk, only_if_is_dirty=False)
             skel = sk.get_editor_property("skeleton")
