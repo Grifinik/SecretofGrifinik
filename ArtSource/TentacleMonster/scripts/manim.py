@@ -107,6 +107,14 @@ def runb(f,fn=run):
     try: return fn(f)
     finally: G.update(old)
 def dropb(f): return runb(f,drop)
+def inaims(ph,m=1.):       # indoors: every tentacle pressed along the back, it trails behind
+    a=TAU*ph; q1,q2,q3=[sin(a+q) for q in(0,2.1,4.2)]; w=lambda k,v:[m*v*ss(0,.16,i/(NTB[k]-1)) for i in range(NTB[k])]
+    return [('A_l',(12,70,25),(30,230,-5+8*q1),(38+10*q2,420,-45+14*q1),w('A_l',.95),1),('B_r',(-30,70,15),(-42,230,-20+8*q2),(-40+10*q3,400,-70+14*q2),w('B_r',.95),1),('C_l',(34,70,5),(40,230,-25+8*q3),(30+10*q1,400,-75+14*q3),w('C_l',.95),1),
+      ('A_r',(-12,70,20),(-26,190,0+8*q2),(-36+8*q1,330,-35+12*q2),w('A_r',.95),1),('B_l',(28,70,10),(40,190,-15+8*q3),(38+8*q2,320,-55+12*q3),w('B_l',.95),1),('C_r',(-32,70,0),(-40,190,-25+8*q1),(-34+8*q3,310,-65+12*q1),w('C_r',.95),1),('D_l',(24,80,-10),(34,180,-40+8*q2),(34+8*q1,280,-80+12*q2),w('D_l',.95),1),('D_r',(-24,80,-10),(-34,170,-40+8*q3),(-34+8*q2,250,-75+12*q3),w('D_r',.95),1)]
+def runin(f):              # RunB for corridors and stairs: same arms and legs, same rhythm, so the two can change at any moment
+    G=globals(); o=G['runaims'],G['runwave']; G['runaims']=inaims; G['runwave']=lambda R,ph,m=1.: wave(R,ph,2*m,.5,cyc=1)
+    try: return runb(f)
+    finally: G['runaims'],G['runwave']=o
 def whip(k,f,keys,lag):        # weight per bone; the tip follows later than the root
     return [float(K(f-lag*i,*keys)) for i in range(NTB[k])]
 def strike(f,N=50):            # pulls three long tentacles back, whips them forward, they hit at frame 19
@@ -137,6 +145,6 @@ def hurt(f,N=42):              # the grenade: thrown back, one arm over the face
     ft={'l':(tuple(np.array(F0['l'][0])),tuple(np.array(F0['l'][1])+(-7*w,0,0))),'r':(tuple(np.array(F0['r'][0])+K(f,(0,(0,0,0)),(2,(0,4,6)),(5,(-3,24,14)),(9,(-5,46,0)),(27,(-5,46,0)),(32,(-3,24,12)),(38,(0,0,0)))),F0['r'][1])}
     aims=[('A_l',(60,0,400),(90,-170,360),(-60,-210,190),whip('A_l',f,[(0,0),(13,.85),(20,.85),(N-10,0)],.3)),('B_r',(-130,10,300),(-150,-160,290),(50,-190,240),whip('B_r',f,[(0,0),(13,.85),(20,.85),(N-10,0)],.3)),('C_l',(150,60,220),(210,-120,190),(-20,-200,130),whip('C_l',f,[(0,0),(13,.8),(20,.8),(N-12,0)],.3))]
     return solve(R,p+np.array((0,24,-12))*w,ft,aims)
-LIST=[('Idle',idle,120,1,None,'standing, breathing, a slow wave runs along every tentacle'),('Walk',walk,40,1,150,'heavy steps, head still'),('Drop',drop,16,0,None,'from standing down onto all fours; its last frame is the first frame of Run'),('Run',run,RN,1,RV,'the chase on all fours, hind feet wide, hands close; the three long tentacles reach forward'),('DropB',dropb,16,0,None,'the same drop for RunB'),('RunB',runb,RN,1,RV,'the chase on all fours, hands wide, hind feet close'),
+LIST=[('Idle',idle,120,1,None,'standing, breathing, a slow wave runs along every tentacle'),('Walk',walk,40,1,150,'heavy steps, head still'),('Drop',drop,16,0,None,'from standing down onto all fours; its last frame is the first frame of Run'),('Run',run,RN,1,RV,'the chase on all fours, hind feet wide, hands close; the three long tentacles reach forward'),('DropB',dropb,16,0,None,'the same drop for RunB'),('RunB',runb,RN,1,RV,'the chase on all fours, hands wide, hind feet close'),('RunIn',runin,RN,1,RV,'RunB with the tentacles along the back, for corridors and stairs; same feet at the same time'),
       ('Strike',strike,50,0,None,'three long tentacles whip forward; they hit at frame 19 (0.63 s), about 4.5 m in front of it'),('Threat',threat,84,0,None,'stands up straight, arms and tentacles spread from frame 26 to 58'),('Hurt',hurt,42,0,None,'the grenade: thrown back at frame 5, arm and tentacles in front of the face until frame 20')]
 def frames(n): fn,N=[(q[1],q[2]) for q in LIST if q[0]==n][0]; return [fn(f) for f in range(N+1)]

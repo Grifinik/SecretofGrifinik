@@ -358,6 +358,8 @@ void AGrifinikHunter::Go(EGrifinikHunt To)
 		PlayOn(Drop, false, 0.15f, 1.2f);
 		break;
 	case EGrifinikHunt::Runs:
+		bUnderRoof = false;
+		NextRoof = 0.0;
 		PlayOn(Run, true, 0.1f);
 		break;
 	case EGrifinikHunt::Bangs:
@@ -529,7 +531,7 @@ void AGrifinikHunter::Move(float Dt, bool bForward)
 	const FVector D = Way.At(S + (bForward ? 260.0 : -200.0)) - P;
 	SetActorLocation(P, false, nullptr, ETeleportType::None);
 	const double Climb = FMath::RadiansToDegrees(FMath::Atan2(Way.Smooth(S + 130.0).Z - Way.Smooth(S - 130.0).Z, 260.0));     // (stairs)
-	Pitch = FMath::FInterpTo(Pitch, bForward ? Climb : -Climb, Dt, 8.0);
+	Tilt = FMath::FInterpTo(Tilt, bForward ? Climb : -Climb, Dt, 8.0);
 	if (D.Size2D() > 40.0)
 	{
 		TurnTo(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)), Dt, bForward ? 300.0 : 130.0);
@@ -541,7 +543,7 @@ void AGrifinikHunter::TurnTo(double Yaw, float Dt, double MaxRate)
 	const double Left = FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, Yaw);
 	TurnRate = FMath::FInterpTo(TurnRate, FMath::Clamp(Left * 6.0, -MaxRate, MaxRate), Dt, 12.0);
 	const double Step = FMath::Clamp(TurnRate * Dt, -FMath::Abs(Left), FMath::Abs(Left));
-	SetActorRotation(FRotator(Pace > 1.0 ? Pitch : 0.0, GetActorRotation().Yaw + Step, 0.0));
+	SetActorRotation(FRotator(Pace > 1.0 ? Tilt : 0.0, GetActorRotation().Yaw + Step, 0.0));
 }
 
 /** You hear and feel it come. */
@@ -645,6 +647,18 @@ void AGrifinikHunter::RunOn(const ACharacter& You, float Dt)
 		return;
 	}
 	Move(Dt);
+	if (RunInside && Since > NextRoof)
+	{
+		NextRoof = Since + 0.25;
+		const FVector Back = GetActorLocation() + GetActorForwardVector().GetSafeNormal2D() * 120.0 + FVector(0.0, 0.0, 130.0);
+		const bool bRoof = GetWorld()->LineTraceTestByObjectType(Back, Back + FVector(0.0, 0.0, 330.0),
+			FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(HunterRoof), false, this));
+		if (bRoof != bUnderRoof)
+		{
+			bUnderRoof = bRoof;
+			UGrifinikStoryLibrary::PlayInStep(Body, bRoof ? RunInside : Run, 0.3f);
+		}
+	}
 	UGrifinikStoryLibrary::SetSmoothRate(Body, FMath::Clamp(Pace / PaceOfRun, 0.55, 1.45));
 	Steps(Dt);
 	BreakThrough();
@@ -1032,14 +1046,23 @@ void AGrifinikHunter::Cut(int32 PieceIndex, const FVector& Ahead, const FVector&
 	}
 }
 
-/** What was in the hole flies ahead of it. */
+/** What was in the hole flies ahead of it. Never more than about 100 pieces at once: the oldest go first. */
 void AGrifinikHunter::Throw(UInstancedStaticMeshComponent& Of, const FBox& Hole, const FTransform& Frame, const FVector& Ahead)
 {
 	const FVector Size = Hole.GetSize();
 	int32 N[3];
 	for (int32 Axis = 0; Axis < 3; ++Axis)
 	{
-		N[Axis] = FMath::Clamp(FMath::RoundToInt32(Size[Axis] / 110.0), 1, 3);
+		N[Axis] = FMath::Clamp(FMath::RoundToInt32(Size[Axis] / 95.0), 1, 6);
+	}
+	while (N[0] * N[1] * N[2] > 18)                                // (not too many at once, and no long beams)
+	{
+		--N[N[0] >= N[1] && N[0] >= N[2] ? 0 : N[1] >= N[2] ? 1 : 2];
+	}
+	Flying.RemoveAll([](const TWeakObjectPtr<AActor>& Piece) { return !Piece.IsValid(); });
+	for (; Flying.Num() > 90; Flying.RemoveAt(0))
+	{
+		Flying[0]->Destroy();
 	}
 	const FVector Cell(Size.X / N[0], Size.Y / N[1], Size.Z / N[2]);
 	for (int32 x = 0; x < N[0]; ++x)
@@ -1057,7 +1080,8 @@ void AGrifinikHunter::Throw(UInstancedStaticMeshComponent& Of, const FBox& Hole,
 				{
 					continue;
 				}
-				Chunk->SetLifeSpan(FMath::FRandRange(5.0f, 8.0f));
+				Chunk->SetLifeSpan(bUnderRoof ? FMath::FRandRange(2.0f, 3.5f) : FMath::FRandRange(5.0f, 8.0f));
+				Flying.Add(Chunk);
 				UStaticMeshComponent* C = Chunk->GetStaticMeshComponent();
 				C->SetMobility(EComponentMobility::Movable);
 				C->SetStaticMesh(Cube);

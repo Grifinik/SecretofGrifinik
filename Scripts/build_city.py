@@ -182,11 +182,12 @@ def hunter():
     h = B.spawn(unreal.GrifinikHunter, (x, y, 0), math.degrees(math.atan2(py - y, px - x)), "Hunter", "City/Monster")
     mesh = unreal.load_asset(f"{MONSTER}/SKM_TentacleMonster")
     h.get_component_by_class(unreal.SkeletalMeshComponent).set_skeletal_mesh_asset(mesh)
-    for prop, anim in (("idle", "Idle"), ("walk", "Walk"), ("threat", "Threat"), ("strike", "Strike"), ("drop", "DropB"), ("run", "RunB")):
+    for prop, anim in (("idle", "Idle"), ("walk", "Walk"), ("threat", "Threat"), ("strike", "Strike"), ("drop", "DropB"), ("run", "RunB"),
+                       ("run_inside", "RunIn")):
         h.set_editor_property(prop, unreal.load_asset(f"{MONSTER}/A_TentacleMonster_{anim}"))
     for prop, sound in (("step_sound", "S_Thud"), ("roar_sound", "S_Roar"), ("sniff_sound", "S_Sniff"), ("heart_sound", "S_Heartbeat")):
         h.set_editor_property(prop, unreal.load_asset(f"/Game/Breakout/Audio/{sound}"))
-    missing = [p for p in ("idle", "walk", "threat", "strike", "drop", "run", "step_sound", "roar_sound", "sniff_sound", "heart_sound")
+    missing = [p for p in ("idle", "walk", "threat", "strike", "drop", "run", "run_inside", "step_sound", "roar_sound", "sniff_sound", "heart_sound")
                if h.get_editor_property(p) is None]
     if missing or mesh is None:
         err(f"the monster misses {missing} (mesh: {mesh is not None}): run import_characters -Phase TentacleMonster")

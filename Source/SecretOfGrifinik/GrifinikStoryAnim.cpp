@@ -154,6 +154,19 @@ void UGrifinikStoryAnim::Play(UAnimSequenceBase* Anim, bool bLoop, float Fade)
 	}
 }
 
+void UGrifinikStoryAnim::PlayInStep(UAnimSequenceBase* Anim, float Fade)
+{
+	if (Tracks.Num() == 0 || !Anim || Tracks.Last().Anim == Anim)
+	{
+		return;
+	}
+	const auto Time = Tracks.Last().Time;
+	const auto Rate = Tracks.Last().Rate;
+	Play(Anim, true, Fade);
+	Tracks.Last().Time = Time;
+	Tracks.Last().Rate = Rate;
+}
+
 void UGrifinikStoryAnim::SetRate(float Rate)
 {
 	if (Tracks.Num() > 0)
@@ -247,6 +260,14 @@ void UGrifinikStoryLibrary::PlaySmooth(USkeletalMeshComponent* Body, UAnimSequen
 	if (Story)
 	{
 		Story->Play(Anim, bLoop, Fade);
+	}
+}
+
+void UGrifinikStoryLibrary::PlayInStep(USkeletalMeshComponent* Body, UAnimSequenceBase* Anim, float Fade)
+{
+	if (UGrifinikStoryAnim* Story = StoryAnim(Body))
+	{
+		Story->PlayInStep(Anim, Fade);
 	}
 }
 

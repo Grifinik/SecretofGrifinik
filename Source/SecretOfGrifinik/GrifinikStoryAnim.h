@@ -64,6 +64,8 @@ class SECRETOFGRIFINIK_API UGrifinikStoryAnim : public UAnimInstance
 
 public:
 	void Play(UAnimSequenceBase* Anim, bool bLoop, float Fade);
+	/** A loop of the same length takes over where the one before it is, at the same rate (two ways to run, same steps). */
+	void PlayInStep(UAnimSequenceBase* Anim, float Fade);
 	void SetRate(float Rate);
 	void Skip(float Seconds);
 
@@ -108,6 +110,10 @@ public:
 	/** Plays an animation on a body and fades it in over what it did before. The same animation again just goes on. */
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
 	static void PlaySmooth(USkeletalMeshComponent* Body, UAnimSequenceBase* Anim, bool bLoop, float Fade = 0.25f);
+
+	/** Another loop with the same steps takes over in the middle of a step (length and rate must be the same). */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
+	static void PlayInStep(USkeletalMeshComponent* Body, UAnimSequenceBase* Anim, float Fade = 0.25f);
 
 	/** How fast the newest animation runs (1 = as made). */
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")

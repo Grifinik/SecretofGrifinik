@@ -8,7 +8,7 @@ for the chase on all fours: both are in here. This is the light version for the 
 |---|---|
 | `SKM_TentacleMonster.fbx` | the body on a skeleton of its own (151 bones), 61,300 triangles, one material `M_TentacleMonster` |
 | `TentacleMonster_*.png` | textures (BaseColor and Normal 4096, Normal is OpenGL like the others; Emissive = the red eyes) |
-| `A_TentacleMonster_*.fbx`, `anims.json` | seven animations, 30 frames per second; lengths, speeds and hit frames are in the json |
+| `A_TentacleMonster_*.fbx`, `anims.json` | the animations, 30 frames per second; lengths, speeds and hit frames are in the json |
 | `TentacleMonster.blend` | mesh, skeleton, material and the animations together |
 | `check_poses.jpg` | standing, dropping, running, attacking: made with these files |
 | `scripts/` | how it was made; the detailed meshes are in the project folder `mission3/monster/scripts` |
@@ -32,6 +32,7 @@ that day. It has no physics asset, so it can't fall down by itself.
 | Run | 18, loop, 700 cm/s | version A, only a spare: a gallop on all fours: head low, the three long tentacles reach forward; hind feet wide (114 cm apart), hands close (68 cm) |
 | **DropB** | 16 | the drop for RunB; play it before RunB |
 | **RunB** | 18, loop, 700 cm/s | **the chase** (Alex picked it on 1 January 2027): the same gallop with hands wide (122 cm apart), elbows out, hind feet close (57 cm) |
+| RunIn | 18, loop, 700 cm/s | RunB with the tentacles along the back (285 cm high, 250 cm wide): for corridors and stairs. Same steps at the same time, so it can change with RunB at any moment (`PlayInStep`) |
 | Strike | 50 | three long tentacles whip forward; they hit at frame 19 (0.63 s), 4.5 to 5 m in front of it |
 | Threat | 84 | stands up straight, arms and tentacles spread (frames 26 to 58); needs 7.5 m of height, so outside only |
 | Hurt | 42 | the grenade: thrown back at frame 5, arm and tentacles in front of its face |
