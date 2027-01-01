@@ -57,7 +57,7 @@ def component(actor, mesh, cull, shadow, tags=(), profile="NoCollision", numbers
         c.set_cast_shadow(False)
     if profile == "NoCollision":                 # (the boxes carry the light that Lumen throws back; 90,000 pieces would only cost)
         B.setp(c, affect_distance_field_lighting=False)
-        c.set_generate_overlap_events(False)
+        c.set_editor_property("generate_overlap_events", False)
     if tags:
         c.set_editor_property("component_tags", list(tags))
     return c
