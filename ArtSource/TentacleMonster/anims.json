@@ -3,7 +3,7 @@
  "forward": "Blender -Y = Unreal +Y (turn the mesh component by -90 degrees yaw, like the mannequin)",
  "pivot": "floor between the feet",
  "playback": "play rate = actor speed / speed (Walk 150 cm/s, Run 700 cm/s)",
- "last_frame": "first frame = last frame in loops; every one-shot starts and ends in frame 0 of Idle, only Drop ends in frame 0 of Run",
+ "last_frame": "first frame = last frame in loops; every one-shot starts and ends in frame 0 of Idle, only Drop ends in frame 0 of Run, DropB in frame 0 of RunB",
  "animations": [
   {
    "name": "Idle",
@@ -43,7 +43,27 @@
    "seconds": 0.6,
    "loop": true,
    "speed": 700.0,
-   "note": "the chase on all fours; the three long tentacles reach forward"
+   "note": "the chase on all fours, hind feet wide, hands close; the three long tentacles reach forward"
+  },
+  {
+   "name": "DropB",
+   "file": "A_TentacleMonster_DropB.fbx",
+   "frames": 16,
+   "fps": 30,
+   "seconds": 0.5333,
+   "loop": false,
+   "speed": null,
+   "note": "the same drop for RunB"
+  },
+  {
+   "name": "RunB",
+   "file": "A_TentacleMonster_RunB.fbx",
+   "frames": 18,
+   "fps": 30,
+   "seconds": 0.6,
+   "loop": true,
+   "speed": 700.0,
+   "note": "the chase on all fours, hands wide, hind feet close"
   },
   {
    "name": "Strike",

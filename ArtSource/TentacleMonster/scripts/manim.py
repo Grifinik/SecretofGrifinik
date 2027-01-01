@@ -69,6 +69,7 @@ def walk(f,N=40,v=150.):       # slow and heavy, head low and still, looking at 
     fingers(R,12+5*sin(a)); wave(R,ph,5,.6,cyc=(1,1,1,1)); tail(R,ph,5,1,2); return solve(R,(-5*sin(a),-2,-13+3.2*cos(2*a+.5)),ft)
 RV,RN,RD,RH=700.,18,.30,.26          # the chase on all fours: speed, frames, how long each foot is down
 YH,YA,GA,IN,FC,HH,TW=53.,-108.,.6,13.,.3,62.,24.   # where hind feet and hands stand along the way, how much the back bends; swinging hands: inward, finger curl, height, turn
+HF,FY,CL=40.,6.,0.                # height of the swinging hind feet, how far they turn out, shoulders raised
 XH,XA,KN,EL=57.,34.,38.,-45.        # how far the hind feet and the hands stand from the middle line, knees out, elbows out (degrees)
 def runparts(ph):              # hind feet land at 0 and .11, hands at .43 and .55, then everything is in the air
     R={}; st=RV*RN/30*RD; g=cos(TAU*(ph-.90)); g2=cos(TAU*(ph-.15)); ft={}; hn={}; gr={}   # g 1: gathered, back arched; -1: stretched out
@@ -77,9 +78,9 @@ def runparts(ph):              # hind feet land at 0 and .11, hands at .43 and .
     for i,q in enumerate(sp): add(R,**{f'spine_0{i+1}':(q,0,-.6*yaw)}); tot+=q
     hd=6+4*cos(TAU*(ph-.62))
     for n,w in(('neck_01',.33),('neck_02',.33),('neck_03',.22),('head',.12)): add(R,**{n:((hd-tot)*w,0,.35*yaw)})
-    for s,g_,o in(('l',1,0),('r',-1,-.11)): t,to=foot(ph+o,RD,st,g_*XH,40,YH-50.,g_*6,(52,86,-18)); ft[s]=t; add(R,**{'toe_'+s:(to,0,0),'_knee_'+s:(KN,0,0),'_elbow_'+s:(EL,0,0)})
+    for s,g_,o in(('l',1,0),('r',-1,-.11)): t,to=foot(ph+o,RD,st,g_*XH,HF,YH-50.,g_*FY,(52,86,-18)); ft[s]=t; add(R,**{'toe_'+s:(to,0,0),'_knee_'+s:(KN,0,0),'_elbow_'+s:(EL,0,0)})
     for s,g_,o in(('r',-1,-.43),('l',1,-.55)):
-        q=(ph+o)%1; (x,y,z),(pt,_,rz)=foot(ph+o,RH,st*RH/RD,g_*XA,HH,YA,-g_*4,(50,66,-16),(.66,1.05))[0]; x-=g_*IN*sin(math.pi*(q-RH)/(1-RH)) if q>RH else 0; rz+=g_*TW*sin(math.pi*(q-RH)/(1-RH)) if q>RH else 0; hn[s]=((x,y,z-3.2),(pt,0,rz)); gr[s]=float(K(q,(0,1),(RH-.05,1),(RH+.16,0),(.74,0),(.97,1))); add(R,**{'clavicle_'+s:(0,0,g_*7*cos(TAU*(q-.02)))})
+        q=(ph+o)%1; (x,y,z),(pt,_,rz)=foot(ph+o,RH,st*RH/RD,g_*XA,HH,YA,-g_*4,(50,66,-16),(.66,1.05))[0]; x-=g_*IN*sin(math.pi*(q-RH)/(1-RH)) if q>RH else 0; rz+=g_*TW*sin(math.pi*(q-RH)/(1-RH)) if q>RH else 0; hn[s]=((x,y,z-3.2),(pt,0,rz)); gr[s]=float(K(q,(0,1),(RH-.05,1),(RH+.16,0),(.74,0),(.97,1))); add(R,**{'clavicle_'+s:(0,-g_*CL,g_*7*cos(TAU*(q-.02)))})
         for n in FN: add(R,**{f'{n}_01_{s}':(-8*FC*(1-gr[s]),0,0),f'{n}_02_{s}':(-12*FC*(1-gr[s]),0,0)})
     for i in range(1,8): add(R,**{f'tail_0{i}':((-.17*(th-22) if i<7 else 0)+2.5*sin(TAU*ph-.7*i),0,-.5*yaw+2.5*sin(TAU*ph-.6*i+1))})
     pos=np.array((0,-8+4*g,-36+6.5*cos(TAU*(ph-.93))+2.5*cos(2*TAU*(ph-.2))))
@@ -100,6 +101,12 @@ def drop(f,N=16):              # from standing down onto all fours; the last fra
         a,b=F0[s],f1[s]; uu=float(K(f,(2,0),(11,1)) if s=='r' else K(f,(6,0),(N,1))); ft[s]=(tuple(np.array(a[0])*(1-uu)+np.array(b[0])*uu+np.array((0,0,18*sin(math.pi*uu)))),tuple(np.array(a[1],float)*(1-uu)+np.array(b[1],float)*uu))
         q,_=world(M0,'middle_01_'+s); _,H=world(M0,'hand_'+s); hn[s]=(q*(1-u)+np.array(h1[s][0])*u+np.array(((1 if s=='l' else -1)*DX*sin(math.pi*u),-DY*sin(math.pi*u),DZ*sin(math.pi*u))),matslerp(H,rotm(*h1[s][1]),u),float(K(f,(0,0),(8,1)))); gr[s]=g1[s]*u+1e-6
     return solve(R,p0*(1-w)+p1*w,ft,runaims(0,wf),hn,gr)
+VARB=dict(XH=28.52,XA=61.,KN=2.11,EL=71.06,YH=58.27,YA=-112.,GA=.351,IN=-16.14,FC=-.289,TW=-34.41,HH=54.74,HF=47.62,FY=10.35,CL=-1.8,DX=0.,DY=34.,DZ=10.,DU=1.,DK=5.)   # run B: hands wide, hind feet close (run A is the numbers above)
+def runb(f,fn=run):
+    G=globals(); old={k:G[k] for k in VARB}; G.update(VARB)
+    try: return fn(f)
+    finally: G.update(old)
+def dropb(f): return runb(f,drop)
 def whip(k,f,keys,lag):        # weight per bone; the tip follows later than the root
     return [float(K(f-lag*i,*keys)) for i in range(NTB[k])]
 def strike(f,N=50):            # pulls three long tentacles back, whips them forward, they hit at frame 19
@@ -130,6 +137,6 @@ def hurt(f,N=42):              # the grenade: thrown back, one arm over the face
     ft={'l':(tuple(np.array(F0['l'][0])),tuple(np.array(F0['l'][1])+(-7*w,0,0))),'r':(tuple(np.array(F0['r'][0])+K(f,(0,(0,0,0)),(2,(0,4,6)),(5,(-3,24,14)),(9,(-5,46,0)),(27,(-5,46,0)),(32,(-3,24,12)),(38,(0,0,0)))),F0['r'][1])}
     aims=[('A_l',(60,0,400),(90,-170,360),(-60,-210,190),whip('A_l',f,[(0,0),(13,.85),(20,.85),(N-10,0)],.3)),('B_r',(-130,10,300),(-150,-160,290),(50,-190,240),whip('B_r',f,[(0,0),(13,.85),(20,.85),(N-10,0)],.3)),('C_l',(150,60,220),(210,-120,190),(-20,-200,130),whip('C_l',f,[(0,0),(13,.8),(20,.8),(N-12,0)],.3))]
     return solve(R,p+np.array((0,24,-12))*w,ft,aims)
-LIST=[('Idle',idle,120,1,None,'standing, breathing, a slow wave runs along every tentacle'),('Walk',walk,40,1,150,'heavy steps, head still'),('Drop',drop,16,0,None,'from standing down onto all fours; its last frame is the first frame of Run'),('Run',run,RN,1,RV,'the chase on all fours; the three long tentacles reach forward'),
+LIST=[('Idle',idle,120,1,None,'standing, breathing, a slow wave runs along every tentacle'),('Walk',walk,40,1,150,'heavy steps, head still'),('Drop',drop,16,0,None,'from standing down onto all fours; its last frame is the first frame of Run'),('Run',run,RN,1,RV,'the chase on all fours, hind feet wide, hands close; the three long tentacles reach forward'),('DropB',dropb,16,0,None,'the same drop for RunB'),('RunB',runb,RN,1,RV,'the chase on all fours, hands wide, hind feet close'),
       ('Strike',strike,50,0,None,'three long tentacles whip forward; they hit at frame 19 (0.63 s), about 4.5 m in front of it'),('Threat',threat,84,0,None,'stands up straight, arms and tentacles spread from frame 26 to 58'),('Hurt',hurt,42,0,None,'the grenade: thrown back at frame 5, arm and tentacles in front of the face until frame 20')]
 def frames(n): fn,N=[(q[1],q[2]) for q in LIST if q[0]==n][0]; return [fn(f) for f in range(N+1)]
