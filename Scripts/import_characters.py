@@ -83,8 +83,8 @@ HOLDS = {"GrifSoldier": (("SM_GrifSoldier_Sword", None, "y", (55.0, 72.0), (-90.
          "Enemy": (("SM_Enemy_Rifle", "EnemyRifle", "x", (38.0, 47.0), (10.0, 20.0)),),
          "EnemyElite": (("SM_EnemyElite_Rifle", "EnemyEliteRifle", "x", (46.0, 56.0), (18.0, 28.0)),)}
 HELD_SIZE = {"BaseColor": 2048, "Normal": 2048}   # the others 1024
-LODS = 4                 # 100 %, 50 %, 25 %, 12.5 % of the triangles
-FACE_LODS = 3            # meshes with one of the new heads: at 12.5 % the face gets holes at the eyes and the mouth
+LODS = 4                 # Unreal's own steps: about 100 %, 25 %, 12 % and 6 % of the triangles
+FACE_LODS = (1.0, 0.5, 0.4)   # meshes with one of the new heads: with fewer the face gets holes at the eyes and the mouth
 EMISSIVE_STRENGTH = 4.0
 # cloth and gloves shine less than Unreal's usual 0.5: under a bright lamp it made your own dark sleeves pale grey
 SPECULAR = {"Squad": 0.2}
@@ -359,8 +359,10 @@ def import_mesh(name, d, fbx, manny, mats):
     except Exception as e:  # noqa: BLE001
         log(f"  ({name}: full precision UVs not set: {e})")
     try:
-        if sub.get_lod_count(sk) > levels(name):   # had more before: this call only takes them away, the next makes the rest anew
+        if levels(name) != LODS:   # the levels must be there before they can get their numbers; the next call makes them with these
             sub.regenerate_lod(sk, levels(name), True, False)
+            sk.lod_settings = face_steps()   # as an attribute: set_editor_property does not hand the numbers on to the mesh
+            sk.lod_settings = None           # the mesh keeps the numbers, not the object, which is never saved
         if not sub.regenerate_lod(sk, levels(name), True, False):
             err(f"{name}: levels of detail not made")
     except Exception as e:  # noqa: BLE001
@@ -378,7 +380,22 @@ def bone_names(sk):
 
 def levels(mesh):
     """How many levels of detail: SKM_<Name>_v2 of a character in FACES and the heads of their own get fewer."""
-    return FACE_LODS if mesh.endswith("_Head") or mesh.split("_")[1] in FACES else LODS
+    return len(FACE_LODS) if mesh.endswith("_Head") or mesh.split("_")[1] in FACES else LODS
+
+
+def face_steps():
+    """FACE_LODS as Unreal's settings: how many triangles each level keeps and how small on the screen it starts."""
+    groups = []
+    for i, part in enumerate(FACE_LODS):
+        r, size, g = unreal.SkeletalMeshOptimizationSettings(), unreal.PerPlatformFloat(), unreal.SkeletalMeshLODGroupSettings()
+        r.set_editor_property("num_of_triangles_percentage", part)
+        size.set_editor_property("default", 0.5 ** i)
+        g.set_editor_property("reduction_settings", r)
+        g.set_editor_property("screen_size", size)
+        groups.append(g)
+    steps = unreal.new_object(unreal.SkeletalMeshLODSettings)
+    steps.set_editor_property("lod_groups", groups)
+    return steps
 
 
 def check(sk, manny, sub):
