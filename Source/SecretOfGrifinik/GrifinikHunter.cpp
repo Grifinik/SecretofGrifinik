@@ -40,25 +40,29 @@ namespace
 	constexpr double HuntBehind = 60.0;
 	constexpr double HuntThin = 55.0;          // less than this does not stay beside the hole
 
-	// how fast it is (cm/s); you sprint 600, it runs at least 3 km/h (90 cm/s) faster
-	constexpr double PaceFastest = 1100.0;         // further behind than LeftVeryFar
-	constexpr double PaceFast = 940.0;
-	constexpr double PaceClosing = 810.0;
-	constexpr double PaceMore = 90.0;              // close behind you: this much faster than you
+	// how fast it is (cm/s); you sprint 600, it runs at least 4 km/h (120 cm/s) faster
+	constexpr double PaceFastest = 1150.0;         // further behind than LeftVeryFar
+	constexpr double PaceFast = 1000.0;
+	constexpr double PaceClosing = 860.0;
+	constexpr double PaceMore = 120.0;             // close behind you: this much faster than you
+	constexpr double PaceKill = 900.0;             // you don't run away: it comes to kill
 	constexpr double LeftVeryFar = 4000.0, LeftFar = 2200.0, LeftNear = 1300.0;
 	// right behind you it snaps at you, and that costs it a moment (then it comes again)
-	constexpr double SlipAt = 620.0, SlipTime = 1.1, SlipAgain = 1.6, SlipPace = 0.5;
-	constexpr double TouchAt = 520.0, TouchStop = 430.0, TouchBrakes = 3000.0;     // (it must not run into you)
-	constexpr double PaceSlow = 450.0;          // you dawdle: first like this...
-	constexpr double PaceKill = 800.0;          // ...then like this
+	constexpr double SlipAt = 620.0, SlipTime = 0.9, SlipAgain = 1.4, SlipPace = 0.5;
+	// at a corner it brakes so as not to run into you, but all in all only this long (s); then it kills. So nobody runs round it.
+	constexpr double TouchAt = 520.0, TouchStop = 430.0, TouchBrakes = 3000.0;
+	constexpr double MercyFull = 1.4, MercyBack = 0.2, MercyAt = 560.0, MercyNone = 300.0;
 	constexpr double HuntGetsUp = 900.0, HuntBrakes = 1500.0;
 	constexpr double PaceOfRun = 700.0, PaceOfWalk = 150.0;      // the speeds the animations are made for
-	constexpr double YouReallyRun = 480.0;       // you run at least this fast (or crawl this fast: 50)
-	constexpr double LazyGive = 1.0, LazyKill = 2.5;           // you may hesitate this long (s)
+	constexpr double YouReallyRun = 480.0;         // you run at least this fast (or crawl under something this fast: 50)
+	constexpr double LazyGive = 0.5;               // you may hesitate this long (s)
+	constexpr double CoverNear = 130.0;
+	constexpr double YouBackwards = 330.0, YouSideways = 450.0;      // nobody sprints backwards
 
-	constexpr double StrikeAt = 470.0, StrikeHits = 590.0, StrikeTime = 0.63;
+	constexpr double StrikeAt = 520.0, StrikeHits = 590.0, StrikeRate = 1.5, StrikeTime = 0.63 / StrikeRate, StrikeEnd = 1.1;
+	constexpr double StrikeLunge = 450.0;          // it throws itself forward
 	// your breath while it hunts you (s of sprint), and how much of it you get back in one second
-	constexpr double BreathFull = 50.0, BreathCrawl = 6.0, BreathHide = 1.5, BreathAgain = 8.0;
+	constexpr double BreathFull = 46.0, BreathCrawl = 6.0, BreathHide = 1.5, BreathAgain = 8.0;
 	constexpr double HuntRoomStop = 470.0;         // it stands this far from a room's wall
 	constexpr double HuntCalm = 9.0;           // hold your breath this long (s)
 	constexpr double HuntNoise = 0.7;
@@ -66,7 +70,7 @@ namespace
 	constexpr double HuntLoses = 7000.0;         // further along the way than this, and it can't see you: it gives up
 	constexpr double HuntCrumb = 60.0;
 	constexpr double AgainBehind = 2300.0;     // after you were caught it starts this far behind you
-	constexpr double AgainEvery = 12000.0;
+	constexpr double AgainEvery = 8000.0;
 
 	double FlatGap(const FVector& A, const FVector& B)
 	{
@@ -246,7 +250,7 @@ double AGrifinikHunter::FromRoom(int32 Which) const
 bool AGrifinikHunter::Sees(const ACharacter& You) const
 {
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(HunterSees), false, this);
-	const FVector Eyes = GetActorLocation() + FVector(0.0, 0.0, Now == EGrifinikHunt::Runs ? 170.0 : 280.0);
+	const FVector Eyes = GetActorLocation() + FVector(0.0, 0.0, Now == EGrifinikHunt::Runs || bUnderRoof ? 170.0 : 280.0);
 	return !GetWorld()->LineTraceTestByObjectType(Eyes, You.GetActorLocation() + FVector(0.0, 0.0, 40.0),
 		FCollisionObjectQueryParams(ECC_WorldStatic), Params);
 }
@@ -339,6 +343,9 @@ void AGrifinikHunter::GetHunt(EGrifinikHunt& OutNow, double& Gap, double& OutWay
 
 void AGrifinikHunter::Go(EGrifinikHunt To)
 {
+	UE_LOG(LogTemp, Display, TEXT("[Hunter] %.1f %s: %.0f cm from you; you %.0f cm/s at (%.0f, %.0f, %.0f), dawdling %.1f s, patience %.1f s, snaps %d"),
+		GetWorld()->GetTimeSeconds(), *StaticEnum<EGrifinikHunt>()->GetNameStringByValue(static_cast<int64>(To)),
+		FlatGap(GetActorLocation(), LastFeet), YourSpeed, LastFeet.X, LastFeet.Y, LastFeet.Z, Lazy, Mercy, Snaps);
 	Now = To;
 	Since = 0.0;
 	bHit = false;
@@ -363,8 +370,10 @@ void AGrifinikHunter::Go(EGrifinikHunt To)
 		PlayOn(Run, true, 0.1f);
 		break;
 	case EGrifinikHunt::Bangs:
-	case EGrifinikHunt::Strikes:
 		PlayOn(Strike, false, 0.16f);
+		break;
+	case EGrifinikHunt::Strikes:
+		PlayOn(Strike, false, 0.1f, StrikeRate);
 		break;
 	case EGrifinikHunt::Listens:
 		Noise = Calm = 0.0;
@@ -413,13 +422,22 @@ void AGrifinikHunter::Follow(const ACharacter& You, float Dt)
 			S -= Way.KeepLast(20000.0);
 		}
 	}
-	const bool bRuns = YourSpeed > (You.IsCrouched() ? 50.0 : YouReallyRun);
+	// (crawling only counts under something, and in the last step before it and after it)
+	const auto Under = [this, &You](double Ahead)
+	{
+		const FVector Back = You.GetActorLocation() + YourVelocity.GetSafeNormal2D() * Ahead;
+		return GetWorld()->LineTraceTestByObjectType(Back, Back + FVector(0.0, 0.0, 130.0), FCollisionObjectQueryParams(ECC_WorldStatic),
+			FCollisionQueryParams(SCENE_QUERY_STAT(HunterCover), false, this));
+	};
+	bCrawls = You.IsCrouched() && (Under(0.0) || Under(CoverNear) || Under(-CoverNear));
+	const bool bRuns = YourSpeed > (bCrawls ? 50.0 : YouReallyRun);
 	Lazy = bRuns ? 0.0 : Lazy + Dt;
 }
 
 void AGrifinikHunter::StartHunt(const ACharacter& You)
 {
 	SavedWay = FWay();
+	Mercy = MercyFull;
 	Way.Start(GetActorLocation());
 	Way.Add(Feet(You));
 	S = 0.0;
@@ -453,6 +471,13 @@ namespace
 		return Flag && Flag->GetPropertyValue_InContainer(&You);
 	}
 
+	void SetYourPace(ACharacter& You)
+	{
+		You.GetCharacterMovement()->MaxWalkSpeed = YourFlag(You, TEXT("Recovering")) ? YourValue(You, TEXT("Recovering Walk Speed"), 430.0)
+			: YourFlag(You, TEXT("Wants to Sprint")) ? YourValue(You, TEXT("Sprint Speed"), 600.0)
+			: YourValue(You, TEXT("Walk Speed"), 170.0);
+	}
+
 	/** You have breath again: no more staggering. */
 	void CanSprint(ACharacter& You)
 	{
@@ -460,8 +485,7 @@ namespace
 		{
 			Flag->SetPropertyValue_InContainer(&You, false);
 		}
-		You.GetCharacterMovement()->MaxWalkSpeed = YourFlag(You, TEXT("Wants to Sprint")) ? YourValue(You, TEXT("Sprint Speed"), 600.0)
-			: YourValue(You, TEXT("Walk Speed"), 170.0);
+		SetYourPace(You);
 	}
 }
 
@@ -497,6 +521,21 @@ void AGrifinikHunter::Breathe(ACharacter& You, float Dt)
 		Say(TEXT("ShowSubtitle"), TEXT("You are out of breath!"), 2.5);
 	}
 	bWasTired = bTired;
+	// backwards and sideways you are slower
+	const FVector Push = You.GetLastMovementInputVector().GetSafeNormal2D();
+	const double Forward = bWant && !Push.IsZero() ? FVector::DotProduct(Push, You.GetControlRotation().RotateVector(FVector::ForwardVector).GetSafeNormal2D()) : 1.0;
+	const double Limit = Forward < -0.3 ? YouBackwards : Forward < 0.3 ? YouSideways : 0.0;
+	if (Limit > 0.0 && You.GetCharacterMovement()->MaxWalkSpeed > Limit)
+	{
+		You.GetCharacterMovement()->MaxWalkSpeed = Limit;
+		bHeldBack = true;
+	}
+	else if (Limit <= 0.0 && bHeldBack)
+	{
+		bHeldBack = false;
+		SetYourPace(You);
+	}
+
 	double Breath = YourValue(You, TEXT("Sprint Meter"), 0.0);
 	if (bFresh)
 	{
@@ -590,10 +629,12 @@ void AGrifinikHunter::RunOn(const ACharacter& You, float Dt)
 	}
 
 	double Want, Brake = HuntBrakes;
+	bool bTouch = false;
 	if (Lazy < LazyGive)
 	{
 		Want = Left > LeftVeryFar ? PaceFastest : Left > LeftFar ? PaceFast : Left > LeftNear ? PaceClosing : YourSpeed + PaceMore;
-		if (Left < SlipAt && Hunted > Slipped + SlipAgain)
+		const bool bPatient = Mercy > 0.0;                         // (used up: nothing holds it back any more)
+		if (bPatient && Left < SlipAt && Hunted > Slipped + SlipAgain)
 		{
 			Slipped = Hunted;
 			++Snaps;
@@ -602,17 +643,18 @@ void AGrifinikHunter::RunOn(const ACharacter& You, float Dt)
 				Hear(RoarSound, 0.45f, FMath::FRandRange(0.95f, 1.15f));
 			}
 		}
-		if (Hunted < Slipped + SlipTime)
+		if (bPatient && Hunted < Slipped + SlipTime)
 		{
 			Want = SlipPace * YourSpeed;
 		}
 		const double Soon = bOtherFloor ? Gap : FMath::Min(Gap, FlatGap(GetActorLocation(), P + YourVelocity * 0.5));
-		if (Left < TouchAt || Soon < TouchAt)
+		if (bPatient && (Left < TouchAt || Soon < TouchAt))
 		{
 			Want = Soon < TouchStop ? 0.0 : 0.3 * YourSpeed;
 			Brake = TouchBrakes;
+			bTouch = true;
 		}
-		if (You.IsCrouched() && Left < LeftNear)
+		if (bCrawls && Left < LeftNear)
 		{
 			if (Left < 760.0 && Gap < 760.0)
 			{
@@ -630,8 +672,9 @@ void AGrifinikHunter::RunOn(const ACharacter& You, float Dt)
 	}
 	else
 	{
-		Want = Left > LeftFar ? PaceFast : Lazy < LazyKill ? FMath::Max(PaceSlow, YourSpeed + PaceMore) : PaceKill;
+		Want = Left > LeftFar ? PaceFast : PaceKill;
 	}
+	Mercy = bTouch ? FMath::Max(0.0, Mercy - Dt) : Gap > SlipAt ? FMath::Min(MercyFull, Mercy + MercyBack * Dt) : Mercy;
 	Pace = FMath::FInterpConstantTo(Pace, Want, Dt, Want > Pace ? HuntGetsUp : Brake);
 
 	// you are in a room: it stops outside
@@ -640,7 +683,8 @@ void AGrifinikHunter::RunOn(const ACharacter& You, float Dt)
 		Go(EGrifinikHunt::Listens);
 		return;
 	}
-	if (Gap < StrikeAt && Lazy > LazyGive * 0.9 && Sees(You))
+	if (((Gap < StrikeAt && Lazy > LazyGive) || (Gap < MercyAt && Mercy <= 0.0) || Gap < MercyNone)
+		&& (!bCrawls || Lazy > LazyGive) && Sees(You))
 	{
 		Hear(RoarSound, 0.8f, 0.85f);
 		Go(EGrifinikHunt::Strikes);
@@ -730,7 +774,11 @@ void AGrifinikHunter::Tick(float Dt)
 
 	case EGrifinikHunt::Roars:
 		TurnTo((P - GetActorLocation()).Rotation().Yaw, Dt, 160.0);
-		if (Since > 2.6)
+		if (Gap < StrikeAt && Since > 0.4 && Sees(*You))           // (you come close to have a look)
+		{
+			Go(EGrifinikHunt::Strikes);
+		}
+		else if (Since > 2.6 || (Since > 0.6 && Gap < 1200.0))
 		{
 			Go(EGrifinikHunt::Drops);
 		}
@@ -764,7 +812,7 @@ void AGrifinikHunter::Tick(float Dt)
 	case EGrifinikHunt::Bangs:
 		Pace = FMath::FInterpConstantTo(Pace, 0.0, Dt, HuntBrakes);
 		Move(Dt);
-		if (!bHit && Since > StrikeTime)
+		if (!bHit && Since > StrikeTime * StrikeRate)
 		{
 			bHit = true;
 			Hear(StepSound, 1.0f, 0.5f);
@@ -777,9 +825,12 @@ void AGrifinikHunter::Tick(float Dt)
 		break;
 
 	case EGrifinikHunt::Strikes:
-		Pace = FMath::FInterpConstantTo(Pace, 0.0, Dt, HuntBrakes);
-		Move(Dt);
-		TurnTo((P - GetActorLocation()).Rotation().Yaw, Dt, 220.0);
+		Pace = Since < StrikeTime ? FMath::Max(StrikeLunge, Pace - HuntBrakes * Dt) : FMath::FInterpConstantTo(Pace, 0.0, Dt, TouchBrakes);
+		if (Gap > 200.0)
+		{
+			Move(Dt);
+		}
+		TurnTo((P - GetActorLocation()).Rotation().Yaw, Dt, 300.0);
 		if (!bHit && Since > StrikeTime)
 		{
 			bHit = true;
@@ -791,7 +842,7 @@ void AGrifinikHunter::Tick(float Dt)
 			}
 			Shake(TEXT("BP_FlinchShake"), 0.7f);
 		}
-		if (Since > 1.3)
+		if (Since > StrikeEnd)
 		{
 			Go(EGrifinikHunt::Drops);
 		}
@@ -888,7 +939,11 @@ void AGrifinikHunter::Tick(float Dt)
 			}
 			break;
 		}
-		if (Room == INDEX_NONE && !(You->IsCrouched() && Gap > 700.0) && (YourSpeed > 30.0 || Gap < 900.0))
+		if (Room == INDEX_NONE && Gap < StrikeAt && Sees(*You))
+		{
+			Go(EGrifinikHunt::Strikes);
+		}
+		else if (Room == INDEX_NONE && !(You->IsCrouched() && Gap > 700.0) && (YourSpeed > 30.0 || Gap < 900.0))
 		{
 			Hear(RoarSound, 1.0f, 0.75f);
 			Shake(TEXT("BP_FearShake"), 1.2f);
@@ -1160,6 +1215,7 @@ void AGrifinikHunter::CatchOn(ACharacter& You)
 	YourSpeed = Lazy = 0.0;
 	YourVelocity = FVector::ZeroVector;
 	bFresh = true;
+	Mercy = MercyFull;
 	YourWay = SavedAt;
 	S = FMath::Max(0.0, Way.Length() - AgainBehind);
 	Off = FVector::ZeroVector;
