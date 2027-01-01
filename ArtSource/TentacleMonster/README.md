@@ -29,13 +29,14 @@ with the same command. It has no physics asset, so it can't fall down by itself.
 | Idle | 120, loop | standing, breathing, a slow wave runs along every tentacle |
 | Walk | 40, loop, 150 cm/s | heavy steps, head still |
 | Drop | 16 | from standing down onto all fours; play it before Run |
-| Run | 18, loop, 700 cm/s | the chase, a gallop on all fours: head low, the three long tentacles reach forward |
+| Run | 18, loop, 700 cm/s | the chase, a gallop on all fours: head low, the three long tentacles reach forward; hind feet 114 cm apart, hands 68 cm, no leg or arm touches another one |
 | Strike | 50 | three long tentacles whip forward; they hit at frame 19 (0.63 s), 4.5 to 5 m in front of it |
 | Threat | 84 | stands up straight, arms and tentacles spread (frames 26 to 58); needs 7.5 m of height, so outside only |
 | Hurt | 42 | the grenade: thrown back at frame 5, arm and tentacles in front of its face |
 
 Every one-shot starts and ends in the first frame of Idle; only Drop ends in the first frame of Run. To stop, blend from
-Run to Idle (about 0.4 s). Play rate = speed in the game / speed in the table. `scripts/manim.py`
+Run to Idle (about 0.4 s). Play rate = speed in the game / speed in the table. `scripts/manim.py`. `scripts/mpen.py "" Run` lists every frame in which arms and legs go through each other,
+`scripts/msearch.py` looks for widths where they don't.
 makes them, `scripts/mchk.py` measures them (feet don't slide, nothing goes under the floor, loops close).
 
 Still to make, together with the level: coming through the ceiling, and being cut into pieces by Grifinik's soldier.
