@@ -150,6 +150,69 @@ def make_sheet_material():
     return g.done()
 
 
+FIRE_CODE = """float n = Cols * Rows, t = frac(View.GameTime * Speed / n + Phase) * n, a = floor(t), b = fmod(a + 1, n), k = t - a;
+float2 cell = float2(1 / Cols, 1 / Rows), in_ = clamp(UV, 0.004, 0.996);
+float4 p = Texture2DSample(Tex, TexSampler, (float2(fmod(a, Cols), floor(a / Cols)) + in_) * cell);
+float4 q = Texture2DSample(Tex, TexSampler, (float2(fmod(b, Cols), floor(b / Cols)) + in_) * cell);
+float4 c = lerp(p, q, k);
+c.rgb *= lerp(Smoke, Fire, saturate((c.r - c.b) * 3.5 - 0.1));
+return c;"""
+
+
+def make_fire_material():
+    """A picture book of 8 x 6 pictures (T_CityFire, T_CitySmoke) on a card: the smoke covers, the flames shine."""
+    g = E.Graph("M_CityFire", blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
+    tex = g.node("TextureObjectParameter", -900, parameter_name="Book", texture=E.tex("T_CityFire_BC"), sampler_type=ST.SAMPLERTYPE_COLOR)
+    phase = g.node("ScalarParameter", -900, parameter_name="Phase", default_value=0.0)
+    phase.set_editor_property("use_custom_primitive_data", True)
+    phase.set_editor_property("primitive_data_index", 0)
+    c = g.custom(FIRE_CODE, unreal.CustomMaterialOutputType.CMOT_FLOAT4,
+                 [("UV", g.node("TextureCoordinate", -900), ""), ("Tex", tex, ""), ("Cols", g.scalar("Cols", 8), ""), ("Rows", g.scalar("Rows", 6), ""), ("Speed", g.scalar("Speed", 15), ""),
+                  ("Phase", phase, ""), ("Smoke", g.scalar("Smoke", 1.6), ""), ("Fire", g.scalar("Fire", 14), "")], "Two pictures of the book, one melting into the other")
+    rgb = g.node("ComponentMask", -200, r=True, g=True, b=True, a=False)
+    cover = g.node("ComponentMask", -200, r=False, g=False, b=False, a=True)
+    g.link(c, "", rgb, "")
+    g.link(c, "", cover, "")
+    g.out(rgb, "", MP.MP_EMISSIVE_COLOR)
+    near = g.node("DepthFade", 0, fade_distance_default=60.0)          # (no hard line where the card meets the ground)
+    g.link(cover, "", near, "Opacity")
+    g.out(near, "", MP.MP_OPACITY)
+    return g.done()
+
+
+INSIDE_CODE = """float3 n = normalize(float3(N.xy, 0.0001)), t = float3(-n.y, n.x, 0);
+float3 d = float3(dot(-V, t), -V.z, max(dot(V, n), 0.03));
+d.x = abs(d.x) < 0.0005 ? 0.0005 : d.x; d.y = abs(d.y) < 0.0005 ? 0.0005 : d.y;
+float2 size = float2(360, 320), q = float2(dot(P, t), P.z - 2) / size, cell = floor(q), f = (q - cell) * size;
+float deep = 430, k = frac(sin(dot(cell, float2(12.9898, 78.233)) + dot(n.xy, float2(3.1, 7.7))) * 43758.5), k2 = frac(k * 57.31);
+float tu = ((d.x > 0 ? size.x : 0) - f.x) / d.x, tv = ((d.y > 0 ? size.y : 0) - f.y) / d.y, tw = deep / d.z, m = min(tu, min(tv, tw));
+float3 h = float3(f, 0) + d * m;
+float3 wall = k < 0.35 ? float3(0.34, 0.40, 0.33) : k < 0.7 ? float3(0.46, 0.40, 0.29) : float3(0.33, 0.37, 0.42);
+float3 c; float2 at;
+if (m == tv) { c = d.y > 0 ? float3(0.38, 0.37, 0.34) : float3(0.20, 0.155, 0.115); at = h.xz; }
+else if (m == tu) { c = wall; at = h.zy; }
+else { float2 door = abs(h.xy - float2(size.x * (0.3 + 0.4 * k2), 102)) - float2(44, 102); c = max(door.x, door.y) < 0 ? float3(0.02, 0.02, 0.02) : wall; at = h.xy; }
+if (m != tv) c *= h.y < 130 ? 0.72 : 1;
+float3 s = Texture2DSample(Tex, TexSampler, at / 310 + k).rgb;
+c *= lerp(0.35, 1.25, s.r) * (1 - 0.45 * saturate(s.g * 3 - 1.7));
+float corner = saturate(min(min(h.x, size.x - h.x), min(h.y, size.y - h.y)) / 45 + (m == tw ? 0 : 0.45)) * 0.5 + 0.5;
+float light = pow(saturate(1 - h.z / deep * 0.8), 1.6);
+return c * light * corner * Bright;"""
+
+
+def make_inside_material():
+    """A room behind a hole in a wall that is only painted: the picture is worked out from where you look through it, so it has depth."""
+    g = E.Graph("M_CityInside", used_with_instanced_static_meshes=True, used_with_nanite=True)
+    p = g.node("TruncateLWC", -1700)
+    g.link(g.node("WorldPosition", -1900), "", p, "")
+    tex = g.node("TextureObjectParameter", -900, parameter_name="Noise", texture=E.tex("T_CityNoise_M"), sampler_type=ST.SAMPLERTYPE_MASKS)
+    c = g.custom(INSIDE_CODE, unreal.CustomMaterialOutputType.CMOT_FLOAT3, [("P", p, ""), ("N", g.node("VertexNormalWS", -1700), ""), ("V", g.node("CameraVectorWS", -1700), ""), ("Tex", tex, ""), ("Bright", g.scalar("Bright", 0.8), "")], "The room behind the hole")
+    g.out(c, "", MP.MP_BASE_COLOR)
+    g.out(g.node("Constant", r=1.0), "", MP.MP_ROUGHNESS)
+    g.out(g.node("Constant", r=0.0), "", MP.MP_SPECULAR)
+    return g.done()
+
+
 def tile_tex(tile, kind):
     own = E.tex(f"T_Tile_{tile}_{kind}")
     path = f"{ENV_TEX}/T_Tile_{tile}_{kind}"
@@ -177,6 +240,10 @@ def make_materials():
             E.instance(f"MI_{'' if name.startswith('City') else 'City'}{name}" + (f"_{high}" if high else ""), tile, t,
                        {"TileX": sx, "TileY": high or sy, "Dirt": 0.0 if name in INDOORS else 1.0, "Wet": WET.get(name, 0.0)})
             n += 1
+    fire = make_fire_material()
+    E.instance("MI_CityInside", make_inside_material(), {"Noise": E.tex("T_CityNoise_M")}, {"Bright": 0.8})
+    E.instance("MI_CityFire", fire, {"Book": E.tex("T_CityFire_BC")}, {"Speed": 15})
+    E.instance("MI_CitySmoke", fire, {"Book": E.tex("T_CitySmoke_BC")}, {"Speed": 4.5})
     for k, (pic, su, sv, cols, wall) in SHEETS.items():
         E.instance(f"MI_CitySheet_{k}", sheet, {q: E.tex(f"{pic}_{q}") for q in ("BC", "N", "ORM")}, {"StepU": su, "StepV": sv, "Cols": cols, "UseWall": wall})
         n += 1
@@ -192,6 +259,8 @@ def surface(name):
 def slot_material(slot):
     """Slots of the meshes: T G S I L = sheets, U_x = a sheet with a surface's pictures, E = broken brick, W = the house's wall (set per component), W_x = surface x"""
     slot = slot.split(".")[0]
+    if slot in ("F", "K"):
+        return f"{E.MAT}/MI_City{'Fire' if slot == 'F' else 'Inside'}"
     if slot in SHEETS or slot.startswith("U_"):
         return f"{E.MAT}/MI_CitySheet_{slot[0]}"
     return surface("CityBrick" if slot == "E" else slot[2:] if slot.startswith("W_") else "CityConcrete")

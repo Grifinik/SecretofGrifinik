@@ -90,8 +90,8 @@ def in_hand(comp, hand, at, turn):
     comp.set_relative_location_and_rotation(rel.translation, rel.rotation.rotator(), False, True)
 
 
-def place(weak):
-    """weak: city_plan.py's box of the weak ceiling."""
+def place(weak, surface=None):
+    """weak: city_plan.py's box of the weak ceiling; surface: what it is made of when the city has its art."""
     with open(os.path.join(PROJ, "ArtSource", "Anims", "soldier_anims.json"), encoding="utf-8") as f:
         soldier = json.load(f)
     x0, y0, x1, y1 = next(city_plan.rect(b) for b in city_plan.plan["buildings"] if b["name"] == "School")
@@ -115,7 +115,7 @@ def place(weak):
     c = part["ceiling"]
     c.set_relative_location(vec(*(w - o for w, o in zip(weak["c"], at))), False, True)
     c.set_relative_scale3d(vec(*(v / 100.0 for v in weak["s"])))
-    c.set_material(0, unreal.load_asset(f"{L.MAT_DIR}/MI_City_{weak['kind']}"))
+    c.set_material(0, unreal.load_asset(surface or f"{L.MAT_DIR}/MI_City_{weak['kind']}"))
     part["dust"].set_material(0, dust())
 
     for name, path in ANIMS.items():

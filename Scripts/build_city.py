@@ -89,16 +89,24 @@ def barrier_bp():
         L.mesh_comp(bp, "Wall", L.CUBE, collision="NoCollision")
         L.compile_bp(bp)
     bp = L.load_bp("BP_CityBarrier")
+    try:
+        L.BT.get_default_object(bp).get_editor_property("Look")
+    except Exception:  # noqa: BLE001          (the thing you see instead of the gray box; older ones don't have it)
+        L.add_var(bp, "Look", unreal.Actor.static_class(), editable=True)
+        L.compile_bp(bp)
     T.write_dsl(bp, """(event `self.ReceiveActorBeginOverlap`
   (params (OtherActor :type "Actor Object Reference"))
   (cast `/Game/Breakout/Blueprints/BP_BreakoutPlayer` OtherActor)
   (`SceneComponent.SetVisibility` (`self.Wall`) true false)
-  (`PrimitiveComponent.SetCollisionProfileName` (`self.Wall`) "BlockAll" true))""", "EventGraph")
+  (`PrimitiveComponent.SetCollisionProfileName` (`self.Wall`) "BlockAll" true)
+  (if (`KismetSystemLibrary.IsValid` (`self.Look`))
+    (`SceneComponent.SetVisibility` (`self.Wall`) false false)
+    (`Actor.SetActorHiddenInGame` (`self.Look`) false)))""", "EventGraph")
     L.compile_bp(bp)
     L.save_dir(L.BP_DIR)
 
 
-def barriers(later):
+def barriers(later, looks=None, D=None):
     """city_plan.py's `later`: they appear when you have been on floor 2 of the school."""
     x0, y0, x1, y1 = next(city_plan.rect(b) for b in city_plan.plan["buildings"] if b["name"] == "School")
     z0, z1 = city_plan.SCHOOL_UP
@@ -108,6 +116,8 @@ def barriers(later):
         wall.set_relative_scale3d(vec(*(v / 100.0 for v in b["s"])))
         wall.set_material(0, unreal.load_asset(f"{L.MAT_DIR}/MI_City_{b['kind']}"))
         wall.set_visibility(False)
+        if D:
+            B.setp(a, Look=looks.barrier_look(b["name"], D))
         t = a.get_component_by_class(unreal.BoxComponent)
         t.set_box_extent(vec((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2))
         t.set_world_location(vec((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), False, True)
@@ -294,9 +304,10 @@ def main():
                 looks.pavements(D)
                 looks.posts(D)
                 looks.dress(D)
+                looks.fires(D)
             else:
                 log("no city art imported (run import_city_art): the city stays gray")
-            barriers(city_plan.later)
+            barriers(city_plan.later, looks, D)
             daylight()
             lamps(city_plan.lights)
             flares(city_plan.flares)
@@ -304,7 +315,7 @@ def main():
                 names(city_plan.signs)
             scares()
             hunter()
-            importlib.reload(school_scene).place(weak[0])
+            importlib.reload(school_scene).place(weak[0], looks.A.surface("CityCeiling") if D else None)
             x, y, yaw = city_plan.START
             B.spawn(unreal.PlayerStart, (x, y, 100), yaw, "PlayerStart", "City")
             world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
