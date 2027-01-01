@@ -176,6 +176,7 @@ private:
 	double HomeYaw = 0.0;
 
 	FWay Way;                              // from where it started to where you are
+	FWay Trail;                            // the same without its short cuts: every step you took
 	double S = 0.0;                        // how far along it is
 	double Pace = 0.0;
 	FVector Off = FVector::ZeroVector;     // what a new way would make it jump: goes away softly
@@ -207,6 +208,7 @@ private:
 	bool bToldRoom = false, bToldCrawl = false, bWasTired = false;
 
 	FWay SavedWay;                         // where you start again
+	bool bAgain = false;                   // it has just had you
 	double SavedYaw = 0.0;
 	double SavedAt = 0.0;                  // how far you had run then
 	double YourWay = 0.0;

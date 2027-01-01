@@ -70,6 +70,7 @@ namespace
 	constexpr double HuntLoses = 7000.0;         // further along the way than this, and it can't see you: it gives up
 	constexpr double HuntCrumb = 60.0;
 	constexpr double AgainBehind = 2300.0;     // after you were caught it starts this far behind you
+	constexpr double AgainAway = 2000.0;       // and in a straight line at least this far
 	constexpr double AgainEvery = 8000.0;
 
 	double FlatGap(const FVector& A, const FVector& B)
@@ -349,6 +350,7 @@ void AGrifinikHunter::Go(EGrifinikHunt To)
 	Now = To;
 	Since = 0.0;
 	bHit = false;
+	bAgain = bAgain && To == EGrifinikHunt::Roars;
 	Solid->SetCollisionEnabled(To == EGrifinikHunt::Waits ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryOnly);
 	switch (To)
 	{
@@ -399,6 +401,7 @@ void AGrifinikHunter::Follow(const ACharacter& You, float Dt)
 		YourSpeed = 0.0;
 		YourVelocity = FVector::ZeroVector;
 		Way.Start(P);
+		Trail.Start(P);
 		S = 0.0;
 		if (Now != EGrifinikHunt::Waits && Now != EGrifinikHunt::Caught)
 		{
@@ -417,6 +420,11 @@ void AGrifinikHunter::Follow(const ACharacter& You, float Dt)
 	if (You.GetCharacterMovement()->IsMovingOnGround() && FlatGap(Way.Points.Last(), P) > HuntCrumb)
 	{
 		Way.Add(P);
+		Trail.Add(P);
+		if (Trail.Length() > 30000.0)
+		{
+			Trail.KeepLast(20000.0);
+		}
 		if (Way.Length() > 30000.0)
 		{
 			S -= Way.KeepLast(20000.0);
@@ -440,6 +448,7 @@ void AGrifinikHunter::StartHunt(const ACharacter& You)
 	Mercy = MercyFull;
 	Way.Start(GetActorLocation());
 	Way.Add(Feet(You));
+	Trail = Way;
 	S = 0.0;
 	Off = GetActorLocation() - Way.Smooth(0.0);
 	Hear(RoarSound, 1.0f, 0.72f);
@@ -778,7 +787,7 @@ void AGrifinikHunter::Tick(float Dt)
 		{
 			Go(EGrifinikHunt::Strikes);
 		}
-		else if (Since > 2.6 || (Since > 0.6 && Gap < 1200.0))
+		else if (Since > 2.6 || (Since > 0.6 && Gap < 1200.0 && !bAgain))      // (after a catch you always get that long)
 		{
 			Go(EGrifinikHunt::Drops);
 		}
@@ -1175,9 +1184,9 @@ void AGrifinikHunter::Remember(const ACharacter& You, bool bEvenNow)
 	{
 		return;
 	}
-	SavedWay = Way;
+	SavedWay = Trail;
 	SavedWay.Add(Feet(You));
-	SavedWay.KeepLast(4000.0);
+	SavedWay.KeepLast(12000.0);
 	const FVector V = You.GetVelocity();
 	SavedYaw = V.Size2D() > 100.0 ? V.Rotation().Yaw : You.GetControlRotation().Yaw;
 	SavedAt = YourWay;
@@ -1208,6 +1217,7 @@ void AGrifinikHunter::CatchOn(ACharacter& You)
 	You.UnCrouch();
 	You.GetCharacterMovement()->StopMovementImmediately();
 	Way = SavedWay;
+	Trail = SavedWay;
 	const FVector Start = Way.Points.Num() > 0 ? Way.Points.Last() : Feet(You);
 	You.SetActorLocation(Start + FVector(0.0, 0.0, You.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.0), false, nullptr,
 		ETeleportType::TeleportPhysics);
@@ -1218,6 +1228,11 @@ void AGrifinikHunter::CatchOn(ACharacter& You)
 	Mercy = MercyFull;
 	YourWay = SavedAt;
 	S = FMath::Max(0.0, Way.Length() - AgainBehind);
+	while (S > 0.0 && Way.Length() - S < HuntLoses - 1000.0 && FlatGap(Way.Smooth(S), Start) < AgainAway)      // (your way was winding: further back)
+	{
+		S = FMath::Max(0.0, S - 100.0);
+	}
+	bAgain = true;
 	Off = FVector::ZeroVector;
 	const FVector P = Way.Smooth(S);
 	SetActorLocationAndRotation(P, FRotator(0.0, (Way.At(S + 300.0) - P).Rotation().Yaw, 0.0));
