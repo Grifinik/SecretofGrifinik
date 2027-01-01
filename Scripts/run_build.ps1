@@ -5,6 +5,7 @@
 #   .\Scripts\run_build.ps1 build_gameplay -Phase assets
 #
 # Close the editor first: the scripts delete and recreate assets under /Game/Breakout.
+# check_pc.ps1 looks first whether the PC is ready (nothing open, enough memory); -Anyway starts without asking it.
 param(
     [Parameter(Mandatory = $true)][string]$Script,
     [string]$Phase = "all",
@@ -12,6 +13,7 @@ param(
     [switch]$WithRHI,
     [switch]$Offscreen,          # with -WithRHI: draw without opening any window
     [switch]$NoUnattended,
+    [switch]$Anyway,
     [string]$Engine = ""         # empty: find_engine.ps1 looks for it
 )
 
@@ -24,6 +26,7 @@ $ue = Join-Path $Engine "Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
 if (-not $Script.EndsWith(".py")) { $Script += ".py" }
 $target = Join-Path $scripts $Script
 if (-not (Test-Path $target)) { throw "No such script: $target" }
+if (-not $Anyway) { & (Join-Path $scripts "check_pc.ps1") -ReadOnly:($Script -match "^(test_|preview_)") }
 
 $saved = Join-Path $projDir "Saved"
 New-Item -ItemType Directory -Force $saved | Out-Null

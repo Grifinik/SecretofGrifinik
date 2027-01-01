@@ -1,6 +1,6 @@
 # runs a level build script with a fake "unreal" module and writes every spawned actor to JSON: mock.py breakout|offshore out.json
 import sys,types,math,json,os
-R='/home/user/SecretofGrifinik/Scripts/'
+R=os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..','Scripts'))+'/'
 class Any_:
     def __init__(s,n='any',**k): s.__dict__['_n']=n; s.__dict__['_p']=dict(k)
     def __getattr__(s,k):
