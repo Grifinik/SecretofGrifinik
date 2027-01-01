@@ -19,4 +19,4 @@ textures, so it can get its own shine later.
 
 `scripts/` makes this one and the transport (`../EnemyTransport`): `kit.py` the building tools, `heli.py` / `trans.py`
 the shapes, `htex.py` / `ttex.py` the textures, `hlook.py` / `tlook.py` the pictures, `ropepose.py` a soldier hanging on
-the rope, `vexp.py heli|trans FOLDER` these files. They have not been in Unreal yet. Import: `.\Scripts\run_build.ps1 import_watchers_vehicles`.
+the rope, `vexp.py heli|trans FOLDER` these files. Imported into Unreal 5.9 on 2027-01-01 without errors. Import: `.\Scripts\run_build.ps1 import_watchers_vehicles`.
