@@ -38,6 +38,7 @@ namespace
 	constexpr double HuntReach = 330.0;            // it breaks what is this close in front of it...
 	constexpr double HuntDeep = 620.0;             // ...all the way through
 	constexpr double HuntBehind = 60.0;
+	constexpr double HuntThin = 45.0;          // less than this does not stay beside the hole
 
 	// how fast it is (cm/s); you sprint 600
 	constexpr double PaceFastest = 1000.0;         // further behind than LeftVeryFar
@@ -846,6 +847,17 @@ void AGrifinikHunter::Cut(int32 PieceIndex, const FVector& Ahead, const FVector&
 	{
 		return;
 	}
+	for (int32 Axis = 0; Axis < 3; ++Axis)                         // (no thin slices that hang in the air)
+	{
+		if (Hole.Min[Axis] + Half[Axis] < HuntThin)
+		{
+			Hole.Min[Axis] = -Half[Axis];
+		}
+		if (Half[Axis] - Hole.Max[Axis] < HuntThin)
+		{
+			Hole.Max[Axis] = Half[Axis];
+		}
+	}
 
 	TArray<FBox> Rest;
 	FBox Left = All;
@@ -907,7 +919,7 @@ void AGrifinikHunter::Throw(UInstancedStaticMeshComponent& Of, const FBox& Hole,
 			for (int32 z = 0; z < N[2]; ++z)
 			{
 				const FVector Middle = Hole.Min + FVector((x + 0.5) * Cell.X, (y + 0.5) * Cell.Y, (z + 0.5) * Cell.Z);
-				const FTransform T(Frame.GetRotation(), Frame.TransformPosition(Middle), Cell * 0.94 / 100.0);
+				const FTransform T(Frame.GetRotation(), Frame.TransformPosition(Middle), Cell * 0.8 / 100.0);
 				FActorSpawnParameters Params;
 				Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 				AStaticMeshActor* Chunk = GetWorld()->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), T, Params);
