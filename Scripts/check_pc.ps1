@@ -31,7 +31,9 @@ if ($os) {
     if ($Build) { $need = 4.5 }
     if ($free -lt $need) {
         $big = Get-Process | Group-Object ProcessName | ForEach-Object {
-            New-Object PSObject -Property @{ Name = $_.Name; GB = ($_.Group | Measure-Object WorkingSet64 -Sum).Sum / 1GB }
+            # (only what belongs to the work is named; what else is open on the PC is nobody's business)
+            $known = $_.Name -match "^(chrome|msedge|firefox|opera|brave|claude|blender|python|java|MSBuild|cl|link|UnrealEditor.*|SecretOfGrifinik.*)$"
+            New-Object PSObject -Property @{ Name = $(if ($known) { $_.Name } else { "another program" }); GB = ($_.Group | Measure-Object WorkingSet64 -Sum).Sum / 1GB }
         } | Sort-Object GB -Descending | Select-Object -First 3 | ForEach-Object { "{0} {1:N1} GB" -f $_.Name, $_.GB }
         $line = "only {0:N1} GB of memory are free, {1} GB are needed. The biggest: {2}." -f $free, $need, ($big -join ", ")
         if ($Build) { $stop += $line } else { $notes += $line }
