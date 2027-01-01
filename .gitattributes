@@ -18,6 +18,7 @@
 
 # Text files
 *.py text eol=lf
+*.sh text eol=lf
 *.ini text
 *.uproject text
 *.md text

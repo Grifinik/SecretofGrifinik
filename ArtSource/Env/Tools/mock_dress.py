@@ -1,6 +1,5 @@
 # dresses the fake level: checks env_art.dress() runs, and counts what it did
-import sys; D='/tmp/claude-0/-home-user/8501019e-77f1-59ec-bf2f-265bf95338eb/scratchpad/env/'
-src=open('/home/user/SecretofGrifinik/ArtSource/Env/Tools/mock.py').read()
+import sys,os; src=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'mock.py')).read()
 pre,post=src.split("src=open(sys.argv[0]).read()")
 exec(pre)
 class Mesh(Any_):

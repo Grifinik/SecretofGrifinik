@@ -1,0 +1,23 @@
+# The checks for mistakes that came back again and again (Scripts/check.py), after every upload.
+name: Checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    # a branch with an open pull request would run twice
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5      # (without the big files of Git LFS: the checks only need their names and fingerprints)
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python Scripts/check.py
