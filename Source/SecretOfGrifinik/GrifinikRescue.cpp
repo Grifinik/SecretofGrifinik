@@ -287,15 +287,20 @@ void AGrifinikRescue::Tick(float DeltaSeconds)
 		}
 		return;
 	}
-	const float Dt = FMath::Min(DeltaSeconds, 0.1f);
-	Before = Clock;
-	Clock += Dt;
-	MoveMonster(Dt);
-	MoveSoldier();
-	MoveBronn(Dt);
-	MoveHeat();
-	MoveDust(Dt);
-	MoveYou(*You);
+	// after a stutter the scene catches up in small steps. Time thrown away here would push it apart from your view and your
+	// body, which go by the real time (you would look at the ceiling while the monster stands in the door)
+	for (float Left = DeltaSeconds; Left > 0.0f && !bOver; Left -= 0.1f)
+	{
+		const float Dt = FMath::Min(Left, 0.1f);
+		Before = Clock;
+		Clock += Dt;
+		MoveMonster(Dt);
+		MoveSoldier();
+		MoveBronn(Dt);
+		MoveHeat();
+		MoveDust(Dt);
+		MoveYou(*You);
+	}
 }
 
 /** You come into the school: he calls you up. */

@@ -434,6 +434,7 @@ def rescue(p, rude):
 
     wall, seen, places, his, cuts, t0 = list(RESCUE), [], {}, {}, [], now()
     wait = {"at": 0.0, "low": False}
+    stutters, first = [10.6, 11.0, 11.4, 11.8] if rude else [], s.get_scene()[0]
     while not s.get_scene()[5] and now() < t0 + 50.0:
         clock, cut, head, soldier, there, _ = s.get_scene()
         if rude:
@@ -444,6 +445,9 @@ def rescue(p, rude):
                 wait["low"] = not wait["low"]
                 p.crouch() if wait["low"] else p.un_crouch()
                 p.jump()
+        if stutters and clock >= stutters[0]:
+            stutters.pop(0)
+            time.sleep(0.3)                                        # (the PC stutters)
         if len(cuts) < cut:
             cuts.append(round(clock, 2))
         places[round(clock, 1)], his[round(clock, 1)] = here(), here(s.get_editor_property("bronn").get_world_location())
@@ -461,6 +465,8 @@ def rescue(p, rude):
             seen.append((at, what, round(off), round(to.length()), hit is None, off < most or rude, what != "soldier" or there))
         yield 0.0
     clock, cut, head, soldier, there, over = s.get_scene()
+    check("a stutter does not push the scene and your view apart", abs((now() - t0) - (clock - first)) < 0.15,
+          f"{now() - t0:.2f} s went by, the scene went on {clock - first:.2f} s")
     check("what matters is in your view and nothing stands before it", len(seen) == len(RESCUE) and all(x[4] and x[5] and x[6] for x in seen),
           "; ".join(f"{a} s {w}: {d} degrees, {far} cm{'' if free else ' HIDDEN'}{'' if ok else ' NOT IN VIEW'}{'' if th else ' NOT THERE'}"
                     for a, w, d, far, free, ok, th in seen))
