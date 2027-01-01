@@ -68,17 +68,19 @@ def walk(f,N=40,v=150.):       # slow and heavy, head low and still, looking at 
     for s,g in(('l',1),('r',-1)): q=g*cos(a-.25); add(R,**{'clavicle_'+s:(0,0,g*3*q),'upperarm_'+s:(-8+20*q,-g*4,0),'lowerarm_'+s:(-22+9*q,0,0),'hand_'+s:(10+8*g*cos(a-.9),0,0)})
     fingers(R,12+5*sin(a)); wave(R,ph,5,.6,cyc=(1,1,1,1)); tail(R,ph,5,1,2); return solve(R,(-5*sin(a),-2,-13+3.2*cos(2*a+.5)),ft)
 RV,RN,RD,RH=700.,18,.30,.26          # the chase on all fours: speed, frames, how long each foot is down
+YH,YA,GA,IN,FC,HH,TW=53.,-108.,.6,13.,.3,62.,24.   # where hind feet and hands stand along the way, how much the back bends; swinging hands: inward, finger curl, height, turn
+XH,XA,KN,EL=57.,34.,38.,-45.        # how far the hind feet and the hands stand from the middle line, knees out, elbows out (degrees)
 def runparts(ph):              # hind feet land at 0 and .11, hands at .43 and .55, then everything is in the air
     R={}; st=RV*RN/30*RD; g=cos(TAU*(ph-.90)); g2=cos(TAU*(ph-.15)); ft={}; hn={}; gr={}   # g 1: gathered, back arched; -1: stretched out
-    th=51-12*g+5*cos(TAU*(ph-.70)); sp=np.array((2.5,3.5,3.5,2.5))+np.array((6,7.5,7.5,5))*g; yaw=3*sin(TAU*(ph-.05))
+    th=51-12*g+5*cos(TAU*(ph-.70)); sp=np.array((2.5,3.5,3.5,2.5))+GA*np.array((6,7.5,7.5,5))*g; yaw=3*sin(TAU*(ph-.05))
     add(R,pelvis=(th,2*sin(TAU*ph),yaw)); tot=th
     for i,q in enumerate(sp): add(R,**{f'spine_0{i+1}':(q,0,-.6*yaw)}); tot+=q
     hd=6+4*cos(TAU*(ph-.62))
     for n,w in(('neck_01',.33),('neck_02',.33),('neck_03',.22),('head',.12)): add(R,**{n:((hd-tot)*w,0,.35*yaw)})
-    for s,g_,o in(('l',1,0),('r',-1,-.11)): t,to=foot(ph+o,RD,st,g_*35,40,-10,g_*6,(52,86,-18)); ft[s]=t; add(R,**{'toe_'+s:(to,0,0)})
+    for s,g_,o in(('l',1,0),('r',-1,-.11)): t,to=foot(ph+o,RD,st,g_*XH,40,YH-50.,g_*6,(52,86,-18)); ft[s]=t; add(R,**{'toe_'+s:(to,0,0),'_knee_'+s:(KN,0,0),'_elbow_'+s:(EL,0,0)})
     for s,g_,o in(('r',-1,-.43),('l',1,-.55)):
-        q=(ph+o)%1; (x,y,z),(pt,_,rz)=foot(ph+o,RH,st*RH/RD,g_*21,62,-96,-g_*4,(50,66,-16),(.66,1.05))[0]; hn[s]=((x,y,z-3.2),(pt,0,rz)); gr[s]=float(K(q,(0,1),(RH-.05,1),(RH+.16,0),(.74,0),(.97,1))); add(R,**{'clavicle_'+s:(0,0,g_*7*cos(TAU*(q-.02)))})
-        for n in FN: add(R,**{f'{n}_01_{s}':(-8*(1-gr[s]),0,0),f'{n}_02_{s}':(-12*(1-gr[s]),0,0)})
+        q=(ph+o)%1; (x,y,z),(pt,_,rz)=foot(ph+o,RH,st*RH/RD,g_*XA,HH,YA,-g_*4,(50,66,-16),(.66,1.05))[0]; x-=g_*IN*sin(math.pi*(q-RH)/(1-RH)) if q>RH else 0; rz+=g_*TW*sin(math.pi*(q-RH)/(1-RH)) if q>RH else 0; hn[s]=((x,y,z-3.2),(pt,0,rz)); gr[s]=float(K(q,(0,1),(RH-.05,1),(RH+.16,0),(.74,0),(.97,1))); add(R,**{'clavicle_'+s:(0,0,g_*7*cos(TAU*(q-.02)))})
+        for n in FN: add(R,**{f'{n}_01_{s}':(-8*FC*(1-gr[s]),0,0),f'{n}_02_{s}':(-12*FC*(1-gr[s]),0,0)})
     for i in range(1,8): add(R,**{f'tail_0{i}':((-.17*(th-22) if i<7 else 0)+2.5*sin(TAU*ph-.7*i),0,-.5*yaw+2.5*sin(TAU*ph-.6*i+1))})
     pos=np.array((0,-8+4*g,-36+6.5*cos(TAU*(ph-.93))+2.5*cos(2*TAU*(ph-.2))))
     return R,pos,ft,hn,gr
@@ -90,12 +92,13 @@ def runwave(R,ph,m=1.): wave(R,ph,6*m,.62,cyc=1,only=['A_r','B_l','C_r','D_l','D
 def run(f,N=RN):
     ph=f/N; R,p,ft,hn,gr=runparts(ph); runwave(R,ph); return solve(R,p,ft,runaims(ph),hn,gr)
 def world(M,b): i=IX[b]; return M[i,:3,:3]@P0[b]+M[i,:3,3],M[i,:3,:3].copy()
+DX,DY,DZ,DU,DK=0.,85.,25.,1.,5.      # path of the hands while dropping: outward, forward, up, timing; when knees and elbows turn
 def drop(f,N=16):              # from standing down onto all fours; the last frame is the first frame of Run
     R0,p0=base(0); wave(R0,0,cyc=1); tail(R0,0); R1,p1,f1,h1,g1=runparts(0); runwave(R1,0); w=float(K(f,(0,0),(4,-.06),(N,1))); wf=max(w,0); R={b:tuple((1-w)*np.array(R0.get(b,(0,0,0)),float)+w*np.array(R1.get(b,(0,0,0)),float)) for b in set(R0)|set(R1)}
-    M0=pose(R0,p0,F0); u=float(K(f,(3,0),(N,1))); ft={}; hn={}; gr={}
+    kw=float(K(f,(DK,0),(DK+7,1))); R.update({q+s:(v*kw,0,0) for q,v in(('_knee_',KN),('_elbow_',EL)) for s in'lr'}); M0=pose(R0,p0,F0); u=float(K(f,(3,0),(N,1)))**DU; ft={}; hn={}; gr={}
     for s in'lr':
         a,b=F0[s],f1[s]; uu=float(K(f,(2,0),(11,1)) if s=='r' else K(f,(6,0),(N,1))); ft[s]=(tuple(np.array(a[0])*(1-uu)+np.array(b[0])*uu+np.array((0,0,18*sin(math.pi*uu)))),tuple(np.array(a[1],float)*(1-uu)+np.array(b[1],float)*uu))
-        q,_=world(M0,'middle_01_'+s); _,H=world(M0,'hand_'+s); hn[s]=(q*(1-u)+np.array(h1[s][0])*u+np.array((0,-34*sin(math.pi*u),8*sin(math.pi*u))),matslerp(H,rotm(*h1[s][1]),u),float(K(f,(0,0),(8,1)))); gr[s]=g1[s]*u+1e-6
+        q,_=world(M0,'middle_01_'+s); _,H=world(M0,'hand_'+s); hn[s]=(q*(1-u)+np.array(h1[s][0])*u+np.array(((1 if s=='l' else -1)*DX*sin(math.pi*u),-DY*sin(math.pi*u),DZ*sin(math.pi*u))),matslerp(H,rotm(*h1[s][1]),u),float(K(f,(0,0),(8,1)))); gr[s]=g1[s]*u+1e-6
     return solve(R,p0*(1-w)+p1*w,ft,runaims(0,wf),hn,gr)
 def whip(k,f,keys,lag):        # weight per bone; the tip follows later than the root
     return [float(K(f-lag*i,*keys)) for i in range(NTB[k])]
@@ -113,7 +116,7 @@ def strike(f,N=50):            # pulls three long tentacles back, whips them for
 def threat(f,N=84):            # stands up straight, arms and tentacles spread out, they shiver; then back down
     ph=f/N; R,p=base(ph); wave(R,ph,cyc=2); tail(R,ph,3.5,2); w=float(K(f,(0,0),(8,-.18),(26,1),(58,1),(N,0))); sh=max(w,0)*.9
     for b,v in dict(pelvis=(-14,0,-3),spine_01=(-6,0,0),spine_02=(-6,0,0),spine_03=(-6,0,0),spine_04=(-5,0,0),neck_01=(8,0,0),neck_02=(10,0,0),neck_03=(12,0,0),head=(18,0,0)).items(): add(R,**{b:np.array(v)*w+sh*np.array((.12*sin(f*1.3),0,.16*sin(f*1.5+1)))})
-    for s,g in(('l',1),('r',-1)): add(R,**{'upperarm_'+s:np.array((-16,-g*36,0))*w,'lowerarm_'+s:np.array((-36,0,0))*w+sh*np.array((.5*sin(f*1.4+g),0,0)),'hand_'+s:np.array((8,0,0))*w}); fingers(R,-8*w+1.5*sh*sin(f*1.1+g),s)
+    for s,g in(('l',1),('r',-1)): add(R,**{'upperarm_'+s:np.array((-16*w,-g*36*w*w/(abs(w)+.05),0)),'lowerarm_'+s:np.array((-36,0,0))*w+sh*np.array((.5*sin(f*1.4+g),0,0)),'hand_'+s:np.array((8,0,0))*w}); fingers(R,-8*w+1.5*sh*sin(f*1.1+g),s)
     aims=[]
     for a,k in enumerate(LN):
         g=1 if k[2]=='l' else -1; L=TA[k][1][-1]; an=math.radians({'A':66,'B':30,'C':2,'D':-22}[k[0]]); r=P0[tb(k,0)]; o=np.array((g*cos(an),.12,sin(an))); up=np.array((-g*sin(an)*.8,-.15,cos(an)*.8)); aims.append((k,r+o*L*.3+(0,26,0),r+o*L*.66-up*L*.12,r+o*L*.82+up*L*.30,[.86*float(K(f-.5*i,(4,0),(27,1),(56,1),(N-8,0))) for i in range(NTB[k])]))
