@@ -20,6 +20,9 @@ for q in PS:
     for s in range(0,len(al),900000):
         k_=al[s:s+900000]; j=idx[k_]; t=ti[k_]; w=ww[k_]; tv=FL[t]; P=(LO[tv]*w[...,None]).sum(1).astype(np.float64); fr=frame(t,w); Nh=norm(fr[0])
         d,i=KD[q].query(P,k=6,workers=4); i=OF[q][i]; k=np.exp(-(d/SG[q])**2)+1e-7; k*=np.clip((N[i]*Nh[:,None]).sum(-1)+.35,.02,1); k/=k.sum(1,keepdims=True); a=(A[i]*k[...,None]).sum(1); x=norm((N[i]*k[...,None]).sum(1).astype(np.float64)); ev=(EV[tv]*w).sum(1)[:,None]; x=norm(x*(1-ev)+Nh*ev)
+        if q==0:          # the coat's edge at the collar: no red of the lining on the outside
+            e1=ev[:,0]>.2; red=e1&(a[:,0]>a[:,2]*.9)&(a[:,1]<.35*a[:,0]); pur=e1&(a[:,2]>1.5*a[:,0])
+            if pur.any(): a[red]=np.median(a[pur],0); print('red edge points painted over',red.sum(),'of',e1.sum())
         g=fbm(P,1.6,3,77); sr=fbm(P*np.array([1,1,.22]),4.5,2,78); cl=a[:,5]
         if q in CLO:      # cloth: small weave and wrinkles in the light
             f_=lambda Q:.050*fbm(Q,1.7,3,91)+.012*fbm(Q,7.,1,92); f0=f_(P); e_=.05; gr=np.stack([(f_(P+np.eye(3)[c]*e_)-f0)/e_ for c in range(3)],1); gr-=x*(gr*x).sum(1,keepdims=True); x=norm(x-gr*cl[:,None]*1.0)
