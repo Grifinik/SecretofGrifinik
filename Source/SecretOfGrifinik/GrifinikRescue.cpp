@@ -13,6 +13,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "FXSystemComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/HUD.h"
@@ -26,7 +27,6 @@
 #include "Materials/MaterialInterface.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
-#include "Particles/ParticleSystemComponent.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
@@ -631,7 +631,7 @@ void AGrifinikRescue::MoveSoldier()
 
 	if (At(ResGone))
 	{
-		AGrifinikSoul* Soul = AGrifinikSoul::Dissolve(Knight, KnightBody, Away, ResGoneTime, 2.6f);
+		AGrifinikSoul* Soul = AGrifinikSoul::Dissolve(Knight, KnightBody, Away, static_cast<float>(ResGoneTime), 2.6f);
 		if (Particles)
 		{
 			Particles->Deactivate();
