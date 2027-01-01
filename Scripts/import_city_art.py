@@ -1,0 +1,258 @@
+"""Imports the art of Mission 3's city (ArtSource/City) and makes its materials. Run it before build_city:
+
+    .\\Scripts\\run_build.ps1 import_city_art -WithRHI -Offscreen -TimeoutSec 3000
+
+What it makes, in /Game/Art/City:
+  Textures    T_Tile_City* (walls, roads, roofs), T_CityTrim (one sheet for windows, doors, wood, metal, signs), T_CityNames, T_CityNoise
+  Materials   M_CityTile (by world position; each instance has its own colour, big stains so that no wall looks tiled, dirt near the
+              ground, puddles), M_CitySheet (by the mesh's UVs; each instance picks its window or sign and the colour of its paint),
+              and one instance per surface and sheet: MI_City*
+  Meshes      SM_City_*: pieces of house fronts and everything that stands in the streets and rooms. No collision: the boxes do that
+Seven numbers per instance (custom data): 0-2 colour of the wall, 3 which window or sign, 4-6 colour of the paint.
+
+Only some of it: -Phase textures | materials | meshes, with commas, or names (SM_City_Bench, T_CityTrim). -Phase nanite | nonanite turns
+Nanite on or off for all pieces. Writes Saved/import_city_art_report.txt; it should say ERRORS (0).
+"""
+
+import glob
+import json
+import os
+import sys
+import traceback
+
+import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import import_env as E  # noqa: E402    (its helpers: textures, graphs, meshes in the right size)
+
+ROOT = "/Game/Art/City"
+E.MAT, E.TEX, MESH = ROOT + "/Materials", ROOT + "/Textures", ROOT + "/Meshes"
+SRC = os.path.join(E.PROJ, "ArtSource", "City")
+REPORT = os.path.join(E.PROJ, "Saved", "import_city_art_report.txt")
+ENV_TEX = "/Game/Art/Env/Textures"
+ENV_TILES = ("CityConcrete", "BareConcrete", "Carpet", "RuinWall", "RubbleStone")       # surfaces of the other missions that the city uses too
+STOREYS = {"CityDado": (320, 340, 360, 380), "CityWallpaper": (320,)}                   # as high as the floors of the houses they are in
+WET = {"CityRoad": 1.0, "CityPavement": 0.75, "CityGround": 0.5, "CityRoof": 0.9, "CityDebris": 0.3}
+INDOORS = ("CityDado", "CityWallpaper", "CityParquet", "CityLino", "CityTiles", "CityCeiling", "Carpet")       # no dirt from the street
+# sheets: how far the next window or sign is (u, v), how many stand in a row, and whether the wall's colour is used
+SHEETS = {"T": ("T_CityTrim", 0, 0, 1, 0), "G": ("T_CityTrim", 0.125, 0, 8, 0), "S": ("T_CityTrim", 0.25, 46 / 1024, 4, 0),
+          "I": ("T_CityTrim", 96 / 1024, 0, 10, 0), "L": ("T_CityNames", 0.5, 0.125, 2, 0), "U": ("T_Tile_CityRoofTile", 0, 0, 1, 1)}
+ST, MP = E.ST, E.MP
+
+COLOUR_CODE = """float3 a = abs(N);
+float big = lerp(0.62, 1.30, A.r * 0.55 + B.g * 0.45);
+float3 c = T.rgb * lerp(float3(1, 1, 1), Tint * W, T.a) * big;
+float up = step(0.7, N.z);
+float low = saturate(1 - P.z / 230) * (1 - up) * Dirt;
+c = lerp(c, c * float3(0.42, 0.38, 0.32), saturate(low * (0.35 + 1.1 * A.g)));
+float run = saturate((B.b - 0.52) * 3.2) * (1 - up) * (1 - step(0.7, -N.z)) * Dirt;
+c *= 1 - 0.28 * run;
+float pud = smoothstep(0.60, 0.68, A.b * 0.75 + B.r * 0.25) * up * Wet;
+float damp = smoothstep(0.46, 0.66, A.b * 0.75 + B.r * 0.25) * up * Wet;
+c *= lerp(1, 0.55, damp);
+return float4(c, pud);"""
+
+
+def files():
+    return sorted(glob.glob(os.path.join(SRC, "Tiles", "T_*.png")))
+
+
+def name_of(f):
+    return os.path.splitext(os.path.basename(f))[0]
+
+
+def import_textures():
+    some = files() if E.wants("textures") else [f for f in files() if name_of(f) in E.PHASES]
+    E.SIZES.update(BC=2048, N=2048, ORM=1024, M=512)
+    E.BIG = ("T_CityTrim_",)
+    for i in range(0, len(some), 6):
+        part = some[i:i + 6]
+        E.tasks([(f, E.TEX, name_of(f)) for f in part])
+        for f in part:
+            t = unreal.load_asset(f"{E.TEX}/{name_of(f)}")
+            if not isinstance(t, unreal.Texture2D):
+                E.err(f"texture import failed: {name_of(f)}")
+                continue
+            kind = name_of(f).split("_")[-1]
+            E.setup_texture(t, "ORM" if kind == "M" else kind)
+            if kind == "M":
+                t.set_editor_property("max_texture_size", 512)
+                t.set_editor_property("never_stream", True)
+            E.EAL.save_loaded_asset(t, only_if_is_dirty=False)
+        unreal.SystemLibrary.collect_garbage()
+    E.log(f"{len(some)} textures")
+
+
+def custom_data(g, index, default, three=False):
+    cls = "PerInstanceCustomData3Vector" if three else "PerInstanceCustomData"
+    e = g.node(cls, -1400, data_index=index)
+    e.set_editor_property("const_default_value", unreal.LinearColor(default, default, default, 1) if three else float(default))
+    return e
+
+
+def make_tile_material():
+    F1, F2, F3, F4 = (getattr(unreal.CustomMaterialOutputType, f"CMOT_FLOAT{i}") for i in (1, 2, 3, 4))
+    g = E.Graph("M_CityTile", tangent_space_normal=False, used_with_instanced_static_meshes=True, used_with_nanite=True)
+    p = g.node("TruncateLWC", -1700)
+    g.link(g.node("WorldPosition", -1900), "", p, "")
+    n = g.node("VertexNormalWS", -1700)
+    size = g.op("AppendVector", (g.op("AppendVector", (g.scalar("TileX", 400), ""), (g.scalar("TileY", 400), ""), -1300), ""), (g.scalar("OffsetZ", 0), ""), -1200)
+    uv = g.custom(E.UV_CODE, F2, [("P", p, ""), ("N", n, ""), ("S", size, "")], "World UV")
+    far1 = g.custom(E.UV_CODE.replace("S.xy", "float2(1270, 1270)").replace("S.x", "1270").replace("S.y", "1270").replace("S.z", "0"), F2, [("P", p, ""), ("N", n, "")], "Stains, 13 m")
+    far2 = g.custom(E.UV_CODE.replace("S.xy", "float2(4130, 4130)").replace("S.x", "2100").replace("S.y", "5200").replace("S.z", "0"), F2, [("P", p, ""), ("N", n, "")], "Stains, 40 m")
+    bc = g.texture("BC", tile_tex("CityBrick", "BC"), ST.SAMPLERTYPE_COLOR, uv)
+    nm = g.texture("N", tile_tex("CityBrick", "N"), ST.SAMPLERTYPE_NORMAL, uv)
+    orm = g.texture("ORM", tile_tex("CityBrick", "ORM"), ST.SAMPLERTYPE_MASKS, uv)
+    a = g.texture("Noise", E.tex("T_CityNoise_M"), ST.SAMPLERTYPE_MASKS, far1)
+    b = g.texture("Noise2", E.tex("T_CityNoise_M"), ST.SAMPLERTYPE_MASKS, far2)
+    tint = custom_data(g, 0, 1.0, True)
+    colour = g.custom(COLOUR_CODE, F4, [("T", bc, "RGBA"), ("Tint", tint, ""), ("W", g.vector("Tint", (1, 1, 1)), ""), ("A", a, "RGB"), ("B", b, "RGB"), ("P", p, ""), ("N", n, ""),
+                                        ("Dirt", g.scalar("Dirt", 1.0), ""), ("Wet", g.scalar("Wet", 0.0), "")], "Colour, stains, dirt, puddles")
+    rgb = g.node("ComponentMask", -200, r=True, g=True, b=True, a=False)
+    wet = g.node("ComponentMask", -200, r=False, g=False, b=False, a=True)
+    g.link(colour, "", rgb, "")
+    g.link(colour, "", wet, "")
+    shiny = g.node("Constant", r=0.07)
+    rough = g.lerp((g.op("Multiply", (orm, "G"), (g.scalar("RoughnessScale", 1.0), "")), ""), (shiny, ""), (wet, ""), -100)
+    wn = g.custom(E.NORMAL_CODE.replace("* K", "* K * (1 - 0.94 * Wa)"), F3, [("T", nm, "RGB"), ("N", n, ""), ("K", g.scalar("NormalStrength", 1.0), ""), ("Wa", wet, "")], "World normal")
+    g.out(rgb, "", MP.MP_BASE_COLOR)
+    g.out(rough, "", MP.MP_ROUGHNESS)
+    g.out(orm, "B", MP.MP_METALLIC)
+    g.out(orm, "R", MP.MP_AMBIENT_OCCLUSION)
+    g.out(wn, "", MP.MP_NORMAL)
+    return g.done()
+
+
+SHEET_UV_CODE = """float v = floor(Nr + 0.01);
+return UV + float2(fmod(v, Cols) * StepU, floor(v / Cols) * StepV);"""
+SHEET_COLOUR_CODE = """float3 c = T.rgb * lerp(float3(1, 1, 1), lerp(Paint, Wall, UseWall), T.a) * W;
+return c * lerp(0.72, 1.18, A.r);"""
+
+
+def make_sheet_material():
+    F2, F3 = (getattr(unreal.CustomMaterialOutputType, f"CMOT_FLOAT{i}") for i in (2, 3))
+    g = E.Graph("M_CitySheet", used_with_instanced_static_meshes=True, used_with_nanite=True)
+    p = g.node("TruncateLWC", -1700)
+    g.link(g.node("WorldPosition", -1900), "", p, "")
+    uv = g.custom(SHEET_UV_CODE, F2, [("UV", g.node("TextureCoordinate", -1500), ""), ("Nr", custom_data(g, 3, 0.0), ""), ("Cols", g.scalar("Cols", 1), ""), ("StepU", g.scalar("StepU", 0), ""),
+                                      ("StepV", g.scalar("StepV", 0), "")], "Which window, which sign")
+    bc = g.texture("BC", E.tex("T_CityTrim_BC"), ST.SAMPLERTYPE_COLOR, uv)
+    nm = g.texture("N", E.tex("T_CityTrim_N"), ST.SAMPLERTYPE_NORMAL, uv)
+    orm = g.texture("ORM", E.tex("T_CityTrim_ORM"), ST.SAMPLERTYPE_MASKS, uv)
+    a = g.texture("Noise", E.tex("T_CityNoise_M"), ST.SAMPLERTYPE_MASKS, g.custom("return float2(P.x + P.y * 0.83, P.z * 1.3 + P.y * 0.31) / 900;", F2, [("P", p, "")], "Stains"))
+    c = g.custom(SHEET_COLOUR_CODE, F3, [("T", bc, "RGBA"), ("Paint", custom_data(g, 4, 1.0, True), ""), ("Wall", custom_data(g, 0, 1.0, True), ""), ("UseWall", g.scalar("UseWall", 0), ""),
+                                         ("W", g.vector("Tint", (1, 1, 1)), ""), ("A", a, "RGB")], "Colour of the paint")
+    g.out(c, "", MP.MP_BASE_COLOR)
+    g.out(g.op("Multiply", (orm, "G"), (g.scalar("RoughnessScale", 1.0), "")), "", MP.MP_ROUGHNESS)
+    g.out(orm, "B", MP.MP_METALLIC)
+    g.out(orm, "R", MP.MP_AMBIENT_OCCLUSION)
+    g.out(nm, "RGB", MP.MP_NORMAL)
+    return g.done()
+
+
+def tile_tex(tile, kind):
+    own = E.tex(f"T_Tile_{tile}_{kind}")
+    path = f"{ENV_TEX}/T_Tile_{tile}_{kind}"
+    return own or (unreal.load_asset(path) if E.EAL.does_asset_exist(path) else None)
+
+
+def tiles():
+    out = {}
+    for f in (os.path.join(E.ENV, "Tiles", "tiles.json"), os.path.join(SRC, "Tiles", "tiles_city.json")):
+        with open(f, encoding="utf-8") as fh:
+            for n, d in json.load(fh).items():
+                if f.endswith("tiles_city.json") or n in ENV_TILES:
+                    out[n] = d["size_cm"]
+    return out
+
+
+def make_materials():
+    if not E.wants("materials"):
+        return
+    tile, sheet = make_tile_material(), make_sheet_material()
+    n = 0
+    for name, (sx, sy) in tiles().items():
+        for high in (None, *STOREYS.get(name, ())):
+            t = {k: tile_tex(name, k) for k in ("BC", "N", "ORM")}
+            E.instance(f"MI_{'' if name.startswith('City') else 'City'}{name}" + (f"_{high}" if high else ""), tile, t,
+                       {"TileX": sx, "TileY": high or sy, "Dirt": 0.0 if name in INDOORS else 1.0, "Wet": WET.get(name, 0.0)})
+            n += 1
+    for k, (pic, su, sv, cols, wall) in SHEETS.items():
+        E.instance(f"MI_CitySheet_{k}", sheet, {q: E.tex(f"{pic}_{q}") for q in ("BC", "N", "ORM")}, {"StepU": su, "StepV": sv, "Cols": cols, "UseWall": wall})
+        n += 1
+    E.log(f"{n} material instances")
+
+
+def surface(name):
+    """The material of a wall surface: CityBrick, CityDado@380, RuinWall"""
+    n, _, high = name.partition("@")
+    return f"{E.MAT}/MI_{'' if n.startswith('City') else 'City'}{n}" + (f"_{high}" if high else "")
+
+
+def slot_material(slot):
+    """Slots of the meshes: T G S I L = sheets, U_x = a sheet with a surface's pictures, E = broken brick, W = the house's wall (set per component), W_x = surface x"""
+    slot = slot.split(".")[0]
+    if slot in SHEETS or slot.startswith("U_"):
+        return f"{E.MAT}/MI_CitySheet_{slot[0]}"
+    return surface("CityBrick" if slot == "E" else slot[2:] if slot.startswith("W_") else "CityConcrete")
+
+
+def nanite(sm, on):
+    sub = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    s = sub.get_nanite_settings(sm)
+    s.set_editor_property("enabled", on)
+    s.set_editor_property("fallback_percent_triangles", 1.0)
+    sub.set_nanite_settings(sm, s, True)
+
+
+def import_meshes():
+    with open(os.path.join(SRC, "Meshes", "meshes.json"), encoding="utf-8") as f:
+        info = json.load(f)
+    some = sorted(glob.glob(os.path.join(SRC, "Meshes", "SM_City_*.fbx")))
+    if not E.wants("meshes"):
+        some = [f for f in some if name_of(f) in E.PHASES]
+
+    def finish(sm, tris, *_):
+        for i, s in enumerate(sm.get_editor_property("static_materials")):
+            path = slot_material(str(s.get_editor_property("material_slot_name")))
+            if E.EAL.does_asset_exist(path):
+                sm.set_material(i, unreal.load_asset(path))
+            else:
+                E.err(f"{sm.get_name()}: no material {path}")
+        E.set_collision(sm, "none")
+        if sm.get_num_triangles(0) != tris:
+            E.err(f"{sm.get_name()}: {sm.get_num_triangles(0)} triangles, it should be {tris}")
+        E.EAL.save_loaded_asset(sm, only_if_is_dirty=False)
+    was, E.finish_mesh = E.finish_mesh, finish
+    try:
+        E.import_meshes(some, MESH, lambda name: (info[name[8:]]["tris"],))
+    finally:
+        E.finish_mesh = was
+
+
+def main():
+    try:
+        for d in ("/Game/Art", ROOT, E.MAT, E.TEX, MESH):
+            if not E.EAL.does_directory_exist(d):
+                E.EAL.make_directory(d)
+        if E.wants("textures") or any(p.startswith("T_") for p in E.PHASES):
+            import_textures()
+        make_materials()
+        if E.wants("meshes") or any(p.startswith("SM_") for p in E.PHASES):
+            import_meshes()
+        if E.PHASES & {"nanite", "nonanite"}:
+            for path in E.EAL.list_assets(MESH, recursive=False):
+                sm = unreal.load_asset(path)
+                nanite(sm, "nanite" in E.PHASES)
+                E.EAL.save_loaded_asset(sm, only_if_is_dirty=False)
+            E.log("Nanite " + ("on" if "nanite" in E.PHASES else "off"))
+    except Exception:  # noqa: BLE001
+        E.err("FATAL: " + traceback.format_exc())
+    os.makedirs(os.path.dirname(REPORT), exist_ok=True)
+    with open(REPORT, "w", encoding="utf-8") as f:
+        f.write("ERRORS (%d)\n%s\n\nNOTES\n%s\n" % (len(E.ERRORS), "\n".join(E.ERRORS), "\n".join(E.NOTES)))
+    E.log(f"import_city_art finished, errors: {len(E.ERRORS)}, see {REPORT}")
+
+
+if __name__ == "__main__":
+    main()

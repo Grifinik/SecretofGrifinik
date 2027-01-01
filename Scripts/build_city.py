@@ -18,6 +18,7 @@ import unreal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bo_lib as L  # noqa: E402
 import build_offshore as B  # noqa: E402    (its helpers: levels, lights, materials)
+import city_art  # noqa: E402
 import city_plan  # noqa: E402
 import env_art  # noqa: E402
 import school_scene  # noqa: E402
@@ -113,6 +114,13 @@ def barriers(later):
     log(f"{len(later)} barriers that appear after the school")
 
 
+def tags(a, folder, kind, unseen=False):
+    """What the monster's code asks for: may it break this, and is it only the unseen box of a thing?"""
+    part = folder.split("/")[-1]
+    if part in BREAKS and kind != "Mark" or part in HOUSES and kind in ("Wall", "Thing"):
+        a.set_editor_property("tags", ["Breaks", "Unseen"] if unseen else ["Breaks"])
+
+
 def place(boxes):
     """All boxes of one kind in one part of the city are one actor (instances of a cube)."""
     groups = {}
@@ -121,9 +129,7 @@ def place(boxes):
     cube = unreal.load_asset(L.CUBE)
     for (folder, kind), some in sorted(groups.items()):
         a = B.spawn(unreal.Actor, (0, 0, 0), 0.0, f"{folder.split('/')[-1]}_{kind}", folder)
-        part = folder.split("/")[-1]
-        if part in BREAKS and kind != "Mark" or part in HOUSES and kind in ("Wall", "Thing"):
-            a.set_editor_property("tags", ["Breaks"])
+        tags(a, folder, kind)
         c = env_art.add_component(a, unreal.InstancedStaticMeshComponent.static_class())
         c.set_static_mesh(cube)
         c.set_material(0, unreal.load_asset(f"{L.MAT_DIR}/MI_City_{kind}"))
@@ -280,12 +286,22 @@ def main():
             barrier_bp()
             B.new_level(MAP)
             weak = [b for b in city_plan.boxes if b["name"].startswith(school_scene.WEAK)]
-            place([b for b in city_plan.boxes if b not in weak])
+            looks = importlib.reload(city_art)
+            D = looks.plan(city_plan) if looks.ready() else None
+            rest = [b for b in city_plan.boxes if b not in weak]
+            place(looks.boxes(D, rest, tags, CULL) if D else rest)
+            if D:
+                looks.pavements(D)
+                looks.posts(D)
+                looks.dress(D)
+            else:
+                log("no city art imported (run import_city_art): the city stays gray")
             barriers(city_plan.later)
             daylight()
             lamps(city_plan.lights)
             flares(city_plan.flares)
-            names(city_plan.signs)
+            if not D:
+                names(city_plan.signs)
             scares()
             hunter()
             importlib.reload(school_scene).place(weak[0])
