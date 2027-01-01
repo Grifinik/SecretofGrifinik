@@ -7,7 +7,8 @@ Alex said yes to its look on 2026-12-30. This is the light version for the game.
 |---|---|
 | `SKM_TentacleMonster.fbx` | the body on a skeleton of its own (151 bones), 61,300 triangles, one material `M_TentacleMonster` |
 | `TentacleMonster_*.png` | textures (BaseColor and Normal 4096, Normal is OpenGL like the others; Emissive = the red eyes) |
-| `TentacleMonster.blend` | mesh, skeleton and material together |
+| `A_TentacleMonster_*.fbx`, `anims.json` | six animations, 30 frames per second; lengths, speeds and hit frames are in the json |
+| `TentacleMonster.blend` | mesh, skeleton, material and the animations together |
 | `check_poses.jpg` | standing, attacking, standing up straight: made with these files |
 | `scripts/` | how it was made; the detailed meshes are in the project folder `mission3/monster/scripts` |
 
@@ -21,5 +22,16 @@ Bones: `pelvis`, `spine_01`..`04`, `neck_01`..`03`, `head`, `tail_01`..`07`, arm
 On the PC: `.\Scripts\run_build.ps1 import_characters -Phase TentacleMonster` (makes `/Game/Characters/TentacleMonster`).
 It has not run in Unreal yet.
 
-No animations yet. The story needs: standing, walking, running (the chase), an attack with the tentacles, running away from
-the grenade, coming through the ceiling, and being cut into pieces by Grifinik's soldier.
+| Animation | Frames | What |
+|---|---|---|
+| Idle | 120, loop | standing, breathing, a slow wave runs along every tentacle |
+| Walk | 40, loop, 150 cm/s | heavy steps, head still |
+| Run | 20, loop, 600 cm/s | the chase: long leaps, the three long tentacles reach forward |
+| Strike | 50 | three long tentacles whip forward; they hit at frame 19 (0.63 s), 4.5 to 5 m in front of it |
+| Threat | 84 | stands up straight, arms and tentacles spread (frames 26 to 58); needs 7.5 m of height, so outside only |
+| Hurt | 42 | the grenade: thrown back at frame 5, arm and tentacles in front of its face |
+
+Every one-shot starts and ends in the first frame of Idle. Play rate = speed in the game / speed in the table. `scripts/manim.py`
+makes them, `scripts/mchk.py` measures them (feet don't slide, nothing goes under the floor, loops close).
+
+Still to make, together with the level: coming through the ceiling, and being cut into pieces by Grifinik's soldier.

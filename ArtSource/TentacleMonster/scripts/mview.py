@@ -1,5 +1,6 @@
 # mview.py out.jpg pose:view,... WxH : the light monster with its textures
-import bpy,sys,math,os; from mpose import *; from mathutils import Vector; from PIL import Image
+import bpy,sys,math,os; from manim import *; from mathutils import Vector; from PIL import Image
+PZ=lambda p:(lambda n,f:[q[1] for q in LIST if q[0]==n][0](float(f)))(*p.split('@')) if '@' in p else POSES(p)
 z=np.load('work/low.npz'); out=sys.argv[1]; W_,H_=[int(a) for a in sys.argv[3].split('x')]; bpy.ops.wm.read_factory_settings(use_empty=True); D=bpy.data; S_=bpy.context.scene; F=z['f']; me=D.meshes.new('m'); v0=z['v'].astype(float); me.vertices.add(len(v0)); me.vertices.foreach_set('co',z['v'].ravel()); me.loops.add(len(F)*3); me.loops.foreach_set('vertex_index',F.ravel()); me.polygons.add(len(F)); me.polygons.foreach_set('loop_start',np.arange(0,len(F)*3,3,dtype=np.int32)); me.update(calc_edges=True); me.uv_layers.new(name='UVMap').data.foreach_set('uv',z['uv'].ravel()); me.shade_smooth(); o=D.objects.new('m',me); S_.collection.objects.link(o)
 def mt(n,c,r): m=D.materials.new(n); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*c,1); b.inputs['Roughness'].default_value=r; return m,b
 m,b=mt('m',(1,1,1),.5); nt=m.node_tree; L=nt.links.new
@@ -12,7 +13,7 @@ cam=D.objects.new('C',D.cameras.new('C')); S_.collection.objects.link(cam); S_.c
 def li(size): l=D.lights.new('l','AREA'); l.size=size; q=D.objects.new('l',l); S_.collection.objects.link(q); return q
 LI=[li(260),li(200),li(200)]; sph=lambda a,e:Vector((math.sin(math.radians(a))*math.cos(math.radians(e)),-math.cos(math.radians(a))*math.cos(math.radians(e)),math.sin(math.radians(e)))); VW={'q':((0,10,190),1250,-34,5,62),'side':((0,20,190),1250,90,3,58),'front':((0,0,200),1250,8,3,62),'back':((0,20,190),1250,150,8,60),'head':((0,-110,285),420,-40,2,70),'chest':((0,-10,240),560,24,4,64),'hand':((66,-30,140),330,40,4,66),'root':((0,40,240),560,160,14,60),'foot':((0,0,50),430,-40,8,60)}; ims=[]
 for q in sys.argv[2].split(','):
-    p,vn=q.split(':'); vv=skin(v0,z['w'].astype(float),POSES(p)); me.vertices.foreach_set('co',vv.astype(np.float32).ravel()); me.update(); c_,d,az,el,ln=VW[vn]; c_=Vector(c_); cam.location=c_+sph(az,el)*d; cam.data.lens=ln; cam.rotation_euler=(c_-cam.location).to_track_quat('-Z','Y').to_euler()
+    p,vn=q.split(':'); vv=skin(v0,z['w'].astype(float),PZ(p)); me.vertices.foreach_set('co',vv.astype(np.float32).ravel()); me.update(); c_,d,az,el,ln=VW[vn]; c_=Vector(c_); cam.location=c_+sph(az,el)*d; cam.data.lens=ln; cam.rotation_euler=(c_-cam.location).to_track_quat('-Z','Y').to_euler()
     for l,a,e_,pw in((LI[0],az-50,42,9e6),(LI[1],az+140,35,1e7),(LI[2],az-150,16,5e6)): l.location=c_+sph(a,e_)*800; l.rotation_euler=(c_-l.location).to_track_quat('-Z','Y').to_euler(); l.data.energy=pw
     S_.render.resolution_x=W_; S_.render.resolution_y=H_; S_.render.filepath=os.path.abspath(out+'_t.png'); bpy.ops.render.render(write_still=True); ims.append(Image.open(out+'_t.png').convert('RGB').copy())
 k=min(len(ims),int(os.environ.get('COLS',3))); sh=Image.new('RGB',(W_*k,H_*((len(ims)+k-1)//k))); [sh.paste(im,(i%k*W_,i//k*H_)) for i,im in enumerate(ims)]; sh.save(out,quality=91); os.remove(out+'_t.png')

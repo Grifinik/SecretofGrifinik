@@ -96,7 +96,7 @@ def pose(R,pos=(0,0,0),feet=None):
         if p is None: D[b]=r; P[b]=P0[b]+np.array(pos,float)
         else: D[b]=D[p]@r; P[b]=P[p]+D[p]@(P0[b]-P0[p])
         if feet and b[:5]=='thigh' and b[-1] in feet:
-            L=b[-1]; T=np.array(feet[L][0],float); hr=rotm(*feet[L][1]); a0,b0,c0=P0['thigh_'+L],P0['calf_'+L],P0['foot_'+L]; an=T+hr@(c0-P0['toe_'+L]); A=P[b]; l1=np.linalg.norm(b0-a0); l2=np.linalg.norm(c0-b0); v=an-A; d=min(np.linalg.norm(v),(l1+l2)*.995); u=un(v); ca=(l1*l1+d*d-l2*l2)/(2*l1*d); sa=math.sqrt(max(0,1-ca*ca)); pl=D['pelvis']@(b0-(a0+c0)/2); pl=un(pl-u*(pl@u)); B_=A+u*l1*ca+pl*l1*sa; En=A+u*d
+            L=b[-1]; T=np.array(feet[L][0],float); hr=rotm(*feet[L][1]); a0,b0,c0=P0['thigh_'+L],P0['calf_'+L],P0['foot_'+L]; an=T+hr@(c0-P0['toe_'+L]); A=P[b]; l1=np.linalg.norm(b0-a0); l2=np.linalg.norm(c0-b0); v=an-A; d=min(np.linalg.norm(v),(l1+l2)*.995); u=un(v); ca=(l1*l1+d*d-l2*l2)/(2*l1*d); sa=math.sqrt(max(0,1-ca*ca)); pl=un(np.cross(D['pelvis']@un(np.cross(un(c0-a0),un(b0-a0))),u)); B_=A+u*l1*ca+pl*l1*sa; En=A+u*d
             fr=lambda d_,n_:np.stack([un(d_),un(n_-un(d_)*(n_@un(d_))),np.cross(un(d_),un(n_-un(d_)*(n_@un(d_))))],1); n0=np.cross(un(c0-a0),un(b0-a0)); n1=np.cross(u,un(B_-A)); D[b]=fr(B_-A,n1)@fr(b0-a0,n0).T; D['_calf_'+L]=(fr(En-B_,n1)@fr(c0-b0,n0).T,B_,hr,En)
         if feet and b[:4]=='calf' and '_'+b in D: D[b],P[b]=D['_'+b][0],D['_'+b][1]
         if feet and b[:4]=='foot' and '_calf_'+b[-1] in D: D[b],P[b]=D['_calf_'+b[-1]][2],D['_calf_'+b[-1]][3]

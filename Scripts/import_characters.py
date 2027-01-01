@@ -19,7 +19,7 @@ What it makes (outside /Game/Breakout and /Game/Offshore, so the other build scr
   /Game/Characters/SCP682/...                      SCP-682: SKM_SCP682 on a skeleton of its own, its material and
                                                    nine animations A_SCP682_* (ArtSource/SCP682)
   /Game/Characters/TentacleMonster/...             Mission 3's tentacle monster, the same way: SKM_TentacleMonster,
-                                                   skeleton (151 bones), material; no animations yet
+                                                   skeleton (151 bones), material, six animations
 Only some of it:  -Phase Guard,Elite  (these characters)   -Phase fp  (only the headless _FP bodies)
                   -Phase SCP682  or  -Phase TentacleMonster  (only that monster)
                   -Phase meshes  (every body, not the textures: when only the models changed)
