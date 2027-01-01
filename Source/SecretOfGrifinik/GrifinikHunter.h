@@ -1,10 +1,11 @@
 // The tentacle monster that hunts you through the abandoned city (Mission 3).
 //
 // It stands in the street until it sees you, roars, drops onto all fours and comes after you: straight if nothing is between
-// you, otherwise along your own way. While you really run it stays a few metres behind you; if you dawdle it has you. What is
-// too narrow for it (a door, a bus across the street) it breaks: the gray boxes of actors with the tag "Breaks" get a hole.
-// In a small room you can hold your breath: it listens at the wall and gives up if you don't move. In a real house it only
-// waits outside. Caught: the screen goes black and you start again a little way back. The safe house ends the hunt.
+// you, otherwise along your own way, also through houses and up the stairs. It is faster than you: right behind you it snaps at
+// you, falls back a little and comes again. Your breath only lasts to the next place to hide; out of breath, or if you dawdle,
+// it has you. What is too narrow for it (a door, a bus across the street) it breaks: the gray boxes of actors with the tag
+// "Breaks" get a hole. In a small room you can hold your breath: it listens at the wall and gives up if you don't move. In the
+// other rooms of the list (the shop) it only waits outside. Caught: the screen goes black and you start again a little way back. The safe house ends the hunt.
 //
 // build_city.py places it and fills in the meshes, sounds and rooms; test_city.py asks GetHunt how it goes.
 
@@ -147,6 +148,7 @@ private:
 	void Move(float Dt, bool bForward = true);
 	void TurnTo(double Yaw, float Dt, double MaxRate);
 	void Steps(float Dt);
+	void Breathe(ACharacter& You, float Dt);
 	void BreakThrough();
 	void Cut(int32 PieceIndex, const FVector& Ahead, const FVector& Side);
 	void Throw(UInstancedStaticMeshComponent& Of, const FBox& Hole, const FTransform& Frame, const FVector& Ahead);
@@ -173,11 +175,18 @@ private:
 	double Pace = 0.0;
 	FVector Off = FVector::ZeroVector;     // what a new way would make it jump: goes away softly
 	double TurnRate = 0.0;
+	double Tilt = 0.0;                     // nose up or down (stairs)
 	double NextLook = 0.0;
 
 	FVector LastFeet = FVector::ZeroVector;
 	bool bKnown = false;
 	double YourSpeed = 0.0;
+	FVector YourVelocity = FVector::ZeroVector;
+	double Hunted = 0.0;                   // time
+	double Slipped = -10.0;                // when it last snapped at you
+	int32 Snaps = 0;
+	bool bBreath = false, bFresh = false;  // your breath is short now; fill it up
+	double FreeTime = 9.0, FreeSpeed = 600.0;
 	double Lazy = 0.0;                     // how long you have not really run (s)
 
 	int32 Room = INDEX_NONE;
@@ -187,7 +196,7 @@ private:
 	bool bHeard = false;
 	bool bHunted = false;
 	bool bOver = false;
-	bool bToldRoom = false;
+	bool bToldRoom = false, bToldCrawl = false, bWasTired = false;
 
 	FWay SavedWay;                         // where you start again
 	double SavedYaw = 0.0;

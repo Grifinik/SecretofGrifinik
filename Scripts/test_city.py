@@ -85,8 +85,18 @@ def robots():
     note(f"player and robots: {2 * r:.0f} cm wide, {2 * h:.0f} cm tall")
 
 
-def walk_way(p, name, way, when=""):
-    """From point to point like a player who holds the stick."""
+def prop(p, name):
+    return p.get_editor_property(name)
+
+
+def put(p, name, value):
+    unreal.GrifinikTestLibrary.set_variable(p, name, str(value))
+
+
+def walk_way(p, name, way, when="", breath=False):
+    """From point to point like a player who holds the stick. breath: with Shift held, so the player gets out of breath."""
+    if breath:
+        put(p, "Wants to Sprint", True)
     move, half = p.character_movement, p.capsule_component.get_scaled_capsule_half_height()
     x, y, z = way[0][:3]
     p.set_actor_location(V(x, y, z + half + 5), False, True)
@@ -119,7 +129,9 @@ def walk_way(p, name, way, when=""):
                 p.set_actor_location(V(goal[0], goal[1], goal[2] + half + 5), False, True)
                 yield 0.3
                 break
-            move.set_editor_property("max_walk_speed", city_plan.SPRINT if d > 60 else 300.0)
+            if not breath or not prop(p, "Recovering"):          # (out of breath the player staggers on, slower)
+                move.set_editor_property("max_walk_speed", city_plan.SPRINT if d > 60 else 300.0,
+                                         unreal.PropertyAccessChangeNotifyMode.NEVER)
             p.add_movement_input(V(dx / d, dy / d, 0.0), 1.0, True)
             yield 0.0
         if abs(feet()[2] - goal[2]) > 60 and not stuck:
@@ -154,6 +166,11 @@ def watched(way, seen):
                 seen["states"].append((round(now() - seen["t0"], 1), h["state"], round(h["gap"])))
             if h["state"] in ("RUNS", "DROPS", "BANGS"):
                 seen["gaps"].append(h["gap"])
+            if h["state"] != "WAITS" and prop(me(), "bFearLegs"):
+                left = prop(me(), "Sprint Meter")
+                if left < seen["breath"][0]:
+                    seen["breath"] = (left, round(now() - seen["t0"], 1))
+                seen["tired"] = seen["tired"] or prop(me(), "Recovering")
         yield pause
 
 
@@ -162,14 +179,17 @@ def chased(p):
     if hunt() is None:
         check("the monster is there", False, "no GrifinikHunter in the level")
         return
-    seen = {"t0": now(), "states": [], "gaps": []}
-    yield from watched(walk_way(p, "Chase", city_plan.tours["Chase"]), seen)
+    seen = {"t0": now(), "states": [], "gaps": [], "breath": (999.0, 0.0), "tired": False}
+    yield from watched(walk_way(p, "Chase", city_plan.tours["Chase"], breath=True), seen)
     h, gaps = hunt(), sorted(seen["gaps"]) or [0.0]
     names_ = [s[1] for s in seen["states"]]
     check("the monster sees you, roars and comes on all fours", names_[:4] in (["WAITS", "ROARS", "DROPS", "RUNS"], ["ROARS", "DROPS", "RUNS", "BANGS"])
           or names_[:3] == ["ROARS", "DROPS", "RUNS"], names_[:5])
     check("who keeps running is never caught", h["catches"] == 0, f"{h['catches']} times; closest {gaps[0]:.0f} cm, mostly {gaps[len(gaps) // 2]:.0f} cm")
-    check("it stays behind you, close but not in you", gaps[0] > 200 and gaps[len(gaps) // 2] < 1800 and gaps[-1] < 6500,
+    check("your breath only just lasts", not seen["tired"] and 1.0 < seen["breath"][0] < 15.0,
+          f"least {seen['breath'][0]:.1f} s of {50} at second {seen['breath'][1]}, out of breath: {seen['tired']}")
+    check("after the hunt you sprint as before", prop(p, "Sprint Time") > 1000 and not prop(p, "bFearLegs"), prop(p, "Sprint Time"))
+    check("it stays behind you, close but not in you", gaps[0] > 280 and gaps[len(gaps) // 2] < 1800 and gaps[-1] < 6500,
           f"{gaps[0]:.0f} to {gaps[-1]:.0f} cm")
     check("it breaks what is too narrow for it", h["breaks"] >= 5, f"{h['breaks']} times")
     check("it gives up at both small rooms when you hold still", h["fooled"] == 2 and h["heard"] == 0, f"fooled {h['fooled']}, heard {h['heard']}")
@@ -177,37 +197,77 @@ def chased(p):
     note("the monster (second, what, distance in cm): " + "; ".join(f"{a} {b} {c}" for a, b, c in seen["states"]))
 
 
+def until_caught(p, more, seconds, way=None):
+    """Waits (or walks `way`) until the monster has you once more. Returns how long it took, None if it did not."""
+    t0, n = now(), hunt()["catches"]
+    while now() < t0 + seconds:
+        if hunt()["catches"] > n:
+            more["at"], more["it"] = p.get_actor_location(), hunt()["at"]
+            return now() - t0
+        pause = next(way, None) if way else None
+        yield pause or 0.0
+    return None
+
+
 def caught(p):
-    """You stand still: it gets you, and you start again. Then you move in the first small room: it hears you."""
-    start = city_plan.tours["Chase"][0]
+    """It gets you when you stand still, when you are out of breath, and upstairs in the apartments. Each time you start again in the
+    street. Then you move in the first small room: it hears you."""
+    start, more = city_plan.tours["Chase"][0], {}
     p.set_actor_location(V(start[0], start[1], 110), False, True)
     yield 0.5
-    was, t0 = hunt(), now()
-    while hunt()["catches"] == was["catches"] and now() < t0 + 25:
-        yield 0.0
-    check("who stands still is caught", hunt()["catches"] == was["catches"] + 1, f"after {now() - t0:.1f} s, {hunt()['state']}")
+
+    def again(what):
+        h, q = hunt(), p.get_actor_location()
+        check(f"{what}: you start again in the street, and it is not on top of you",
+              math.hypot(q.x - start[0], q.y - start[1]) < 600 and h["gap"] > 1500 and h["state"] in ("ROARS", "DROPS", "RUNS"),
+              f"at ({q.x:.0f}, {q.y:.0f}), the monster {h['gap']:.0f} cm away, {h['state']}")
+        check(f"{what}: you can move and have breath again", not GS.get_player_controller(world(), 0).is_move_input_ignored()
+              and prop(p, "Sprint Meter") > 45 and not prop(p, "Recovering"), f"{prop(p, 'Sprint Meter'):.0f} s")
+
+    sec = yield from until_caught(p, more, 25)
+    check("who stands still is caught", sec is not None, f"after {sec or 0:.1f} s")
     yield 2.2
-    h, q = hunt(), p.get_actor_location()
-    check("then you start again a little way back, and it is not on top of you",
-          math.hypot(q.x - start[0], q.y - start[1]) < 600 and h["gap"] > 1500 and h["state"] in ("ROARS", "DROPS", "RUNS"),
-          f"at ({q.x:.0f}, {q.y:.0f}), the monster {h['gap']:.0f} cm away, {h['state']}")
-    pc = GS.get_player_controller(world(), 0)
-    check("and you can move again", not pc.is_move_input_ignored())
+    again("stood still")
+
+    put(p, "Sprint Meter", 4.0)
+    put(p, "LastBreath", 4.0)
+    sec = yield from until_caught(p, more, 40, walk_way(p, "(out of breath)", city_plan.tours["Chase"][:9], breath=True))
+    check("who is out of breath is caught", sec is not None, f"after {sec or 0:.1f} s (4 s of breath)")
+    yield 2.2
+    again("out of breath")
+
+    # into the apartments by the north door, up the first stairs (the end of the tour through the house, backwards)
+    up = [q[:3] for q in city_plan.tours["Apartments"][-8:]][::-1]
+    b0, highest = hunt()["breaks"], 0.0
+    for pause in walk_way(p, "into the apartments and upstairs", [(start[0], start[1], 0), (up[0][0], start[1], 0)] + up, breath=True):
+        highest = max(highest, hunt()["at"].z)
+        yield pause
+    sec = yield from until_caught(p, more, 25)
+    check("it comes after you into the apartments and up the stairs", sec is not None and more["it"].z > 250,
+          f"caught {sec or 0:.1f} s after you stopped; you at height {more['at'].z:.0f}, it at ({more['it'].x:.0f}, {more['it'].y:.0f}, "
+          f"{more['it'].z:.0f}), broke {hunt()['breaks'] - b0} things in the house")
+    yield 2.2
+    again("upstairs")
+
+    was = hunt()
     x0, y0, x1, y1 = city_plan.huts[0]
     way = []
     for point in city_plan.tours["Chase"]:
         way.append(point[:3] + (() if len(point) < 4 or point[3] == "stop" else point[3:]))
         if x0 < point[0] < x1 and y0 < point[1] < y1:
             break
-    yield from walk_way(p, "the chase up to the first small room", way)
-    check("running again after that, you are not caught", hunt()["catches"] == was["catches"] + 1)
-    t0, side = now(), 1.0
+    yield from walk_way(p, "the chase up to the first small room", way, breath=True)
+    check("running again after that, you are not caught", hunt()["catches"] == was["catches"])
+    t0 = now()
     while hunt()["heard"] == was["heard"] and now() < t0 + 12:
         side = 1.0 if int((now() - t0) * 1.5) % 2 else -1.0       # (up and down in the room)
-        p.character_movement.set_editor_property("max_walk_speed", 300.0)
+        p.character_movement.set_editor_property("max_walk_speed", 300.0, unreal.PropertyAccessChangeNotifyMode.NEVER)
         p.add_movement_input(V(0, side, 0), 1.0, True)
         yield 0.0
     check("who moves in the small room is heard", hunt()["heard"] == was["heard"] + 1, f"after {now() - t0:.1f} s")
+    sec = yield from until_caught(p, more, 15)
+    check("and it comes in through the wall", sec is not None, f"after {sec or 0:.1f} s")
+    put(p, "Wants to Sprint", False)
 
 
 def barriers_shut():
