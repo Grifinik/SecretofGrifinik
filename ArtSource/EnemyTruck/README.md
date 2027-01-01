@@ -18,4 +18,5 @@ an inside with two benches. It closes the avenue after the school. First shown t
 The floor inside is at Z 164, the ceiling at 302: people sit or stoop there. The scripts are in `../EnemyHeli/scripts`:
 `truck.py` the shape, `ktex.py` the paint, `klook.py` the pictures, `vexp.py truck FOLDER` these files.
 
-Import for all three vehicles: `.\Scripts\run_build.ps1 import_watchers_vehicles`. It has not been in Unreal yet.
+Import for all three vehicles: `.\Scripts\run_build.ps1 import_watchers_vehicles -WithRHI -Offscreen`. This one was imported into
+Unreal 5.9 on 2027-01-01 without errors (`/Game/Vehicles/EnemyTruck`); it stands in no level yet.

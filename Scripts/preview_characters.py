@@ -264,8 +264,9 @@ def mission3():
                                            ("vanish", front, "A_GrifSoldier_Vanish", 0.5)) if there(f"{STORY_ANIMS}/{an}")]
         if there(f"{STORY_ANIMS}/A_GrifSoldier_Guard"):      # from behind nothing blue may be seen of his eyes
             shots.append(("m3_GrifSoldier_back", shot(head, (swordsman, 0, 0, 180.0, f"{STORY_ANIMS}/A_GrifSoldier_Guard", 0.1))))
-    shots += [(f"m3_TentacleMonster_{a}", shot((1350, 800, 330, -4, 211, 50), (monster, a, at))) for a, at in (
-        ("Idle", 0.2), ("Walk", 0.3), ("Run", 0.4), ("Strike", 0.38), ("Threat", 0.5), ("Hurt", 0.28))
+    shots += [(f"m3_TentacleMonster_{a}{tag}", shot((1350, 800, 330, -4, 211, 50), (monster, a, at))) for a, tag, at in (
+        ("Idle", "", 0.2), ("Walk", "", 0.3), ("Drop", "", 0.6), ("Run", "1", 0.15), ("Run", "2", 0.55), ("Strike", "", 0.38),
+        ("Threat", "", 0.5), ("Hurt", "", 0.28))
         if there(f"{MONSTER_DIR}/A_TentacleMonster_{a}")]
     for n, far in (("EnemyHeli", 1700), ("EnemyTransport", 2300), ("EnemyTruck", 1200)):
         if there(f"/Game/Vehicles/{n}/SM_{n}_Body"):
