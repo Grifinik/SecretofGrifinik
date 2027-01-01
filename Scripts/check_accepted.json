@@ -55,6 +55,6 @@
   "ArtSource/TentacleMonster/scripts/scene.py": "from before the checks (1 Jan 2027): says how a model was made in a cloud folder that is gone; correct the path when you use it again"
  },
  "models": {
-  "ArtSource/TentacleMonster/school/A_TentacleMonster_Pieces.fbx": "not a body with arms and legs: nine loose pieces that fall on a heap and lie on each other. Measured on its own on 1 Jan 2027: the heap lies inside the corridor (x -286..201, y -465..164 in the scene), nothing higher than 20 cm in the way out; parts of it are up to 26 cm deep in the floor, which nobody sees"
+  "ArtSource/TentacleMonster/school/A_TentacleMonster_Pieces.fbx": "not a body with arms and legs: nine loose pieces that fall on a heap and lie on each other. Measured on its own on 1 Jan 2027: the heap lies inside the corridor (x -286..172, y -300..262 in the scene), nothing higher than 20 cm in the way out; parts of it are up to 32 cm deep in the floor, which nobody sees"
  }
 }
