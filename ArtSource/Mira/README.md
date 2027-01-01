@@ -4,8 +4,11 @@ For scenes in which the squad's women show their faces; with the helmet on they 
 yes to both faces on 2027-01-01. Mira, the medic: tanned, brown eyes, red-brown pony tail. Ash, the sniper: 25 to 28, pale,
 grey-blue eyes, short blond hair.
 
+Mira's pony tail is stiff and goes with the head. It is led past the carry handle on her back: in the standing pose of the game it
+stays 0.8 cm or more away from it (checked with the head turned 25 degrees to both sides).
+
 `v2/SKM_Mira_v2.fbx` and `../Ash/v2/SKM_Ash_v2.fbx`: the squad's body without helmet, visor, balaclava, hoses and lamps, with the
-new head, one mesh on the mannequin's skeleton (88 bones). Mira 154,900 triangles, Ash 147,800.
+new head, one mesh on the mannequin's skeleton (88 bones). Mira 155,100 triangles, Ash 153,800.
 
 | Slot | What |
 |---|---|
