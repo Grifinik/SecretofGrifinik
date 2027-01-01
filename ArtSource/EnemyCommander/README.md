@@ -13,7 +13,7 @@ with the body as its leader pose. The body itself ends inside the shirt collar (
 | `v2/SKM_EnemyCommander_v2.fbx` | clothes and gloves on the mannequin's skeleton (88 bones, body scale 1), 64,318 triangles, one material |
 | `v2/EnemyCommander_*.png` | textures (BaseColor and Normal 4096, the others 2048; Normal is OpenGL like the others; nothing glows, Emissive is black) |
 | `v2/EnemyCommander_v2.blend` | the same, on the bones |
-| `v2/SKM_EnemyCommander_Head.fbx`, `v2/EnemyCommander_Head.blend` | head, neck, eyes, earrings (slot `Head`, 33,944 triangles), hair and lashes (slot `Hair`, 47,848) |
+| `v2/SKM_EnemyCommander_Head.fbx`, `v2/EnemyCommander_Head.blend` | head, neck, eyes, earrings (slot `Head`, 33,944 triangles), hair and lashes (slot `Hair`, 49,660) |
 | `v2/EnemyCommander_Head_*.png` | BaseColor and Normal (OpenGL) 4096, Roughness, Metallic, Skin = where light goes into the skin |
 | `v2/EnemyCommander_Hair.png` | 4096 x 2048, colour and alpha: masked, two-sided |
 
