@@ -161,6 +161,39 @@ def daylight():
     B.setp(actors["SkyLight"].get_component_by_class(unreal.SkyLightComponent), intensity=6.0)
 
 
+# The mood of the city with its art: a cold, hazy morning, a low warm sun that reaches only the upper floors and the crossings, smoke in the air.
+MOOD = {"sun_yaw": -38.0, "sun_height": -33.0, "sun": 9.0, "sun_colour": (255, 212, 164), "sky": 3.6, "sky_colour": (214, 226, 240),
+        "fog": 0.034, "fog_falloff": 0.09, "fog_start": 500.0, "fog_colour": (0.36, 0.40, 0.45), "fog_sun": (1.0, 0.66, 0.38), "volumetric": True, "clouds": True,
+        "exposure": -0.75, "saturation": 0.84, "contrast": 1.08, "shadows": (0.93, 0.99, 1.06), "lights": (1.05, 1.0, 0.94), "grain": 0.16, "vignette": 0.5, "bloom": 0.6}
+
+
+def mood():
+    """After daylight(): the same sun, sky and haze, set for the finished look. Every number stands in MOOD."""
+    M = MOOD
+    actors = {a.get_actor_label(): a for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors()}
+    actors["Sun"].set_actor_rotation(B.rot(M["sun_yaw"], M["sun_height"]), False)
+    sun = actors["Sun"].get_component_by_class(unreal.DirectionalLightComponent)
+    r, g, b = M["sun_colour"]
+    B.setp(sun, intensity=M["sun"], light_color=unreal.Color(r=r, g=g, b=b, a=255), light_source_angle=1.2, volumetric_scattering_intensity=1.6,
+           enable_light_shaft_bloom=True, bloom_scale=0.12, bloom_threshold=0.0, cast_shadows_on_clouds=False)
+    r, g, b = M["sky_colour"]
+    B.setp(actors["SkyLight"].get_component_by_class(unreal.SkyLightComponent), intensity=M["sky"], light_color=unreal.Color(r=r, g=g, b=b, a=255))
+    fog = actors["Haze"].get_component_by_class(unreal.ExponentialHeightFogComponent)
+    B.setp(fog, fog_density=M["fog"], fog_height_falloff=M["fog_falloff"], start_distance=M["fog_start"], fog_inscattering_luminance=unreal.LinearColor(*M["fog_colour"], 1.0),
+           directional_inscattering_luminance=unreal.LinearColor(*M["fog_sun"], 1.0), directional_inscattering_exponent=7.0, directional_inscattering_start_distance=1500.0,
+           enable_volumetric_fog=M["volumetric"], volumetric_fog_scattering_distribution=0.55, volumetric_fog_extinction_scale=0.9, volumetric_fog_distance=7000.0)
+    if M["clouds"] and hasattr(unreal, "VolumetricCloud"):
+        B.spawn(unreal.VolumetricCloud, (0, 0, 0), 0.0, "Clouds", "Lights")
+    v = actors["PostProcess"]
+    st = v.get_editor_property("settings")
+    V4 = lambda c, k=1.0: unreal.Vector4(c[0], c[1], c[2], k)  # noqa: E731
+    for k, x in (("auto_exposure_bias", M["exposure"]), ("color_saturation", V4((1, 1, 1), M["saturation"])), ("color_contrast", V4((1, 1, 1), M["contrast"])), ("color_gain_shadows", V4(M["shadows"])),
+                 ("color_gain_highlights", V4(M["lights"])), ("film_grain_intensity", M["grain"]), ("vignette_intensity", M["vignette"]), ("bloom_intensity", M["bloom"])):
+        L.try_set(st, "override_" + k, True)
+        L.try_set(st, k, x)
+    B.setp(v, settings=st)
+
+
 def lamps(lights):
     for i, (x, y, z, radius) in enumerate(lights):
         a = B.spawn(unreal.PointLight, (x, y, z), 0.0, f"Lamp{i}", "Lights/Inside")
@@ -309,6 +342,8 @@ def main():
                 log("no city art imported (run import_city_art): the city stays gray")
             barriers(city_plan.later, looks, D)
             daylight()
+            if D:
+                mood()
             lamps(city_plan.lights)
             flares(city_plan.flares)
             if not D:
