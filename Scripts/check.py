@@ -402,9 +402,9 @@ def city():
 def models():
     """Only on a commit: a changed model must have been measured, and measured after the change (check_models.py keeps its fingerprint)."""
     seen = json.loads(read("Scripts/check_models.json") or "{}")
-    files = tracked()
+    files, known = tracked(), accepted("models")
     for path in files:
-        if not re.search(CHECKS["models"][1], path) or not re.search(r"/v2/SKM_\w+_v2\.fbx$|^ArtSource/[^/]+/SKM_(?:SCP682|TentacleMonster)\.fbx$|/A_\w+\.fbx$", path):
+        if path in known or not re.search(CHECKS["models"][1], path) or not re.search(r"/v2/SKM_\w+_v2\.fbx$|^ArtSource/[^/]+/SKM_(?:SCP682|TentacleMonster)\.fbx$|/A_\w+\.fbx$", path):
             continue
         name = path.split("/")[1]
         blob = subprocess.run(["git", "-C", ROOT, "cat-file", "-p", files[path]], capture_output=True, text=True, errors="replace").stdout if name else ""

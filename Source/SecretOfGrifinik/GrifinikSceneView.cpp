@@ -138,7 +138,30 @@ void UGrifinikSceneView::HoldStill()
 	LastScript = Rest = FVector2D::ZeroVector;
 	YawLimit = FVector2D(-110.0, 110.0);
 	bLooking = false;
+	SteerFrom = SteerTo = FVector2D::ZeroVector;
 	SetComponentTickEnabled(true);
+}
+
+void UGrifinikSceneView::StandAt(FVector Feet, float Yaw, float Seconds)
+{
+	HoldStill();
+	if (Stage == EGrifinikScene::Stand || (Stage == EGrifinikScene::Approach && Next == EGrifinikScene::Stand))
+	{
+		StepTo(Feet, Yaw, EGrifinikScene::Stand, FMath::Max(Seconds, 0.05f));
+	}
+}
+
+void UGrifinikSceneView::Steer(float Yaw, float Pitch, float Seconds)
+{
+	SteerFrom = Steered();
+	SteerTo = FVector2D(Yaw, Pitch);
+	SteerTime = 0.0f;
+	SteerLength = FMath::Max(Seconds, 0.05f);
+}
+
+FVector2D UGrifinikSceneView::Steered() const
+{
+	return FMath::Lerp(SteerFrom, SteerTo, double(FMath::SmoothStep(0.0f, 1.0f, SteerTime / SteerLength)));
 }
 
 void UGrifinikSceneView::LookBack(float Yaw, float Pitch, float In, float Hold, float Out, float Lean, float Rise)
@@ -212,6 +235,7 @@ void UGrifinikSceneView::Fall()
 	Rest = FVector2D(FMath::FindDeltaAngleDegrees(BodyYaw, Now.Yaw), FRotator::NormalizeAxis(Now.Pitch));
 	LastScript = Rest;
 	bLooking = false;
+	SteerFrom = SteerTo = FVector2D::ZeroVector;
 
 	ShowFallBody();
 	SetStage(EGrifinikScene::Fall, TEXT("A_FP_Fall"), false, 0.08f);
@@ -308,7 +332,7 @@ bool UGrifinikSceneView::StepTo(const FVector& Feet, double Yaw, EGrifinikScene 
 	const FRotator Mine(0.0, FRotator::NormalizeAxis(Yaw), 0.0);
 	FromPlace = Me->GetActorLocation();
 	ToPlace = Feet - Mine.RotateVector(Me->GetMesh()->GetRelativeLocation());
-	FromYaw = BodyYaw;
+	FromYaw = Me->GetActorRotation().Yaw;
 	BodyYaw = Mine.Yaw;
 	Next = Then;
 	// your own look goes over to him (or to the door) on the way
@@ -316,6 +340,7 @@ bool UGrifinikSceneView::StepTo(const FVector& Feet, double Yaw, EGrifinikScene 
 	Rest = FVector2D(FMath::FindDeltaAngleDegrees(BodyYaw, Now.Yaw), FRotator::NormalizeAxis(Now.Pitch));
 	LastScript = Rest;
 	bLooking = false;
+	SteerFrom = SteerTo = FVector2D::ZeroVector;
 	Stage = EGrifinikScene::Approach;
 	StageTime = 0.0f;
 	StageLength = Seconds;
@@ -377,6 +402,7 @@ void UGrifinikSceneView::GetUp()
 	if (Stage == EGrifinikScene::Fall || Stage == EGrifinikScene::Sit)
 	{
 		SetStage(EGrifinikScene::GetUp, TEXT("A_FP_GetUp"), false, 0.35f);
+		Steer(0.0f, 0.0f, 0.6f);
 	}
 }
 
@@ -425,15 +451,19 @@ FVector2D UGrifinikSceneView::Script() const
 	switch (Stage)
 	{
 	case EGrifinikScene::Stand:
-		return LookTurn * LookWeight();
+		return LookTurn * LookWeight() + Steered();
 	case EGrifinikScene::Fall:
-		return ViewAt(FallView, StageTime) + Rest * (1.0f - FMath::SmoothStep(0.0f, 1.0f, StageTime / 0.45f));
+		return ViewAt(FallView, StageTime) + Rest * (1.0f - FMath::SmoothStep(0.0f, 1.0f, StageTime / 0.45f)) + Steered();
 	case EGrifinikScene::Sit:
-		return ViewAt(SitView, StageTime);
+		return ViewAt(SitView, StageTime) + Steered();
 	case EGrifinikScene::GetUp:
-		return ViewAt(GetUpView, StageTime);
+		return ViewAt(GetUpView, StageTime) + Steered();
 	case EGrifinikScene::Approach:
 	{
+		if (Next == EGrifinikScene::Stand)
+		{
+			return Rest * (1.0f - FMath::SmoothStep(0.0f, 1.0f, StageTime / StageLength));
+		}
 		const TArray<FViewKey>& Keys = Next == EGrifinikScene::Take ? TakeView : Next == EGrifinikScene::HandOver ? HandView : ClimbView;
 		return FMath::Lerp(Rest, FVector2D(0.0, Keys[0].Pitch), FMath::SmoothStep(0.0f, 1.0f, StageTime / StageLength));
 	}
@@ -460,6 +490,7 @@ void UGrifinikSceneView::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 		return;
 	}
 	StageTime += DeltaTime;
+	SteerTime += DeltaTime;
 	if (bLooking)
 	{
 		LookTime += DeltaTime;
@@ -530,7 +561,7 @@ void UGrifinikSceneView::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	if (bLooking && LookTime > LookIn + LookHold + LookOut)
 	{
 		bLooking = false;
-		LastScript = FVector2D::ZeroVector;
+		LastScript = Steered();
 	}
 	if (Stage == EGrifinikScene::Fall && StageTime >= StageLength)
 	{
@@ -538,7 +569,16 @@ void UGrifinikSceneView::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	}
 	else if (Stage == EGrifinikScene::Approach && StageTime >= StageLength)
 	{
-		BeginScene();
+		if (Next == EGrifinikScene::Stand)
+		{
+			Stage = EGrifinikScene::Stand;
+			StageTime = 0.0f;
+			YawLimit = FVector2D(-TakeMouse, TakeMouse);     // (wider again bit by bit)
+		}
+		else
+		{
+			BeginScene();
+		}
 	}
 	else if (Stage == EGrifinikScene::Take && Pistol && !bPistolIsMine && StageTime >= PistolIsMineAt)
 	{
