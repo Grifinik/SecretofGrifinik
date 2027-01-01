@@ -91,6 +91,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
 	TObjectPtr<UAnimSequence> Run;
 
+	/** The same run with the tentacles along the back: under a ceiling. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
+	TObjectPtr<UAnimSequence> RunInside;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sound")
 	TObjectPtr<USoundBase> StepSound;
 
@@ -206,6 +210,9 @@ private:
 	int32 Catches = 0, Broken = 0, HeardYou = 0, Fooled = 0;
 
 	TArray<FPiece> Pieces;
+	TArray<TWeakObjectPtr<AActor>> Flying;
+	double NextRoof = 0.0;
+	bool bUnderRoof = false;
 
 	UPROPERTY(Transient)
 	TObjectPtr<USoundAttenuation> Around;

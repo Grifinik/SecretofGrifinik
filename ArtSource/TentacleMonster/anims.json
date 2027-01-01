@@ -66,6 +66,16 @@
    "note": "the chase on all fours, hands wide, hind feet close"
   },
   {
+   "name": "RunIn",
+   "file": "A_TentacleMonster_RunIn.fbx",
+   "frames": 18,
+   "fps": 30,
+   "seconds": 0.6,
+   "loop": true,
+   "speed": 700.0,
+   "note": "RunB with the tentacles along the back, for corridors and stairs; same feet at the same time"
+  },
+  {
    "name": "Strike",
    "file": "A_TentacleMonster_Strike.fbx",
    "frames": 50,
