@@ -25,7 +25,7 @@ def stand():      # upright, feet closer, arms hanging, the left one a little be
         else: rot('foot_r',Z,-6)
     rot('spine_02',Z,3); rot('neck_01',Z,-9); rot('head',Z,-9); rot('head',X,-2.5); print('hands',np.round(pos('hand_l'),1),np.round(pos('hand_r'),1),'feet',np.round(pos('foot_l'),1),np.round(pos('foot_r'),1)); return D_
 import pickle; NB=[str(q) for q in z['bones']]; GI={q:i for i,q in enumerate(NB)}
-if POSE in('rest','stand'): DL=posing.deltas('rest') if POSE=='rest' else stand()
+if POSE in('rest','stand','kade'): DL=posing.deltas(POSE) if POSE!='stand' else stand()
 else:
     Rq=pickle.load(open('../work/'+POSE+'.pkl','rb')); DL={}
     for k,(r_,p0,p1) in Rq.items(): M=np.eye(4); M[:3,:3]=r_; M[:3,3]=p1-r_@p0; S_=np.diag([1,-1,1,1.]); DL[k]=S_@M@S_
@@ -57,7 +57,7 @@ print('scene',round(time.time()-t0,1))
 zmin=min((V[:,2]).min(),0); gr=mesh('ground',np.array([[-3000,-3000,zmin],[3000,-3000,zmin],[3000,3000,zmin],[-3000,3000,zmin]]),np.array([[0,1,2],[0,2,3]])); mg=D.materials.new('gm'); mg.use_nodes=True; mg.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.10,.10,.115,1); mg.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.55; gr.data.materials.append(mg)
 w=D.worlds.new('W'); S.world=w; w.use_nodes=True; bg=w.node_tree.nodes['Background']; bg.inputs[0].default_value=(.42,.46,.56,1); bg.inputs[1].default_value=.34
 S.render.engine='CYCLES'; S.cycles.samples=int(os.environ.get('SPP',12)); S.cycles.use_denoising=True; S.cycles.max_bounces=4; S.cycles.transparent_max_bounces=40; S.render.use_persistent_data=True; S.view_settings.view_transform='AgX'; S.view_settings.look='AgX - Medium High Contrast'; S.render.resolution_x,S.render.resolution_y=RW,RH
-VW={'front':((0,0,92),900,-14,3,145),'fr2':((0,0,92),900,32,4,145),'back':((0,0,92),900,158,6,145),'side':((0,0,92),900,-90,3,145),'head':((0,-2,163),420,-20,1,260),'headf':((0,-2,163),420,0,0,260),'headb':((0,2,160),420,150,8,230),'chest':((0,-2,133),420,-12,3,170),'hip':((-6,-4,98),420,-28,3,190),'feet':((0,0,18),500,-30,8,170)}
+VW={'cb':((0,8,150),420,175,22,620),'cb2':((7,6,150),420,130,26,620),'arm':((-30,-2,122),420,-60,12,230),'arm2':((30,-2,122),420,60,12,230),'sh':((0,2,148),420,-35,42,260),'shb':((0,2,148),420,160,32,240),'front':((0,0,92),900,-14,3,145),'fr2':((0,0,92),900,32,4,145),'back':((0,0,92),900,158,6,145),'side':((0,0,92),900,-90,3,145),'head':((0,-2,163),420,-20,1,260),'headf':((0,-2,163),420,0,0,260),'headb':((0,2,160),420,150,8,230),'chest':((0,-2,133),420,-12,3,170),'hip':((-6,-4,98),420,-28,3,190),'feet':((0,0,18),500,-30,8,170)}
 sp=lambda a,e:Vector((math.sin(math.radians(a))*math.cos(math.radians(e)),-math.cos(math.radians(a))*math.cos(math.radians(e)),math.sin(math.radians(e))))
 def light(size,c): l=D.lights.new('L','AREA'); l.size=size; l.color=c; o=D.objects.new('L',l); S.collection.objects.link(o); return o
 cam=D.objects.new('C',D.cameras.new('C')); S.collection.objects.link(cam); S.camera=cam; cam.data.clip_end=9999; VW.update(head=((1,-2,160),420,-20,2,190)); ims=[]; K_=[light(s_,c_) for s_,c_ in((240,(1,.97,.93)),(170,(.78,.86,1)),(150,(.95,.9,1)))]

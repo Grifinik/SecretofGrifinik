@@ -10,7 +10,7 @@ with the body as its leader pose. The body itself ends inside the shirt collar (
 
 | File | What |
 |---|---|
-| `v2/SKM_EnemyCommander_v2.fbx` | clothes and gloves on the mannequin's skeleton (88 bones, body scale 1), 64,600 triangles, one material |
+| `v2/SKM_EnemyCommander_v2.fbx` | clothes and gloves on the mannequin's skeleton (88 bones, body scale 1), 64,318 triangles, one material |
 | `v2/EnemyCommander_*.png` | textures (BaseColor and Normal 4096, the others 2048; Normal is OpenGL like the others; nothing glows, Emissive is black) |
 | `v2/EnemyCommander_v2.blend` | the same, on the bones |
 | `v2/SKM_EnemyCommander_Head.fbx`, `v2/EnemyCommander_Head.blend` | head, neck, eyes, earrings (slot `Head`, 33,944 triangles), hair and lashes (slot `Hair`, 47,848) |
@@ -26,7 +26,8 @@ the head). She has no animations of her own yet and is in no level.
 How the head is made: project files, `mission3/commander/head_v3` (README and scripts there).
 
 `scripts/`: `mk2.py` and `mk2l.py` write `body2.py` (the detailed clothes) and `look2.py` (colours and pictures) from `v1/`;
-`cdec.py` makes the pieces light, `clow.py` joins them with bone weights and UVs, `casm.py`, `ctex.py`, `cexp.py` make the
-skeleton, textures and files, `cgview.py` draws the game version in a pose. They need two bigger files that are not in the
+`cdec.py` makes the pieces light, `clow.py` joins them with bone weights and UVs (`low.npz`, keep a copy as
+`low_before_shoulder.npz`), `cfix.py` keeps the white shirt under the coat on the shoulders and closes the coat around the
+collar (`cpoke.py` measures it pose by pose), `casm.py`, `ctex.py`, `cexp.py` make the skeleton, textures and files, `cgview.py` draws the game version in a pose. They need two bigger files that are not in the
 repository: `w/base.pkl` and `w/human.pkl` (project files, `mission3/commander/head_kit/w`), and the soldier's scripts
 (`../Enemy/scripts`) in the folder above.
