@@ -1,0 +1,1195 @@
+"""The look of Mission 3's city as plain numbers: which piece of a house front, which roof, lamp, car or bush stands where.
+
+No Unreal in here (and no numpy), so it can be looked at in Blender too. city_plan.py says where streets, houses and obstacles are;
+the gray boxes stay as what you bump into, this lays the art over them. build_city.py puts it into L_City (city_art.py).
+Everything random comes from an own random.Random: the plan's numbers must not move.
+
+    D = make(city_plan)        after city_plan.build()
+    D["items"]   {(mesh, wall surface, group): [[x, y, z, yaw, pitch, roll, sx, sy, sz, wall r, g, b, glass, paint r, g, b], ...]}
+    D["boxes"]   {name of a gray box: (surface, (r, g, b))}        what the gray box itself looks like from now on
+    D["hide"]    names of gray boxes that only stay as collision (their look is a mesh)
+    D["drop"]    names of gray boxes that are not built at all (only things on roofs)
+    D["solid"]   new boxes you can stand on: the pavements
+    D["roofs"], D["kerbs"] ...  what the cloud makes single meshes from (ArtSource/City/tools)
+"""
+
+import math
+import random
+
+FLOOR, BAY, FRONT = 320.0, 360.0, 18.0
+PAVE, PAVE_H, KERB = 175.0, 11.0, 14.0
+OUT = {"n": (0, -1, 180.0), "s": (0, 1, 0.0), "w": (-1, 0, 90.0), "e": (1, 0, -90.0)}       # a front looks to +Y; yaw turns it round
+WHITE = (1.0, 1.0, 1.0)
+PLASTERS = [(.84, .70, .46), (.92, .84, .68), (.78, .55, .46), (.66, .72, .60), (.66, .70, .74), (.88, .86, .82), (.74, .47, .36), (.90, .76, .60),
+            (.60, .60, .58)]
+PANELS = [(1, 1, 1), (1.12, 1.08, 1.0), (.86, .90, .96), (1.1, .98, .84), (.90, .96, .88), (.82, .82, .84)]
+BRICKS = [(1, 1, 1), (.84, .80, .80), (1.14, 1.06, .96), (.95, .82, .74), (1.35, 1.38, 1.15)]
+SHEETS = [(.56, .68, .62), (.60, .68, .76), (.86, .84, .78), (.72, .58, .48), (.66, .68, .66)]
+PAINTS = [(.95, .95, .92), (.95, .95, .92), (.52, .42, .34), (.46, .56, .46), (.48, .56, .64), (.80, .76, .66)]
+OFFICE_PAINTS = [(.34, .46, .52), (.60, .34, .26), (.42, .50, .38), (.72, .66, .50), (.36, .38, .42)]
+GLASS = [0] * 30 + [1] * 13 + [2] * 14 + [3] * 19 + [4] * 8 + [5] * 5 + [6] * 6 + [7] * 5
+TILE = {"P": "CityPanel", "T": "CityPlaster", "B": "CityBrick", "O": "CityPanel", "W": "CitySheet"}
+
+
+class Near:
+    """Which solid things (x0, y0, x1, y1, height) are at a point."""
+
+    def __init__(self, some, cell=1500.0):
+        self.c, self.g = cell, {}
+        for r in some:
+            for i in range(int(r[0] // cell), int(r[2] // cell) + 1):
+                for j in range(int(r[1] // cell), int(r[3] // cell) + 1):
+                    self.g.setdefault((i, j), []).append(r)
+
+    def at(self, x, y):
+        return [r for r in self.g.get((int(x // self.c), int(y // self.c)), ()) if r[0] < x < r[2] and r[1] < y < r[3]]
+
+    def free(self, x, y, dx, dy, far=700.0, step=50.0, z=0.0, own=None):
+        """How far from here in this direction until something higher than z stands there."""
+        a = 20.0
+        while a < far:
+            if any(r[4] > z and r is not own for r in self.at(x + dx * a, y + dy * a)):
+                return a
+            a += step
+        return far
+
+
+class Dress:
+    def __init__(self, plan):
+        self.C, self.items, self.boxes, self.hide, self.drop, self.solid = plan, {}, {}, set(), set(), []
+        self.roofs, self.kerbs, self.lines, self.wires = [], [], [], []
+        self.r = random.Random(11)
+        p = plan.plan
+        self.streets = {n: tuple(map(float, (*s["min"], *s["max"]))) for n, s in p["streets"].items()}
+        self.places = {n: tuple(map(float, (*s["min"], *s["max"]))) for n, s in p["open_places"].items()}
+        self.enter = {b["name"]: tuple(map(float, plan.rect(b))) for b in p["buildings"]}
+        self.by = {b["name"]: b for b in plan.boxes}
+
+    def put(self, mesh, x, y, z, yaw=0.0, s=(1, 1, 1), wall="", tint=WHITE, glass=0, paint=WHITE, pitch=0.0, roll=0.0, group="Fronts"):
+        self.items.setdefault((mesh, wall, group), []).append(
+            [round(v, 3) for v in (x, y, z, yaw, pitch, roll, *s, *tint, glass, *paint)])
+
+    # ------------------------------------------------------------------------------------------------ houses
+    def solids(self):
+        out = []
+        for b in self.C.boxes:
+            part = b["folder"].split("/")[-1]
+            if part in ("Houses", "Ruins", "Edge") and b["c"][2] - b["s"][2] / 2 < 1 and abs(b["yaw"]) < 0.1:
+                x, y, _ = b["c"]
+                w, d, h = b["s"]
+                out.append((x - w / 2, y - d / 2, x + w / 2, y + d / 2, h, b["name"]))
+        for n, r in self.enter.items():
+            out.append((*r, 1200.0, n))
+        return out
+
+    def on_street(self, x, y):
+        for n, s in self.streets.items():
+            if s[0] < x < s[2] and s[1] < y < s[3]:
+                return n
+        for n, s in self.places.items():
+            if s[0] < x < s[2] and s[1] < y < s[3]:
+                return n
+        return None
+
+    def faces(self, rc):
+        """(side, length, outward dx, dy, yaw, point(t) at t cm along the face)"""
+        x0, y0, x1, y1 = rc[:4]
+        for k, (dx, dy, yaw) in OUT.items():
+            if dx == 0:
+                at = (lambda t, y=(y0 if k == "n" else y1), a=(x1 if k == "n" else x0), s=(-1 if k == "n" else 1): (a + s * t, y))
+                yield k, x1 - x0, dx, dy, yaw, at
+            else:
+                at = (lambda t, x=(x0 if k == "w" else x1), a=(y0 if k == "w" else y1), s=(1 if k == "w" else -1): (x, a + s * t))
+                yield k, y1 - y0, dx, dy, yaw, at
+
+    def style(self, i, f):
+        r, s, n = self.r, f.get("style", "flats"), f.get("floors", 3)
+        if s == "flats":
+            return "T" if n <= 4 and r.random() < 0.8 or n == 5 and r.random() < 0.45 else "P"
+        return {"brick": "B", "office": "O", "warehouse": "W"}.get(s, "P")
+
+    def columns(self, st, n, front, main):
+        """What each bay of a front is: (on the ground, above)."""
+        r, out = self.r, []
+        if st == "P":
+            step, off = r.choice((4, 5)), r.randrange(4)
+            kinds = r.choice((("P_Win", "P_Balc"), ("P_Win2", "P_Log"), ("P_Win", "P_Win2"), ("P_Win", "P_Balc", "P_Small")))
+            for i in range(n):
+                if front and (i + off) % step == 0:
+                    out.append(("P_Ent", "P_Stair"))
+                elif front or r.random() < 0.45:
+                    out.append(("P_Gnd", kinds[i % len(kinds)]))
+                else:
+                    out.append(("P_Blank", "P_Small" if r.random() < 0.3 else "P_Blank"))
+        elif st == "T":
+            a, b = r.choice((("T_Win", "T_Balc"), ("T_Win2", "T_Win"), ("T_Win", "T_Win"), ("T_Win2", "T_Balc")))
+            door = r.randrange(n)
+            for i in range(n):
+                g = "T_Door" if i == door and front else ("T_Shop", "T_Shut")[r.random() < 0.4] if front and r.random() < (0.85 if main else 0.35) \
+                    else "T_Gnd" if front or r.random() < 0.5 else "T_Blank"
+                out.append((g, (b if i % 3 == 1 else a) if front or r.random() < 0.6 else "T_Blank"))
+        elif st == "B":
+            a, b = r.choice((("B_Win", "B_Win2"), ("B_Win", "B_Win"), ("B_Win2", "B_Win2"), ("B_Win", "B_Esc")))
+            door = r.randrange(n)
+            for i in range(n):
+                g = "B_Door" if i == door and front else "B_Shop" if front and r.random() < (0.8 if main else 0.25) \
+                    else "B_Board" if r.random() < 0.25 else "B_Gnd" if front or r.random() < 0.5 else "B_Blank"
+                out.append((g, (b if i % 4 == 2 else a) if front or r.random() < 0.55 else "B_Blank"))
+        elif st == "O":
+            door = n // 2
+            for i in range(n):
+                out.append(("O_Door" if i == door and front else "O_Gnd", "O_Win" if front or r.random() < 0.75 else "O_Blank"))
+        else:
+            gate = r.randrange(n)
+            for i in range(n):
+                g = "W_Gate" if front and (i == gate or r.random() < 0.18) else "W_Door" if i == gate + 1 and front else "W_Win" if r.random() < 0.6 else "W_Blank"
+                out.append((g, "W_Win" if r.random() < 0.15 else "W_Up"))
+        return out
+
+    def houses(self):
+        solids = self.solids()
+        self.near = near = Near(solids)
+        fill = self.C.plan["filler"]
+        for rc in solids:
+            name = rc[5]
+            if not name.startswith("House"):
+                continue
+            i = int(name[5:].split("_")[0])
+            f = fill[i]
+            if f.get("style") == "ruin":
+                continue
+            self.house(name, rc, f, self.style(i, f), near, i)
+        self.ruins(near)
+
+    def house(self, name, rc, f, st, near, i):
+        r = self.r
+        n = int(round(rc[4] / FLOOR))
+        tint = r.choice({"P": PANELS, "T": PLASTERS, "B": BRICKS, "O": PANELS, "W": SHEETS}[st])
+        k = r.uniform(.86, 1.08)
+        tint = tuple(round(c * k, 3) for c in tint)
+        paint = r.choice(OFFICE_PAINTS if st == "O" else PAINTS)
+        wall = TILE[st]
+        for q in (f"House{i}_1", f"House{i}_Hut_1"):
+            if q in self.by:
+                self.boxes[q] = (wall, tint)
+        hut = f"House{i}_Hut_1" in self.by
+        slope = st in "TB" and not hut and n <= 6 and min(rc[2] - rc[0], rc[3] - rc[1]) > 700
+        seen = {}
+        for side, length, dx, dy, yaw, at in self.faces(rc):
+            m = max(1, int(round(length / BAY)))
+            w = length / m
+            mx, my = at(length / 2)
+            way = next((s for s in (self.on_street(mx + dx * a, my + dy * a) for a in (60, 260, 520)) if s), None)
+            front = way is not None
+            cols = self.columns(st, m, front, way in ("main_street", "avenue", "square"))
+            any_ = False
+            for j, (g, up) in enumerate(cols):
+                x, y = at((j + .5) * w)
+                high = [near.free(x, y, dx, dy, 260.0, 40.0, z * FLOOR + 200, rc) for z in range(n)]
+                for z in range(n):
+                    if high[z] < 240:            # (hardly anybody looks into such a gap: there the box itself has the wall's look)
+                        continue
+                    any_ = True
+                    piece = g if z == 0 else up
+                    if st == "P" and piece == "P_Stair" and z == n - 1 and False:
+                        piece = "P_Blank"
+                    self.put(piece, x, y, z * FLOOR, yaw, (w / BAY, 1, 1), wall, tint, r.choice(GLASS), paint)
+                    if z == 0 and piece in ("T_Shop", "B_Shop", "T_Shut"):
+                        self.sign(x, y, yaw, dx, dy, w, paint)
+                if st in "TB" and high[n - 1] >= 240:
+                    self.put(st + "_Cornice", x, y, n * FLOOR, yaw, (w / BAY, 1, 1), wall, tint, 0, paint)
+            seen[side] = any_
+        for cx, cy, sx, sy, a, b in ((rc[0], rc[1], -1, -1, "w", "n"), (rc[2], rc[1], 1, -1, "e", "n"), (rc[0], rc[3], -1, 1, "w", "s"), (rc[2], rc[3], 1, 1, "e", "s")):
+            if not (seen[a] and seen[b]):
+                continue
+            if st == "T":
+                for z in range(n):
+                    self.put("Quoin", cx, cy, z * FLOOR, {(-1, 1): 0.0, (1, 1): -90.0, (1, -1): 180.0, (-1, -1): 90.0}[(sx, sy)], paint=paint)
+            else:
+                self.put("Cube", cx + sx * 7, cy + sy * 7, n * FLOOR / 2, 0, (.24, .24, n * FLOOR / 100), wall, tint)
+        edge = f"House{i}_Edge_1"
+        if edge in self.by:
+            self.boxes[edge] = ("CityConcrete" if st not in "W" else "CitySheet", WHITE if st != "W" else tint)
+        if slope:
+            self.roofs.append((*rc[:4], n * FLOOR + 36, r.uniform(.52, .72), r.randrange(1, 4), r.randrange(1 << 20)))
+        else:
+            self.flat_roof(rc, n * FLOOR + 45, r)
+
+    def flat_roof(self, rc, z, r):
+        """aerials, vents and tanks: the outline against the sky"""
+        x0, y0, x1, y1 = rc[0] + 120, rc[1] + 120, rc[2] - 120, rc[3] - 120
+        if x1 - x0 < 200 or y1 - y0 < 200:
+            return
+        self.put("Cube", (rc[0] + rc[2]) / 2, (rc[1] + rc[3]) / 2, z + 1, 0, ((rc[2] - rc[0] + 40) / 100, (rc[3] - rc[1] + 40) / 100, .04), "CityRoof")
+        for _ in range(r.randrange(2, 6)):
+            self.put(r.choice(("Aerial", "Aerial2", "Vent", "Vent2", "Aerial", "Dish", "RoofTank")), r.uniform(x0, x1), r.uniform(y0, y1), z, r.uniform(0, 360), group="Roofs",
+                     paint=r.choice(PAINTS))
+
+    def sign(self, x, y, yaw, dx, dy, w, paint):
+        r = self.r
+        if r.random() < 0.72:
+            tilt = r.uniform(-11, 9) if r.random() < 0.3 else 0.0
+            self.put("Sign", x + dx * (FRONT + 3), y + dy * (FRONT + 3), 283 - abs(tilt) * 1.5, yaw, (min(1.0, w / 380), 1, 1), glass=r.randrange(16), pitch=tilt, group="Signs")
+        if r.random() < 0.3:
+            self.put("Awning", x + dx * FRONT, y + dy * FRONT, 262, yaw, (w / BAY, 1, 1), paint=paint, group="Signs")
+
+    def ruins(self, near):
+        """The box ends at a whole floor; on it stand what is left of the walls, and you see the sky through their windows."""
+        r = self.r
+        for b in self.C.boxes:
+            part = b["folder"].split("/")[-1]
+            if part not in ("Ruins", "Edge") or abs(b["yaw"]) > 0.1:
+                continue
+            (x, y, z), (w, d, h) = b["c"], b["s"]
+            if z - h / 2 > 1:                    # a piece on top: the broken walls stand there now
+                self.drop.add(b["name"])
+                continue
+            n = max(1, int(h / FLOOR + 0.25))
+            b["s"], b["c"] = (w, d, n * FLOOR), (x, y, n * FLOOR / 2)
+            key = b["name"].split("_")[0] if part == "Ruins" else b["name"]
+            q = random.Random(key)
+            wall, tint = q.choice((("CityPlaster", q.choice(PLASTERS)), ("CityPlaster", q.choice(PLASTERS)), ("CityBrick", q.choice(BRICKS)), ("CityPanel", q.choice(PANELS))))
+            self.boxes[b["name"]] = (wall, tint)
+            rc = (x - w / 2, y - d / 2, x + w / 2, y + d / 2, h, b["name"])
+            own = next((s for s in near.at(x, y) if s[5] == b["name"]), None)
+            self.put("Cube", x, y, n * FLOOR + 2, 0, (w / 100, d / 100, .06), "CityDebris")
+            for side, length, dx, dy, yaw, at in self.faces(rc):
+                m = max(1, int(round(length / BAY)))
+                bw = length / m
+                for j in range(m):
+                    px, py = at((j + .5) * bw)
+                    for k in range(n):
+                        if near.free(px, py, dx, dy, 260.0, 40.0, k * FLOOR + 200, own) >= 240:
+                            self.put(r.choice(("R_Win", "R_Win", "R_Win2", "R_Blank", "R_Hole")), px, py, k * FLOOR, yaw, (bw / BAY, 1, 1), wall, tint, paint=(.7, .66, .6))
+                    if near.free(px, py, dx, dy, 120.0, 40.0, n * FLOOR + 100, own) >= 110 and r.random() < 0.82:
+                        self.put(r.choice(("C_Full", "C_Slope", "C_Low", "C_Stub", "C_Spike", "C_Low")), px, py, n * FLOOR, yaw, (bw / BAY * r.choice((1, 1, -1)), 1, 1), wall, tint)
+                if near.free(*at(length / 2), dx, dy, 400.0, 40.0, 100, own) > 300 and part == "Ruins":
+                    for _ in range(int(length / 500)):
+                        px, py = at(r.uniform(60, length - 60))
+                        s = r.uniform(.5, 1.1)
+                        self.put("Heap", px + dx * 20, py + dy * 20, 0, r.uniform(0, 360), (s, s, s * r.uniform(.6, 1.1)), wall="CityDebris", group="Heaps")
+
+    # ------------------------------------------------------------------------------------------------ streets
+    def pavements(self):
+        """Pavement along every street, cut where another one crosses. Exact, on the net of all edges."""
+        wide = {n: s for n, s in self.streets.items() if min(s[2] - s[0], s[3] - s[1]) >= 950}
+        band, core = [], []
+        for n, s in wide.items():
+            x_way = s[2] - s[0] > s[3] - s[1]
+            p = PAVE + (60 if n in ("main_street", "avenue") else 0)
+            band.append(s)
+            core.append((s[0] - 190, s[1] + p, s[2] + 190, s[3] - p) if x_way else (s[0] + p, s[1] - 190, s[2] - p, s[3] + 190))
+        narrow = [s for n, s in self.streets.items() if n not in wide]
+        for s in narrow:
+            x_way = s[2] - s[0] > s[3] - s[1]
+            core.append((s[0] - 190, s[1] + 20, s[2] + 190, s[3] - 20) if x_way else (s[0] + 20, s[1] - 190, s[2] - 20, s[3] + 190))
+        core += list(self.places.values())
+        xs = sorted({v for q in band + core for v in (q[0], q[2])})
+        ys = sorted({v for q in band + core for v in (q[1], q[3])})
+
+        def is_(some, x, y):
+            return any(q[0] < x < q[2] and q[1] < y < q[3] for q in some)
+        grid = [[is_(band, (a + b) / 2, (c + d) / 2) and not is_(core, (a + b) / 2, (c + d) / 2) for c, d in zip(ys, ys[1:])] for a, b in zip(xs, xs[1:])]
+        road = [[is_(core, (a + b) / 2, (c + d) / 2) and (is_(band, (a + b) / 2, (c + d) / 2) or is_(narrow, (a + b) / 2, (c + d) / 2) or is_(self.places.values(), (a + b) / 2, (c + d) / 2))
+                 for c, d in zip(ys, ys[1:])] for a, b in zip(xs, xs[1:])]
+        nx, ny = len(xs) - 1, len(ys) - 1
+        used = [[False] * ny for _ in range(nx)]
+        for i in range(nx):
+            for j in range(ny):
+                if not grid[i][j] or used[i][j]:
+                    continue
+                a = i
+                while a + 1 < nx and grid[a + 1][j] and not used[a + 1][j]:
+                    a += 1
+                b = j
+                while b + 1 < ny and all(grid[q][b + 1] and not used[q][b + 1] for q in range(i, a + 1)):
+                    b += 1
+                for q in range(i, a + 1):
+                    for t in range(j, b + 1):
+                        used[q][t] = True
+                self.pave(xs[i], ys[j], xs[a + 1], ys[b + 1])
+        for i in range(nx):                      # the kerb stands where pavement meets road
+            for j in range(ny):
+                if not grid[i][j]:
+                    continue
+                for di, dj, seg, out in ((-1, 0, (xs[i], ys[j], xs[i], ys[j + 1]), (-1, 0)), (1, 0, (xs[i + 1], ys[j], xs[i + 1], ys[j + 1]), (1, 0)),
+                                         (0, -1, (xs[i], ys[j], xs[i + 1], ys[j]), (0, -1)), (0, 1, (xs[i], ys[j + 1], xs[i + 1], ys[j + 1]), (0, 1))):
+                    a, b = i + di, j + dj
+                    if 0 <= a < nx and 0 <= b < ny and road[a][b] and (seg[2] - seg[0] > 1 or seg[3] - seg[1] > 1):
+                        self.kerbs.append((*seg, *out))
+
+    def pave(self, x0, y0, x1, y1):
+        """in pieces of at most 40 m (one huge plate gets ugly spots of light)"""
+        nx, ny = max(1, round((x1 - x0) / 4000)), max(1, round((y1 - y0) / 4000))
+        for i in range(nx):
+            for j in range(ny):
+                self.solid.append((x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny, x0 + (x1 - x0) * (i + 1) / nx, y0 + (y1 - y0) * (j + 1) / ny))
+
+    # ------------------------------------------------------------------------------------------------ what may stand where
+    def ways(self):
+        """Every way somebody walks, so nothing solid comes to stand on it."""
+        out, chase = [], []
+        for n, w in self.C.tours.items():
+            for p, q in zip(w, w[1:]):
+                (chase if "hase" in n else out).append((p[0], p[1], q[0], q[1]))
+        p = self.C.plan
+        for r in p["route"]:
+            for a, b in zip(r["points"], r["points"][1:]):
+                (chase if r["name"].startswith("5") else out).append((*a[:2], *b[:2]))
+        for w in p["side_ways"].values():
+            for a, b in zip(w, w[1:]):
+                out.append((*a[:2], *b[:2]))
+        self.legs = {}
+        for some, room in ((out, 0.0), (chase, 90.0)):
+            for s in some:
+                x0, x1, y0, y1 = min(s[0], s[2]) - 700, max(s[0], s[2]) + 700, min(s[1], s[3]) - 700, max(s[1], s[3]) + 700
+                for i in range(int(x0 // 1000), int(x1 // 1000) + 1):
+                    for j in range(int(y0 // 1000), int(y1 // 1000) + 1):
+                        self.legs.setdefault((i, j), []).append((s, room))
+        self.full = Near([])                     # gray boxes you bump into, and everything solid that is put down later
+        for b in self.C.boxes + self.C.later:
+            x, y, z = b["c"]
+            w, d, h = b["s"]
+            if b["folder"].endswith("Ground") or z + h / 2 < 25 or z - h / 2 > 230:
+                continue
+            c, s = abs(math.cos(math.radians(b["yaw"]))), abs(math.sin(math.radians(b["yaw"])))
+            w, d = w * c + d * s, w * s + d * c
+            self.block(x - w / 2, y - d / 2, x + w / 2, y + d / 2)
+        m = p["marks"]
+        for k, v in m.items():                   # people, monsters and the helicopter need room
+            pts = [v] if isinstance(v, list) and v and isinstance(v[0], (int, float)) else v if isinstance(v, list) else []
+            for q in pts:
+                if isinstance(q, list) and len(q) >= 2 and isinstance(q[0], (int, float)):
+                    a = 700 if "heli" in k else 320 if "monster" in k or "lizard" in k else 200
+                    self.block(q[0] - a, q[1] - a, q[0] + a, q[1] + a)
+        for f in self.C.flares:
+            self.block(f[0] - 60, f[1] - 60, f[0] + 60, f[1] + 60)
+        x, y, _ = self.C.START
+        self.block(x - 250, y - 250, x + 250, y + 250)
+
+    def block(self, x0, y0, x1, y1, h=300.0):
+        r = (x0, y0, x1, y1, h, "")
+        n = self.full
+        for i in range(int(x0 // n.c), int(x1 // n.c) + 1):
+            for j in range(int(y0 // n.c), int(y1 // n.c) + 1):
+                n.g.setdefault((i, j), []).append(r)
+
+    def way_near(self, x, y):
+        """How far the next way is (the chase's counts as 90 cm nearer)."""
+        best = 700.0
+        for (ax, ay, bx, by), room in self.legs.get((int(x // 1000), int(y // 1000)), ()):
+            dx, dy = bx - ax, by - ay
+            t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy + 1e-6)))
+            best = min(best, math.hypot(x - ax - dx * t, y - ay - dy * t) - room)
+        return best
+
+    def clear(self, x, y, w, d, yaw=0.0, room=70.0, gap=10.0):
+        """Is there room for a thing of w x d cm, with `room` cm to every way and `gap` to everything else?"""
+        c, s = abs(math.cos(math.radians(yaw))), abs(math.sin(math.radians(yaw)))
+        a, b = (w * c + d * s) / 2 + gap, (w * s + d * c) / 2 + gap
+        n = self.full
+        for i in range(int((x - a) // n.c), int((x + a) // n.c) + 1):
+            for j in range(int((y - b) // n.c), int((y + b) // n.c) + 1):
+                if any(r[0] < x + a and r[2] > x - a and r[1] < y + b and r[3] > y - b for r in n.g.get((i, j), ())):
+                    return False
+        k = max(1, int(max(w, d) // 120))
+        cc, ss = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        for i in range(-k, k + 1):
+            t = i / k * max(w, d) / 2
+            px, py = (x + cc * t, y + ss * t) if w >= d else (x - ss * t, y + cc * t)
+            if self.way_near(px, py) < min(w, d) / 2 + room:
+                return False
+        return True
+
+    def stand(self, mesh, x, y, size, yaw=0.0, z=0.0, s=1.0, room=70.0, gap=10.0, off=(0.0, 0.0), group="Street", **kw):
+        """A solid thing: its mesh, and a box you bump into (the monster throws it aside). False if it has no room here."""
+        w, d, h = size
+        if not self.clear(x, y, w * s, d * s, yaw, room, gap):
+            return False
+        c, n = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        self.put(mesh, x - (off[0] * c - off[1] * n) * s, y - (off[0] * n + off[1] * c) * s, z, yaw, (s, s, s), group=group, **kw)
+        cc, ss = abs(c), abs(n)
+        a, b = (w * cc + d * ss) * s / 2, (w * ss + d * cc) * s / 2
+        self.block(x - a, y - b, x + a, y + b)
+        self.posts.append((round(x, 1), round(y, 1), z + h * s / 2, w * s, d * s, h * s, round(yaw, 1)))
+        return True
+
+    # ------------------------------------------------------------------------------------------------ streets and yards
+    def kerb_way(self, n):
+        """Along a street: its two sides as (x, y at t cm, yaw that looks to the road, length, towards the houses)."""
+        s = self.streets[n]
+        x_way = s[2] - s[0] > s[3] - s[1]
+        L = s[2] - s[0] if x_way else s[3] - s[1]
+        p = PAVE + (60 if n in ("main_street", "avenue") else 0)
+        for side in (-1, 1):
+            if x_way:
+                e = s[1] if side < 0 else s[3]
+                yield (lambda t, o, e=e, side=side: (s[0] + t, e - side * o)), (0.0 if side < 0 else 180.0), L, p, (0, side)
+            else:
+                e = s[0] if side < 0 else s[2]
+                yield (lambda t, o, e=e, side=side: (e - side * o, s[1] + t)), (-90.0 if side < 0 else 90.0), L, p, (side, 0)
+
+    def on_pavement(self, x, y):
+        return bool(self.paved.at(x, y))
+
+    def furnish_streets(self):
+        r = self.r
+        self.paved = Near([(*q, 1.0, "") for q in self.solid], 2000.0)
+        wired = ("north_1", "north_2", "south_1", "south_2", "street_a", "street_g", "street_e")
+        for n, s in self.streets.items():
+            if min(s[2] - s[0], s[3] - s[1]) < 950:
+                self.alley(n, s)
+                continue
+            big = n in ("main_street", "avenue")
+            for k, (at, yaw, L, p, out) in enumerate(self.kerb_way(n)):
+                # lamps at the kerb, on the other side poles with wires
+                t, last = r.uniform(300, 900), None
+                while t < L - 200:
+                    x, y = at(t, p - 38)
+                    if self.on_pavement(x, y):
+                        if k == 0 or big or n not in wired:
+                            if self.stand("Lamp" if r.random() < .78 else "LampTilted", x, y, (26, 26, 240), yaw, PAVE_H, room=60, group="Poles", paint=(.5, .52, .5)) is False \
+                                    and r.random() < .0:
+                                pass
+                        else:
+                            x, y = at(t, 34)
+                            if self.stand("PowerPole", x, y, (28, 28, 240), yaw + (90 if False else 0), PAVE_H, room=60, group="Poles"):
+                                if last and t - last[2] < 5200:
+                                    self.wires.append((last[0], last[1], x, y, yaw))
+                                last = (x, y, t)
+                    t += (2600 if big else 3300) * r.uniform(.9, 1.1)
+                # trees in the pavement
+                if n in ("main_street", "avenue", "north_3", "street_c", "street_f", "south_1"):
+                    t = r.uniform(700, 1500)
+                    while t < L - 400:
+                        x, y = at(t, p - 62)
+                        if self.on_pavement(x, y) and r.random() < .55:
+                            q = r.choice(("TreeA", "TreeB", "TreeC", "TreeA"))
+                            k2 = r.uniform(.75, 1.15)
+                            if self.stand(q, x, y, (34, 34, 240), r.uniform(0, 360), PAVE_H - 2, s=k2, room=70, group="Trees"):
+                                self.put("Grass", x, y, PAVE_H - 2, r.uniform(0, 360), group="Grass")
+                        t += r.uniform(900, 1700)
+                # cars along the kerb
+                t = r.uniform(200, 900)
+                while t < L - 500:
+                    x, y = at(t, p + 112)
+                    if r.random() < (.50 if big else .33) and self.on_pavement(*at(t, p - 20)):
+                        self.car(x, y, yaw + r.choice((90, -90)) + r.gauss(0, 3))
+                    t += r.uniform(560, 900)
+                # bins, benches and the rest at the houses
+                t = r.uniform(200, 700)
+                while t < L - 200:
+                    x, y = at(t, 45)
+                    if self.on_pavement(x, y):
+                        q = r.choices(("Bin", "Bench", "Dumpster", "PhoneBox", "Hydrant", "Pallets", "Barrel", "Tyres", "Bollard", "Suitcase", "Trolley", "Kiosk", "BusStop"),
+                                      (16, 10, 8, 4, 5, 6, 6, 5, 0, 7, 5, 5 if big else 1, 4))[0]
+                        self.small(q, x, y, yaw, out)
+                    t += r.uniform(500, 1400)
+                # signs, and grass out of every crack
+                t = r.uniform(0, 60)
+                while t < L:
+                    for o, w in ((p + 4, .30), (r.uniform(4, 26), .62)):
+                        x, y = at(t, o)
+                        if r.random() < w and self.on_pavement(*at(t, p - 20)):
+                            g = r.choices(("GrassLow", "Grass", "Weeds", "Grass2"), (6, 5, 2, 1))[0]
+                            k2 = r.uniform(.5, 1.05)
+                            self.put(g, x, y, PAVE_H - 2 if o < p else 0.5, r.uniform(0, 360), (k2, k2, k2 * r.uniform(.7, 1.1)), group="Grass")
+                    t += r.uniform(70, 190)
+                t = r.uniform(0, 500)
+                while t < L:
+                    x, y = at(t, r.uniform(20, s[2] - s[0] if s[2] - s[0] < s[3] - s[1] else s[3] - s[1]) * .5)
+                    self.put(r.choice(("Papers", "Litter", "Papers", "Litter", "Heap")), x, y, PAVE_H if self.on_pavement(x, y) else 2.1, r.uniform(0, 360), group="Litter",
+                             s=(1, 1, 1)) if r.random() < .8 else None
+                    t += r.uniform(300, 900)
+        # the corners: signs and traffic lights
+        names = [n for n, s in self.streets.items() if min(s[2] - s[0], s[3] - s[1]) >= 950]
+        for a in names:
+            for b in names:
+                sa, sb = self.streets[a], self.streets[b]
+                if not (sa[2] - sa[0] > sa[3] - sa[1] and sb[2] - sb[0] < sb[3] - sb[1]) or sa[3] < sb[1] - 10 or sa[1] > sb[3] + 10 or sa[2] < sb[0] - 10 or sa[0] > sb[2] + 10:
+                    continue
+                lights = "main_street" in (a, b) or "avenue" in (a, b)
+                for i, (x, y, yaw) in enumerate(((sb[0] - 60, sa[1] + 120, 90), (sb[2] + 60, sa[3] - 120, -90), (sb[2] + 60, sa[1] + 120, 0), (sb[0] - 60, sa[3] - 120, 180))):
+                    if not self.on_pavement(x, y):
+                        continue
+                    if lights and r.random() < .8:
+                        self.stand(r.choice(("TrafficLight", "TrafficArm")), x, y, (24, 24, 230), yaw, PAVE_H, room=50, group="Poles", paint=(.4, .42, .4))
+                    elif r.random() < .6:
+                        self.stand(r.choice(("RoadSign", "RoadSign", "RoadSignBent")), x, y, (14, 14, 200), yaw + r.uniform(-15, 15), PAVE_H, room=50, group="Poles", glass=r.choice((0, 1, 2, 3, 4, 6)))
+        self.crossings(names)
+
+    def small(self, q, x, y, yaw, out):
+        r = self.r
+        SIZE = {"Bin": (50, 50, 84), "Bench": (184, 50, 46), "Dumpster": (184, 110, 108), "PhoneBox": (100, 100, 235), "Hydrant": (34, 26, 76), "Pallets": (124, 90, 44),
+                "Barrel": (60, 60, 90), "Tyres": (90, 80, 64), "Suitcase": (76, 40, 46), "Trolley": (110, 70, 100), "Kiosk": (260, 200, 250), "BusStop": (380, 150, 240)}[q]
+        k = {"Kiosk": 75, "BusStop": 55, "Dumpster": 22}.get(q, 0)
+        x, y = x - out[0] * k, y - out[1] * k
+        paint = r.choice(((.5, .62, .46), (.55, .62, .7), (.72, .34, .26), (.82, .78, .6), (.42, .44, .44), (.9, .9, .86)))
+        if q == "Barrel":
+            for i in range(r.randrange(1, 4)):
+                self.stand(q, x + r.uniform(-60, 60) * (out[0] == 0), y + r.uniform(-60, 60) * (out[1] == 0), SIZE, r.uniform(0, 360), PAVE_H, room=80, paint=paint)
+            return
+        t = yaw + (0 if q in ("Bench", "Kiosk", "BusStop", "PhoneBox", "Dumpster") else r.uniform(0, 360))
+        if self.stand(q, x, y, SIZE, t, PAVE_H, room=75, paint=paint, glass=r.choice(GLASS) if q != "Kiosk" else r.choice((0, 2, 3, 4, 5))) and q == "Dumpster":
+            self.put("Papers", x - out[0] * 110, y - out[1] * 110, PAVE_H, r.uniform(0, 360), group="Litter")
+
+    def car(self, x, y, yaw, room=95, burnt=None, z=1.5):
+        r = self.r
+        q, size = r.choice((("CarSedan", (440, 176, 142)), ("CarSedan", (440, 176, 142)), ("CarHatch", (370, 168, 142)), ("CarVan", (460, 186, 192))))
+        burnt = r.random() < .12 if burnt is None else burnt
+        paint = (.20, .14, .11) if burnt else r.choice(((.80, .78, .70), (.62, .66, .70), (.34, .44, .56), (.56, .20, .15), (.42, .50, .36), (.80, .68, .38), (.30, .30, .31), (.70, .46, .30)))
+        return self.stand(q, x, y, size, yaw, z, room=room, gap=25, group="Cars", glass=3 if burnt else r.choice((0, 2, 3, 3, 4, 4, 0, 2)), paint=paint)
+
+    def crossings(self, names):
+        """the white lines: broken in the middle of the road, zebra crossings"""
+        for n in names:
+            s = self.streets[n]
+            x_way = s[2] - s[0] > s[3] - s[1]
+            L = s[2] - s[0] if x_way else s[3] - s[1]
+            mid = (s[1] + s[3]) / 2 if x_way else (s[0] + s[2]) / 2
+            others = [self.streets[o] for o in names if o != n] + list(self.places.values())
+
+            def crossed(a, b):
+                for o in others:
+                    lo, hi = (o[0], o[2]) if x_way else (o[1], o[3])
+                    c, d = (o[1], o[3]) if x_way else (o[0], o[2])
+                    if c < mid < d and lo - 380 < b and hi + 380 > a:
+                        return True
+                return False
+            t = 300.0
+            while t < L - 500:
+                a = (s[0] if x_way else s[1]) + t
+                if not crossed(a, a + 300):
+                    self.lines.append((a, mid - 6, a + 300, mid + 6) if x_way else (mid - 6, a, mid + 6, a + 300))
+                t += 800
+            p = PAVE + (60 if n in ("main_street", "avenue") else 0)
+            for o in others[:len(names) - 1]:
+                lo, hi = (o[0], o[2]) if x_way else (o[1], o[3])
+                c, d = (o[1], o[3]) if x_way else (o[0], o[2])
+                if not c < mid < d:
+                    continue
+                for a in (lo - 330, hi + 50):
+                    if not (s[0] if x_way else s[1]) < a < (s[2] if x_way else s[3]) - 280:
+                        continue
+                    b, e = (s[1] + p + 40, s[3] - p - 40) if x_way else (s[0] + p + 40, s[2] - p - 40)
+                    while b < e - 50:
+                        self.lines.append((a, b, a + 280, b + 50) if x_way else (b, a, b + 50, a + 280))
+                        b += 100
+
+    def alley(self, n, s):
+        r = self.r
+        x_way = s[2] - s[0] > s[3] - s[1]
+        L, W = (s[2] - s[0], s[3] - s[1]) if x_way else (s[3] - s[1], s[2] - s[0])
+        t = r.uniform(100, 400)
+        while t < L - 100:
+            o = r.choice((r.uniform(18, 60), W - r.uniform(18, 60)))
+            x, y = (s[0] + t, s[1] + o) if x_way else (s[0] + o, s[1] + t)
+            q = r.random()
+            if q < .45:
+                self.put(r.choice(("Grass", "Weeds", "GrassLow")), x, y, 1, r.uniform(0, 360), group="Grass")
+            elif q < .7:
+                self.put(r.choice(("Litter", "Papers", "Heap")), x, y, 1.5, r.uniform(0, 360), (.8, .8, .5), group="Litter", wall="CityDebris")
+            elif q < .85:
+                self.stand("Barrel", x, y, (60, 60, 90), r.uniform(0, 360), 1.5, room=75, paint=(.5, .6, .5))
+            else:
+                self.stand("Pallets", x, y, (124, 90, 44), r.choice((0, 90)), 1.5, room=75)
+            t += r.uniform(120, 420)
+
+    def furnish_plots(self):
+        r = self.r
+        for p in self.C.plan["plots"]:
+            x0, y0, x1, y1 = self.C.rect(p)
+            kind, area = p.get("kind", "court"), (x1 - x0) * (y1 - y0)
+            def any_(m=150):
+                return r.uniform(x0 + m, max(x0 + m, x1 - m)), r.uniform(y0 + m, max(y0 + m, y1 - m))
+            for _ in range(int(area / {"court": 2.6e5, "playground": 2.6e5, "parking": 9e5, "rubble": 5e5}.get(kind, 4e5))):
+                x, y = any_(40)
+                k = r.uniform(.6, 1.15)
+                self.put(r.choices(("Grass", "Grass2", "GrassLow", "Weeds", "Bush"), (5, 4, 4, 3, 1.2))[0], x, y, 0, r.uniform(0, 360), (k, k, k), group="Grass")
+            for _ in range(int(area / 3.2e6) + 1 if kind in ("court", "playground") else 0):
+                x, y = any_(300)
+                k = r.uniform(.8, 1.25)
+                self.stand(r.choice(("TreeA", "TreeB", "TreeC")), x, y, (36, 36, 240), r.uniform(0, 360), s=k, room=110, gap=120, group="Trees")
+            for _ in range(int(area / 6e6) + 1 if kind == "court" else 0):
+                x, y = any_(350)
+                q = r.choice(("Laundry", "Swing", "Car", "Dumpster", "Tyres", "Barrel", "Log", "Trolley"))
+                if q == "Car":
+                    self.car(x, y, r.uniform(0, 360), z=0)
+                elif q == "Log":
+                    self.stand("Log", x, y, (430, 46, 40), r.uniform(0, 360), room=90)
+                elif q in ("Laundry", "Swing"):
+                    self.stand(q, x, y, {"Laundry": (410, 120, 210), "Swing": (330, 170, 232)}[q], r.choice((0, 90)), room=120, paint=r.choice(PAINTS))
+                else:
+                    self.stand(q, x, y, {"Dumpster": (184, 110, 108), "Tyres": (90, 80, 64), "Barrel": (60, 60, 90), "Trolley": (110, 70, 100)}[q], r.uniform(0, 360), room=80, paint=(.5, .58, .5))
+            if kind == "rubble":
+                for _ in range(int(area / 9e5)):
+                    x, y = any_(200)
+                    k = r.uniform(.8, 1.5)
+                    self.put("Heap", x, y, 0, r.uniform(0, 360), (k, k, k * .8), wall="CityDebris", group="Heaps")
+
+    def strips(self):
+        """Dead grass and bushes on all the open ground between houses and streets."""
+        r = self.r
+        x0, y0, x1, y1 = self.C.edges()
+        roads = Near([(*s, 1.0, "") for s in list(self.streets.values()) + list(self.places.values())], 2000.0)
+        inside = Near([(*q, 1.0, "") for q in self.enter.values()], 2000.0)
+        for _ in range(26000):
+            x, y = r.uniform(x0, x1), r.uniform(y0, y1)
+            if roads.at(x, y) or self.near.at(x, y) or inside.at(x, y) or self.full.at(x, y):
+                continue
+            k = r.uniform(.6, 1.2)
+            self.put(r.choices(("Grass", "Grass2", "GrassLow", "Weeds", "Bush"), (5, 4, 5, 2, .6))[0], x, y, 0, r.uniform(0, 360), (k, k, k), group="Grass")
+
+    def places_(self):
+        """The landing lot, the square, the yards."""
+        r = self.r
+        x0, y0, x1, y1 = self.places["landing_lot"]
+        for i in range(5):
+            self.stand("Jersey", x0 + 60, y0 + 250 + 480 * i, (300, 60, 90), 90 + r.uniform(-6, 6), 2.5, room=90, group="Cars")
+        for x, y, a in ((x0 + 500, y0 + 90, 2), (x0 + 950, y0 + 90, -4), (x1 - 500, y0 + 90, 3)):
+            self.stand("Sandbags", x, y, (290, 46, 100), a, 2.5, room=90)
+        for x, y in ((x1 - 160, y0 + 420), (x1 - 160, y0 + 800), (x0 + 300, y1 - 160), (x1 - 420, y1 - 200)):
+            self.stand("Hedgehog", x, y, (130, 130, 100), r.uniform(0, 90), 2.5, room=90)
+        for x, y in ((x0 + 1500, y1 - 120), (x0 + 1750, y1 - 120)):
+            self.stand("RoadBlock", x, y, (200, 50, 92), r.uniform(-12, 12), 2.5, room=90, glass=6)
+        x0, y0, x1, y1 = self.places["square"]
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        for dx, dy in ((0, 0), (600, -900), (-900, 600), (-600, -1400), (900, 1100), (0, 1900), (1500, 0), (-1600, -300)):
+            if self.stand("Monument", cx + dx, cy + dy, (560, 560, 400), 0, 2.5, room=130, gap=150, group="Cars"):
+                cx, cy = cx + dx, cy + dy
+                break
+        for i in range(14):
+            a = i * 6.2832 / 14
+            x, y = cx + math.cos(a) * 1250, cy + math.sin(a) * 1250
+            self.stand("Planter" if i % 2 else "Bench", x, y, (150, 150, 60) if i % 2 else (184, 50, 46), math.degrees(a) + 90, 2.5, room=90)
+        for _ in range(60):
+            x, y = r.uniform(x0 + 200, x1 - 200), r.uniform(y0 + 200, y1 - 200)
+            q = r.choice(("Tree", "Lamp", "Car", "Suitcase", "Trolley", "Bin", "Kiosk", "Sandbags", "Papers", "Papers", "Litter", "Grass", "Grass", "Hedgehog", "RoadBlock"))
+            if q in ("Papers", "Litter", "Grass"):
+                self.put(q, x, y, 2.5, r.uniform(0, 360), group="Litter" if q != "Grass" else "Grass")
+            elif q == "Tree":
+                self.stand("TreeA", x, y, (34, 34, 240), r.uniform(0, 360), 2, room=130, gap=250, group="Trees")
+            elif q == "Lamp":
+                self.stand("Lamp", x, y, (26, 26, 240), r.uniform(0, 360), 2.5, room=130, gap=300, group="Poles", paint=(.4, .42, .4))
+            elif q == "Car":
+                self.car(x, y, r.uniform(0, 360), room=130, z=2.5)
+            else:
+                self.stand(q, x, y, {"Suitcase": (76, 40, 46), "Trolley": (110, 70, 100), "Bin": (50, 50, 84), "Kiosk": (260, 200, 250), "Sandbags": (290, 46, 100), "Hedgehog": (130, 130, 100),
+                                     "RoadBlock": (200, 50, 92)}[q], r.uniform(0, 360), 2.5, room=110, glass=7 if q == "RoadBlock" else 4, paint=r.choice(((.5, .62, .46), (.72, .34, .26), (.55, .62, .7))))
+        for n, (x0, y0, x1, y1) in self.places.items():
+            if n in ("rail_yard", "square"):
+                continue
+            for _ in range(int((x1 - x0) * (y1 - y0) / 1.1e5)):
+                x, y = r.uniform(x0, x1), r.uniform(y0, y1)
+                if self.full.at(x, y):
+                    continue
+                k = r.uniform(.5, 1.0)
+                q = r.choices(("GrassLow", "Grass", "Weeds", "Papers", "Litter"), (8, 7, 3, 3, 3))[0]
+                self.put(q, x, y, 1.0 if q[0] in "GW" else 2.1, r.uniform(0, 360), (k, k, k * r.uniform(.6, 1)) if q[0] in "GW" else (1, 1, 1), group="Grass" if q[0] in "GW" else "Litter")
+            some = {"school_yard": ("Bench", "Bench", "TreeA", "TreeC", "Bin", "Swing", "Sandpit", "Bike", "Suitcase", "TreeB", "Playground", "Barrel"), "church_yard": ("TreeA", "TreeB", "Bench", "TreeC", "Bush", "TreeB", "Bench"),
+                    "landing_lot": ("Barrel", "Pallets", "Tyres", "Barrel")}.get(n, ("Barrel", "Pallets", "Trolley", "Bin", "Tyres"))
+            for q in some * 2:
+                x, y = r.uniform(x0 + 120, x1 - 120), r.uniform(y0 + 120, y1 - 120)
+                if q.startswith("Tree") or q == "Bush":
+                    self.stand(q, x, y, (36, 36, 240), r.uniform(0, 360), 1, s=r.uniform(.7, 1.0), room=120, gap=150, group="Trees")
+                elif q != "Bike":
+                    self.stand(q, x, y, {"Bench": (184, 50, 46), "Bin": (50, 50, 84), "Swing": (330, 170, 232), "Sandpit": (330, 330, 28), "Suitcase": (76, 40, 46), "Playground": (420, 90, 190), "Barrel": (60, 60, 90),
+                                         "Pallets": (124, 90, 44), "Tyres": (90, 80, 64), "Trolley": (110, 70, 100)}[q], r.uniform(0, 360), 2, room=100, paint=r.choice(((.5, .62, .46), (.72, .34, .26), (.55, .62, .7), (.85, .74, .4))))
+        x0, y0, x1, y1 = self.places["rail_yard"]
+        for y in (y0 + 600, y0 + 1600, y0 + 2600, y0 + 3600):
+            x = x0 + 300
+            while x < x1 - 250:
+                self.put("Rails", x, y, 1.0, 0, group="Street")
+                x += 600
+        for _ in range(1100):
+            x, y = r.uniform(x0, x1), r.uniform(y0, y1)
+            self.put(r.choice(("Grass", "GrassLow", "Weeds", "Grass2")), x, y, 2, r.uniform(0, 360), group="Grass")
+        for _ in range(26):
+            x, y = r.uniform(x0 + 200, x1 - 200), r.uniform(y0 + 200, y1 - 200)
+            q, size = r.choice((("Barrel", (60, 60, 90)), ("Pallets", (124, 90, 44)), ("Tyres", (90, 80, 64)), ("LampTilted", (26, 26, 240))))
+            self.stand(q, x, y, size, r.uniform(0, 360), 2.5, room=130, paint=(.45, .5, .42))
+
+    # ------------------------------------------------------------------------------------------------ what stood there as a gray box
+    def over(self, b, mesh, yaw=None, s=None, dz=0.0, group="Cars", **kw):
+        """A mesh that fills a cube of 1 m (the props of ArtSource/Env) in place of this box."""
+        w, d, h = b["s"]
+        yaw = (90.0 if d > w else 0.0) if yaw is None else yaw
+        t = (d, w, h) if round(yaw) % 180 == 90 else (w, d, h)
+        self.hide.add(b["name"])
+        self.put(mesh, b["c"][0], b["c"][1], b["c"][2] + dz, b["yaw"] + yaw, s or tuple(v / 100 for v in t), group=group, **kw)
+
+    def closed_end(self, b):
+        """-1, 1: at which end of a long box a house stands (there a bus may stick into it)."""
+        x, y, _ = b["c"]
+        w, d, _ = b["s"]
+        dx, dy, half = (1, 0, w / 2) if w > d else (0, 1, d / 2)
+        a, c = (self.near.free(x + s * dx * half, y + s * dy * half, s * dx, s * dy, 900.0, 30.0) for s in (-1, 1))
+        return -1 if a < c else 1
+
+    def gray_things(self):
+        r = self.r
+        trains = {}
+        for b in self.C.boxes:
+            n, part, (x, y, z), (w, d, h), yaw = b["name"], b["folder"].split("/")[-1], b["c"], b["s"], b["yaw"]
+            base = z - h / 2
+            long_y = d > w
+            if part == "Vehicles":
+                if n.startswith("Car"):
+                    self.hide.add(n)
+                    if "_Top" in n:
+                        continue
+                    burnt = b["kind"] == "Fire"
+                    q = random.Random(n)
+                    if burnt or q.random() < .35:
+                        self.put(q.choice(("Env:CarWreck_A", "Env:CarWreck_B")), x, y, 1.5, yaw, group="Cars")
+                    else:
+                        self.put(q.choice(("CarSedan", "CarHatch", "CarVan")), x, y, 1.5, yaw, group="Cars", glass=q.choice((2, 3, 4, 0)),
+                                 paint=q.choice(((.80, .78, .70), (.34, .44, .56), (.56, .20, .15), (.42, .50, .36), (.80, .68, .38))))
+                elif n.startswith("Truck_Top"):
+                    self.hide.add(n)
+                elif n.startswith("Truck"):
+                    self.hide.add(n)
+                    self.put("Env:Truck", x, y, 151.5, yaw, (7.8, 2.5, 3.0), group="Cars")
+                elif n.startswith("Bus"):
+                    self.over(b, "Env:Bus", 0.0)
+                elif n.startswith("Wagon"):
+                    self.hide.add(n)
+                    self.put("Wagon", x, y, 2, yaw, (.97, 1, 1), group="Cars", paint=r.choice(((.5, .56, .46), (.56, .36, .28), (.44, .5, .56))))
+                elif n.startswith("Helicopter"):
+                    self.hide.add(n)
+                    self.put("Heli", x, y, 2.5, yaw + 90, group="Cars")
+            elif part == "Chase":
+                self.hide.add(n)
+                if n.startswith("Wagon"):
+                    ax = "x" if abs(d - 300) < 1 and abs(w - 300) > 1 else "y"       # (they are all 3 m wide)
+                    trains.setdefault((round((y if ax == "x" else x) / 400), ax), []).append(b)
+                elif "Under" in n:
+                    self.put("Trailer", x, y, 1.5, 0 if w > d else 90, (1, 1, 1), group="Cars", paint=(.50, .30, .24))
+                elif n.startswith("Bus"):
+                    if any(o["name"].startswith("Bus_Across_Under") and math.dist(o["c"][:2], (x, y)) < 700 for o in self.C.boxes):
+                        continue                 # (the trailer's wheels)
+                    e, L = self.closed_end(b), 1150.0
+                    k = e * (L / 2 - max(w, d) / 2)
+                    self.put("Env:Bus", x + (0 if long_y else k), y + (k if long_y else 0), 166, 90 if long_y else 0, (11.5, 2.9, 3.3), group="Cars")
+                elif n.startswith("Truck"):
+                    self.over(b, "Env:Truck", dz=1.5)
+                else:
+                    self.put("Barricade", x, y, 1.5, 0, (w / 300, d / 300, 1), group="Cars", paint=(.6, .6, .54))
+            elif part == "Closed":
+                self.hide.add(n)
+                L, a = max(w, d), 90.0 if long_y else 0.0
+                m = max(1, round(L / 300))
+                for i in range(m):
+                    t = -L / 2 + L * i / m
+                    for o in (-min(w, d) / 2 + 20, min(w, d) / 2 - 20):
+                        self.put("FenceConcrete", x + (o if long_y else t), y + (t if long_y else o), 0, a, (L / m / 300, 1, 1.22), group="Cars")
+            elif part == "Hiding":
+                self.boxes[n] = ("CityBrick", (.9, .86, .84)) if b["kind"] == "Wall" else ("CityConcrete", WHITE)
+            elif b["kind"] == "Rubble" and part in ("Rubble", "Plots"):
+                self.hide.add(n)
+                if "Stone" in n or part == "Plots":
+                    self.put("Chunk", x, y, z, yaw, (w / 100, d / 100, h / 100), "CityConcrete", group="Heaps", pitch=b["pitch"], roll=b["roll"])
+                else:
+                    nx, ny = max(1, round(w / 420)), max(1, round(d / 420))
+                    for i in range(nx):
+                        for j in range(ny):
+                            self.put("Pile", x - w / 2 + w * (i + .5) / nx, y - d / 2 + d * (j + .5) / ny, 0, r.choice((0, 180)) + r.uniform(-12, 12),
+                                     (w / nx / 360 * r.uniform(1.05, 1.25), d / ny / 360 * r.uniform(1.05, 1.25), h / 280 * r.uniform(.9, 1.2)), "CityDebris", group="Heaps")
+            elif part == "Plots":
+                q = n.split("_")[0]
+                if q in ("Bin", "Bench", "Shed", "Slide", "Sandpit"):
+                    self.hide.add(n)
+                    m = {"Bin": "Dumpster", "Slide": "Playground"}.get(q, q)
+                    self.put(m, x + (30 if q == "Slide" else 0), y, 0, yaw, group="Street", paint=r.choice(((.5, .62, .46), (.55, .62, .7), (.72, .34, .26), (.85, .74, .4))), glass=2)
+            elif part == "Gaps":
+                self.boxes[n] = ("CityBrick", r.choice(BRICKS[:4]))
+                if min(w, d) > 20:
+                    self.put("Cube", x, y, z + h / 2 + 4, 0, (w / 100 + .1, d / 100 + .1, .08), "CityConcrete")
+        self.trains(trains)
+
+    def trains(self, trains):
+        """The long wagons of the chase: one crawl way has the middle of a wagon over it, the others follow on both sides."""
+        r = self.r
+        for (_, axis), some in trains.items():
+            i = 1 if axis == "y" else 0
+            lo = min(b["c"][i] - b["s"][i] / 2 for b in some)
+            hi = max(b["c"][i] + b["s"][i] / 2 for b in some)
+            across = some[0]["c"][1 - i]
+            under = [b["c"][i] for b in some if "Under" in b["name"]]
+            spans = []
+            if under:
+                u = under[0]
+                spans.append((u - 620, u + 620))
+                for a, c in ((lo, u - 620), (u + 620, hi)):
+                    n = max(0, round((c - a) / 1240))
+                    spans += [(a + (c - a) * k / n, a + (c - a) * (k + 1) / n) for k in range(n)]
+            else:
+                n = max(1, round((hi - lo) / 1240))
+                spans = [(lo + (hi - lo) * k / n, lo + (hi - lo) * (k + 1) / n) for k in range(n)]
+            paint = r.choice(((.5, .56, .46), (.58, .36, .28), (.44, .5, .56)))
+            for a, c in spans:
+                m = (a + c) / 2
+                self.put("Wagon", across if i else m, m if i else across, 2, 90 if i else 0, ((c - a) / 1290, 1, 1), group="Cars", paint=tuple(v * r.uniform(.85, 1.1) for v in paint))
+
+    # ------------------------------------------------------------------------------------------------ the ten buildings you can enter
+    def buildings(self):
+        C, r = self.C, self.r
+        self.rooms = {}
+        for name, rc in self.enter.items():
+            cf = ROOMS[name]
+            mine = [b for b in C.boxes if b["folder"].split("/")[-1] == name]
+            floors = [b for b in mine if b["kind"] in ("Floor", "Roof") and b["s"][2] <= 60 and b["s"][0] > 100 and b["s"][1] > 100]
+            lid = Near([(b["c"][0] - b["s"][0] / 2, b["c"][1] - b["s"][1] / 2, b["c"][0] + b["s"][0] / 2, b["c"][1] + b["s"][1] / 2, b["c"][2], "") for b in floors])
+            self.rooms[name] = (floors, lid)
+            top = max(b["c"][2] + b["s"][2] / 2 for b in mine)
+            high = cf["h"]
+            for b in mine:
+                (x, y, z), (w, d, h), kind, n = b["c"], b["s"], b["kind"], b["name"]
+                if kind == "Wall":
+                    line = round(y / 50) if w > d else round(x / 50)
+                    q = random.Random(f"{name}{line}{w > d}{int(z // high)}")
+                    tile, tints = cf["wall"]
+                    self.boxes[n] = (f"{tile}@{high:.0f}" if tile in STOREY else tile, q.choice(tints))
+                    if "_Wall" in n and abs(min(w, d) - 30) < .5:
+                        self.clad(b, cf, lid, top)
+                elif kind == "Floor":
+                    self.boxes[n] = (cf["floor"], WHITE)
+                    self.put("Cube", x, y, z - h / 2 - 1.2, 0, (w / 100 - .02, d / 100 - .02, .024), "CityCeiling", group="Ceilings")
+                elif kind == "Roof":
+                    self.boxes[n] = ("CityRoof" if h < 80 else "CityConcrete", WHITE)
+                    if z + h / 2 > top - 60:
+                        self.put("Cube", x, y, z - h / 2 - 1.2, 0, (w / 100 - .02, d / 100 - .02, .024), cf.get("ceiling", "CityCeiling"), group="Ceilings")
+                elif kind == "Stair":
+                    self.boxes[n] = ("CityConcrete", (.9, .9, .88))
+                elif kind == "Rubble" and not n.startswith("School_WeakCeiling"):
+                    self.boxes[n] = ("CityDebris", WHITE)
+            self.ground_floor(name, rc, cf, floors)
+        self.openings_()
+
+    def indoors(self, lid, x, y, z):
+        """Is there a ceiling above this point? (the roof of a lower wing beside it does not count)"""
+        return any(r[4] > z for r in lid.at(x, y))
+
+    def clad(self, b, cf, lid, top):
+        """The outside of an outside wall: 4 cm of plaster, brick or panels in front of the gray box (inside it keeps the room's wall)."""
+        (x, y, z), (w, d, h) = b["c"], b["s"]
+        dx, dy = (0, 1) if w > d else (1, 0)
+        tile, tint = cf["out"]
+        for s in (-1, 1):
+            px, py = x + s * dx * 60, y + s * dy * 60
+            if self.indoors(lid, px, py, z):
+                continue
+            self.put("Cube", x + s * dx * 17, y + s * dy * 17, z, 0, ((w + (8 if dx == 0 else 0)) / 100 if dx == 0 else .04, (d + (8 if dy == 0 else 0)) / 100 if dy == 0 else .04, h / 100), tile, tint)
+            if z - h / 2 < 1 and h > 40:
+                self.put("Cube", x + s * dx * 20, y + s * dy * 20, 30, 0, ((w + 6) / 100 if dx == 0 else .05, (d + 6) / 100 if dy == 0 else .05, .6), "CityConcrete", (.8, .8, .8))
+            if z + h / 2 > top - 60 and h > 40:
+                self.put("Cube", x + s * dx * 16, y + s * dy * 16, z + h / 2 + 4, 0, ((w + 40) / 100 if dx == 0 else .5, (d + 40) / 100 if dy == 0 else .5, .16), "CityConcrete", (.9, .9, .9))
+            elif h > 250:
+                self.put("Cube", x + s * dx * 20, y + s * dy * 20, z + h / 2 - 8, 0, ((w + 10) / 100 if dx == 0 else .06, (d + 10) / 100 if dy == 0 else .06, .14), "CityConcrete", (.95, .94, .9))
+
+        L, t = (w, d) if w > d else (d, w)       # at a corner you see the end of one of the two walls
+        ax, ay = (1, 0) if w > d else (0, 1)
+        for s in (-1, 1):
+            ex, ey = x + s * ax * L / 2, y + s * ay * L / 2
+            if self.indoors(lid, ex + s * ax * 60, ey + s * ay * 60, z) or all(self.indoors(lid, ex + s * ax * 10 + q * ay * 60, ey + s * ay * 10 + q * ax * 60, z) for q in (-1, 1)):
+                continue
+            if any(abs(o[2] - ex) < o[5] / 2 + 8 and abs(o[3] - ey) < o[5] / 2 + 8 for o in self.C.openings if o[0] == b["folder"].split("/")[-1]):
+                continue
+            self.put("Cube", ex + s * ax * 2, ey + s * ay * 2, z, 0, (.04 if ax else .38, .04 if ay else .38, h / 100), tile, tint)
+
+    def ground_floor(self, name, rc, cf, floors):
+        z = 1.6
+        first = min((b["c"][2] for b in floors if b["kind"] == "Floor"), default=None)
+        if name == "School":
+            rs = [(*self.C.spot("School", *w[:2]), *self.C.spot("School", *w[2:])) for w in self.C.SCHOOL_WINGS]
+        else:
+            rs = [rc]
+        del first
+        for q in rs:
+            x0, x1, y0, y1 = min(q[0], q[2]) + 20, max(q[0], q[2]) - 20, min(q[1], q[3]) + 20, max(q[1], q[3]) - 20
+            nx, ny = max(1, round((x1 - x0) / 1500)), max(1, round((y1 - y0) / 1500))
+            for i in range(nx):
+                for j in range(ny):
+                    self.put("Cube", x0 + (x1 - x0) * (i + .5) / nx, y0 + (y1 - y0) * (j + .5) / ny, z - 1.5 + self.r.uniform(0, .02), 0,
+                             ((x1 - x0) / nx / 100, (y1 - y0) / ny / 100, .03), cf["ground"], group="Floors")
+
+    def openings_(self):
+        """Frames in every window and door."""
+        r = self.r
+        for name, axis, x, y, t, w, low, high in self.C.openings:
+            if name not in self.enter:
+                continue
+            cf, (floors, lid) = ROOMS[name], self.rooms[name]
+            dx, dy = (0, 1) if axis == "x" else (1, 0)
+            side = [self.indoors(lid, x + s * dx * 60, y + s * dy * 60, (low + high) / 2) for s in (-1, 1)]
+            outside = t > 20 and side[0] != side[1]
+            s = 1 if side[0] else -1             # where outside is
+            yaw = {(0, 1): 0.0, (0, -1): 180.0, (1, 0): -90.0, (-1, 0): 90.0}[(dx * s, dy * s)]
+            h = high - low
+            base = low % cf["h"]
+            paint = cf["paint"]
+            if outside and base > 40:
+                k = r.random()
+                up = low > 300                   # (a window you can jump through has nothing in the middle)
+                self.put("OpenWinA" if not up or k < .45 else "OpenWinB" if k < .85 else "OpenWinC", x + dx * s * 15, y + dy * s * 15, low, yaw, (w / 150, 1, h / 120), "", WHITE, 0, paint, group="Windows")
+            elif outside and h > 150:
+                self.put("OpenDoor" if w < 190 else "OpenGate", x + dx * s * 15, y + dy * s * 15, low, yaw, (w / (120 if w < 190 else 300), 1, h / 220), "", WHITE, 0, paint, group="Windows")
+            elif h > 150 and w < 400:
+                leaf = w < 170 and r.random() < .55
+                self.put("InDoor" if leaf else "InFrame", x, y, low, yaw + (180 if r.random() < .5 else 0), (w / 120, t / 15, h / 220), "", WHITE, 0, paint, group="Windows")
+
+    def ground(self):
+        """What the ground is made of."""
+        for b in self.C.boxes:
+            if b["folder"].endswith("/Ground"):
+                n = b["name"]
+                self.boxes[n] = ("CityGround", WHITE) if b["kind"] == "Ground" or "rail_yard" in n or "lane_to" in n else \
+                    ("CityPavement", WHITE) if "square" in n or "church" in n or "school_yard" in n else ("CityRoad", WHITE)
+
+    def furniture(self):
+        """What stood in the rooms as gray boxes, and the rest of a room along its walls."""
+        r = self.r
+        for b in self.C.boxes:
+            n, (x, y, z), (w, d, h) = b["name"], b["c"], b["s"]
+            part = b["folder"].split("/")[-1]
+            if part not in ("Things", "Market", "Cinema", "Church") or b["kind"] not in ("Thing", "Mark"):
+                continue
+            base = z - h / 2
+            if "Shelf" in n:
+                self.over(b, r.choice(("Env:ShelfRow", "Env:Shelf_A", "Env:Shelf_B")), group="Rooms")
+            elif "Stall" in n:
+                self.over(b, "Env:Stall", group="Rooms")
+            elif "Crates" in n:
+                self.over(b, r.choice(("Env:Crate_A", "Env:Crate_B", "Env:Crate_C")), group="Rooms")
+            elif n.startswith("School_Desk"):
+                self.hide.add(n)
+                self.put("SchoolDesk", x + r.uniform(-4, 4), y + r.uniform(-4, 4), base, r.gauss(0, 3), (1, d / 200, 1), group="Rooms", paint=r.choice(((.62, .72, .62), (.7, .7, .6))))
+            elif "LabTable" in n:
+                self.over(b, "Env:LabTable", group="Rooms")
+            elif "Bed" in n:
+                self.over(b, "Env:MedBed", group="Rooms")
+            elif "Seats" in n:
+                self.hide.add(n)
+                m = int(max(w, d) / 56)
+                for i in range(m):
+                    t = -max(w, d) / 2 + max(w, d) * (i + .5) / m
+                    if r.random() > .06:
+                        self.put("CinemaSeat", x + (t if w > d else 0), y + (0 if w > d else t), base, 90 if d > w else 0, group="Rooms", paint=(.52, .12, .10))
+            elif "Screen" in n:
+                self.boxes[n] = ("CityCeiling", WHITE)
+            elif "Counter" in n:
+                self.over(b, "Env:Counter", group="Rooms")
+            elif "Police_Desk" in n:
+                self.boxes[n] = ("CityParquet", (.8, .8, .8))
+            elif n.startswith("Church_Bench"):
+                self.hide.add(n)
+                self.put("Pew", x, y, base, 90 if d > w else 0, (max(w, d) / 500, 1, 1), group="Rooms")
+            elif "Altar" in n:
+                self.hide.add(n)
+                self.put("Altar", x, y, base, 90 if d > w else 0, group="Rooms")
+            elif "Device" in n:
+                self.over(b, "Env:Machine", group="Rooms")
+        for name in self.enter:
+            self.fill(name)
+
+    def fill(self, name):
+        """Furniture along the walls of the rooms: only where nobody walks, and with room to pass in front."""
+        r, cf = self.r, ROOMS[name]
+        floors, lid = self.rooms[name]
+        walls = [b for b in self.C.boxes if b["folder"].split("/")[-1] == name and b["kind"] == "Wall" and b["s"][2] > 250]
+        opens = [o for o in self.C.openings if o[0] == name]
+        used = []
+        for b in walls:
+            (x, y, z), (w, d, h) = b["c"], b["s"]
+            L, t, along = (w, d, (1, 0)) if w > d else (d, w, (0, 1))
+            base = z - h / 2
+            if L < 150:
+                continue
+            for s in (-1, 1):
+                nx, ny = (0, s) if along == (1, 0) else (s, 0)
+                if not lid.at(x + nx * (t / 2 + 50), y + ny * (t / 2 + 50)):
+                    continue
+                yaw = {(0, 1): 0.0, (0, -1): 180.0, (1, 0): -90.0, (-1, 0): 90.0}[(nx, ny)]
+                a = -L / 2 + r.uniform(20, 160)
+                while a < L / 2 - 60:
+                    mesh, size, solid = r.choice(cf["things"])
+                    fw, fd, fh = size
+                    c = a + fw / 2
+                    a += fw + r.uniform(30, 420)
+                    if c + fw / 2 > L / 2 - 8 or r.random() > cf.get("much", .8):
+                        continue
+                    px, py = x + along[0] * c + nx * (t / 2 + fd / 2 + 2), y + along[1] * c + ny * (t / 2 + fd / 2 + 2)
+                    if any(abs(px - o[2]) < (fw if along[0] else fd) / 2 + o[5] / 2 + 60 and abs(py - o[3]) < (fd if along[0] else fw) / 2 + o[5] / 2 + 60 and o[6] < base + fh and o[7] > base + 20 for o in opens):
+                        continue
+                    if any(abs(px - q[0]) < (fw + q[3]) / 2 + 6 and abs(py - q[1]) < (fw + q[3]) / 2 + 6 and abs(base - q[2]) < 100 for q in used):
+                        continue
+                    if not self.room_free(px, py, base, fw, fd, along, nx, ny, name) or not lid.at(px, py):
+                        continue
+                    used.append((px, py, base, max(fw, fd)))
+                    if mesh.startswith("Env:"):
+                        self.put(mesh, px, py, base + fh / 2 + .5, yaw, (fw / 100, fd / 100, fh / 100), group="Rooms")
+                    else:
+                        self.put(mesh, px, py, base + .5, yaw, group="Rooms", paint=r.choice(PAINTS), glass=r.choice(GLASS))
+                    if solid:
+                        q = (fw, fd) if along[0] else (fd, fw)
+                        self.posts.append((round(px, 1), round(py, 1), base + fh / 2, *q, fh, 0.0))
+            # on the floor in front of it
+        for b in floors:
+            if b["kind"] != "Floor":
+                continue
+            (x, y, z), (w, d, h) = b["c"], b["s"]
+            for _ in range(int(w * d / 140000)):
+                self.put(r.choice(("Papers", "Papers", "Litter")), x + r.uniform(-.5, .5) * w, y + r.uniform(-.5, .5) * d, z + h / 2 + .2, r.uniform(0, 360), (.7, .7, 1), group="Litter")
+        x0, y0, x1, y1 = self.enter[name]
+        for _ in range(int((x1 - x0) * (y1 - y0) / 140000)):
+            x, y = r.uniform(x0 + 60, x1 - 60), r.uniform(y0 + 60, y1 - 60)
+            if lid.at(x, y):
+                self.put(r.choice(("Papers", "Papers", "Litter")), x, y, 1.8, r.uniform(0, 360), (.7, .7, 1), group="Litter")
+
+    def room_free(self, px, py, base, fw, fd, along, nx, ny, name):
+        """Nothing stands there, no way goes through it, and you can still pass in front of it."""
+        hw, hd = (fw / 2, fd / 2) if along[0] else (fd / 2, fw / 2)
+        if not hasattr(self, "inner"):
+            self.inner = {}
+            for b in self.C.boxes:
+                p = b["folder"].split("/")[-1]
+                if p in self.enter or p in ("Things",):
+                    c, s = b["c"], b["s"]
+                    k = (int(c[0] // 2000), int(c[1] // 2000))
+                    self.inner.setdefault(k, []).append((c[0] - s[0] / 2, c[1] - s[1] / 2, c[0] + s[0] / 2, c[1] + s[1] / 2, c[2] - s[2] / 2, c[2] + s[2] / 2))
+            self.way3 = {}
+            for w in self.C.tours.values():
+                for p, q in zip(w, w[1:]):
+                    L = max(1, int(math.dist(p[:2], q[:2]) // 40))
+                    for i in range(L + 1):
+                        v = [p[k] + (q[k] - p[k]) * i / L for k in range(3)]
+                        self.way3.setdefault((int(v[0] // 400), int(v[1] // 400)), []).append(v)
+        fx, fy = px + nx * (fd / 2 + 55), py + ny * (fd / 2 + 55)       # the middle of the 110 cm in front
+        i0, j0 = int(px // 2000), int(py // 2000)
+        for i in (i0 - 1, i0, i0 + 1):
+            for j in (j0 - 1, j0, j0 + 1):
+                for q in self.inner.get((i, j), ()):
+                    if q[4] < base + 170 and q[5] > base + 10:
+                        if q[0] < px + hw - 1 and q[2] > px - hw + 1 and q[1] < py + hd - 1 and q[3] > py - hd + 1:
+                            return False
+                        if q[0] < fx + (hw if along[0] else 50) and q[2] > fx - (hw if along[0] else 50) and q[1] < fy + (50 if along[0] else hd) and q[3] > fy - (50 if along[0] else hd):
+                            return False
+        for i in range(int((px - 250) // 400), int((px + 250) // 400) + 1):
+            for j in range(int((py - 250) // 400), int((py + 250) // 400) + 1):
+                for v in self.way3.get((i, j), ()):
+                    if abs(v[2] - base) < 120 and abs(v[0] - px) < hw + 62 and abs(v[1] - py) < hd + 62:
+                        return False
+        return not any(base - 50 < q[2] < base + 250 and abs(q[0] - px) < 300 and abs(q[1] - py) < 300 for q in KEEP_FREE)
+
+
+STOREY = ("CityDado", "CityWallpaper")
+OIL = [(.56, .72, .62), (.60, .70, .74), (.78, .74, .56)]
+PAPERS = [(1, 1, 1), (.84, .94, .86), (1.0, .86, .78), (.84, .90, 1.0)]
+KEEP_FREE = []                   # (x, y, z): where a scene happens
+SCHOOL_T = [("Env:Lockers", (180, 50, 190), 1), ("Env:Cabinet_A", (100, 50, 180), 1), ("Env:Shelf_A", (120, 40, 190), 1), ("Plant", (60, 60, 90), 0), ("Env:Drawers", (90, 50, 100), 1), ("Radiator", (110, 14, 62), 0),
+            ("Radiator", (110, 14, 62), 0)]
+ROOMS = {
+    "Shop": dict(h=380.0, out=("CityPlaster", (.90, .76, .60)), wall=("CityDado", [OIL[2]]), floor="CityLino", ground="CityLino", paint=(.46, .56, .46),
+                 things=[("Env:Fridge", (80, 75, 190), 1), ("Env:Shelf_B", (120, 40, 190), 1), ("Env:Crate_A", (100, 80, 80), 1), ("Pallets", (124, 90, 44), 0), ("Env:Shelf_A", (120, 40, 190), 1)]),
+    "Apartments": dict(h=320.0, out=("CityPanel", (1.08, 1.04, .96)), wall=("CityWallpaper", PAPERS), floor="CityParquet", ground="CityLino", paint=(.95, .95, .92),
+                       things=[("Sofa", (190, 85, 80), 1), ("Env:Bed", (100, 200, 55), 1), ("Env:Cabinet_A", (100, 50, 180), 1), ("Env:Fridge", (70, 65, 170), 1), ("Env:Drawers", (90, 50, 100), 1), ("Env:Shelf_A", (120, 40, 190), 1),
+                               ("TvSet", (90, 50, 110), 1), ("Radiator", (110, 14, 62), 0), ("Radiator", (110, 14, 62), 0), ("Plant", (60, 60, 90), 0)], much=.9),
+    "Tower": dict(h=340.0, out=("CityPanel", (.90, .96, 1.04)), wall=("CityDado", [(.72, .74, .74), (.64, .68, .70)]), floor="Carpet", ground="CityLino", paint=(.48, .56, .64),
+                  things=[("Env:Desk_A", (160, 80, 75), 1), ("Env:Desk_B", (160, 80, 75), 1), ("Env:Cabinet_C", (100, 50, 180), 1), ("Plant", (60, 60, 90), 0), ("Env:Shelf_B", (120, 40, 190), 1), ("Radiator", (110, 14, 62), 0)]),
+    "Market": dict(h=700.0, out=("CityBrick", (.95, .86, .80)), wall=("CityTiles", [(1, 1, 1), (.94, .97, .95)]), floor="BareConcrete", ground="BareConcrete", paint=(.42, .5, .44), ceiling="CitySheet",
+                   things=[("Env:Crate_A", (100, 80, 80), 1), ("Env:Crate_C", (120, 90, 90), 1), ("Pallets", (124, 90, 44), 0), ("Barrel", (60, 60, 90), 1), ("Env:Fridge", (80, 75, 190), 1)], much=.6),
+    "School": dict(h=380.0, out=("CityPlaster", (.92, .80, .54)), wall=("CityDado", OIL[:2]), floor="CityParquet", ground="CityLino", paint=(.95, .95, .92), things=SCHOOL_T),
+    "Institute": dict(h=400.0, out=("CityConcrete", (1, 1, 1)), wall=("CityTiles", [(1, 1, 1), (.92, .97, .95)]), floor="CityLino", ground="CityLino", paint=(.48, .56, .64),
+                      things=[("Env:Fridge", (80, 75, 190), 1), ("Env:Equipment_A", (90, 70, 120), 1), ("Env:Cabinet_C", (100, 50, 180), 1), ("Env:Shelf_B", (120, 40, 190), 1), ("Env:Lockers", (180, 50, 190), 1), ("Env:Machine", (160, 90, 150), 1),
+                              ("Env:ServerRack", (70, 90, 200), 1)]),
+    "Hospital": dict(h=360.0, out=("CityPlaster", (.80, .86, .84)), wall=("CityDado", [(.58, .76, .72), (.62, .76, .68)]), floor="CityLino", ground="CityTiles", paint=(.95, .95, .92),
+                     things=[("Env:MedBed", (90, 200, 80), 1), ("Env:Cabinet_B", (100, 50, 180), 1), ("Env:Counter_A", (160, 60, 90), 1), ("Env:Lockers", (180, 50, 190), 1), ("Radiator", (110, 14, 62), 0), ("Wheelchair", (70, 90, 92), 0),
+                             ("Drip", (50, 50, 180), 0)]),
+    "Cinema": dict(h=650.0, out=("CityPlaster", (.62, .30, .26)), wall=("CityPlaster", [(.42, .16, .15)]), floor="Carpet", ground="Carpet", paint=(.52, .42, .34), ceiling="CityCeiling",
+                   things=[("Plant", (60, 60, 90), 0), ("Env:Bench", (180, 50, 45), 1)], much=.4),
+    "Police": dict(h=340.0, out=("CityPlaster", (.64, .70, .78)), wall=("CityDado", [(.52, .60, .68)]), floor="CityLino", ground="CityLino", paint=(.48, .56, .64),
+                   things=[("Env:Lockers", (180, 50, 190), 1), ("Env:Desk_A", (160, 80, 75), 1), ("Env:Cabinet_C", (100, 50, 180), 1), ("Env:Shelf_A", (120, 40, 190), 1), ("Radiator", (110, 14, 62), 0), ("Env:Bench", (180, 50, 45), 1)]),
+    "Church": dict(h=900.0, out=("RuinWall", (1, 1, 1)), wall=("CityPlaster", [(.94, .90, .82)]), floor="CityPavement", ground="CityPavement", paint=(.52, .42, .34), ceiling="CityParquet",
+                   things=[("Candles", (60, 30, 110), 0), ("Env:Bench", (180, 50, 45), 1)], much=.3),
+}
+
+
+NAMES = {"SHOP": 0, "APARTMENTS": 1, "TOWER": 2, "MARKET": 3, "SCHOOL": 4, "INSTITUTE": 5, "HOSPITAL": 6, "CINEMA": 7, "POLICE": 8, "CHURCH": 9}       # the boards in T_CityNames
+
+
+def finish(d):
+    """Kerbs, white lines, wires, tiled roofs and the boards over the entrances: all from a few small pieces too."""
+    r = d.r
+    for x0, y0, x1, y1, ox, oy in d.kerbs:
+        L = abs(x1 - x0) + abs(y1 - y0)
+        n = max(1, round(L / 300))
+        yaw = {(0, 1): 0.0, (0, -1): 180.0, (1, 0): -90.0, (-1, 0): 90.0}[(ox, oy)]
+        for i in range(n):
+            t = (i + .5) / n
+            d.put("Kerb", x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0, yaw, (L / n / 300, 1, 1), group="Kerbs")
+    for x0, y0, x1, y1 in d.lines:
+        if r.random() > .06:
+            d.put("Line", (x0 + x1) / 2, (y0 + y1) / 2, 1.3 + r.uniform(0, .3), 0, ((x1 - x0) / 100, (y1 - y0) / 100, 1), "CityCeiling", (.62, .62, .60), group="Lines")
+    for x0, y0, x1, y1, yaw in d.wires:
+        L = math.hypot(x1 - x0, y1 - y0)
+        if r.random() > .12:
+            d.put("Wire", x0, y0, PAVE_H + 834, math.degrees(math.atan2(y1 - y0, x1 - x0)), (L / 100, 1, L / 2600 * r.uniform(.8, 1.6)), group="Wires")
+    for x0, y0, x1, y1, z, slope, chimneys, seed in d.roofs:
+        q = random.Random(seed)
+        w, t = x1 - x0, y1 - y0
+        yaw, L, deep = (0.0, w, t) if w >= t else (90.0, t, w)
+        deep += 104
+        high = slope * deep / 2
+        n = max(1, round(L / BAY))
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        c, k = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        wall, tint = next((d.boxes[b[5]] for b in d.near.at(cx, cy) if b[5] in d.boxes), ("CityBrick", WHITE))
+        shade = q.choice(((1, 1, 1), (.82, .84, .88), (1.08, .96, .9), (.72, .72, .74)))
+        for i in range(n):
+            u = -L / 2 + L * (i + .5) / n
+            d.put("RoofBay", cx + c * u, cy + k * u, z, yaw, (L / n / BAY, deep / 1000, high / 100), tint=shade, group="Tiled")
+        for s in (-1, 1):
+            d.put("RoofEnd", cx + c * s * L / 2, cy + k * s * L / 2, z, yaw + (0 if s > 0 else 180), (1, deep / 1000, high / 100), wall, tint, 3, group="Tiled")
+        for _ in range(chimneys):
+            u, v = q.uniform(-.42, .42) * L, q.choice((-1, 1)) * q.uniform(.08, .22) * deep
+            d.put("Chimney", cx + c * u - k * v, cy + k * u + c * v, z + high * (1 - 2 * abs(v) / deep) + 20, yaw, group="Roofs")
+        if q.random() < .7:
+            u = q.uniform(-.4, .4) * L
+            d.put(q.choice(("Aerial", "Aerial2")), cx + c * u, cy + k * u, z + high - 6, yaw + q.uniform(-30, 30), (.8, .8, .8), group="Roofs")
+    for text, x, y, z, yaw in d.C.signs:         # (a text looks along its +X, a board along its +Y)
+        a = math.radians(yaw)
+        big = 1.0 if text in ("SHOP", "APARTMENTS", "POLICE", "CHURCH") else 1.5
+        d.put("NameBoard", x + math.cos(a) * 1, y + math.sin(a) * 1, z - 65 * big, yaw - 90, (big, 1, big), glass=NAMES[text], group="Signs")
+
+
+def make(plan):
+    d = Dress(plan)
+    d.posts = []
+    d.ground()
+    d.pavements()
+    d.houses()
+    d.ways()
+    d.gray_things()
+    d.places_()
+    d.furnish_streets()
+    d.furnish_plots()
+    d.strips()
+    d.buildings()
+    d.furniture()
+    finish(d)
+    return {"items": d.items, "boxes": d.boxes, "hide": d.hide, "drop": d.drop, "solid": d.solid, "posts": d.posts}
+
+
+if __name__ == "__main__":
+    import collections
+    import os
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import city_plan
+    city_plan.build()
+    D = make(city_plan)
+    c = collections.Counter()
+    for (mesh, _wall, _g), some in D["items"].items():
+        c[mesh] += len(some)
+    print(sum(c.values()), "pieces:", dict(c.most_common()))
+    print(len(D["posts"]), "solid things,", len(D["solid"]), "pavement plates")

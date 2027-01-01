@@ -608,4 +608,5 @@ def main():
     log(f"import_env finished, errors: {len(ERRORS)}, see {REPORT}")
 
 
-main()
+if __name__ == "__main__":       # (import_city_art.py borrows its helpers)
+    main()

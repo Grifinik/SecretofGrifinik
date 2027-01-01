@@ -34,6 +34,7 @@ left_out = []
 later = []                       # boxes that only appear after the school scene
 huts = []                        # the small rooms of the chase (x0, y0, x1, y1)
 flares = []                      # red flares that show the chase's way (x, y, height of the floor)
+openings = []                    # every door and window: (building, runs along "x"/"y", x, y, wall's thickness, width, from, up to)
 plan = json.load(open(DATA, encoding="utf-8"))
 START = (*map(float, plan["marks"]["player_start"]), 90.0)       # where you begin and where you look (to the main street)
 rng = random.Random(3)
@@ -120,6 +121,8 @@ def wall(b, axis, at, lo, hi, z, h, t=INT, holes=(), kind="Wall"):
         p, q = max(lo, mid - w / 2), min(hi, mid + w / 2)
         if q <= p:
             continue
+        ox, oy = here((p + q) / 2, at) if axis == "x" else here(at, (p + q) / 2)
+        openings.append((b, axis if not frame or frame[4] % 180 == 0 else "yx"[axis == "y"], ox, oy, t, q - p, z + low, z + min(top, h)))
         if p > a:
             piece(a, p, z, z + h)
         piece(p, q, z, z + low) if low > 0 else None
@@ -1306,7 +1309,7 @@ def way_wins():
 
 def build():
     global ways_in, houses_in, _walker
-    for some in (boxes, lights, signs, tours, _n, notes, later, huts, flares):
+    for some in (boxes, lights, signs, tours, _n, notes, later, huts, flares, openings):
         some.clear()
     rng.seed(3)
     way_wins()

@@ -1,0 +1,146 @@
+{
+ "CityBrick": {
+  "size_cm": [
+   260,
+   240
+  ],
+  "use": "Old red brick of the tenements and warehouses",
+  "slots": [],
+  "offset_z": 0
+ },
+ "CityPlaster": {
+  "size_cm": [
+   520,
+   480
+  ],
+  "use": "Painted plaster that has come off in places: the brick under it shows. Alpha = paint",
+  "slots": [],
+  "offset_z": 0
+ },
+ "CityPanel": {
+  "size_cm": [
+   300,
+   300
+  ],
+  "use": "Prefabricated concrete panel of the blocks of flats, with washed pebbles. Alpha = paint",
+  "slots": [],
+  "offset_z": 0
+ },
+ "CityRoad": {
+  "size_cm": [
+   400,
+   400
+  ],
+  "use": "Old asphalt: worn, cracked, with tar lines and patches",
+  "slots": [],
+  "offset_z": 0
+ },
+ "CityPavement": {
+  "size_cm": [
+   300,
+   300
+  ],
+  "use": "Pavement of 50 cm concrete slabs, weeds and dirt in the gaps",
+  "slots": [],
+  "offset_z": 0
+ },
+ "CityGround": {
+  "size_cm": [
+   400,
+   400
+  ],
+  "use": "Dry ground: soil, pebbles, dead grass",
+  "slots": [],
+  "offset_z": 0
+ },
+ "CityRoof": {
+  "size_cm": [
+   400,
+   400
+  ],
+  "use": "Flat roof: tar with gravel, puddle stains",
+  "slots": [],
+  "offset_z": 0
+ },
+ "CitySheet": {
+  "size_cm": [
+   240,
+   300
+  ],
+  "use": "Trapezoid steel sheet, old paint and rust. Alpha = paint",
+  "slots": [],
+  "offset_z": 0
+ },
+ "CityRoofTile": {
+  "size_cm": [
+   300,
+   240
+  ],
+  "use": "Clay roof tiles, moss, some missing. For slopes: rows run along the eaves",
+  "slots": [],
+  "offset_z": 0
+ },
+ "CityDado": {
+  "size_cm": [
+   400,
+   300
+  ],
+  "use": "Inside wall of school and hospital, one storey high: oil paint up to 1.35 m, whitewash above. Alpha = oil paint",
+  "slots": [],
+  "offset_z": 0
+ },
+ "CityWallpaper": {
+  "size_cm": [
+   212,
+   320
+  ],
+  "use": "Old wallpaper with a faded pattern, one storey high, coming off. Alpha = paper",
+  "slots": [],
+  "offset_z": 0
+ },
+ "CityParquet": {
+  "size_cm": [
+   360,
+   300
+  ],
+  "use": "Herringbone parquet, worn and dusty",
+  "slots": [],
+  "offset_z": 0
+ },
+ "CityLino": {
+  "size_cm": [
+   240,
+   240
+  ],
+  "use": "Worn vinyl floor of 30 cm tiles in two colours",
+  "slots": [],
+  "offset_z": 0
+ },
+ "CityTiles": {
+  "size_cm": [
+   300,
+   300
+  ],
+  "use": "White wall tiles of 15 cm, cracked and dirty",
+  "slots": [],
+  "offset_z": 0
+ },
+ "CityCeiling": {
+  "size_cm": [
+   400,
+   400
+  ],
+  "use": "Ceiling: whitewash that peels, brown water stains",
+  "slots": [],
+  "offset_z": 0
+ },
+ "CityDebris": {
+  "size_cm": [
+   400,
+   400
+  ],
+  "use": "Floor of broken plaster, dust, glass and small stones (ruins, under holes)",
+  "slots": [],
+  "offset_z": 0
+ }
+}
