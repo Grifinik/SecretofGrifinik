@@ -699,13 +699,17 @@ def plate(name, x0, y0, x1, y1, z0, z1, kind, size=4000.0):
                 kind, "City/Ground")
 
 
+DEEP = 300.0        # how far the ground goes down
+
+
 def ground():
     x0, y0, x1, y1 = edges()
-    plate("Ground", x0 - 3000, y0 - 3000, x1 + 3000, y1 + 3000, -20, 0, "Ground")
+    # all 3 m deep, the thin streets on top too: a thin plate pushes the legs of a dead body (physics) down through the floor
+    plate("Ground", x0 - 3000, y0 - 3000, x1 + 3000, y1 + 3000, -DEEP, 0, "Ground")
     for name, s in plan["streets"].items():
-        plate("Street_" + name, *s["min"], *s["max"], 0, 1.5, "Street")
+        plate("Street_" + name, *s["min"], *s["max"], -DEEP, 1.5, "Street")
     for name, s in plan["open_places"].items():
-        plate("Place_" + name, *s["min"], *s["max"], 0, 2.5, "Street")
+        plate("Place_" + name, *s["min"], *s["max"], -DEEP, 2.5, "Street")
 
 
 def ruin(name, x0, y0, x1, y1, low=900.0, high=2000.0):
@@ -743,7 +747,7 @@ def plots():
     """The open places between the houses: parking lots, playgrounds, courtyards with a few things, rubble."""
     for p in plan.get("plots", ()):
         x0, y0, x1, y1 = rect(p)
-        box("Plot", x0, y0, 0, x1, y1, 1.2, "Ground", "City/Ground")
+        box("Plot", x0, y0, -DEEP, x1, y1, 1.2, "Ground", "City/Ground")
         mx, my, kind = (x0 + x1) / 2, (y0 + y1) / 2, p.get("kind", "court")
         if min(x1 - x0, y1 - y0) < 900:
             continue
