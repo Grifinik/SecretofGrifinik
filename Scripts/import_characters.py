@@ -11,6 +11,8 @@ What it makes (outside /Game/Breakout and /Game/Offshore, so the other build scr
   /Game/Characters/People/<Name>/M_<Name>_v2       the material; "Tint" colours it, "EmissiveStrength" is how
                                                    bright its small lights are
   /Game/Characters/People/<Name>/M_<Name>_HairEyes   hair, brows and eyes (masked): Scientist, General, Girl
+  /Game/Characters/People/<Name>/M_<Name>_Head     skin and eyes of the new faces (light goes into the skin): Girl, Mira,
+                                                   Ash; the hair of Mira and Ash is M_<Name>_Hair
   /Game/Characters/People/Grifinik/M_Grifinik_Mood   his visor and chest line: glow in "MoodColor" (green calm, red
                                                    hostile; BP_Grifinik.SetVisor changes it while playing)
   /Game/Characters/People/Squad/MI_Squad_<Name>    one tint of the squad material per squad member
@@ -27,7 +29,8 @@ Only some of it:  -Phase Guard,Elite  (these characters)   -Phase fp  (only the 
 Names: Guard (Foundation guards), Villain (the General's normal soldiers), Elite, Squad, Scientist (you), Grifinik,
 General, Girl, GrifSoldier (Grifinik's soldier with his sword), Enemy and EnemyElite (Mission 3's Watchers, with their
 rifles), EnemyCommander (their commander; her head is a mesh of its own, SKM_EnemyCommander_Head, and
--Phase head_EnemyCommander imports only that).
+-Phase head_EnemyCommander imports only that), Mira and Ash (the squad's women without the helmet; they wear the squad's
+body material, so import Squad first).
 Which group of characters wears what: PEOPLE in bo_lib.py.
 
 Running it again reimports the meshes and textures over the old ones and rebuilds the materials in place (nothing
@@ -53,13 +56,17 @@ REPORT = os.path.join(PROJ, "Saved", "import_characters_report.txt")
 
 PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | fp | meshes | mesh_<Name> | cloth | names and T_<Name>_<Texture>, with commas
 NAMES = ("Guard", "Villain", "Elite", "Squad", "Scientist", "Grifinik", "General", "Girl", "GrifSoldier",
-         "Enemy", "EnemyElite", "EnemyCommander")
+         "Enemy", "EnemyElite", "EnemyCommander", "Mira", "Ash")
 TWO_SIDED = NAMES   # single layers of cloth (coat fronts, loose flaps, collars) show from inside too
 HAIR = ("Scientist", "General", "Girl")   # these have a second slot M_<Name>_HairEyes and <Name>_Hair_Eyes.png
 MOOD_COLOR, MOOD_STRENGTH = (0.05, 1.0, 0.25), 8.0   # Grifinik's visor and chest line (calm)
 TOP = {"Grifinik": (180.0, 205.0), "General": (175.0, 200.0), "Girl": (165.0, 200.0),
        "GrifSoldier": (180.0, 200.0), "EnemyCommander": (155.0, 168.0)}   # how high the top may be (cm)
 HEADS = ("EnemyCommander",)   # the head is a second mesh SKM_<Name>_Head on the same bones, slots Head and Hair
+FACES = ("Girl", "Mira", "Ash")   # the same kind of head, but inside the body's mesh: slots M_<Name>_Head and face_hair()
+BODY_OF = {"Mira": "Squad", "Ash": "Squad"}   # no body textures of their own: the squad's, in this member's MI_Squad_<Name>
+HEAD_HAIR = (0.68, 0.15)   # roughness and specular of the hair on these heads (shinier, black hair looked like metal)
+SKIN_LIGHT = 0.6           # how much of the Skin texture counts
 # its textures, like TEXTURES; Skin = where light goes into the skin (0 on eyes, brows and scalp)
 HEAD_TEXTURES = [("Head_BaseColor", "colour", 4096), ("Head_Normal", "normal", 4096), ("Head_Roughness", "mask", 2048),
                  ("Head_Metallic", "mask", 512), ("Head_Skin", "mask", 1024), ("Hair", "colour", 4096)]
@@ -214,8 +221,8 @@ def body_material(name, d, tex, called=None):
     return m
 
 
-def head_materials(name, d, tex):
-    """Skin (light goes into it) and hair of a head that is a mesh of its own, by slot name."""
+def head_materials(name, d, tex, hair=None):
+    """Skin (light goes into it) and hair of a finished head, as {"Head": ..., "Hair": ...}. hair: the hair material's name."""
     MP = unreal.MaterialProperty
     m = material(d, f"M_{name}_Head")
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
@@ -226,12 +233,18 @@ def head_materials(name, d, tex):
                                   ("Metallic", ST.SAMPLERTYPE_MASKS, "R", MP.MP_METALLIC, 250),
                                   ("Normal", ST.SAMPLERTYPE_NORMAL, "RGB", MP.MP_NORMAL, 500),
                                   ("Skin", ST.SAMPLERTYPE_MASKS, "R", MP.MP_OPACITY, 750)):
-        if not MEL.connect_material_property(sample(m, tex[f"Head_{t}"], kind, y), out, prop):
+        node = sample(m, tex[f"Head_{t}"], kind, y)
+        if t == "Skin":
+            less = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -250, y)
+            less.set_editor_property("const_b", SKIN_LIGHT)
+            MEL.connect_material_expressions(node, out, less, "A")
+            node, out = less, ""
+        if not MEL.connect_material_property(node, out, prop):
             err(f"M_{name}_Head: {t} not connected")
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m, only_if_is_dirty=False)
     log(f"material M_{name}_Head: skin")
-    return {"Head": m, "Hair": hair_material(d, tex["Hair"], name, f"M_{name}_Hair", 0.38, 0.5)}
+    return {"Head": m, "Hair": hair_material(d, tex["Hair"], name, hair or f"M_{name}_Hair", *HEAD_HAIR)}
 
 
 def hair_material(d, tex, name, called=None, rough=0.55, spec=0.25):
@@ -435,12 +448,19 @@ def import_classic(name, d, src, manny, mats):
 
 def character(name, d, src, manny):
     """One character: textures, materials, the body and (for you) the headless copy."""
+    if name in BODY_OF:
+        mats = {**borrowed_body(name), **face_materials(name, d, src)}
+        if None not in mats.values():
+            import_classic(f"SKM_{name}_v2", d, src, manny, mats)
+        return
     tex = {t: import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind,
                              SIZES.get((name, t), size)) for t, kind, size in TEXTURES}
     if None in tex.values():
         return
     mats = {f"M_{name}_v2": body_material(name, d, tex)}
-    if name in HAIR:
+    if name in FACES:
+        mats.update(face_materials(name, d, src))
+    elif name in HAIR:
         hair = import_texture(d, f"T_{name}_HairEyes", os.path.join(src, f"{name}_Hair_Eyes.png"), "colour", 2048)
         mats[f"M_{name}_HairEyes"] = hair_material(d, hair, name)
     if name == "Grifinik":
@@ -461,6 +481,35 @@ def character(name, d, src, manny):
                 continue
             m = body_material(own, d, t, called=f"M_{own}")
         import_held(held, d, src, m, side, half, middle)
+
+
+def borrowed_body(name):
+    """{slot: material} of a body that is another character's (BODY_OF): the squad's, tinted for this member."""
+    who = BODY_OF[name]
+    path = f"{PEOPLE_DIR}/{who}/MI_{who}_{name}"
+    m = unreal.load_asset(path) if EAL.does_asset_exist(path) else None
+    if m is None:
+        err(f"{name}: no {path}; import {who} first")
+    return {f"M_{who}_v2": m}
+
+
+def face_hair(name):
+    return f"M_{name}_HairEyes" if name in HAIR else f"M_{name}_Hair"   # the girl's keeps the name the levels use
+
+
+def face_materials(name, d, src, textures=True):
+    """{slot: material} of a new face inside the body's mesh (FACES): head and hair. textures False: they are there already."""
+    slots = {f"M_{name}_Head": "Head", face_hair(name): "Hair"}
+    if not textures:
+        return {slot: unreal.load_asset(f"{d}/{slot}") for slot in slots}
+    files = {t: (f"T_{name}_{t}", f"{name}_{t}.png") for t, _kind, _size in HEAD_TEXTURES}
+    if name in HAIR:
+        files["Hair"] = (f"T_{name}_HairEyes", f"{name}_Hair_Eyes.png")
+    tex = {t: import_texture(d, files[t][0], os.path.join(src, files[t][1]), kind, size) for t, kind, size in HEAD_TEXTURES}
+    if None in tex.values():
+        return dict.fromkeys(slots)
+    made = head_materials(name, d, tex, face_hair(name))
+    return {slot: made[part] for slot, part in slots.items()}
 
 
 def head(name, d, src, manny, textures=True):
@@ -631,10 +680,13 @@ def main():
                 character(name, d, src, manny)
             elif "meshes" in PHASE.split(",") or f"mesh_{name}" in PHASE.split(",") or ("fp" in PHASE.split(",") and name in FIRST_PERSON):
                 # the textures and materials are there already
-                mats = {m: unreal.load_asset(f"{d}/{m}") for m in
-                        [f"M_{name}_v2"] + ([f"M_{name}_HairEyes"] if name in HAIR else []) +
-                        (["M_Grifinik_Mood"] if name == "Grifinik" else [])}
-                body = mats[f"M_{name}_v2"]
+                mats = borrowed_body(name) if name in BODY_OF else \
+                    {m: unreal.load_asset(f"{d}/{m}") for m in
+                     [f"M_{name}_v2"] + ([f"M_{name}_HairEyes"] if name in HAIR else []) +
+                     (["M_Grifinik_Mood"] if name == "Grifinik" else [])}
+                if name in FACES:
+                    mats.update(face_materials(name, d, src, textures=False))
+                body = mats.get(f"M_{name}_v2")
                 if body and body.get_editor_property("two_sided") != (name in TWO_SIDED):
                     body.set_editor_property("two_sided", name in TWO_SIDED)
                     MEL.recompile_material(body)
@@ -656,7 +708,8 @@ def main():
                     import_texture(d, f"T_{name}_{t}", os.path.join(src, f"{name}_{t}.png"), kind,
                                    SIZES.get((name, t), size))
             if f"T_{name}_HairEyes" in PHASE.split(","):
-                import_texture(d, f"T_{name}_HairEyes", os.path.join(src, f"{name}_Hair_Eyes.png"), "colour", 2048)
+                import_texture(d, f"T_{name}_HairEyes", os.path.join(src, f"{name}_Hair_Eyes.png"), "colour",
+                               4096 if name in FACES else 2048)
             if f"head_{name}" in PHASE.split(",") and name in HEADS:
                 head(name, d, src, manny)
             texture_sizes(name, d)
