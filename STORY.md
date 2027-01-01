@@ -69,6 +69,7 @@ the one who glows red").
 - The **tentacle monster**: tall, a little like a lizard, tentacles, no mouth, only skin there. Bullets do nothing.
   Alex approved the look (23:31).
   Three of its tentacles are much longer than the others, it has a long tail, scars and bullet marks from old fights.
+  It stands and walks on two strong legs, but when it chases you it drops down and runs on **all fours** (Alex, 1 January 2027).
 - The **red monster**: not a raptor (never mix it up with Pyroraptor). A big lizard, about 3.5 m long, very fast,
   really hard to hit, it **climbs on walls** and ceilings, its bite is poisonous. It bites **Lukas**: he can still walk, but barely, and Mira
   has to hold him until the helicopter. The poison is strong: he is not available for the next 3 missions. Nobody
@@ -82,6 +83,8 @@ the one who glows red").
   on their masks, their badges and the noses of their helicopters. The soldiers are mostly **purple with yellow details**.
   They carry their own rifles, never the ones of our faction. Their **commander** is a woman between 20 and 30 with black
   hair, a long purple coat over a suit and a red tie.
+  Their **armored trucks** (six wheels, the eyes on the nose, two guns on the roof) show how they got into the city: they came
+  in them, or transported their monsters in them (Alex, 1 January 2027). The back opens, so an empty one can stand in a street.
 - **Lukas** is the traitor of a later mission. In Mission 3 Bronn is the one who saves you.
 - The **church** is a hidden easter egg, never on the marked way: an old picture of the player in his other form ("super
   power"), without a face but with the **mask** that grows on him in that form. Nobody explains it, and an achievement for finding it.

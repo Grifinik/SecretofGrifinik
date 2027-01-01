@@ -14,7 +14,7 @@ def mat(name,col,rough=.6,attr=False):
     return m
 def light(loc,tgt,size,power,col=(1,1,1)):
     l=D.lights.new('L','AREA'); l.size=size; l.energy=power; l.color=col; o=D.objects.new('L',l); S.collection.objects.link(o); o.location=loc; o.rotation_euler=(Vector(tgt)-Vector(loc)).to_track_quat('-Z','Y').to_euler(); return o
-VW={'eye':((8,-132,298),200,-30,2,80),'face':((0,-130,293),300,-22,-2,60),'q':((0,20,185),1250,-35,6,100),'front':((0,0,190),1300,0,3,100),'side':((0,30,185),1300,-90,3,100),'back':((0,20,190),1300,150,12,100),'head':((0,-112,296),330,-48,4,60),'headf':((0,-120,294),330,-8,0,60),'heads':((0,-112,296),330,-90,2,60),'hands':((60,-40,130),330,30,5,60),'feet':((0,0,30),420,-35,12,60)}
+VW={'lq':((0,0,92),620,-35,4,62),'ls':((0,10,92),620,-90,2,62),'lb':((0,10,92),620,150,4,62),'lf':((0,0,92),620,0,2,62),'eye':((8,-132,298),200,-30,2,80),'face':((0,-130,293),300,-22,-2,60),'q':((0,20,185),1250,-35,6,100),'front':((0,0,190),1300,0,3,100),'side':((0,30,185),1300,-90,3,100),'back':((0,20,190),1300,150,12,100),'head':((0,-112,296),330,-48,4,60),'headf':((0,-120,294),330,-8,0,60),'heads':((0,-112,296),330,-90,2,60),'hands':((60,-40,130),330,30,5,60),'feet':((0,0,30),420,-35,12,60)}
 if __name__=='__main__':
     z=np.load(sys.argv[1]); out=sys.argv[2]; vs=sys.argv[3].split(','); R=int(sys.argv[4]) if len(sys.argv)>4 else 640; spp=int(os.environ.get('SPP',12))
     c=z['c'] if 'c' in z.files else None; o=mesh('m',z['v'],z['f'],c); o.data.materials.append(mat('clay',(.33,.32,.30),.55,c is not None))
