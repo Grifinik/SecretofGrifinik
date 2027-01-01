@@ -15,7 +15,8 @@ a shield) on the chest, collar, shoulders and thighs, a cloth banner in front, a
 
 Not the same as `../Elite`, which is the elite of the General's side.
 
-On the PC: `run_build.ps1 import_characters` with `-Phase EnemyElite`. It has not run in Unreal yet. The scripts are in
+On the PC: `run_build.ps1 import_characters` with `-Phase EnemyElite -WithRHI -Offscreen`. Imported into Unreal 5.9
+on 2027-01-01 without errors, this repaired version too. The scripts are in
 `../Enemy/scripts` (start them with `ELITE=1`).
 
 Fixed on 1 January 2027 after the first look in Unreal: while he aims, holes showed at the armpits, the waist and the collar (triangles

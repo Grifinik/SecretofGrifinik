@@ -16,7 +16,8 @@ bottles on his back, and a rifle of his own. Alex said yes to his look on 2026-1
 The rifle: round magazine with a yellow window, an air bottle as the stock, an electric fork under the barrel that keeps
 their monsters away. The coat hangs on the pelvis and the thighs, so it follows every mannequin animation without cloth.
 
-On the PC: `run_build.ps1 import_characters` with `-Phase Enemy`. It has not run in Unreal yet.
+On the PC: `run_build.ps1 import_characters` with `-Phase Enemy -WithRHI -Offscreen`. Imported into Unreal 5.9 on
+2027-01-01 without errors, this repaired version too.
 
 `scripts/` (start them inside a folder with a `work/` folder in it): `insp.py Guard` reads the old guard's body, `mk.py`
 builds the detailed plates, hood, mask and coat (`design.py`), `look.py` paints and draws them, `elow.py` makes the game
