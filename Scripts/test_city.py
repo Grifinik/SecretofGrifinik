@@ -275,7 +275,7 @@ def caught(p):
     def again(what):
         h, q = hunt(), p.get_actor_location()
         check(f"{what}: you start again in the street, and it is not on top of you",
-              math.hypot(q.x - start[0], q.y - start[1]) < 600 and h["gap"] > 1500 and h["state"] in ("ROARS", "DROPS", "RUNS"),
+              math.hypot(q.x - start[0], q.y - start[1]) < 600 and h["gap"] > 1900 and h["state"] in ("ROARS", "DROPS", "RUNS"),
               f"at ({q.x:.0f}, {q.y:.0f}), the monster {h['gap']:.0f} cm away, {h['state']}")
         check(f"{what}: you can move and have breath again", not GS.get_player_controller(world(), 0).is_move_input_ignored()
               and prop(p, "Sprint Meter") > 40 and not prop(p, "Recovering"), f"{prop(p, 'Sprint Meter'):.0f} s")
@@ -343,6 +343,10 @@ def caught(p):
     check("who moves in the small room is heard", hunt()["heard"] == was["heard"] + 1, f"after {now() - t0:.1f} s")
     sec = yield from until_caught(p, more, 15)
     check("and it comes in through the wall", sec is not None, f"after {sec or 0:.1f} s")
+    yield 2.2
+    h, q = hunt(), p.get_actor_location()
+    check("also round a corner it starts again far enough behind you", h["gap"] > 1900 and h["state"] == "ROARS",
+          f"you at ({q.x:.0f}, {q.y:.0f}), it at ({h['at'].x:.0f}, {h['at'].y:.0f}), {h['gap']:.0f} cm away, {h['state']}")
     put(p, "Wants to Sprint", False)
 
 
