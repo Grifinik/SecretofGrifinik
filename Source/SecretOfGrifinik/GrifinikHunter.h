@@ -181,7 +181,7 @@ private:
 	double Pace = 0.0;
 	FVector Off = FVector::ZeroVector;     // what a new way would make it jump: goes away softly
 	double TurnRate = 0.0;
-	double Tilt = 0.0;
+	double Tilt = 0.0;                     // nose up or down (stairs)
 	double NextLook = 0.0;
 
 	FVector LastFeet = FVector::ZeroVector;

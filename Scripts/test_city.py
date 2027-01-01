@@ -217,9 +217,9 @@ def until_caught(p, more, seconds, way=None):
     return None
 
 
-def killed_while(p, more, seconds, way, speed=600.0, backwards=False):
+def killed_while(p, more, seconds, way, speed=600.0, backwards=False, begun=None):
     """You move like `way` says (a function: your feet, the monster -> where to, or None to stand) until the monster has you.
-    Returns how long that took after it first was within 7 m, None if it did not get you."""
+    Returns how long that took after it first was within 7 m (and begun, if given, was true), None if it did not get you."""
     put(p, "Wants to Sprint", speed > 200.0)
     p.character_movement.set_editor_property("max_walk_speed", speed, unreal.PropertyAccessChangeNotifyMode.NEVER)
     t0, n, close, fast = now(), hunt()["catches"], None, []
@@ -228,7 +228,7 @@ def killed_while(p, more, seconds, way, speed=600.0, backwards=False):
         if h["catches"] > n:
             more.update(at=q, it=h["at"], fast=sorted(fast)[len(fast) // 2] if fast else 0.0)
             return now() - (close or now())
-        if close is None and h["gap"] < 700:
+        if close is None and h["gap"] < 700 and (begun is None or begun()):
             close = now()
         if close:
             fast.append(p.get_velocity().length())
@@ -256,7 +256,9 @@ def round_and_round(middle, r):
     """For killed_while: in circles around a place."""
     def way(q, _it, _gap):
         x, y = q[0] - middle[0], q[1] - middle[1]
-        d = max(math.hypot(x, y), 1.0)
+        d = math.hypot(x, y)
+        if d < 1.0:                              # (exactly in the middle: first step out)
+            return 1.0, 0.0
         pull = max(-1.5, min(1.5, (r - d) / r * 2.0))
         return -y / d + x / d * pull, x / d + y / d * pull
     return way
@@ -264,7 +266,8 @@ def round_and_round(middle, r):
 
 def caught(p):
     """It gets you when you stand still, run backwards, run in circles, stop near it, when you are out of breath, and in the
-    apartments. Each time you start again in the street. Then you move in the first small room: it hears you."""
+    apartments. Each time you start again in the street. Then you move in the first small room: it hears you.
+    Run it in a city of its own: after `chase` the wagons are broken and there is nothing left to crawl under."""
     start, more = city_plan.tours["Chase"][0], {}
     p.set_actor_location(V(start[0], start[1], 110), False, True)
     yield 0.5
@@ -277,17 +280,17 @@ def caught(p):
         check(f"{what}: you can move and have breath again", not GS.get_player_controller(world(), 0).is_move_input_ignored()
               and prop(p, "Sprint Meter") > 40 and not prop(p, "Recovering"), f"{prop(p, 'Sprint Meter'):.0f} s")
 
-    def too_easy(what, most, seconds, way, **how):
+    def too_easy(what, most, seconds, way, least=0.0, **how):
         sec = yield from killed_while(p, more, seconds, way, **how)
-        check(f"{what}: it has you at once", sec is not None and sec < most,
+        check(f"{what}: it has you at once", sec is not None and sec < most and (not least or more["fast"] > least),
               "NOT caught" if sec is None else f"{sec:.1f} s after it was within 7 m (at most {most}); you ran {more['fast']:.0f} cm/s")
         yield 2.2
         again(what)
 
     street = city_plan.tours["Chase"][1:9]
     yield from too_easy("standing still", 1.5, 25, lambda *_: None)
-    yield from too_easy("running backwards", 3.0, 25, along(street), backwards=True)
-    yield from too_easy("running in circles in the street", 4.0, 25, round_and_round(start, 250.0))
+    yield from too_easy("running backwards", 3.0, 25, along(street), least=250.0, backwards=True)
+    yield from too_easy("running in circles in the street", 4.0, 25, round_and_round(start, 250.0), least=450.0)
     ahead = along(street)
     yield from too_easy("stopping when it is close", 2.0, 30, lambda q, it, gap: ahead(q, it, gap) if gap > 690 else None)
 
@@ -309,17 +312,15 @@ def caught(p):
             return turn(q, it, gap) if there else inside(q, it, gap)
         if speed < 200.0:
             yield from walk_way(p, "into the corridor", [(start[0], start[1], 0), (*hall[0], 0), (*hall[1], 0)], breath=True)
-        yield from too_easy(f"{what} around in the apartments", most, 30, way, speed=speed)
+        yield from too_easy(f"{what} around in the apartments", most, 30, way, least=speed * 0.75, speed=speed, begun=lambda: bool(there))
 
     # into the apartments by the north door, up the first stairs (the end of the tour through the house, backwards)
     up = [q[:3] for q in city_plan.tours["Apartments"][-8:]][::-1]
-    b0, highest = hunt()["breaks"], 0.0
-    for pause in walk_way(p, "into the apartments and upstairs", [(start[0], start[1], 0), (up[0][0], start[1], 0)] + up, breath=True):
-        highest = max(highest, hunt()["at"].z)
-        yield pause
-    sec = yield from until_caught(p, more, 25)
-    check("it comes after you into the apartments and up the stairs", sec is not None and more["it"].z > 250,
-          f"caught {sec or 0:.1f} s after you stopped; you at height {more['at'].z:.0f}, it at ({more['it'].x:.0f}, {more['it'].y:.0f}, "
+    b0 = hunt()["breaks"]
+    sec = yield from until_caught(p, more, 45, walk_way(p, "into the apartments and upstairs",
+                                                        [(start[0], start[1], 0), (up[0][0], start[1], 0)] + up, breath=True))
+    check("it comes after you into the apartments and up the stairs", sec is not None and more["it"].z > 150 and more["at"].z > 350,
+          f"caught after {sec or 0:.1f} s (about 19 s of way); you at height {more['at'].z:.0f}, it at ({more['it'].x:.0f}, {more['it'].y:.0f}, "
           f"{more['it'].z:.0f}), broke {hunt()['breaks'] - b0} things in the house")
     yield 2.2
     again("upstairs")

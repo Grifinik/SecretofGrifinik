@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr double Strip = 100.0;          // you may be this far beside the track (cm)
+	constexpr double EscortStrip = 100.0;          // you may be this far beside the track (cm)
 	constexpr double Soft = 4.25;            // the last 40 cm slow you down: cm/s for every cm that is left
 	constexpr double BackRoom = 150.0;       // you may walk this far back
 	constexpr double FrontRoom = 120.0;      // you don't come nearer than this to the soldier in front
@@ -256,24 +256,24 @@ void UGrifinikEscort::Measure(const ACharacter& You, float Dt)
 		Furthest = S;
 		ExtraSide = ExtraBack = 0.0;
 	}
-	if (!bJoined && Beside < Strip)
+	if (!bJoined && Beside < EscortStrip)
 	{
 		bJoined = true;
 		Furthest = S;
 	}
 	// the strip is as wide as you need it at first and gets narrower while you come in. It never pulls you
-	if (ExtraSide > 0.0 && Beside < Strip - 5.0 && FMath::Abs(S - ExtraAt) > 150.0)
+	if (ExtraSide > 0.0 && Beside < EscortStrip - 5.0 && FMath::Abs(S - ExtraAt) > 150.0)
 	{
 		ExtraSide = 0.0;                              // (you are round it)
 	}
-	Width = FMath::Max(Strip + ExtraSide, FMath::Min(Width, Beside + (bJoined ? 30.0 : 150.0)));
+	Width = FMath::Max(EscortStrip + ExtraSide, FMath::Min(Width, Beside + (bJoined ? 30.0 : 150.0)));
 	if (S > Furthest)
 	{
 		Furthest = S;
 		ExtraBack = 0.0;
 	}
 
-	const double YourRest = Track.Length() - S + FMath::Max(0.0, Beside - Strip);
+	const double YourRest = Track.Length() - S + FMath::Max(0.0, Beside - EscortStrip);
 	if (Dt > 0.0f)
 	{
 		const double Speed = bJumped ? 0.0 : FMath::Clamp((S - Before) / Dt, 0.0, 250.0);

@@ -10,7 +10,7 @@ namespace
 	// in the helicopter's space (x to its nose, y right, from the ground up; ArtSource/Anims/story_anims.json, climb_in)
 	const FVector InFrontOfDoor(2.0, 160.0, 0.0);
 	constexpr double LooksAtDoor = -90.0;
-	constexpr double Gap = 1.3;            // the next one is at the door this much later (s)
+	constexpr double NextAtDoor = 1.3;            // the next one is at the door this much later (s)
 	constexpr float StepUp = 0.35f;        // so long they take to turn to the door
 	constexpr float SitDown = 0.9f;        // from the door to the seat, while the climb blends into sitting
 	const TCHAR* ClimbAnim = TEXT("/Game/Characters/Anims/A_ClimbIn.A_ClimbIn");
@@ -75,7 +75,7 @@ int32 UGrifinikBoarding::NextOne(AActor* Helicopter, float Speed)
 		++Left;
 	}
 	const double Arrival = Helicopter->GetWorld()->GetTimeSeconds() + Way / Speed;
-	if (Best < 0 || Arrival < Order->LastArrival + Gap)
+	if (Best < 0 || Arrival < Order->LastArrival + NextAtDoor)
 	{
 		return -1;
 	}
@@ -87,7 +87,7 @@ int32 UGrifinikBoarding::NextOne(AActor* Helicopter, float Speed)
 bool UGrifinikBoarding::IsDoorFree(const AActor* Helicopter)
 {
 	const UGrifinikBoarding* Order = Helicopter ? Helicopter->FindComponentByClass<UGrifinikBoarding>() : nullptr;
-	return !Order || Helicopter->GetWorld()->GetTimeSeconds() >= Order->LastClimb + Gap - 0.1;
+	return !Order || Helicopter->GetWorld()->GetTimeSeconds() >= Order->LastClimb + NextAtDoor - 0.1;
 }
 
 void UGrifinikBoarding::ClimbIn(AActor* Who, USkeletalMeshComponent* InBody, USceneComponent* InRifle, bool bInRifle, AActor* Helicopter,
