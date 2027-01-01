@@ -66,6 +66,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Body")
 	TObjectPtr<UPointLightComponent> Muzzle;
 
+	/** The flame at the end of the barrel (M_MuzzleFlash). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Body")
+	TObjectPtr<UStaticMeshComponent> Flash;
+
 	/** The gray light that falls through the hole as soon as the ceiling is gone. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Body")
 	TObjectPtr<UPointLightComponent> HoleLight;
@@ -125,6 +129,9 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Anims")
 	TObjectPtr<UAnimSequence> BronnBack;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Anims")
+	TObjectPtr<UAnimSequence> BronnShove;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sound")
 	TMap<FName, TObjectPtr<USoundBase>> Sounds;
@@ -199,7 +206,7 @@ private:
 	double BronnSpeed = 0.0, BronnLooks = 85.0;     // how fast he goes there, and where he turns
 	FVector FallFrom = FVector::ZeroVector;
 	double FallStart = -1.0;
-	double FiresUntil = -1.0, NextShot = 0.0, LastShot = -1.0;
+	double FiresUntil = -1.0, NextShot = 0.0, LastShot = -1.0, FlashOf = -1.0;
 	int32 Shots = 0, NextCloud = 0;
 	TArray<FPuff> Clouds;
 	TArray<FHeat> Hot;

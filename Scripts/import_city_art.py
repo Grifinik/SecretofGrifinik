@@ -180,6 +180,24 @@ def make_fire_material():
     return g.done()
 
 
+FLASH_CODE = """float2 p = (UV - 0.5) * 2; float r = length(p), a = atan2(p.y, p.x) + Seed * 1.7;
+float rays = pow(abs(cos(a * 2.5 + sin(Seed * 3.1))), 7) * 0.75 + pow(abs(cos(a * 3.5 + Seed * 2.3)), 12) * 0.5;
+float reach = min(0.24 + rays * (0.5 + 0.2 * sin(a * 9 + Seed * 7)), 0.96);
+float flame = pow(saturate(1 - r / reach), 2.2), core = pow(saturate(1 - r / 0.2), 2), halo = pow(saturate(1 - r), 3) * 0.06;
+return float3(1, 0.42, 0.1) * (flame * 40 + halo * 20) + float3(1, 0.8, 0.5) * core * 60;"""
+
+
+def make_flash_material():
+    """The flame at the end of a barrel: a star that is another one for every shot (custom primitive data 0), on a plane that looks at you."""
+    g = E.Graph("M_MuzzleFlash", blend_mode=unreal.BlendMode.BLEND_ADDITIVE, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
+    seed = g.node("ScalarParameter", -900, parameter_name="Seed", default_value=0.0)
+    seed.set_editor_property("use_custom_primitive_data", True)
+    seed.set_editor_property("primitive_data_index", 0)
+    c = g.custom(FLASH_CODE, unreal.CustomMaterialOutputType.CMOT_FLOAT3, [("UV", g.node("TextureCoordinate", -900), ""), ("Seed", seed, "")], "The star")
+    g.out(c, "", MP.MP_EMISSIVE_COLOR)
+    return g.done()
+
+
 INSIDE_CODE = """float3 n = normalize(float3(N.xy, 0.0001)), t = float3(-n.y, n.x, 0);
 float3 d = float3(dot(-V, t), -V.z, max(dot(V, n), 0.03));
 d.x = abs(d.x) < 0.0005 ? 0.0005 : d.x; d.y = abs(d.y) < 0.0005 ? 0.0005 : d.y;
@@ -241,6 +259,7 @@ def make_materials():
                        {"TileX": sx, "TileY": high or sy, "Dirt": 0.0 if name in INDOORS else 1.0, "Wet": WET.get(name, 0.0)})
             n += 1
     fire = make_fire_material()
+    make_flash_material()
     E.instance("MI_CityInside", make_inside_material(), {"Noise": E.tex("T_CityNoise_M")}, {"Bright": 0.8})
     E.instance("MI_CityFire", fire, {"Book": E.tex("T_CityFire_BC")}, {"Speed": 15})
     E.instance("MI_CitySmoke", fire, {"Book": E.tex("T_CitySmoke_BC")}, {"Speed": 4.5})

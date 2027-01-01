@@ -1,5 +1,5 @@
-"""Simulates fire and black smoke (a burning car; a tall column of smoke) and paints them as picture books for Unreal:
-python fire_sim.py car|column [size 0..1]   ->  ../Tiles/T_CityFire_BC.png or T_CitySmoke_BC.png (8 x 6 pictures that loop, colour times cover, and cover in the alpha).
+"""Simulates fire and black smoke (a burning car) and paints it as a picture book for Unreal (the tall columns come from smoke_column.py):
+python fire_sim.py car [size 0..1]   ->  ../Tiles/T_CityFire_BC.png (8 x 6 pictures that loop, colour times cover, and cover in the alpha).
 Blender's own fire does not run in the bpy module of the cloud, so this is a small solver of its own (grid, x right, y away from you, z up)."""
 import sys, time, os
 import numpy as np
