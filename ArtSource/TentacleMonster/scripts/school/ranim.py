@@ -2,7 +2,7 @@
 # Slain: bends into the door, pulls back, strikes at you; cut 1 at frame 102, turns to the soldier, cut 2 at 123, rears up, cut 3 at 148, stands still
 import sys,os; S_=os.environ['MONSTER_WORK']
 sys.path.insert(0,S_+'/monster')
-from manim import *
+from manim import *; from walls import keep_off
 CUT=(100,124,148); START=84          # the soldier's Cuts begin at START
 def rootm(yaw,x,y): M=np.eye(4); M[:3,:3]=rotm(0,0,yaw); M[:2,3]=x,y; return M
 def inv(M,p): return M[:3,:3].T@(np.array(p,float)-M[:3,3])
@@ -22,7 +22,7 @@ def steps(f,keys):      # a foot: (frame, x, y, turn); between two keys it is li
         if a[0]<=f<=b[0]:
             u=(f-a[0])/(b[0]-a[0]); u=u*u*(3-2*u); m=math.hypot(b[1]-a[1],b[2]-a[2]); z=8+min(m*.35,16)*math.sin(math.pi*u); t=a[3]+(b[3]-a[3])*u; return ((a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u,z),(18*math.sin(math.pi*u)*(m>3),0,t))
     q=keys[0] if f<keys[0][0] else keys[-1]; return ((q[1],q[2],8.),(0,0,q[3]))
-def slain(f,N=150):
+def slain_(f,N=150):
     ph=f/120; R,p=base(ph); k=lambda *q:K(f,*q)
     # how much of each part: lean into the door, pull back, strike, thrown back, turned to him, swing, rear up
     lean=float(k((0,0),(38,1),(74,1),(88,0))); back=float(k((74,0),(90,1),(94,1),(101,0))); hit=float(k((92,0),(101,1),(103,1),(109,0))); hurt=float(k((102,0),(107,1),(113,.8),(121,0)))
@@ -32,7 +32,8 @@ def slain(f,N=150):
     add(R,pelvis=(13*lean-13*back+9*hit-13*hurt+4*sw-12*hurt2-11*rear,-2*lean,3*math.sin(f/17)*lean+10*hurt+14*swb-16*sw),
         spine_01=(7*lean-5*back+3*hit-5*hurt-3*hurt2-5*rear,0,5*hurt+7*swb-9*sw),spine_02=(8*lean-5*back+3*hit-4*hurt-3*hurt2-5*rear,0,6*hurt+8*swb-9*sw),spine_03=(8*lean-5*back+2*hit-2*hurt-3*hurt2-5*rear,0,6*hurt+8*swb-8*sw),spine_04=(7*lean-4*back+2*hit+2*hurt-2*hurt2-4*rear,0,5*hurt+6*swb-7*sw),
         neck_01=(-6*lean+5*back-3*hit+5*hurt+2*hurt2+7*rear,0,-14*hurt-5*swb+8*sw),neck_02=(-9*lean+6*back-4*hit+5*hurt+3*hurt2+9*rear,0,-16*hurt-6*swb+9*sw),neck_03=(-11*lean+7*back-4*hit+4*hurt+3*hurt2+10*rear,0,-14*hurt-6*swb+8*sw),head=(-9*lean+8*back-5*hit+6*hurt+6*hurt2+14*rear,9*math.sin(f/13)*lean,-10*hurt+5*math.sin(f/9)*lean-4*swb+6*sw))
-    p=p+np.array((0,-26*lean+10*back-6*hit,-36*lean+3*back-9*hit-12*hurt-10*sw-9*hurt2+5*rear)); wave(R,ph,4*live,cyc=1); tail(R,ph,2.5*live)
+    first=1-float(k((4,0),(22,1)))      # (at first a little further back: its head must come under the top of the door)
+    p=p+np.array((0,26*first-26*lean+10*back-6*hit,-36*lean+3*back-9*hit-12*hurt-10*sw-9*hurt2+5*rear-22*first)); wave(R,ph,4*live,cyc=1); tail(R,ph,2.5*live)
     tailto(R,1,-150+35*rear,2)         # the tail lies along the corridor, behind to its left
     # right arm: reaches for you, the first cut takes it; left arm: on the floor while it leans, then the swing
     for s,g in(('l',1),('r',-1)): add(R,**{'upperarm_'+s:(-38*lean-10*rear,-g*10*lean-g*30*rear,0),'lowerarm_'+s:(-16*lean-30*rear,0,0),'hand_'+s:(20*lean+6*rear,0,0),'clavicle_'+s:(-5*lean,0,0)})
@@ -44,7 +45,7 @@ def slain(f,N=150):
     s1,s2=math.sin(f/11),math.sin(f/14+1)
     # leaning: two creep round the frame of the door, one comes low over the floor
     ln=[(6,0),(44,.92),(72,.92),(84,0)]
-    A+=[('A_l',(70,-10,330),(165,-120,290),(128+5*s2,-215,175+9*s1),W('A_l',ln,.5)),('B_r',(-90,-10,290),(-170,-120,250),(-118+5*s1,-200,120+9*s2),W('B_r',ln,.5)),('C_l',(90,-40,190),(80,-190,10),(24+14*s1,-318,16+7*s2),W('C_l',ln,.5))]
+    A+=[('A_l',(86,-50,280),(116,-130,226),(112+5*s2,-240,140+9*s1),W('A_l',ln,.5)),('B_r',(-66,-60,262),(-60,-150,236),(-84+5*s1,-250,95+9*s2),W('B_r',ln,.5)),('C_l',(90,-40,190),(80,-190,10),(24+14*s1,-318,16+7*s2),W('C_l',ln,.5))]
     bk=[(74,0),(89,.9),(92,.9),(100,0)]; fw=[(90,0),(99,1),(103,1),(112,0)]
     for k_,c1,c2,e,d1,d2,d3 in(('A_l',(40,80,420),(90,190,430),(20,70,335),(-70,26,300),(-100,-46,150),(6,-262,100)),('B_r',(-90,90,330),(-130,190,320),(-60,60,330),(-90,26,270),(-96,-50,140),(-14,-240,68)),('C_l',(60,110,330),(110,200,300),(60,60,300),(-60,30,300),(-92,-44,150),(26,-246,58))):
         A+=[(k_,c1,c2,e,W(k_,bk,.15)),(k_,d1,d2,d3,W(k_,fw,.12))]
@@ -64,6 +65,7 @@ def slain(f,N=150):
     hw=float(k((112,0),(118,1),(127,1),(136,0))); hp=k((112,(118,-112,215)),(118,(122,-118,232)),(121,(70,-122,170)),(124,(16,-74,120)),(127,(6,-6,104)),(134,(40,-30,120)))
     hands={'l':(tuple(hp),(-62,-30*swb,yaw+35-50*sw),hw)} if hw>1e-3 else None
     return solve_root(root,R,p,{'l':fl,'r':fr},q,hands)
+slain=keep_off(slain_,150)      # (the tentacles stay out of the walls)
 # ---- Land: starts hanging in the hole (the actor itself falls), lands at frame 24, stands at frame 78
 LANDED=24
 def land(f,N=84):

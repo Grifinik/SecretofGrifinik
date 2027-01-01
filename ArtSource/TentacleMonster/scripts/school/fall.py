@@ -59,7 +59,7 @@ SUB=10; dt=1/30/SUB; out=np.zeros((END-T0+1,n,3)); out[0]=X; hub_=[{p:(np.eye(3)
 for f in range(T0,END):
     act=go<=f
     for _ in range(SUB):
-        v=Vv.copy(); v[:,2]-=981*dt; v*=.9975; xn=np.where(act[:,None],X+v*dt,X)
+        v=Vv.copy(); v[:,2]-=981*dt; v*=.9975 if f<END-60 else .965; xn=np.where(act[:,None],X+v*dt,X)
         for it in range(5):
             a,b=E_.T; d=xn[b]-xn[a]; l=np.linalg.norm(d,axis=1); c=d*((l-El)/np.maximum(l,1e-6)*.5)[:,None]; q=np.zeros_like(xn); np.add.at(q,a,c); np.add.at(q,b,-c); xn+=q*act[:,None]/np.maximum(deg,1)[:,None]*1.3
             a,b=B_.T; d=xn[b]-xn[a]; l=np.linalg.norm(d,axis=1); c=d*((l-Bl)/np.maximum(l,1e-6)*.5*Bk_)[:,None]; q=np.zeros_like(xn); np.add.at(q,a,c); np.add.at(q,b,-c); xn+=q*act[:,None]

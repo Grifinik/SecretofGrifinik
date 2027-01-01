@@ -55,6 +55,7 @@ On the PC: `-Phase School`, after `-Phase TentacleMonster`.
 | `SKM_TentacleMonster_Slain.fbx` | the same body on the same skeleton, with the seams of the first two cuts. Slots: `M_TentacleMonster`, `Tips`, `Hand` (what comes off) and `Cut_Tips`, `Cut_Hand` (the stumps, hidden until then) |
 | `SKM_TentacleMonster_Pieces.fbx`, `A_TentacleMonster_Pieces.fbx` | 9 pieces, a bone for each; the animation's frame 0 is frame 99 of Slain, so both lie on each other until the cut |
 
-`scripts/school/` made them (`MONSTER_WORK` = a folder with the detailed monster): `ranim.py` the two animations, `hits.py`
+`scripts/school/` made them (`MONSTER_WORK` = a folder with the detailed monster): `ranim.py` the two animations, `walls.py`
+keeps its tentacles out of the walls, the windows and the ceiling (they come into the room only through the door), `wallchk.py` measures it, `hits.py`
 where the soldier's sword goes through, `pieces.py` cuts the mesh and closes the cuts, `fall.py` lets the pieces fall
 on a heap in the corridor (some of it sinks a little into the floor), `exp.py` writes the files. His own animation is `ArtSource/GrifSoldier/scripts/rescue.py`.

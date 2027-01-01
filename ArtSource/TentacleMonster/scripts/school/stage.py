@@ -1,3 +1,4 @@
+# (the actors stand 40 cm further north here than in the game, GrifinikRescue.cpp ResDoorY: so the building is moved by 40)
 # stage.py out views move frame[,frame..] : pictures of the school scene. Scene space (as in Unreal): X east (into the room), Y south, Z up; 0 = floor in the middle of the door. Rendered with Y turned round
 import bpy,sys,math,os,pickle,importlib.util,numpy as np
 S_=os.environ['MONSTER_WORK']; sys.path[:0]=[S_+'/rescue']; from ranim import *
@@ -34,7 +35,7 @@ if __name__=='__main__':
     def gm(n,c,r=.8,e=0): m=D.materials.new(n); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*c,1); b.inputs['Roughness'].default_value=r; b.inputs['Emission Color'].default_value=(*c,1); b.inputs['Emission Strength'].default_value=e; return m
     wallm=gm('wall',(.42,.43,.42)); floorm=gm('floor',(.20,.20,.19),.55); ceilm=gm('ceil',(.5,.5,.48)); glass=gm('glass',(.75,.85,1.),.5,1.6)
     def box(x0,y0,z0,x1,y1,z1,m):
-        v=np.array([(x,y,z) for x in(x0,x1) for y in(y0,y1) for z in(z0,z1)],float)*(1,-1,1); f=[(0,1,3),(0,3,2),(4,6,7),(4,7,5),(0,4,5),(0,5,1),(2,3,7),(2,7,6),(0,2,6),(0,6,4),(1,5,7),(1,7,3)]; return mesh('b',v,np.array(f),None,m,False)
+        v=np.array([(x,y,z) for x in(x0,x1) for y in(y0,y1) for z in(z0,z1)],float)*(1,-1,1)+(0,40,0); f=[(0,1,3),(0,3,2),(4,6,7),(4,7,5),(0,4,5),(0,5,1),(2,3,7),(2,7,6),(0,2,6),(0,6,4),(1,5,7),(1,7,3)]; return mesh('b',v,np.array(f),None,m,False)
     DW,DH=float(os.environ.get('DW',300))/2,float(os.environ.get('DH',270))
     box(-300,-1500,-10,1260,1500,0,floorm); box(-300,-450,350,-8,1500,360,ceilm); box(-300,-1500,350,-8,-750,360,ceilm); box(-300,-1500,640,-8,0,650,ceilm); box(8,-300,350,1260,300,360,ceilm)
     box(-8,-1500,0,8,-DW,350,wallm); box(-8,DW,0,8,1500,350,wallm); box(-8,-DW,DH,8,DW,350,wallm); box(8,-310,0,1260,-300,350,wallm); box(8,300,0,1260,310,350,wallm); box(1260,-300,0,1270,300,350,wallm)
@@ -52,7 +53,7 @@ if __name__=='__main__':
     from mathutils import Vector
     def view(n):
         cam.data.type='PERSP'; cam.data.clip_start=5; S.render.resolution_x,S.render.resolution_y=RX,RY
-        if n=='eye': cam.location=(225,0,80); t=Vector((-150,0,150)); cam.data.angle=math.radians(90)
+        if n=='eye': cam.location=(225,40,80); t=Vector((-150,40,150)); cam.data.angle=math.radians(90)
         elif n=='top': cam.data.type='ORTHO'; cam.data.ortho_scale=760; cam.location=(-60,0,900); cam.data.clip_start=900-345; cam.rotation_euler=(0,0,0); return
         elif n=='side': cam.data.type='ORTHO'; cam.data.ortho_scale=760; cam.location=(900,0,180); cam.data.clip_start=900-DH*0-10; cam.data.clip_start=910; t=Vector((-150,0,180))
         elif n=='along': cam.data.type='ORTHO'; cam.data.ortho_scale=620; cam.location=(-100,-900,180); cam.data.clip_start=450; t=Vector((-100,0,180))     # from the south, where the soldier comes from
