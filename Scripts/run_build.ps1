@@ -65,6 +65,7 @@ $quoted = $argList | ForEach-Object { if ($_ -match ' ') { if ($_ -like '-ExecCm
 
 $sw = [Diagnostics.Stopwatch]::StartNew()
 $p = Start-Process -FilePath $ue -ArgumentList $quoted -RedirectStandardOutput $log -RedirectStandardError ($log + ".err") -PassThru -NoNewWindow
+$null = $p.Handle      # (without this Windows PowerShell forgets the exit code: "exit=" stayed empty)
 if (-not $p.WaitForExit($TimeoutSec * 1000)) { $p.Kill(); Write-Output "TIMEOUT - editor killed" }
 Write-Output "exit=$($p.ExitCode) seconds=$([int]$sw.Elapsed.TotalSeconds) log=$log"
 Select-String -Path $log -Pattern "WRAPPER EXCEPTION|Traceback|\[Breakout\].*(error|finished)|LogPython: Error|LogBlueprint: Error|LogScript: Warning|Assertion failed" |
