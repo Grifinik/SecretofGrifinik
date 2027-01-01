@@ -88,8 +88,12 @@ def smooth(W,F,free,it=10):
 def four(W):
     o=np.argsort(-W,1)[:,4:]; W=W.copy(); np.put_along_axis(W,o,0,1); W[W<.012]=0; return W/W.sum(1,keepdims=True)
 # ---- poses: rotations per bone (degrees round the world axes of its parent's frame), pelvis moved; legs by planted feet
-P0={b:np.array(S[b][1],float) for b in BN}
-def pose(R,pos=(0,0,0),feet=None):
+P0={b:np.array(S[b][1],float) for b in BN}; REACH=[]
+def matslerp(A,B,w):
+    d=A.T@B; t=math.acos(max(-1,min(1,(np.trace(d)-1)/2)))
+    if t<1e-5 or w<=0: return A
+    x=np.array((d[2,1]-d[1,2],d[0,2]-d[2,0],d[1,0]-d[0,1])); x=x/np.linalg.norm(x); k=np.array([[0,-x[2],x[1]],[x[2],0,-x[0]],[-x[1],x[0],0]]); h=w*t; return A@(np.eye(3)+math.sin(h)*k+(1-math.cos(h))*k@k)
+def pose(R,pos=(0,0,0),feet=None,hands=None):   # feet: toe joint and turn of the foot; hands: first joint of the middle finger and turn of the hand
     D={};P={}
     for b in BN:
         p=S[b][0]; r=rotm(*R.get(b,(0,0,0)))
@@ -100,6 +104,11 @@ def pose(R,pos=(0,0,0),feet=None):
             fr=lambda d_,n_:np.stack([un(d_),un(n_-un(d_)*(n_@un(d_))),np.cross(un(d_),un(n_-un(d_)*(n_@un(d_))))],1); n0=np.cross(un(c0-a0),un(b0-a0)); n1=np.cross(u,un(B_-A)); D[b]=fr(B_-A,n1)@fr(b0-a0,n0).T; D['_calf_'+L]=(fr(En-B_,n1)@fr(c0-b0,n0).T,B_,hr,En)
         if feet and b[:4]=='calf' and '_'+b in D: D[b],P[b]=D['_'+b][0],D['_'+b][1]
         if feet and b[:4]=='foot' and '_calf_'+b[-1] in D: D[b],P[b]=D['_calf_'+b[-1]][2],D['_calf_'+b[-1]][3]
+        if hands and b[:8]=='upperarm' and b[-1] in hands:
+            L=b[-1]; T=np.array(hands[L][0],float); hr=hands[L][1]; hr=hr if isinstance(hr,np.ndarray) else rotm(*hr); a0,b0,c0=P0['upperarm_'+L],P0['lowerarm_'+L],P0['hand_'+L]; W_=T+hr@(c0-P0['middle_01_'+L]); A=P[b]; l1=np.linalg.norm(b0-a0); l2=np.linalg.norm(c0-b0); v=W_-A; d=min(np.linalg.norm(v),(l1+l2)*.992); u=un(v); ca=(l1*l1+d*d-l2*l2)/(2*l1*d); sa=math.sqrt(max(0,1-ca*ca)); n0=un(np.cross(un(c0-a0),un(b0-a0))); pl=un(np.cross(D[p]@n0,u)); B_=A+u*l1*ca+pl*l1*sa; En=A+u*d; REACH.append(np.linalg.norm(v)-d)
+            fr=lambda d_,n_:np.stack([un(d_),un(n_-un(d_)*(n_@un(d_))),np.cross(un(d_),un(n_-un(d_)*(n_@un(d_))))],1); n1=np.cross(u,un(B_-A)); wk=hands[L][2] if len(hands[L])>2 else 1.; D[b]=matslerp(D[b],fr(B_-A,n1)@fr(b0-a0,n0).T,wk); D['_arm_'+L]=(fr(En-B_,n1)@fr(c0-b0,n0).T,hr,wk)
+        if hands and b[:8]=='lowerarm' and '_arm_'+b[-1] in D: q_=D['_arm_'+b[-1]]; D[b]=matslerp(D[b],q_[0],q_[2])
+        if hands and b[:5]=='hand_' and '_arm_'+b[-1] in D: q_=D['_arm_'+b[-1]]; D[b]=matslerp(D[b],q_[1],q_[2])
     M=np.zeros((len(BN),4,4))
     for i,b in enumerate(BN): M[i,:3,:3]=D[b]; M[i,:3,3]=P[b]-D[b]@P0[b]; M[i,3,3]=1
     return M

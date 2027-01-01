@@ -18,7 +18,9 @@ His body scale in the game is **1.055**.
 | A_GrifSoldier_Vanish | 4 s | lowers the sword, looks at you, nods, dissolves (2.35 to 3.9 s) |
 
 On the PC: `run_build.ps1 import_characters` with `-Phase GrifSoldier`, `make_dissolve`, then `make_story_anims` with
-`-Phase A_GrifSoldier_Guard,A_GrifSoldier_Walk,A_GrifSoldier_Cuts,A_GrifSoldier_Vanish`. Nothing of this has run in Unreal yet.
+`-Phase A_GrifSoldier_Guard,A_GrifSoldier_Walk,A_GrifSoldier_Cuts,A_GrifSoldier_Vanish`. Imported into Unreal 5.9
+on 2027-01-01 without errors, but in daylight he looked like copper instead of black. Since then the plates are much darker and
+only the lines, edges and eyes glow (`scripts/tune_black.py`, runs after `bake5.py`): import him again. He can't fall with physics yet.
 The light behind the blade: `light_of_the_blade_s` in the JSON says from when to when.
 
 `scripts/`: `mk5.py` builds the detailed surface (`body5.py`, `helm4.py`), `low5.py` + `wts.py` the game mesh and the weights,
