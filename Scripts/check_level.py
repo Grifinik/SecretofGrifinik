@@ -441,7 +441,7 @@ def main():
         runs = [subprocess.Popen([sys.executable, os.path.abspath(__file__), v]) for v in levels]
         return max([r.wait() for r in runs])
     lines, n, who = look(levels[0])
-    print("".join(f"{levels[0]}: {line}\n" for line in lines) + f"looked at {levels[0]}: {n} things, {who} people, {len(lines)} found", flush=True)
+    print("".join(f"{levels[0]}: {line}\n" for line in lines) + f"looked at {levels[0]}: {n} things, {who} people, {len(lines)} found\n", end="", flush=True)      # (in one piece: four of them write at the same time)
     return 1 if lines else 0
 
 

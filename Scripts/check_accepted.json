@@ -3,6 +3,11 @@
  "furniture": {
   "MAINT_S_Cabinet_675": "left out by build_breakout.py itself: it would stand in front of the doorway of the room next door"
  },
+ "dress": {
+  "Env:Bus at ": "two buses of the chase drove into the house beside them; stones lie round the place (crash() in city_dress.py)",
+  "Wagon at ": "the long trains end in the houses on both sides, so that there is no gap beside them",
+  "Barricade at ": "the heaps of furniture lean against the houses on both sides"
+ },
  "lfs": {
   "ArtSource/Anims/story_anims.json": "a list of numbers as text; changes stay readable in git, and it changes rarely"
  },

@@ -412,6 +412,19 @@ def levels():
             yield line
 
 
+@check("dress", r"^Scripts/(?:city_(?:plan|dress)|check_dress|build_city)|^ArtSource/(?:Env|City)/.*\.json$|^Docs/Mission3/", "pieces of the city that hang in "
+       "the air or stand in a wall: ceilings over a fallen room, furniture half in the next house (113,000 pieces, 1 Jan 2027)")
+def dress():
+    known = accepted("dress")
+    run = subprocess.run([sys.executable, os.path.join(ROOT, "Scripts", "check_dress.py")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         encoding="utf-8", errors="replace")
+    if not re.search(r"(?m)^looked at [1-9]\d{4,} pieces", run.stdout):
+        yield f"Scripts/check_dress.py: does not run through: {run.stdout.strip()[-700:]}"
+    for line in run.stdout.splitlines():
+        if line.startswith("city: ") and not any(line.startswith("city: " + k) for k in known):
+            yield line
+
+
 @check("models", r"^ArtSource/.*(?:SKM_|/A_)[^/]*\.fbx$", "a changed model that nobody looked at while it moves: clothes through clothes, holes at the "
        "armpits, legs through legs. The most frequent mistake of all")
 def models():
