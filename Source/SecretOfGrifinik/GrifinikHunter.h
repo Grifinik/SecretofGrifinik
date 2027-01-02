@@ -19,7 +19,7 @@
 #include "GrifinikHunter.generated.h"
 
 class ACharacter;
-class AStaticMeshActor;
+class UMaterialInterface;
 class UAnimSequence;
 class UCapsuleComponent;
 class UInstancedStaticMeshComponent;
@@ -146,7 +146,7 @@ private:
 	/** Something big that flies aside and stays there. */
 	struct FThrown
 	{
-		TWeakObjectPtr<AStaticMeshActor> Thing;
+		TWeakObjectPtr<AActor> Thing;
 		FVector Half, Middle;              // its size, and where its middle is from its pivot
 		FVector From, To, Slide;           // of its middle
 		FQuat Start, End;
@@ -182,10 +182,11 @@ private:
 	void Breathe(ACharacter& You, float Dt);
 	void BreakThrough();
 	void Cut(int32 PieceIndex, const FVector& Ahead, const FVector& Side);
-	void Throw(UInstancedStaticMeshComponent& Of, const FBox& Hole, const FTransform& Frame, const FVector& Ahead);
+	void Throw(const UInstancedStaticMeshComponent& Of, int32 Index, bool bUnseen, const FBox& Hole, const FTransform& Frame, const FVector& Ahead);
+	UMaterialInterface* ChunkLook(const UInstancedStaticMeshComponent& Of, int32 Index, bool bUnseen);
 	void FindDress();
-	void Undress(const FTransform& Frame, const FVector& Half, const FBox& Hole, const FVector& Ahead, const FVector& Side);
-	void ThrowAside(const UInstancedStaticMeshComponent& Of, const FTransform& Place, const FVector& Ahead, const FVector& Side);
+	bool Undress(const FTransform& Frame, const FVector& Half, const FBox& Hole, const FVector& Ahead, const FVector& Side);
+	void ThrowAside(const UInstancedStaticMeshComponent& Of, int32 Index, const FTransform& Place, const FVector& Ahead, const FVector& Side);
 	void FlyOn(float Dt);
 	void Loosen(float Amount, float Seconds);
 	void Remember(const ACharacter& You, bool bEvenNow);
@@ -262,4 +263,15 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> Cube;
+
+	/** A broken piece of wall and what it is made of where nothing else is known; only if the city has its art. */
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> Broke;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> BrokeLook;
+
+	/** The walls' surfaces in the colours of the houses, for the flying pieces. */
+	UPROPERTY(Transient)
+	TMap<FString, TObjectPtr<UMaterialInterface>> ChunkLooks;
 };

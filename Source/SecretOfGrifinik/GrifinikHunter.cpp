@@ -20,7 +20,9 @@
 #include "GameFramework/PlayerController.h"
 #include "GrifinikStoryAnim.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
+#include "Misc/PackageName.h"
 #include "Misc/Parse.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
@@ -204,6 +206,11 @@ void AGrifinikHunter::BeginPlay()
 	Home = GetActorLocation();
 	HomeYaw = GetActorRotation().Yaw;
 	Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (FPackageName::DoesPackageExist(TEXT("/Game/Art/City/Meshes/SM_City_Chunk")))      // (the level uses both, so they are in the finished game too)
+	{
+		Broke = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/City/Meshes/SM_City_Chunk.SM_City_Chunk"));
+		BrokeLook = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/City/Materials/MI_CityConcrete.MI_CityConcrete"));
+	}
 	Around = NewObject<USoundAttenuation>(this);
 	Around->Attenuation.bAttenuate = true;
 	Around->Attenuation.bSpatialize = true;
@@ -1151,8 +1158,11 @@ void AGrifinikHunter::Cut(int32 PieceIndex, const FVector& Ahead, const FVector&
 		}
 		Pieces.Add({Of, New, T, FBox(FVector(-50.0), FVector(50.0)).TransformBy(T)});
 	}
-	Throw(*Of, Hole, Frame, Ahead);
-	Undress(Frame, Half, Piece.bUnseen ? All : Hole, Ahead, Side);
+	const bool bAside = Undress(Frame, Half, Piece.bUnseen ? All : Hole, Ahead, Side);
+	if (!Piece.bUnseen || !bAside)                                 // (a car flies away as a whole, no stones come out of it)
+	{
+		Throw(*Of, Piece.Index, Piece.bUnseen, Hole, Frame, Ahead);
+	}
 	if (GetWorld()->GetTimeSeconds() - LastBreak > 0.35)
 	{
 		LastBreak = GetWorld()->GetTimeSeconds();
@@ -1164,9 +1174,35 @@ void AGrifinikHunter::Cut(int32 PieceIndex, const FVector& Ahead, const FVector&
 	}
 }
 
-/** What was in the hole flies ahead of it. Never more than about 100 pieces at once: the oldest go first. */
-void AGrifinikHunter::Throw(UInstancedStaticMeshComponent& Of, const FBox& Hole, const FTransform& Frame, const FVector& Ahead)
+/** What the flying pieces of this box are made of: its own surface in its own colour. */
+UMaterialInterface* AGrifinikHunter::ChunkLook(const UInstancedStaticMeshComponent& Of, int32 Index, bool bUnseen)
 {
+	UMaterialInterface* Own = Of.GetMaterial(0);
+	const int32 Floats = Of.NumCustomDataFloats;
+	if (bUnseen && BrokeLook)
+	{
+		return BrokeLook;
+	}
+	if (!Own || Floats < 3 || !Of.PerInstanceSMCustomData.IsValidIndex((Index + 1) * Floats - 1))
+	{
+		return Own;
+	}
+	const float* C = &Of.PerInstanceSMCustomData[Index * Floats];
+	const FString Name = FString::Printf(TEXT("%s %.2f %.2f %.2f"), *Own->GetName(), C[0], C[1], C[2]);
+	if (const TObjectPtr<UMaterialInterface>* Known = ChunkLooks.Find(Name))
+	{
+		return *Known;
+	}
+	UMaterialInstanceDynamic* New = UMaterialInstanceDynamic::Create(Own, this);
+	New->SetVectorParameterValue(TEXT("Tint"), FLinearColor(C[0], C[1], C[2]));      // (a single piece has no numbers of its own)
+	ChunkLooks.Add(Name, New);
+	return New;
+}
+
+/** What was in the hole flies ahead of it. Never more than about 100 pieces at once: the oldest go first. */
+void AGrifinikHunter::Throw(const UInstancedStaticMeshComponent& Of, int32 Index, bool bUnseen, const FBox& Hole, const FTransform& Frame, const FVector& Ahead)
+{
+	UMaterialInterface* Look = ChunkLook(Of, Index, bUnseen);
 	const FVector Size = Hole.GetSize();
 	int32 N[3];
 	for (int32 Axis = 0; Axis < 3; ++Axis)
@@ -1204,7 +1240,23 @@ void AGrifinikHunter::Throw(UInstancedStaticMeshComponent& Of, const FBox& Hole,
 				C->SetMobility(EComponentMobility::Movable);
 				C->SetStaticMesh(Cube);
 				C->SetWorldScale3D(T.GetScale3D());
-				C->SetMaterial(0, Of.GetMaterial(0));
+				C->SetMaterial(0, Look);
+				if (Broke)                                         // (you see a broken piece; the box in it is what falls and rolls)
+				{
+					UStaticMeshComponent* Seen = NewObject<UStaticMeshComponent>(Chunk);
+					Seen->SetMobility(EComponentMobility::Movable);
+					Seen->SetupAttachment(C);
+					Seen->SetStaticMesh(Broke);
+					Seen->SetMaterial(0, Look);
+					Seen->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					Seen->SetCanEverAffectNavigation(false);
+					const FBox Shape = Broke->GetBoundingBox();
+					const FVector Fit = FVector(108.0) / Shape.GetSize();      // (in the box's own measure, where it is 100 wide)
+					const FQuat Turn(FVector(FMath::RandRange(0, 1), FMath::RandRange(0, 1), 0.01).GetSafeNormal(), UE_DOUBLE_PI);
+					Seen->SetRelativeTransform(FTransform(Turn, -Turn.RotateVector(Shape.GetCenter() * Fit), Fit));
+					Seen->RegisterComponent();
+					C->SetVisibility(false);
+				}
 				C->SetCollisionProfileName(TEXT("PhysicsActor"));
 				C->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);            // (it must not push you or hold you up)
 				C->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
@@ -1277,13 +1329,14 @@ void AGrifinikHunter::FindDress()
 	}
 }
 
-/** A box of the city has a hole now (in the box's own directions): the decoration there is gone too, or flies aside. */
-void AGrifinikHunter::Undress(const FTransform& Frame, const FVector& Half, const FBox& Hole, const FVector& Ahead, const FVector& Side)
+/** A box of the city has a hole now (in the box's own directions): the decoration there is gone too, or flies aside (then: true). */
+bool AGrifinikHunter::Undress(const FTransform& Frame, const FVector& Half, const FBox& Hole, const FVector& Ahead, const FVector& Side)
 {
 	if (Dress.Num() == 0)
 	{
-		return;
+		return false;
 	}
+	bool bAside = false;
 	// what hangs in front of the wall counts too; what only touches the hole's edge, or lies on the ground, doesn't.
 	// Wide: also what hangs on the box's ends or lies on top of it, but not what goes on over the next box (that one still stands)
 	FBox Touch = Hole, Wide = Hole;
@@ -1348,28 +1401,29 @@ void AGrifinikHunter::Undress(const FTransform& Frame, const FVector& Half, cons
 		D.bGone = true;
 		if (DressOf[D.Of].Value)
 		{
-			ThrowAside(*Of, T, Ahead, Side);
+			ThrowAside(*Of, D.Index, T, Ahead, Side);
+			bAside = true;
 		}
 		Of->UpdateInstanceTransform(D.Index, FTransform(T.GetRotation(), T.GetLocation(), FVector::ZeroVector), true, false, true);
 		Of->MarkRenderInstancesDirty();
 	}
+	return bAside;
 }
 
 /** A car, a bus, a piece of fence: it flies out of the monster's way as a whole, turns over and stays where it comes down.
  *  It is only to look at: nobody can get stuck on it. */
-void AGrifinikHunter::ThrowAside(const UInstancedStaticMeshComponent& Of, const FTransform& Place, const FVector& Ahead, const FVector& Side)
+void AGrifinikHunter::ThrowAside(const UInstancedStaticMeshComponent& Of, int32 Index, const FTransform& Place, const FVector& Ahead, const FVector& Side)
 {
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AStaticMeshActor* Thing = GetWorld()->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Place, Params);
+	AActor* Thing = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
 	if (!Thing)
 	{
 		return;
 	}
-	UStaticMeshComponent* C = Thing->GetStaticMeshComponent();
+	UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(Thing);      // (one instance: only so it keeps its numbers, its paint)
 	C->SetMobility(EComponentMobility::Movable);
 	C->SetStaticMesh(Of.GetStaticMesh());
-	C->SetWorldScale3D(Place.GetScale3D());
 	for (int32 i = 0; i < Of.GetNumMaterials(); ++i)
 	{
 		C->SetMaterial(i, Of.GetMaterial(i));
@@ -1377,6 +1431,16 @@ void AGrifinikHunter::ThrowAside(const UInstancedStaticMeshComponent& Of, const 
 	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	C->SetCanEverAffectNavigation(false);
 	C->SetCastShadow(Of.CastShadow);
+	C->bAffectDistanceFieldLighting = false;
+	C->SetNumCustomDataFloats(Of.NumCustomDataFloats);
+	Thing->SetRootComponent(C);
+	C->RegisterComponent();
+	Thing->SetActorTransform(Place);
+	C->AddInstance(FTransform::Identity);
+	if (const int32 Floats = Of.NumCustomDataFloats; Floats > 0 && Of.PerInstanceSMCustomData.IsValidIndex((Index + 1) * Floats - 1))
+	{
+		C->SetCustomData(0, MakeArrayView(&Of.PerInstanceSMCustomData[Index * Floats], Floats), true);
+	}
 	Thing->Tags.Add(ThrownTag);
 
 	const FBox Shape = Of.GetStaticMesh()->GetBoundingBox();
@@ -1462,7 +1526,7 @@ void AGrifinikHunter::FlyOn(float Dt)
 	for (int32 i = Thrown.Num() - 1; i >= 0; --i)
 	{
 		FThrown& T = Thrown[i];
-		AStaticMeshActor* Thing = T.Thing.Get();
+		AActor* Thing = T.Thing.Get();
 		if (!Thing)
 		{
 			Thrown.RemoveAt(i);
