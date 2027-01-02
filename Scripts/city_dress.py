@@ -69,6 +69,8 @@ class Dress:
         self.by = {b["name"]: b for b in plan.boxes}
 
     def put(self, mesh, x, y, z, yaw=0.0, s=(1, 1, 1), wall="", tint=WHITE, glass=0, paint=WHITE, pitch=0.0, roll=0.0, group="Fronts"):
+        if mesh == "Band":
+            roll += 180.0       # SM_City_Band looks down (2 Jan 2027): without this nobody sees the lawns, the lines in the paving and the rugs
         self.items.setdefault((mesh, wall, group), []).append(
             [round(v, 3) for v in (x, y, z, yaw, pitch, roll, *s, *tint, glass, *paint)])
 
@@ -1234,6 +1236,7 @@ class Dress:
                    for i in (-1, 0, 1) for j in (-1, 0, 1) for q in self.inner.get((int(x // 2000) + i, int(y // 2000) + j), ())):
                 continue
             field, border = r.choice((((.62, .9, 1.5), (1.1, 1.3, 1.2)), ((.95, 1.0, .9), (.45, .9, .9)), ((.8, 2.2, 1.2), (1.3, 2.6, 1.4)), ((.55, .7, .7), (1.2, 2.0, 1.3))))
+            z = max(z, 2.1)          # (the tiles of the ground floor end at 1.6 cm: 13 rugs lay hidden under them)
             self.put("Band", x, y, z, yaw, (hw / 250, hd / 30, 1), "Carpet", border, group="Rooms")
             self.put("Band", x, y, z + .5, yaw, ((hw - 16) / 250, (hd - 16) / 30, 1), "Carpet", field, group="Rooms")
 
@@ -1347,10 +1350,19 @@ class Dress:
     def ceiling_lamps(self):
         """Every light in a room hangs on something."""
         r = self.r
+        small = [b for b in self.C.boxes if b["folder"].endswith("/Hiding") and b["kind"] == "Roof"]
         for x, y, z, _radius in self.C.lights:
+            for b in small:
+                if abs(x - b["c"][0]) < b["s"][0] / 2 and abs(y - b["c"][1]) < b["s"][1] / 2:
+                    self.put("Env:CeilingLamp", x, y, b["c"][2] - b["s"][2] / 2 - 2.4, 90.0 if b["s"][1] > b["s"][0] else 0.0, group="Rooms")
             for name, (floors, lid) in self.rooms.items():
                 under = min((q[4] - 17.4 for q in lid.at(x, y) if q[4] > z - 40), default=None)
                 if under is None:
+                    # right under the joint of two roof plates (six in the market hall); no random number, or all furniture after it would move
+                    joint = [q[4] - 17.4 for e in (-1, 1) for q in lid.at(x + e, y + e) if q[4] > z - 40]
+                    if joint:
+                        self.put("Env:CeilingLamp", x, y, min(joint), 0.0, group="Rooms")
+                        break
                     continue
                 if name in ("Apartments", "Church", "Shop"):
                     self.put("HangLamp", x, y, under, r.uniform(0, 360), group="Rooms", paint=r.choice(PAINTS))

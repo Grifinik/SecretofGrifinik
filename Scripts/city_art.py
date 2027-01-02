@@ -74,9 +74,11 @@ def single(actor, mesh, transform):
 
 
 def paint_walls(c, sm, wall):
-    """The slots called W get the surface of this house."""
-    for k, s in enumerate(sm.get_editor_property("static_materials")):
-        if str(s.get_editor_property("material_slot_name")).split(".")[0] == "W":
+    """The slots called W get the surface of this house. (A flat strip has only one slot, W_CityGround: it gets it too, or rugs and stone borders look like earth.)"""
+    slots = sm.get_editor_property("static_materials")
+    for k, s in enumerate(slots):
+        slot = str(s.get_editor_property("material_slot_name")).split(".")[0]
+        if slot == "W" or len(slots) == 1 and slot.startswith("W_"):
             c.set_material(k, asset(A.surface(wall)))
 
 
