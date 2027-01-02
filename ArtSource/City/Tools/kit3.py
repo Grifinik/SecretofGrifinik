@@ -195,6 +195,7 @@ def MarketStall(m):
     for x in (-142,142):
         for y,h in ((-100,236),(100,214)): m.box(x-3,x+3,y-3,y+3,0,h,'MetalPaint','flrb')
         m.obox((x,0,225),(4,204,4),0,'MetalPaint',-6)
+    [m.box(x-3,x+3,-19,-13,0,30,'WoodBrown','flrb') for x in (-132,0,132)]          # (legs: without them the counter floated)
     m.box(-140,140,-20,96,80,86,'Planks','flrbtd'); m.box(-138,138,93,96,10,80,'PanelPaint','fb'); [m.box(s*138-2,s*138+2,-20,94,10,80,'PanelPaint','lr') for s in (1,-1)]; m.box(-136,136,-18,90,30,33,'Planks','ft')
     r=R(91)
     for i in range(6):
