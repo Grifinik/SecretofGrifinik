@@ -570,7 +570,7 @@
    "Anims/A_FP_HandOver": "438907cf019f",
    "Anims/A_FP_HeliSeat": "558700b43a71",
    "Anims/A_FP_Sit": "7e6623319a30",
-   "Anims/A_FP_TakePistol": "094e2d434c05",
+   "Anims/A_FP_TakePistol": "9867b37ba81b",
    "v2/SKM_Scientist_v2.fbx": "fa1bacb40c1b",
    "v2/SKM_Scientist_v2_FP.fbx": "8fed24d0a491"
   },
@@ -616,7 +616,7 @@
     "A_FP_GetUp: right forearm": 3.0,
     "A_FP_HandOver: right hand": 1.4,
     "A_FP_TakePistol: left forearm": 2.9,
-    "A_FP_TakePistol: left hand": 4.5,
+    "A_FP_TakePistol: left hand": 1.5,
     "A_FP_TakePistol: right forearm": 1.4,
     "A_FP_TakePistol: right hand": 2.8
    },
@@ -624,7 +624,7 @@
     "A_FP_ClimbIn: left hand": 11.5,
     "A_FP_ClimbIn: right hand": 0.5,
     "A_FP_HandOver: right hand": 4.5,
-    "A_FP_TakePistol: left hand": 34.0,
+    "A_FP_TakePistol: left hand": 1.0,
     "A_FP_TakePistol: right hand": 6.0
    }
   },

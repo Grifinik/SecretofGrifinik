@@ -23,7 +23,7 @@ JOBS = {
     'A_FP_GetUp': [('l', 0, None, {}), ('r', 1.5, None, {})],
     'A_FP_HeliSeat': [('l', 0, None, {}), ('r', 0, None, {})],
     'A_FP_ClimbIn': [('l', 0, None, {'way': [(.3, 0, 0, 0), (.68, -10, 2, 5), (.84, -11, 6, 15), (1.0, -4, 6, 14), (1.3, -8, 2, 7), (1.65, -9, 0, 3), (2.1, 0, 0, 0)], 'also': [CHEST]}), ('r', 1.75, None, {})],      # (before that the right hand holds the door frame)
-    'A_FP_TakePistol': [('l', 7.9, None, {})],                         # (the pistol hangs on the right hand, and before that in both)
+    'A_FP_TakePistol': [('l', .5, 2.2, {}), ('l', 7.9, None, {})],                         # (the pistol hangs on the right hand, and before that in both)
     'A_ClimbIn': [('l', 0, None, {'way': [(.3, 0, 0, 0), (.68, 10, -2, 5), (.84, 11, -6, 15), (1.0, 4, -6, 14), (1.3, 6, -2, 2), (1.65, 7, 0, 0), (2.1, 0, 0, 0)], 'also': [CHEST]})],
     'A_Pilot': [('l', 0, None, {})],
     'A_Copilot': [('l', 0, None, {}), ('r', 0, None, {})],
