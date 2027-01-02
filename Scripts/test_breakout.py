@@ -857,6 +857,8 @@ def s_wait_soldiers():
         girl = body(actor("Girl_SubjectG"))
         hand, elbow, wrist = (girl.get_socket_location(b) for b in ("middle_02_l", "lowerarm_r", "hand_r"))
         state.setdefault("her_arm", []).append((hand - (elbow + wrist) * 0.5).length())
+        out = girl.get_socket_location("lowerarm_l") - girl.get_socket_location("spine_03")
+        state.setdefault("her_elbow", []).append(math.hypot(out.x, out.y))
         return AGAIN
     state["t_arrive"] = game_time()
     gap = state["t_arrive"] - state["t_room"]
@@ -866,6 +868,9 @@ def s_wait_soldiers():
     arm = sorted(state.get("her_arm") or [999.0])
     check("...she stands shyly, one hand on her other arm (A_Girl_Idle)", arm[len(arm) // 2] < 11.0,
           f"her hand is {arm[len(arm) // 2]:.0f} cm from the middle of her forearm, {playing(actor('Girl_SubjectG'))}")
+    out = sorted(state.get("her_elbow") or [0.0])
+    check("...and that arm goes round her body, not through it", out[len(out) // 2] > 17.0,
+          f"her elbow is {out[len(out) // 2]:.0f} cm beside her spine (8 cm was inside her chest)")
 
 
 def s_cutscene_checks():

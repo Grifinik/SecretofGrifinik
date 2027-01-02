@@ -8,11 +8,13 @@ from rig import *
 
 A_ = lambda *v: np.array(v, float)
 TAU = 2 * math.pi
-# the girl: weight on the right leg, the left hand holds her right arm in front of her; she doesn't know where to put her hands
-GIRL = dict(pel=(-2.6, 0, 94), pel_r=(-2, 3.2, 4), spine=(-4, -4.5, -5), head=(-7, 2, 0), clav_l=(3, 7), clav_r=(2, 3), toe_l=0, toe_r=0,
+# the girl: weight on the right leg, the left hand holds the sleeve of her right arm in front of her; she doesn't know where to put her hands.
+# Her cardigan is wide (34 cm, its front at y = 13 to 15): both elbows stay beside and in front of it. A hand that reaches further across pulls the elbow
+# through her chest (Alex saw that on 2 Jan 2027: hand_l was at -15, 19, 105 and half of the forearm inside her)
+GIRL = dict(pel=(-2.6, 0, 94), pel_r=(-2, 3.2, 4), spine=(-4, -4.5, -5), head=(-7, 2, 0), clav_l=(2, 11), clav_r=(1, 7), toe_l=0, toe_r=0,
             foot_l=(10, 7, 8), foot_r_l=(0, 0, -14), knee_l=(.12, 1, 0), foot_r=(-8, -3, 8), foot_r_r=(0, 0, 9), knee_r=(-.08, 1, 0),
-            hand_l=(-15, 19, 105.5), elb_l=(.9, -.45, -.6), fdir_l=(-.95, -.05, .0), palm_l=(0, -1, -.15), curl_l=(42, 10, 32),
-            hand_r=(-27.5, 11, 88.6), elb_r=(-.5, -1, -.05), fdir_r=(.1, .22, -.96), palm_r=(.95, -.3, .03), curl_r=(20, 6, 16))
+            hand_l=(-3, 24.5, 107.5), elb_l=(.85, .3, -.5), fdir_l=(-.88, -.12, -.4), palm_l=(-.25, -.75, -.6), curl_l=(40, 12, 32),
+            hand_r=(-10.5, 21.5, 95.5), elb_r=(-1, -.25, -.1), fdir_r=(.32, .14, -.93), palm_r=(.45, -.88, 0), curl_r=(30, 3, 26))
 # the General: feet apart, chest out, one hand holds the other behind his back
 GENERAL = dict(pel=(0, 1, 92.6), pel_r=(1, 0, 0), spine=(4, 0, 0), head=(-1, 0, 0), clav_l=(0, -9), clav_r=(0, -9), toe_l=0, toe_r=0,
                foot_l=(16, 1, 8), foot_r_l=(0, 0, -20), knee_l=(.3, 1, 0), foot_r=(-16, 1, 8), foot_r_r=(0, 0, 20), knee_r=(-.3, 1, 0),
