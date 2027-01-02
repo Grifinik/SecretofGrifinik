@@ -162,8 +162,10 @@ def daylight():
 
 
 # The mood of the city with its art: a cold, hazy morning, a low warm sun that reaches only the upper floors and the crossings, smoke in the air.
+# "volumetric" (fog that catches the light) and "clouds" stay off until Alex is at the PC: they belong to the "Better graphics" ideas, and those don't go into
+# the game before Alex says so (2 Jan 2027). Both are ready: True switches them on.
 MOOD = {"sun_yaw": -38.0, "sun_height": -33.0, "sun": 9.0, "sun_colour": (255, 212, 164), "sky": 3.6, "sky_colour": (214, 226, 240),
-        "fog": 0.034, "fog_falloff": 0.09, "fog_start": 500.0, "fog_colour": (0.36, 0.40, 0.45), "fog_sun": (1.0, 0.66, 0.38), "volumetric": True, "clouds": True,
+        "fog": 0.034, "fog_falloff": 0.09, "fog_start": 500.0, "fog_colour": (0.36, 0.40, 0.45), "fog_sun": (1.0, 0.66, 0.38), "volumetric": False, "clouds": False,
         "exposure": -0.75, "saturation": 0.84, "contrast": 1.08, "shadows": (0.93, 0.99, 1.06), "lights": (1.05, 1.0, 0.94), "grain": 0.16, "vignette": 0.5, "bloom": 0.6}
 
 
