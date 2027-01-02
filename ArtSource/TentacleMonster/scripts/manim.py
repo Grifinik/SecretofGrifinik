@@ -120,12 +120,12 @@ def whip(k,f,keys,lag):        # weight per bone; the tip follows later than the
 def strike(f,N=50):            # pulls three long tentacles back, whips them forward, they hit at frame 19
     ph=f/N; R,p=base(ph); wave(R,ph,cyc=1); tail(R,ph); x=lambda a,b:K(f,(0,(0,0,0)),(11,a),(18,b),(25,b),(N,(0,0,0)))
     add(R,pelvis=x((-9,0,4),(15,0,-3)),spine_01=x((-4,0,2),(7,0,-2)),spine_02=x((-4,0,2),(7,0,-2)),spine_03=x((-4,0,2),(7,0,0)),spine_04=x((-3,0,0),(6,0,0)),neck_01=x((4,0,-2),(-7,0,2)),neck_02=x((5,0,-3),(-9,0,2)),neck_03=x((6,0,-3),(-9,0,2)),head=x((7,0,-2),(-11,0,1)))
-    for s,g in(('l',1),('r',-1)): add(R,**{'clavicle_'+s:x((6,0,g*4),(-8,0,-g*6)),'upperarm_'+s:x((26,-g*16,0),(-50,-g*16,0)),'lowerarm_'+s:x((-34,0,0),(-16,0,0)),'hand_'+s:x((-8,0,0),(28,0,0))}); fingers(R,float(K(f,(0,0),(11,-4),(18,20),(25,24),(N,0))),s)
+    for s,g in(('l',1),('r',-1)): add(R,**{'clavicle_'+s:x((6,0,g*4),(-8,0,-g*6)),'upperarm_'+s:x((7,-g*5,-g*3),(-50,-g*16,0)),'lowerarm_'+s:x((-34,0,0),(-16,0,0)),'hand_'+s:x((-8,0,0),(28,0,0))}); fingers(R,float(K(f,(0,0),(11,-4),(18,20),(25,24),(N,0))),s)
     for i in range(1,8): add(R,**{f'tail_0{i}':x((-3 if i<4 else 1,0,2),(5 if i<4 else 1,0,-4))})
     ft={'l':(tuple(np.array(F0['l'][0])+K(f,(0,(0,0,0)),(9,(0,0,0)),(13,(2,-22,16)),(18,(3,-44,0)),(34,(3,-44,0)),(40,(1,-22,12)),(N-3,(0,0,0)))),F0['l'][1]),'r':(F0['r'][0],tuple(np.array(F0['r'][1])+K(f,(0,(0,0,0)),(11,(0,0,0)),(18,(22,0,0)),(28,(20,0,0)),(N-4,(0,0,0)))))}
     add(R,toe_r=tuple(-K(f,(0,(0,0,0)),(11,(0,0,0)),(18,(22,0,0)),(28,(20,0,0)),(N-4,(0,0,0)))))
     bk=[(0,0),(9,.85),(11,.85),(19,0)]; fw=[(8,0),(17,1),(24,1),(N-9,0)]; aims=[]
-    for k,c1,c2,e,d1,d2,d3 in(('A_l',(60,90,430),(130,210,470),(60,110,540),(30,-60,380),(20,-280,270),(8,-520,118)),('B_r',(-150,110,330),(-300,200,340),(-330,40,470),(-90,-60,290),(-70,-240,200),(-30,-430,135)),('C_l',(150,120,260),(330,190,250),(390,20,360),(110,-40,210),(110,-280,120),(45,-500,70))):
+    for k,c1,c2,e,d1,d2,d3 in(('A_l',(60,90,430),(130,210,470),(60,110,540),(30,-60,380),(20,-280,270),(8,-520,118)),('B_r',(-150,110,330),(-300,200,340),(-330,40,470),(-90,-60,290),(-70,-240,200),(-30,-430,135)),('C_l',(143,152,313),(342,178,225),(390,20,360),(110,-40,210),(110,-280,120),(45,-500,70))):
         aims+=[(k,c1,c2,e,whip(k,f,bk,.18)),(k,d1,d2,d3,whip(k,f,fw,.25))]
     return solve(R,p+x((0,14,4),(0,-26,-20)),ft,aims)
 def threat(f,N=84):            # stands up straight, arms and tentacles spread out, they shiver; then back down
@@ -138,12 +138,14 @@ def threat(f,N=84):            # stands up straight, arms and tentacles spread o
         for i in range(NTB[k]): add(R,**{tb(k,i):sh*np.array((1.7*sin(f*.95-i*.8+a),0,1.5*sin(f*.85-i*.7+2*a)))})
     for i in range(1,8): add(R,**{f'tail_0{i}':(4*w,0,-4*w)})
     return solve(R,p+np.array((0,8,5))*w,F0,aims)
+HURT=dict(r=dict(clavicle=(-8,0,10),upperarm=(-71,17,18),lowerarm=(0,0,-12),hand=(10,0,0)),l=dict(upperarm=(-46,-2,-8),lowerarm=(19,0,19),hand=(-9,0,0)))
 def hurt(f,N=42):              # the grenade: thrown back, one arm over the face, tentacles close in front of it
     ph=f/N; R,p=base(ph); wave(R,ph,cyc=1); tail(R,ph); w=float(K(f,(0,0),(5,1),(16,.92),(N,0))); w2=float(K(f,(0,0),(9,1),(20,1),(N-2,0)))
     for b,v in dict(pelvis=(-15,0,16),spine_01=(-5,0,7),spine_02=(-4,0,8),spine_03=(3,0,8),spine_04=(6,0,8),neck_01=(7,0,10),neck_02=(7,0,12),neck_03=(6,0,12),head=(10,8,12)).items(): add(R,**{b:np.array(v)*w})
-    add(R,upperarm_r=np.array((-74,24,20))*w2,lowerarm_r=np.array((-62,0,26))*w2,upperarm_l=np.array((-34,-26,0))*w,lowerarm_l=np.array((-50,0,0))*w,clavicle_r=np.array((-8,0,10))*w2); fingers(R,16*w)
+    for s,v in(('r',w2),('l',w)): add(R,**{q+'_'+s:np.array(a)*v for q,a in HURT[s].items()})     # the arms go round the head, not through it (Scripts/check_models.py)
+    fingers(R,16*w)
     ft={'l':(tuple(np.array(F0['l'][0])),tuple(np.array(F0['l'][1])+(-7*w,0,0))),'r':(tuple(np.array(F0['r'][0])+K(f,(0,(0,0,0)),(2,(0,4,6)),(5,(-3,24,14)),(9,(-5,46,0)),(27,(-5,46,0)),(32,(-3,24,12)),(38,(0,0,0)))),F0['r'][1])}
-    aims=[('A_l',(60,0,400),(90,-170,360),(-60,-210,190),whip('A_l',f,[(0,0),(13,.85),(20,.85),(N-10,0)],.3)),('B_r',(-130,10,300),(-150,-160,290),(50,-190,240),whip('B_r',f,[(0,0),(13,.85),(20,.85),(N-10,0)],.3)),('C_l',(150,60,220),(210,-120,190),(-20,-200,130),whip('C_l',f,[(0,0),(13,.8),(20,.8),(N-12,0)],.3))]
+    aims=[('A_l',(60,0,400),(90,-170,360),(-60,-210,190),whip('A_l',f,[(1,0),(10,.85),(20,.85),(N-8,0)],.3)),('B_r',(-130,10,300),(-150,-160,290),(50,-190,240),whip('B_r',f,[(0,0),(13,.85),(20,.85),(N-10,0)],.3)),('C_l',(150,34,261),(262,-112,224),(-20,-200,130),whip('C_l',f,[(2,0),(13,.8),(20,.8),(N-14,0)],.3))]
     return solve(R,p+np.array((0,24,-12))*w,ft,aims)
 LIST=[('Idle',idle,120,1,None,'standing, breathing, a slow wave runs along every tentacle'),('Walk',walk,40,1,150,'heavy steps, head still'),('Drop',drop,16,0,None,'from standing down onto all fours; its last frame is the first frame of Run'),('Run',run,RN,1,RV,'the chase on all fours, hind feet wide, hands close; the three long tentacles reach forward'),('DropB',dropb,16,0,None,'the same drop for RunB'),('RunB',runb,RN,1,RV,'the chase on all fours, hands wide, hind feet close'),('RunIn',runin,RN,1,RV,'RunB with the tentacles along the back, for corridors and stairs; same feet at the same time'),
       ('Strike',strike,50,0,None,'three long tentacles whip forward; they hit at frame 19 (0.63 s), about 4.5 m in front of it'),('Threat',threat,84,0,None,'stands up straight, arms and tentacles spread from frame 26 to 58'),('Hurt',hurt,42,0,None,'the grenade: thrown back at frame 5, arm and tentacles in front of the face until frame 20')]

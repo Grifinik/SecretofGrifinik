@@ -72,8 +72,9 @@ def land(f,N=84):
     ph=f/N; R0,p0=base(0); wave(R0,0,cyc=1); tail(R0,0); R,p=base(ph); wave(R,ph,cyc=1); tail(R,ph); k=lambda *q:K(f,*q)
     fall=1-float(k((20,0),(26,1))); sq=float(k((21,0),(29,1),(36,1),(70,0))); w0=float(k((50,0),(N,1))); R=mixR(R,R0,w0); p=p*(1-w0)+p0*w0
     add(R,pelvis=(6*fall+34*sq,0,0),spine_01=(4*fall+6*sq,0,0),spine_02=(4*fall+6*sq,0,0),spine_03=(4*fall+5*sq,0,0),spine_04=(3*fall+4*sq,0,0),neck_01=(-6*fall-9*sq,0,0),neck_02=(-8*fall-13*sq,0,0),neck_03=(-8*fall-14*sq,0,0),head=(-8*fall-15*sq,0,4*math.sin(f/5)*sq))
-    for s,g in(('l',1),('r',-1)): add(R,**{'upperarm_'+s:(-60*fall,-g*42*fall,0),'lowerarm_'+s:(-50*fall,0,0),'hand_'+s:(20*fall,0,0)})
+    for s,g in(('l',1),('r',-1)): add(R,**{'upperarm_'+s:(-51*fall,-g*43*fall,g*2*fall),'lowerarm_'+s:(-50*fall,0,0),'hand_'+s:(20*fall,0,0)})
     fingers(R,-10*fall); tailto(R,1-w0,0,10*fall+8*sq)
+    up=float(k((34,0),(43,1),(49,1),(60,0))); add(R,tentacle_a01_l=(0,0,3*up),tentacle_a02_l=(0,0,3*up),tentacle_a03_l=(0,0,3*up))     # out of the way of the hand that leaves the floor
     z=float(k((0,40),(18,26),(24,8))); ft={}
     for s,g in(('l',1),('r',-1)):
         x,y,t=F0[s][0][0],F0[s][0][1],F0[s][1][2]; o=float(k((20,1),(26,1),(44,1),(66,0))); ft[s]=((x+g*20*o,y+(30 if s=='l' else 4)*o,z+(7*math.sin(math.pi*o) if f>40 else 0)),(30*fall,0,t+g*10*o))

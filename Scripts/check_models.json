@@ -722,14 +722,14 @@
   "files": {
    "A_TentacleMonster_Drop.fbx": "6bda19734a97",
    "A_TentacleMonster_DropB.fbx": "5497533f1996",
-   "A_TentacleMonster_Hurt.fbx": "a040ab309ab6",
+   "A_TentacleMonster_Hurt.fbx": "003d302bb0c5",
    "A_TentacleMonster_Idle.fbx": "bdad1e090785",
-   "A_TentacleMonster_Land.fbx": "582529ac9c54",
+   "A_TentacleMonster_Land.fbx": "e93aa0ce71b9",
    "A_TentacleMonster_Run.fbx": "cf361fb96090",
    "A_TentacleMonster_RunB.fbx": "ee62fb42154b",
    "A_TentacleMonster_RunIn.fbx": "6f4dcdfda607",
    "A_TentacleMonster_Slain.fbx": "cfca80256124",
-   "A_TentacleMonster_Strike.fbx": "e506ccda245e",
+   "A_TentacleMonster_Strike.fbx": "fc08c333b2c5",
    "A_TentacleMonster_Threat.fbx": "d8622a68883b",
    "A_TentacleMonster_Walk.fbx": "f0930c70a21c",
    "SKM_TentacleMonster.fbx": "3726f3537489"
@@ -737,27 +737,14 @@
   "numbers": {
    "self": {
     "Drop: left forearm": 5.9,
-    "Hurt: left forearm": 9.9,
-    "Hurt: left hand": 15.5,
-    "Hurt: right forearm": 11.2,
-    "Hurt: right hand": 14.8,
-    "Land: left forearm": 0.7,
-    "Land: left hand": 7.0,
-    "Land: right hand": 1.8,
+    "Land: left hand": 1.4,
     "Run: left forearm": 6.4,
     "Run: right forearm": 6.1,
     "Slain: right forearm": 0.8,
-    "Slain: right hand": 8.4,
-    "Strike: left forearm": 11.4
+    "Slain: right hand": 8.4
    },
    "bones": {
-    "Hurt: left forearm": 23.0,
-    "Hurt: left hand": 118.5,
-    "Hurt: right forearm": 9.5,
-    "Hurt: right hand": 128.0,
-    "Land: left hand": 50.0,
-    "Slain: right hand": 66.5,
-    "Strike: left forearm": 22.0
+    "Slain: right hand": 66.5
    }
   },
   "accepted": "found on the day this check was new (2 Jan 2027); the poses are older and get repaired one by one"
