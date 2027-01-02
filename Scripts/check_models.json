@@ -1,6 +1,12 @@
 {
  "Ash": {
   "files": {
+   "Anims/A_Talk_Beat": "0698464bf214",
+   "Anims/A_Talk_Beat_L": "454f60368cb8",
+   "Anims/A_Talk_Both": "5ebe8f05700f",
+   "Anims/A_Talk_Open": "a7782de1983a",
+   "Anims/A_Talk_Open_L": "c185e00e90fb",
+   "Anims/A_Talk_Sweep": "ca4eb21bf9ce",
    "v2/SKM_Ash_v2.fbx": "5efb5aafa101"
   },
   "numbers": {
@@ -31,6 +37,16 @@
     "leg_l arm_l": 3.1,
     "leg_l leg_r": 13.7,
     "leg_r arm_r": 4.0
+   },
+   "self": {
+    "A_Talk_Beat: right forearm": 0.7,
+    "A_Talk_Beat_L: left forearm": 3.3,
+    "A_Talk_Both: left forearm": 3.3,
+    "A_Talk_Both: right forearm": 1.4,
+    "A_Talk_Open_L: left forearm": 3.3,
+    "A_Talk_Sweep: right forearm": 3.0,
+    "aiming: right forearm": 3.6,
+    "standing: left forearm": 3.0
    }
   }
  },
@@ -65,6 +81,12 @@
     "arm_l arm_r": 2.1,
     "leg_l arm_l": 1.6,
     "leg_r arm_r": 0.6
+   },
+   "self": {
+    "aiming: right forearm": 2.1
+   },
+   "bones": {
+    "standing: right forearm": 0.5
    }
   }
  },
@@ -96,11 +118,21 @@
     "leg_l arm_l": 3.0,
     "leg_l leg_r": 12.3,
     "leg_r arm_r": 3.7
+   },
+   "self": {
+    "aiming: right forearm": 5.6
    }
-  }
+  },
+  "accepted": "the template's own poses to stand and aim: the armour of the right elbow presses into the chest plate, out of sight, and the Elite's fingertips into the pouch on the thigh (looked at in pictures, 2 Jan 2027)"
  },
  "EnemyCommander": {
   "files": {
+   "Anims/A_Talk_Beat": "0698464bf214",
+   "Anims/A_Talk_Beat_L": "454f60368cb8",
+   "Anims/A_Talk_Both": "5ebe8f05700f",
+   "Anims/A_Talk_Open": "a7782de1983a",
+   "Anims/A_Talk_Open_L": "c185e00e90fb",
+   "Anims/A_Talk_Sweep": "ca4eb21bf9ce",
    "v2/SKM_EnemyCommander_Head.fbx": "216b9f5fc200",
    "v2/SKM_EnemyCommander_v2.fbx": "e818771592a9"
   },
@@ -127,8 +159,30 @@
     "arm_l arm_r": 1.8,
     "leg_l arm_l": 1.4,
     "leg_l leg_r": 12.0
+   },
+   "self": {
+    "A_Talk_Beat: right forearm": 3.7,
+    "A_Talk_Beat_L: left forearm": 3.6,
+    "A_Talk_Both: left forearm": 3.8,
+    "A_Talk_Both: right forearm": 3.7,
+    "A_Talk_Open: right forearm": 3.7,
+    "A_Talk_Open_L: left forearm": 3.8,
+    "A_Talk_Sweep: right forearm": 4.0,
+    "standing: left forearm": 3.5,
+    "standing: right forearm": 3.8
+   },
+   "bones": {
+    "A_Talk_Beat: right forearm": 2.0,
+    "A_Talk_Beat_L: left forearm": 7.5,
+    "A_Talk_Both: left forearm": 6.5,
+    "A_Talk_Both: right forearm": 2.0,
+    "A_Talk_Open: right forearm": 2.0,
+    "A_Talk_Open_L: left forearm": 7.5,
+    "A_Talk_Sweep: right forearm": 2.0,
+    "standing: left forearm": 1.0
    }
-  }
+  },
+  "accepted": "found on the day this check was new (2 Jan 2027); the poses are older and get repaired one by one"
  },
  "EnemyElite": {
   "files": {
@@ -159,11 +213,28 @@
     "leg_l arm_l": 3.1,
     "leg_l leg_r": 13.8,
     "leg_r arm_r": 3.7
+   },
+   "self": {
+    "aiming: right forearm": 5.4,
+    "standing: left forearm": 1.2,
+    "standing: right hand": 1.8
+   },
+   "bones": {
+    "standing: right hand": 4.0
    }
-  }
+  },
+  "accepted": "the template's own poses to stand and aim: the armour of the right elbow presses into the chest plate, out of sight, and the Elite's fingertips into the pouch on the thigh (looked at in pictures, 2 Jan 2027)"
  },
  "General": {
   "files": {
+   "Anims/A_General_Idle": "78448de33e09",
+   "Anims/A_Talk_Beat": "0698464bf214",
+   "Anims/A_Talk_Beat_L": "454f60368cb8",
+   "Anims/A_Talk_Both": "5ebe8f05700f",
+   "Anims/A_Talk_Hand": "121ff7e2aaf0",
+   "Anims/A_Talk_Open": "a7782de1983a",
+   "Anims/A_Talk_Open_L": "c185e00e90fb",
+   "Anims/A_Talk_Sweep": "ca4eb21bf9ce",
    "v2/SKM_General_v2.fbx": "951f3abfc542"
   },
   "numbers": {
@@ -192,11 +263,26 @@
     "leg_l arm_l": 1.9,
     "leg_l leg_r": 13.8,
     "leg_r arm_r": 0.3
+   },
+   "self": {
+    "A_General_Idle: left hand": 1.6,
+    "A_General_Idle: right hand": 1.6,
+    "A_Talk_Hand: left hand": 0.5
+   },
+   "bones": {
+    "A_General_Idle: left hand": 3.5,
+    "A_General_Idle: right hand": 3.5
    }
-  }
+  },
+  "accepted": "found on the day this check was new (2 Jan 2027); the poses are older and get repaired one by one"
  },
  "Girl": {
   "files": {
+   "Anims/A_Girl_Cling": "3f1d95b1eb71",
+   "Anims/A_Girl_Idle": "a5ea6ca9ed9e",
+   "Anims/A_Girl_Kneel": "a0d4d3c838c4",
+   "Anims/A_Girl_Kneel_In": "2a0ef3986412",
+   "Anims/A_Girl_Kneel_Out": "7f90070a7649",
    "v2/SKM_Girl_v2.fbx": "88ea1541f600"
   },
   "numbers": {
@@ -220,11 +306,19 @@
     "arm_l arm_r": 1.6,
     "leg_l arm_l": 1.5,
     "leg_l leg_r": 10.3
+   },
+   "self": {
+    "A_Girl_Cling: right forearm": 3.3
    }
   }
  },
  "GrifSoldier": {
   "files": {
+   "Anims/A_GrifSoldier_Cuts": "4a0019f66c58",
+   "Anims/A_GrifSoldier_Guard": "06adf23de12c",
+   "Anims/A_GrifSoldier_Rescue": "a5f73407af96",
+   "Anims/A_GrifSoldier_Vanish": "4619aa096d78",
+   "Anims/A_GrifSoldier_Walk": "76963ec53b90",
    "v2/SKM_GrifSoldier_v2.fbx": "5f75e14dbf10"
   },
   "numbers": {
@@ -235,8 +329,24 @@
    "limbs": {
     "arm_l arm_r": 2.0,
     "leg_l arm_l": 3.1
+   },
+   "self": {
+    "A_GrifSoldier_Cuts: left forearm": 3.0,
+    "A_GrifSoldier_Cuts: left hand": 2.5,
+    "A_GrifSoldier_Cuts: right forearm": 0.7,
+    "A_GrifSoldier_Rescue: left forearm": 3.0,
+    "A_GrifSoldier_Rescue: left hand": 2.5,
+    "A_GrifSoldier_Rescue: right forearm": 0.7,
+    "A_GrifSoldier_Vanish: left forearm": 2.9,
+    "A_GrifSoldier_Vanish: left hand": 0.8
+   },
+   "bones": {
+    "A_GrifSoldier_Cuts: left hand": 17.5,
+    "A_GrifSoldier_Rescue: left hand": 17.5,
+    "A_GrifSoldier_Vanish: left hand": 14.5
    }
-  }
+  },
+  "accepted": "found on the day this check was new (2 Jan 2027); the poses are older and get repaired one by one"
  },
  "Grifinik": {
   "files": {
@@ -272,6 +382,35 @@
  },
  "Guard": {
   "files": {
+   "Anims/A_Copilot": "2ae5da457b40",
+   "Anims/A_Dead_Crawl": "f23b127478fc",
+   "Anims/A_Dead_Crawl_M": "c460a3bf9da4",
+   "Anims/A_Dead_Curled": "e3526ddd31f1",
+   "Anims/A_Dead_Curled_M": "65e5c852e9b3",
+   "Anims/A_Dead_Face": "3ba497d0c773",
+   "Anims/A_Dead_Face_M": "13a786ae4b05",
+   "Anims/A_Dead_Side": "3e11bece84e1",
+   "Anims/A_Dead_Side_M": "c9bf9ffff0c6",
+   "Anims/A_Dead_Wide": "e906fde0f3f8",
+   "Anims/A_Dead_Wide_M": "2a9a407893a3",
+   "Anims/A_Dead_Wound": "ae16ac43b771",
+   "Anims/A_Dead_Wound_M": "073275b8f347",
+   "Anims/A_Guard_GunTaken": "8913842d9f9f",
+   "Anims/A_Guard_Slumped": "e4e3496c368d",
+   "Anims/A_Guard_TakeGun": "91fd0b0090f1",
+   "Anims/A_Pilot": "ac10f6a34c8d",
+   "Anims/A_Rifle_Calm_Step": "ec614befb8fb",
+   "Anims/A_Rifle_Step": "e18470149841",
+   "Anims/A_Sit_Rest": "cc2d17b420d3",
+   "Anims/A_Sit_Rifle": "db7ec958def6",
+   "Anims/A_Sit_Rifle_B": "7d7b6821b0a2",
+   "Anims/A_Step": "820d08bbbab3",
+   "Anims/A_Talk_Beat": "0698464bf214",
+   "Anims/A_Talk_Beat_L": "454f60368cb8",
+   "Anims/A_Talk_Both": "5ebe8f05700f",
+   "Anims/A_Talk_Open": "a7782de1983a",
+   "Anims/A_Talk_Open_L": "c185e00e90fb",
+   "Anims/A_Talk_Sweep": "ca4eb21bf9ce",
    "v2/SKM_Guard_v2.fbx": "bd0a82ea2be4"
   },
   "numbers": {
@@ -301,11 +440,80 @@
     "leg_l arm_l": 3.1,
     "leg_l leg_r": 12.6,
     "leg_r arm_r": 3.9
+   },
+   "self": {
+    "A_Copilot: left hand": 4.5,
+    "A_Copilot: right hand": 2.5,
+    "A_Dead_Curled: left forearm": 2.8,
+    "A_Dead_Curled: right forearm": 4.2,
+    "A_Dead_Curled: right hand": 2.8,
+    "A_Dead_Curled_M: left forearm": 4.0,
+    "A_Dead_Curled_M: left hand": 2.6,
+    "A_Dead_Curled_M: right forearm": 1.8,
+    "A_Dead_Side: left forearm": 4.4,
+    "A_Dead_Side_M: right forearm": 4.2,
+    "A_Dead_Wound: right forearm": 4.3,
+    "A_Dead_Wound: right hand": 2.4,
+    "A_Dead_Wound_M: left forearm": 4.8,
+    "A_Dead_Wound_M: left hand": 2.2,
+    "A_Guard_GunTaken: left forearm": 5.6,
+    "A_Guard_GunTaken: left hand": 2.3,
+    "A_Guard_GunTaken: right forearm": 2.3,
+    "A_Guard_Slumped: left forearm": 3.6,
+    "A_Guard_Slumped: right forearm": 2.3,
+    "A_Guard_TakeGun: left forearm": 4.4,
+    "A_Guard_TakeGun: left hand": 1.4,
+    "A_Guard_TakeGun: right forearm": 1.9,
+    "A_Pilot: left forearm": 1.4,
+    "A_Pilot: left hand": 4.8,
+    "A_Pilot: right forearm": 4.6,
+    "A_Sit_Rest: left forearm": 3.3,
+    "A_Sit_Rest: left hand": 2.1,
+    "A_Sit_Rest: right forearm": 4.1,
+    "A_Sit_Rest: right hand": 2.1,
+    "A_Sit_Rifle: left forearm": 4.1,
+    "A_Sit_Rifle_B: left forearm": 2.4,
+    "A_Talk_Beat: right forearm": 0.7,
+    "A_Talk_Beat_L: left forearm": 3.2,
+    "A_Talk_Both: left forearm": 3.2,
+    "A_Talk_Both: right forearm": 1.4,
+    "A_Talk_Open_L: left forearm": 3.2,
+    "A_Talk_Sweep: right forearm": 3.0,
+    "aiming: right forearm": 3.4,
+    "standing: left forearm": 3.0
+   },
+   "bones": {
+    "A_Copilot: left hand": 15.0,
+    "A_Copilot: right hand": 11.0,
+    "A_Dead_Curled: right forearm": 5.0,
+    "A_Dead_Curled: right hand": 5.5,
+    "A_Dead_Curled_M: left forearm": 4.5,
+    "A_Dead_Curled_M: left hand": 5.5,
+    "A_Dead_Side: left forearm": 3.0,
+    "A_Dead_Side_M: right forearm": 3.0,
+    "A_Dead_Wound: right forearm": 9.0,
+    "A_Dead_Wound: right hand": 41.0,
+    "A_Dead_Wound_M: left forearm": 11.0,
+    "A_Dead_Wound_M: left hand": 38.0,
+    "A_Guard_GunTaken: left forearm": 13.0,
+    "A_Guard_GunTaken: left hand": 23.5,
+    "A_Guard_Slumped: left forearm": 3.5,
+    "A_Guard_TakeGun: left hand": 11.5,
+    "A_Pilot: left hand": 18.0,
+    "A_Sit_Rest: left hand": 15.5,
+    "A_Sit_Rest: right hand": 5.5
    }
-  }
+  },
+  "accepted": "found on the day this check was new (2 Jan 2027); the poses are older and get repaired one by one"
  },
  "Mira": {
   "files": {
+   "Anims/A_Talk_Beat": "0698464bf214",
+   "Anims/A_Talk_Beat_L": "454f60368cb8",
+   "Anims/A_Talk_Both": "5ebe8f05700f",
+   "Anims/A_Talk_Open": "a7782de1983a",
+   "Anims/A_Talk_Open_L": "c185e00e90fb",
+   "Anims/A_Talk_Sweep": "ca4eb21bf9ce",
    "v2/SKM_Mira_v2.fbx": "80f0965cda87"
   },
   "numbers": {
@@ -333,6 +541,16 @@
     "leg_l arm_l": 3.1,
     "leg_l leg_r": 13.7,
     "leg_r arm_r": 4.0
+   },
+   "self": {
+    "A_Talk_Beat: right forearm": 0.7,
+    "A_Talk_Beat_L: left forearm": 3.3,
+    "A_Talk_Both: left forearm": 3.3,
+    "A_Talk_Both: right forearm": 1.4,
+    "A_Talk_Open_L: left forearm": 3.3,
+    "A_Talk_Sweep: right forearm": 3.0,
+    "aiming: right forearm": 3.6,
+    "standing: left forearm": 3.0
    }
   }
  },
@@ -349,10 +567,36 @@
    "A_SCP682_Walk.fbx": "ae54a60866eb",
    "SKM_SCP682.fbx": "c6ee86bbb6ad"
   },
-  "numbers": {}
+  "numbers": {
+   "self": {
+    "Hurt: right forearm": 4.8,
+    "Smash: right forearm": 3.4,
+    "TailSwing: left forearm": 1.0,
+    "Walk: left hand": 0.6
+   }
+  }
  },
  "Scientist": {
   "files": {
+   "Anims/A_Dead_Crawl": "f23b127478fc",
+   "Anims/A_Dead_Crawl_M": "c460a3bf9da4",
+   "Anims/A_Dead_Curled": "e3526ddd31f1",
+   "Anims/A_Dead_Curled_M": "65e5c852e9b3",
+   "Anims/A_Dead_Face": "3ba497d0c773",
+   "Anims/A_Dead_Face_M": "13a786ae4b05",
+   "Anims/A_Dead_Side": "3e11bece84e1",
+   "Anims/A_Dead_Side_M": "c9bf9ffff0c6",
+   "Anims/A_Dead_Wide": "e906fde0f3f8",
+   "Anims/A_Dead_Wide_M": "2a9a407893a3",
+   "Anims/A_Dead_Wound": "ae16ac43b771",
+   "Anims/A_Dead_Wound_M": "073275b8f347",
+   "Anims/A_FP_ClimbIn": "14e69d781eb8",
+   "Anims/A_FP_Fall": "3f5ab01fe94b",
+   "Anims/A_FP_GetUp": "fd800c41141c",
+   "Anims/A_FP_HandOver": "438907cf019f",
+   "Anims/A_FP_HeliSeat": "e58b8669957a",
+   "Anims/A_FP_Sit": "7e6623319a30",
+   "Anims/A_FP_TakePistol": "c772ecaf1c9e",
    "v2/SKM_Scientist_v2.fbx": "fa1bacb40c1b",
    "v2/SKM_Scientist_v2_FP.fbx": "8fed24d0a491"
   },
@@ -385,11 +629,77 @@
     "leg_l arm_l": 2.9,
     "leg_l leg_r": 13.1,
     "leg_r arm_r": 1.6
+   },
+   "self": {
+    "A_Dead_Curled: right forearm": 1.8,
+    "A_Dead_Curled: right hand": 1.5,
+    "A_Dead_Curled_M: left forearm": 1.7,
+    "A_Dead_Curled_M: left hand": 1.5,
+    "A_Dead_Side: left forearm": 4.1,
+    "A_Dead_Side_M: right forearm": 3.9,
+    "A_Dead_Wound: right forearm": 4.8,
+    "A_Dead_Wound: right hand": 1.3,
+    "A_Dead_Wound_M: left forearm": 4.5,
+    "A_Dead_Wound_M: left hand": 1.5,
+    "A_FP_ClimbIn: left forearm": 4.1,
+    "A_FP_ClimbIn: left hand": 6.6,
+    "A_FP_ClimbIn: right forearm": 5.6,
+    "A_FP_ClimbIn: right hand": 8.0,
+    "A_FP_GetUp: left forearm": 6.3,
+    "A_FP_GetUp: left hand": 6.7,
+    "A_FP_GetUp: right forearm": 3.0,
+    "A_FP_GetUp: right hand": 1.5,
+    "A_FP_HandOver: right hand": 1.4,
+    "A_FP_HeliSeat: left forearm": 2.1,
+    "A_FP_HeliSeat: left hand": 3.1,
+    "A_FP_HeliSeat: right forearm": 1.9,
+    "A_FP_HeliSeat: right hand": 5.1,
+    "A_FP_TakePistol: left forearm": 4.7,
+    "A_FP_TakePistol: left hand": 5.8,
+    "A_FP_TakePistol: right forearm": 1.4,
+    "A_FP_TakePistol: right hand": 2.8
+   },
+   "bones": {
+    "A_Dead_Wound: right hand": 2.5,
+    "A_Dead_Wound_M: left hand": 4.5,
+    "A_FP_ClimbIn: left forearm": 6.0,
+    "A_FP_ClimbIn: left hand": 82.0,
+    "A_FP_ClimbIn: right forearm": 7.5,
+    "A_FP_ClimbIn: right hand": 80.5,
+    "A_FP_GetUp: left forearm": 7.0,
+    "A_FP_GetUp: left hand": 84.5,
+    "A_FP_GetUp: right hand": 1.0,
+    "A_FP_HandOver: right hand": 4.5,
+    "A_FP_HeliSeat: left hand": 7.0,
+    "A_FP_HeliSeat: right hand": 14.5,
+    "A_FP_TakePistol: left forearm": 1.0,
+    "A_FP_TakePistol: left hand": 79.0,
+    "A_FP_TakePistol: right hand": 6.0
    }
-  }
+  },
+  "accepted": "found on the day this check was new (2 Jan 2027); the poses are older and get repaired one by one"
  },
  "Squad": {
   "files": {
+   "Anims/A_Bronn_Shove": "c3747864368f",
+   "Anims/A_ClimbIn": "6c19d58f212a",
+   "Anims/A_Copilot": "2ae5da457b40",
+   "Anims/A_Pilot": "ac10f6a34c8d",
+   "Anims/A_Rifle_Calm_Step": "ec614befb8fb",
+   "Anims/A_Rifle_Step": "e18470149841",
+   "Anims/A_Sit_Rest": "cc2d17b420d3",
+   "Anims/A_Sit_Rifle": "db7ec958def6",
+   "Anims/A_Sit_Rifle_B": "7d7b6821b0a2",
+   "Anims/A_Step": "820d08bbbab3",
+   "Anims/A_Talk_Beat": "0698464bf214",
+   "Anims/A_Talk_Beat_L": "454f60368cb8",
+   "Anims/A_Talk_Both": "5ebe8f05700f",
+   "Anims/A_Talk_Open": "a7782de1983a",
+   "Anims/A_Talk_Open_L": "c185e00e90fb",
+   "Anims/A_Talk_Sweep": "ca4eb21bf9ce",
+   "Anims/A_Work_Kneel": "ae5ef93411c6",
+   "Anims/A_Work_Wipe": "662bc0ef7c38",
+   "Anims/A_Work_Write": "386333a7298c",
    "v2/SKM_Squad_v2.fbx": "531b59f61120",
    "v2/SKM_Squad_v2_FP.fbx": "cf5786422f13"
   },
@@ -420,8 +730,54 @@
     "leg_l arm_l": 3.1,
     "leg_l leg_r": 13.7,
     "leg_r arm_r": 4.0
+   },
+   "self": {
+    "A_Bronn_Shove: left forearm": 6.0,
+    "A_Bronn_Shove: left hand": 2.0,
+    "A_Bronn_Shove: right hand": 1.3,
+    "A_ClimbIn: left forearm": 3.6,
+    "A_ClimbIn: left hand": 4.9,
+    "A_Copilot: left hand": 4.5,
+    "A_Copilot: right hand": 2.7,
+    "A_Pilot: left forearm": 1.4,
+    "A_Pilot: left hand": 4.8,
+    "A_Pilot: right forearm": 4.5,
+    "A_Sit_Rest: left forearm": 3.3,
+    "A_Sit_Rest: left hand": 2.2,
+    "A_Sit_Rest: right forearm": 4.1,
+    "A_Sit_Rest: right hand": 2.2,
+    "A_Sit_Rifle: left forearm": 4.0,
+    "A_Sit_Rifle_B: left forearm": 2.4,
+    "A_Talk_Beat: right forearm": 0.7,
+    "A_Talk_Beat_L: left forearm": 3.3,
+    "A_Talk_Both: left forearm": 3.3,
+    "A_Talk_Both: right forearm": 1.4,
+    "A_Talk_Open_L: left forearm": 3.3,
+    "A_Talk_Sweep: right forearm": 3.0,
+    "A_Work_Kneel: right forearm": 1.3,
+    "A_Work_Wipe: right forearm": 2.4,
+    "A_Work_Write: left forearm": 4.5,
+    "A_Work_Write: left hand": 1.2,
+    "A_Work_Write: right forearm": 3.9,
+    "A_Work_Write: right hand": 1.2,
+    "aiming: right forearm": 3.6,
+    "standing: left forearm": 3.0
+   },
+   "bones": {
+    "A_Bronn_Shove: left forearm": 1.5,
+    "A_Bronn_Shove: right hand": 5.5,
+    "A_ClimbIn: left forearm": 1.5,
+    "A_ClimbIn: left hand": 77.5,
+    "A_Copilot: left hand": 15.0,
+    "A_Copilot: right hand": 11.0,
+    "A_Pilot: left hand": 18.0,
+    "A_Sit_Rest: left hand": 15.5,
+    "A_Sit_Rest: right hand": 5.5,
+    "A_Work_Write: left hand": 3.0,
+    "A_Work_Write: right hand": 1.0
    }
-  }
+  },
+  "accepted": "found on the day this check was new (2 Jan 2027); the poses are older and get repaired one by one"
  },
  "TentacleMonster": {
   "files": {
@@ -439,10 +795,42 @@
    "A_TentacleMonster_Walk.fbx": "f0930c70a21c",
    "SKM_TentacleMonster.fbx": "3726f3537489"
   },
-  "numbers": {}
+  "numbers": {
+   "self": {
+    "Drop: left forearm": 5.9,
+    "Hurt: left forearm": 9.9,
+    "Hurt: left hand": 15.5,
+    "Hurt: right forearm": 11.2,
+    "Hurt: right hand": 14.8,
+    "Land: left forearm": 0.7,
+    "Land: left hand": 7.0,
+    "Land: right hand": 1.8,
+    "Run: left forearm": 6.4,
+    "Run: right forearm": 6.1,
+    "Slain: right forearm": 0.8,
+    "Slain: right hand": 8.4,
+    "Strike: left forearm": 11.4
+   },
+   "bones": {
+    "Hurt: left forearm": 23.0,
+    "Hurt: left hand": 118.5,
+    "Hurt: right forearm": 9.5,
+    "Hurt: right hand": 128.0,
+    "Land: left hand": 50.0,
+    "Slain: right hand": 66.5,
+    "Strike: left forearm": 22.0
+   }
+  },
+  "accepted": "found on the day this check was new (2 Jan 2027); the poses are older and get repaired one by one"
  },
  "Villain": {
   "files": {
+   "Anims/A_Talk_Beat": "0698464bf214",
+   "Anims/A_Talk_Beat_L": "454f60368cb8",
+   "Anims/A_Talk_Both": "5ebe8f05700f",
+   "Anims/A_Talk_Open": "a7782de1983a",
+   "Anims/A_Talk_Open_L": "c185e00e90fb",
+   "Anims/A_Talk_Sweep": "ca4eb21bf9ce",
    "v2/SKM_Villain_v2.fbx": "69227394f48a"
   },
   "numbers": {
@@ -473,6 +861,13 @@
     "leg_l arm_l": 1.7,
     "leg_l leg_r": 4.9,
     "leg_r arm_r": 3.0
+   },
+   "self": {
+    "A_Talk_Beat: right forearm": 1.3,
+    "A_Talk_Both: right forearm": 0.9,
+    "A_Talk_Sweep: right forearm": 2.7,
+    "aiming: right forearm": 4.1,
+    "standing: right hand": 0.5
    }
   }
  }

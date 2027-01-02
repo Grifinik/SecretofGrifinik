@@ -33,6 +33,8 @@ Unreal animations in `/Game/Characters/Anims`.
 - `climb_in`: the seat and the starting place in the helicopter's space, the moments, and where A_ClimbIn ends. The view
   starts at yaw 180 (you look at the helicopter, the seat looks out of the door): compare angles by the shortest way.
 - Seats: the mesh origin is the point of the floor straight below the pelvis, the seat's top 39.5 cm above it (cockpit 46).
+- After every change of a pose run `Scripts/check_models.py` with the characters who play it: a hand that lies well on the mannequin can go through the
+  coat of somebody else. Who plays what stands in `PLAYS` there.
 - `scripts/`: the poses (`fall.py`, `girl.py`, `step.py`, `pistol.py`, `seat.py`, `climb.py`, `handover.py`) on a small rig (`rig.py`), `export.py` writes the JSON;
   `grips.py` and `grips2.py` close the hands round the pistol; `prev.py`, `prev_climb.py`, `duo.py`, `scene.py` and `scene_handover.py` draw them with Blender. `trou.py` keeps the scientist's trousers under the coat in these poses
   (only in the first-person body).

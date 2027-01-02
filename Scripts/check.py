@@ -14,6 +14,7 @@ a reason that somebody else can understand later. Never leave a check out to get
 
 import ast
 import concurrent.futures
+import hashlib
 import io
 import json
 import os
@@ -434,8 +435,8 @@ def dress():
             yield line
 
 
-@check("models", r"^ArtSource/.*(?:SKM_|/A_)[^/]*\.fbx$", "a changed model that nobody looked at while it moves: clothes through clothes, holes at the "
-       "armpits, legs through legs. The most frequent mistake of all")
+@check("models", r"^ArtSource/(?:.*(?:SKM_|/A_)[^/]*\.fbx|Anims/[^/]*\.json)$|^Scripts/check_models\.json$", "a changed model or pose that nobody looked at while "
+       "it moves: clothes through clothes, holes at the armpits, legs through legs, an arm through the own chest. The most frequent mistake of all")
 def models():
     """Only on a commit: a changed model must have been measured, and measured after the change (check_models.py keeps its fingerprint)."""
     seen = json.loads(read("Scripts/check_models.json") or "{}")
@@ -448,6 +449,22 @@ def models():
         m = re.search(r"oid sha256:(\w{12})", blob)
         if m and seen.get(name, {}).get("files", {}).get(path.split("/", 2)[2]) != m.group(1):
             yield f"{path}: changed, but nobody measured it while it moves. Run Scripts/check_models.py {name} (in the cloud; its first lines say how) and commit check_models.json too"
+    for path in files:
+        if not re.match(r"ArtSource/Anims/[^/]*\.json$", path):
+            continue
+        changed, new, people = [], [], set()
+        for anim, a in json.loads(read(path) or "{}").get("anims", {}).items():
+            # (the same fingerprint as anim_print() in check_models.py)
+            now = hashlib.sha256(json.dumps([a["rot"], a["pelvis_cm"]], sort_keys=True).encode()).hexdigest()[:12]
+            who = {name: r["files"]["Anims/" + anim] for name, r in seen.items() if "Anims/" + anim in r["files"]}
+            old = [name for name, was in who.items() if was != now]
+            people.update(old)
+            (changed if old else [] if who else new).append(anim)
+        for some, what, todo in ((changed, "changed", f"Run Scripts/check_models.py {' '.join(sorted(people))}"),
+                                 (new, "new", "Write who plays it into PLAYS in Scripts/check_models.py, run that script for them")):
+            if some:
+                yield (f"{path}: {', '.join(some[:4])}{f' and {len(some) - 4} more' if len(some) > 4 else ''}: {what}, but nobody measured whether hands or arms go "
+                       f"through the own body in it. {todo} (in the cloud; its first lines say how) and commit check_models.json too")
 
 
 # ------------------------------------------------------------------------------------------------ running

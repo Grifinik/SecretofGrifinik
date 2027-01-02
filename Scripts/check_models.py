@@ -1,8 +1,10 @@
-"""Measures the character models while they move: clothes through clothes, holes, limbs through each other, hair in clothes.
+"""Measures the character models while they move: clothes through clothes, holes, limbs through each other, hair in clothes, and hands
+and arms that go through the own body.
 
     python Scripts/check_models.py Enemy Girl           these characters (the folder names in ArtSource)
     python Scripts/check_models.py TentacleMonster      a monster: its arms and legs in every animation
     python Scripts/check_models.py --all                every one of them (about two minutes)
+    python Scripts/check_models.py Girl --pictures DIR  draws every hand or arm that goes too deep into the own body, from three sides
     python Scripts/check_models.py Enemy --accept "the coat is meant to cut into the boots, Alex saw it"
 
 Why: a model looks right while it stands with its arms out, and only when it moves the shirt comes through the coat, the
@@ -12,6 +14,9 @@ How: the mesh is put into real poses of the game (standing, aiming, sitting, get
 body part. A model may never get worse than its last accepted numbers in Scripts/check_models.json. A new one may not be
 worse than the worst character that Alex approved. When all is well, its numbers and the fingerprint of its files are
 written there: commit that file together with the model. Without it the commit hook stops.
+Hands and arms are looked for in every animation of ArtSource/Anims/*.json that the character plays (PLAYS below: a new animation needs
+a line there), because a pose that suits the thin mannequin can put the arm of somebody in a coat right through the chest (the girl who
+held her arm, 2 Jan 2027). So a changed pose has to be measured like a changed model.
 The numbers do not replace a look: always make pictures of the poses too, and look at them in the game's light.
 
 It needs Blender as a Python module (in the cloud it takes ten seconds to get):
@@ -27,6 +32,7 @@ import json
 import math
 import multiprocessing
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -55,7 +61,19 @@ RULES = {"through": (1.2, 6.0, "cm2", "of a lower layer come out through the clo
          "holes": (1.2, 0.3, "m", "of open edges show that are hidden while it stands still (a hole or a torn seam)"),
          "hair": (1.2, 4.0, "strands", "of hair go through the clothes"),
          "limbs": (1.0, 0.8, "cm", "deep go two limbs into each other"),
+         "self": (1.0, 0.0, "cm", "deep goes into the own body"),
+         "bones": (1.0, 0.0, "cm", "of its bones lie inside the own body: it goes through, or ends in there"),
          "head_weight": (1.0, 0.0, "points", "follow the bone \"head\" (the game hides that bone in the first person body)")}
+# So deep may they press into the own clothes (cm): a thick sleeve against the coat, a hand on the thigh. Deeper looks like an arm that goes
+# through the body (the girl who held her arm, 2 Jan 2027: her forearm 9.7 cm inside her own chest). Chosen by looking at 27 such places.
+SELF_AREA = 3.0                     # ...and it has to be a spot of at least this size (cm2)
+OWN = {"self": {"hand": 3.0, "forearm": 5.0}, "bones": {"hand": 1.5, "forearm": 1.5}}
+NEVER_AIM = ("Girl", "General", "Scientist", "Grifinik")
+# who plays which animation of ArtSource/Anims/*.json (the first line that fits counts). A new animation needs a line here.
+TALKERS = ("Squad", "Mira", "Ash", "Guard", "Villain", "EnemyCommander")
+PLAYS = ((r"A_Girl_", ("Girl",)), (r"A_General_|A_Talk_Hand$", ("General",)), (r"A_GrifSoldier_", ("GrifSoldier",)), (r"A_Bronn_|A_Work_|A_ClimbIn$", ("Squad",)),
+         (r"A_Guard_", ("Guard",)), (r"A_FP_", ("Scientist",)), (r"A_Talk_", TALKERS + ("General",)), (r"A_Dead_", ("Guard", "Scientist")),
+         (r"A_(?:Sit_|Pilot|Copilot|Step|Rifle_)", ("Squad", "Guard")))
 
 
 # ------------------------------------------------------------------------------------------------ poses
@@ -96,6 +114,27 @@ def anim_pose(ref, a, i):
     for n in ref:
         world(n)
     return out
+
+
+def animations():
+    """-> name -> (the animation, its fingerprint) of everything in ArtSource/Anims/*.json"""
+    out = {}
+    for f in sorted(glob.glob(os.path.join(ART, "Anims", "*.json"))):
+        for n, a in load_json("Anims", os.path.basename(f)).get("anims", {}).items():
+            out[n] = a, anim_print(a)
+    return out
+
+
+def anim_print(a):
+    """(check.py has the same one)"""
+    return hashlib.sha256(json.dumps([a["rot"], a["pelvis_cm"]], sort_keys=True).encode()).hexdigest()[:12]
+
+
+def players(anim):
+    for how, who in PLAYS:
+        if re.match(how, anim):
+            return who
+    raise SystemExit(f"{anim}: who plays this animation? Write it into PLAYS in Scripts/check_models.py")
 
 
 def poses(name):
@@ -306,23 +345,181 @@ def limbs_touch(V, F, limb):
     return out
 
 
+ROUND = [(x / n, y / n, z / n) for x, y, z in ((.07, 1, 1.62), (.05, 1, -1.62), (-.06, -1, 1.62), (.04, -1, -1.62), (1, 1.62, .07), (1, -1.62, .05), (-1, 1.62, -.06),
+         (-1, -1.62, .04), (1.62, .07, 1), (-1.62, .05, 1), (1.62, -.06, -1), (-1.62, .04, -1)) for n in [math.sqrt(x * x + y * y + z * z)]]
+
+
+def lies_in(tree, p):
+    """Is this point inside? Clothes are layers with open ends, so it asks twelve directions how often they go out more often than in."""
+    total = 0
+    for d in ROUND:
+        o, far = p, 400.0
+        for _ in range(30):
+            at, n, _, dist = tree.ray_cast(o, d, far)
+            if at is None:
+                break
+            total += 1 if d[0] * n[0] + d[1] * n[1] + d[2] * n[2] > 0 else -1
+            o = (at[0] + d[0] * .01, at[1] + d[1] * .01, at[2] + d[2] * .01)
+    return total > len(ROUND) / 2
+
+
+def own_arms(V, F, W, names, over):
+    """-> side: the triangles of the forearm with the hand, those of the rest of the body (without the same upper arm), and the outermost of both"""
+    main, out = W.argmax(1), {}
+    for side in "lr":
+        low = np.isin(main, [i for i, n in enumerate(names) if n.endswith("_" + side) and n.startswith(PARTS["forearms"] + PARTS["hands"])])
+        arm = low | np.isin(main, [i for i, n in enumerate(names) if n.endswith("_" + side) and n.startswith(PARTS["shoulders"])])
+        a, b = low[F].all(1), ~arm[F].any(1)
+        if a.any() and b.any():
+            out[side] = F[a], F[b], F[a & (over < 0)], F[b & (over < 0)], F[~a & ~b]
+    return out
+
+
+def sunk(V, A, B, skin_of_b, kind):
+    """How deep the triangles A lie inside B. kind(a, b) names a place by a point of A and a point of B.
+    -> name: (cm: a spot of SELF_AREA lies deeper than that, a point of A there, a point of B there)"""
+    c, _, area = faces(V, A)
+    lo, hi = V[B].reshape(-1, 3).min(0), V[B].reshape(-1, 3).max(0)
+    near, found = tree_of(V, skin_of_b).find_nearest, []
+    for i in np.flatnonzero(((c > lo) & (c < hi)).all(1)).tolist():
+        p = c[i]
+        at, n, k, d = near(p.tolist(), 20.0)
+        if at is not None and d > .5 and (p[0] - at[0]) * n[0] + (p[1] - at[1]) * n[1] + (p[2] - at[2]) * n[2] < 0:
+            found.append((d, i, k))
+    found.sort(reverse=True)
+    tree, got, out = tree_of(V, B), {}, {}
+    for d, i, k in found:
+        a, b = int(A[i, 0]), int(skin_of_b[k, 0])
+        what = kind(a, b)
+        if what not in out and lies_in(tree, c[i].tolist()):
+            got[what] = got.get(what, 0.0) + area[i]
+            if got[what] >= SELF_AREA:
+                out[what] = d, a, b
+    return out
+
+
+def bone_lines(at, side):
+    """The bones of the forearm and of every finger as points, half a centimetre apart. at: bone -> where it begins"""
+    def dots(*joints):
+        return [a + (b - a) * (k / n) for a, b in zip(joints, joints[1:]) for n in [max(1, round(float(np.linalg.norm(b - a)) / .5))] for k in range(n)]
+    hand, out = at.get("hand_" + side), {"forearm": [], "hand": []}
+    if hand is not None:
+        if "lowerarm_" + side in at:
+            out["forearm"].append(dots(at["lowerarm_" + side], hand))
+        for finger in PARTS["hands"][1:]:
+            line = [hand] + [at[n] for n in (f"{finger}_{x}_{side}" for x in ("metacarpal", "01", "02", "03")) if n in at]
+            if len(line) > 2:
+                out["hand"].append(dots(*line, line[-1] + (line[-1] - line[-2]) * .7))     # (the last bone begins at the last joint)
+    return out
+
+
+def into_itself(V, arms, part, at):
+    """Two ways to see it. "self": how deep the flesh goes in. That finds an arm in the chest, but not the fingers that go in on one side of a
+    sleeve and come out on the other, never deeper than half a centimetre (the girl again, 2 Jan 2027). So "bones": how much of the bones
+    lies inside. Who only leans a hand on something never gets that far.
+    -> (kind, side, "hand" or "forearm"): (cm, into what)"""
+    out = {}
+    for side, (arm, rest, arm_skin, rest_skin, _) in arms.items():
+        if not tree_of(V, arm).overlap(tree_of(V, rest)):
+            continue
+        for what, (d, _, k) in sunk(V, arm, rest, rest_skin, lambda a, b: part[a]).items():
+            out["self", side, what[:-1]] = d, str(part[k])
+        for what, (d, j, _) in sunk(V, rest, arm, arm_skin, lambda a, b: part[b]).items():      # (a belt or the edge of a coat that cuts into the arm)
+            if d > out.get(("self", side, what[:-1]), (0.0,))[0]:
+                out["self", side, what[:-1]] = d, str(part[j])
+        tree, near = tree_of(V, rest), tree_of(V, rest_skin).find_nearest
+        for what, lines in bone_lines(at, side).items():
+            inside = []
+            for p in (p.tolist() for line in lines for p in line):
+                _, _, k, d = near(p, 20.0)
+                if d is not None and d > .2 and lies_in(tree, p):
+                    inside.append((d, k))
+            if inside:
+                out["bones", side, what] = len(inside) * .5, str(part[rest_skin[max(inside)[1], 0]])
+    return out
+
+
+def keep_deepest(result, where, worst, i, anim, frame, found):
+    for (kind, side, what), (x, into) in found.items():
+        key = f"{anim}: {'left' if side == 'l' else 'right'} {what}"
+        if x > result[kind].get(key, 0.0):
+            result[kind][key], worst[kind, key] = float(x), (i, side)
+            where[kind, key] = ("" if frame is None else f"picture {frame}, ") + f"into the {into}"
+
+
+def allowed(kind, key, where):
+    """A monster is bigger than a person, and so is what may press together."""
+    return OWN[kind][key.split()[-1]] * where.get("size", 1.0)
+
+
+def draw_deepest(folder, name, result, where, worst, put, wide=90.0):
+    """--pictures: what goes in too far, each at its worst moment. put(i) -> the points, the arms"""
+    done = set()
+    for (kind, key), (i, side) in worst.items() if folder else ():
+        if result[kind][key] > allowed(kind, key, where) and (i, side) not in done:
+            done.add((i, side))
+            os.makedirs(folder, exist_ok=True)
+            picture(os.path.join(os.path.abspath(folder), f"{name}_{key.replace(': ', '_').replace(' ', '_')}.png"), *put(i)[:2], side, wide)
+
+
+def picture(path, V, arms, side, wide):
+    """The same moment from the front, from the side of this arm and from between: this arm orange, everything else gray. Where the orange ends
+    in the gray, it goes in."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene, arm, rest = bpy.context.scene, arms[side][0], arms[side][1]
+    upper = arms[side][4]
+    colours = []
+    for n, c in (("arm", (1, .25, .02, 1)), ("rest", (.55, .58, .62, 1))):
+        m = bpy.data.materials.new(n)
+        m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = c
+        m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .8
+        colours.append(m)
+    F = np.concatenate([arm, upper, rest])
+    mid = V[arm].reshape(-1, 3).mean(0)
+    for k, turned in enumerate((0, -45, -90) if side == "l" else (0, 45, 90)):       # (the game's space: he looks along +Y, his left is +X)
+        t = math.radians(turned)
+        v = (V - [0, 0, mid[2]]) @ np.array([[math.cos(t), math.sin(t), 0], [-math.sin(t), math.cos(t), 0], [0, 0, 1]])
+        v = np.c_[v[:, 0] + k * wide, -v[:, 1], v[:, 2]] / 100       # (the camera looks along +Y of Blender and sees his face)
+        me = bpy.data.meshes.new("m")
+        me.from_pydata(v.tolist(), [], F[:, ::-1].tolist())
+        me.materials.append(colours[0])
+        me.materials.append(colours[1])
+        me.polygons.foreach_set("material_index", (np.arange(len(F)) >= len(arm) + len(upper)).astype(int))
+        me.shade_smooth()
+        scene.collection.objects.link(bpy.data.objects.new("m", me))
+    cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
+    cam.data.type, cam.data.ortho_scale, cam.location, cam.rotation_euler = "ORTHO", wide * .03, (wide / 100, -20, 0), (math.pi / 2, 0, 0)
+    sun = bpy.data.objects.new("s", bpy.data.lights.new("s", "SUN"))
+    sun.data.energy, sun.data.angle, sun.rotation_euler = 3, .3, (.9, .35, .2)
+    for o in (cam, sun):
+        scene.collection.objects.link(o)
+    scene.world = bpy.data.worlds.new("w")
+    scene.world.node_tree.nodes["Background"].inputs[0].default_value = (.75, .78, .82, 1)
+    scene.camera, scene.render.engine, scene.cycles.samples, scene.cycles.use_denoising = cam, "CYCLES", 24, False
+    scene.render.resolution_x, scene.render.resolution_y, scene.render.filepath = 1080, 440, path
+    scene.view_settings.view_transform = "Standard"
+    with quiet():
+        bpy.ops.render.render(write_still=True)
+
+
 def part_of(bone):
     return next((p for p, b in PARTS.items() if bone.startswith(b)), "other")
 
 
 # ------------------------------------------------------------------------------------------------ characters and monsters
-def character(name):
+def character(name, pictures=None):
     folder = os.path.join(ART, name, "v2")
     files = [p for p in (os.path.join(folder, f"SKM_{name}_{x}.fbx") for x in ("v2", "Head", "v2_FP")) if os.path.isfile(p)]
     if not files:
         raise SystemExit(f"ArtSource/{name}/v2 has no SKM_{name}_v2.fbx")
-    prints, objects, result, where = {}, [], {k: {} for k in RULES}, {}
+    prints, objects, result, where, own = {}, [], {k: {} for k in RULES}, {}, None
     for i, f in enumerate(files):
         path, prints[os.path.relpath(f, os.path.join(ART, name)).replace("\\", "/")] = real_file(f)
         new = import_fbx(path, new=not i)
         if f.endswith("_FP.fbx"):
             _, _, _, W, names = mesh_data(new)
             result["head_weight"]["first person body"] = int((W[:, names.index("head")] > .01).sum()) if "head" in names else 0
+            own = mesh_data(new)
         else:
             objects += new
     V, F, S, W, names = mesh_data(objects)
@@ -356,11 +553,41 @@ def character(name):
             if x > result[kind].get(p, 0.0):
                 result[kind][p] = x
                 where[kind, p] = pose
+
+    # ---- hands and arms against the own body, in everything this character plays (and while he stands and aims)
+    ref = {b["name"]: b for b in load_json("Reference", "manny_ref_pose.json")["bones"]}
+    moves = [(n, None, "body") for n in ("standing", "aiming") if n == "standing" or name not in NEVER_AIM]
+    for anim, (a, fingerprint) in animations().items():
+        if name in players(anim):
+            prints["Anims/" + anim] = fingerprint
+            n = len(a["pelvis_cm"])
+            moves += [(anim, i, "own" if anim.startswith("A_FP_") and own else "body") for i in range(0, n, 30 if a.get("loop") and n > 60 else 6)]
+    shapes = {"body": ready(V, F[~is_hair], W, names)}
+    if own:
+        v, f, _, w, n = own
+        shapes["own"] = ready(v * ([100, -100, 100] if np.ptp(v[:, 2]) < 12 else [1, -1, 1]), f[:, ::-1], w, n)
+    anims = animations()
+
+    def put(i):
+        anim, frame, shape = moves[i]
+        v, arms, w, n, p = shapes[shape]
+        pose = todo[anim] if frame is None else anim_pose(ref, anims[anim][0], frame)
+        return skin(v, w, n, {b: m @ unbind[b] for b, m in pose.items() if b in unbind}), arms, p, {b: m[:3, 3] for b, m in pose.items()}
+
+    worst = {}
+    for i, found in enumerate(run(lambda i: into_itself(*put(i)), list(range(len(moves))))):
+        anim, frame, _ = moves[i]
+        keep_deepest(result, where, worst, i, anim, frame, found)
+    draw_deepest(pictures, name, result, where, worst, put)
     return prints, result, where
 
 
-def monster(name):
-    folder, prints, result, where = os.path.join(ART, name), {}, {"limbs": {}}, {}
+def ready(V, F, W, names):
+    return V, own_arms(V, F, W, names, cover(V, F, pieces(V, F))), W, names, np.array([part_of(n) for n in names])[W.argmax(1)]
+
+
+def monster(name, pictures=None):
+    folder, prints, result, where = os.path.join(ART, name), {}, {"limbs": {}, "self": {}, "bones": {}}, {}
     mesh, prints[f"SKM_{name}.fbx"] = real_file(os.path.join(folder, f"SKM_{name}.fbx"))
     objects = import_fbx(mesh)
     V, F, _, W, names = mesh_data(objects)
@@ -368,8 +595,10 @@ def monster(name):
         scale = 100.0
     else:
         scale = 1.0
+    where["size"] = max(1.0, np.ptp(V[:, 2]) * scale / 180)
     rig = next(o for o in objects if o.type == "ARMATURE")
     rest = {b.name: np.linalg.inv(np.array(rig.matrix_world @ b.matrix_local)) for b in rig.data.bones}
+    begin = {b.name: np.array(rig.matrix_world @ b.head_local.to_4d()) for b in rig.data.bones}
     limb = limb_points(W, names)
     moves = []
     for f in sorted(glob.glob(os.path.join(folder, f"A_{name}_*.fbx"))):
@@ -383,16 +612,23 @@ def monster(name):
         for o in [arm]:
             bpy.data.objects.remove(o)
 
+    arms, part = own_arms(V, F, W, names, cover(V * scale, F, pieces(V * scale, F))), np.array([part_of(n) for n in names])[W.argmax(1)]
+
     def measure(i):
         anim, frame, move = moves[i]
-        return anim, frame, {k: x[0] for k, x in limbs_touch(skin(V, W, names, move) * scale, F, limb).items()}
+        q = skin(V, W, names, move) * scale
+        return anim, frame, {k: x[0] for k, x in limbs_touch(q, F, limb).items()}, into_itself(q, arms, part, {n: (m @ begin[n])[:3] * scale for n, m in move.items()})
 
-    for anim, frame, found in run(measure, list(range(len(moves)))):
+    worst = {}
+    for i, (anim, frame, found, own) in enumerate(run(measure, list(range(len(moves))))):
+        keep_deepest(result, where, worst, i, anim, frame, own)
         for pair, deep in found.items():
             key = f"{anim}: {pair}"
             if deep > result["limbs"].get(key, 0.0):
                 result["limbs"][key] = deep
                 where["limbs", key] = f"picture {frame}"
+    mirror = {side: [f[:, ::-1] for f in a] for side, a in arms.items()}
+    draw_deepest(pictures, name, result, where, worst, lambda i: (skin(V, W, names, moves[i][2]) * scale * [1, -1, 1], mirror), np.ptp(V[:, 2]) * scale * .8)
     return prints, result, where
 
 
@@ -415,7 +651,11 @@ def compare(name, result, where, record):
     for kind, parts in result.items():
         factor, more, unit, what = RULES[kind]
         for p, x in parts.items():
-            if old is not None:
+            if kind in OWN:   # (the same for everybody: what was bad before is not allowed either, only what was accepted)
+                limit, than = (old or {}).get(kind, {}).get(p, 0.0), "allowed"
+                most = allowed(kind, p, where)
+                limit = max(most, limit + .3 if limit > most else 0.0)
+            elif old is not None:
                 limit, than = old.get(kind, {}).get(p, 0.0), "before"
             elif ":" in p:
                 limit, than = 0.0, "allowed"
@@ -432,6 +672,7 @@ def main():
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--accept", metavar="REASON", help="take the new numbers although something got worse")
     ap.add_argument("--show", action="store_true", help="all numbers; writes nothing")
+    ap.add_argument("--pictures", metavar="FOLDER", help="draws every arm that goes too deep into the own body, from three sides")
     o = ap.parse_args()
     with open(RECORD, encoding="utf-8") as f:
         record = json.load(f)
@@ -441,7 +682,7 @@ def main():
         ap.error("which model? (or --all)")
     wrong = 0
     for name in names:
-        prints, result, where = (character if os.path.isdir(os.path.join(ART, name, "v2")) else monster)(name)
+        prints, result, where = (character if os.path.isdir(os.path.join(ART, name, "v2")) else monster)(name, o.pictures)
         bad = compare(name, result, where, record)
         if o.show or bad:
             print(f"{'STOP' if bad else 'ok  '} {name}")
@@ -465,9 +706,13 @@ def main():
             keep = {p: x for p, x in keep.items() if x > 0}
             if keep:
                 numbers[kind] = dict(sorted(keep.items()))
+        reason = o.accept if bad else record.get(name, {}).get("accepted")
+        still = [f"{p} {x:.1f} {'cm deep' if kind == 'self' else 'cm of its bones'}" for kind in OWN for p, x in result[kind].items() if x > allowed(kind, p, where)]
         record[name] = {"files": dict(sorted(prints.items())), "numbers": numbers}
-        if bad:
-            record[name]["accepted"] = o.accept
+        if bad or still:
+            record[name]["accepted"] = reason
+        if still and not bad:
+            print(f"     (still too deep in the own body, let through: {', '.join(still)}. Reason: {reason})")
         with open(RECORD + ".tmp", "w", encoding="utf-8", newline="\n") as f:   # (stopped in the middle: the old list stays whole)
             json.dump(dict(sorted(record.items())), f, indent=1, ensure_ascii=False)
             f.write("\n")
