@@ -197,14 +197,28 @@ def mood():
     B.setp(v, settings=st)
 
 
+# all lamps in the rooms together (1: the floor under them as bright as until 2 Jan 2027). A bit more than half: with 1 the windows of the flats glowed
+# white in the daylight. Inside, the eye gets used to it.
+LAMPS = 0.55
+
+
 def lamps(lights):
+    """The lamps in the rooms. They hang 30 to 100 cm under the ceiling, and real light (it falls with the square of the way) burned a white spot into it
+    (seen in the cinema, the market hall and the church, 2 Jan 2027: 50 to 90 times as bright as the floor). So these get weaker towards their radius only:
+    the ceiling is hardly brighter than the floor then. The school keeps real light: its scene is made for it."""
+    x0, y0, x1, y1 = city_plan.rect(next(b for b in city_plan.plan["buildings"] if b["name"] == "School"))
     for i, (x, y, z, radius) in enumerate(lights):
         a = B.spawn(unreal.PointLight, (x, y, z), 0.0, f"Lamp{i}", "Lights/Inside")
         c = a.get_component_by_class(unreal.PointLightComponent)
         c.set_mobility(unreal.ComponentMobility.MOVABLE)
         L.set_props(c, intensity_units=unreal.LightUnits.LUMENS)
-        L.set_props(c, intensity=900.0 * (radius / 1100.0) ** 2, attenuation_radius=radius, cast_shadows=False,
-                    max_draw_distance=9000.0, max_distance_fade_range=1500.0,
+        lumens = 900.0 * (radius / 1100.0) ** 2
+        if x0 < x < x1 and y0 < y < y1:
+            L.set_props(c, intensity=lumens)
+        else:
+            L.set_props(c, use_inverse_squared_falloff=False, light_falloff_exponent=city_plan.LAMP_FALL)
+            L.set_props(c, intensity=LAMPS * city_plan.lamp_strength(x, y, z, radius, lumens))
+        L.set_props(c, attenuation_radius=radius, cast_shadows=False, max_draw_distance=9000.0, max_distance_fade_range=1500.0,
                     light_color=unreal.Color(r=255, g=236, b=210, a=255))
 
 
