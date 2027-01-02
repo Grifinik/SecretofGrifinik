@@ -16,6 +16,8 @@ Everything random comes from an own random.Random: the plan's numbers must not m
 import math
 import random
 
+import street_fight
+
 FLOOR, BAY, FRONT = 320.0, 360.0, 18.0
 PAVE, PAVE_H, KERB = 175.0, 11.0, 14.0
 OUT = {"n": (0, -1, 180.0), "s": (0, 1, 0.0), "w": (-1, 0, 90.0), "e": (1, 0, -90.0)}       # a front looks to +Y; yaw turns it round
@@ -1471,6 +1473,7 @@ def make(plan):
     d.strips()
     d.buildings()
     d.furniture()
+    street_fight.clear(d)
     finish(d)
     return {"items": d.items, "boxes": d.boxes, "hide": d.hide, "drop": d.drop, "solid": d.solid, "posts": d.posts, "fires": d.fires, "smokes": SMOKES, "later": later_looks(d)}
 

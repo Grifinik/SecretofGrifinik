@@ -215,6 +215,13 @@ def make_flash_material():
     return g.done()
 
 
+def make_tracer_material():
+    """The light of a shot that flies: only glow, in the colour of its instance (numbers 0 to 2)."""
+    g = E.Graph("M_Tracer", blend_mode=unreal.BlendMode.BLEND_ADDITIVE, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, used_with_instanced_static_meshes=True)
+    g.out(g.op("Multiply", (custom_data(g, 0, 1.0, True), ""), (g.scalar("Bright", 16.0), ""), -400), "", MP.MP_EMISSIVE_COLOR)
+    return g.done()
+
+
 INSIDE_CODE = """float3 n = normalize(float3(N.xy, 0.0001)), t = float3(-n.y, n.x, 0);
 float3 d = float3(dot(-V, t), -V.z, max(dot(V, n), 0.03));
 d.x = abs(d.x) < 0.0005 ? 0.0005 : d.x; d.y = abs(d.y) < 0.0005 ? 0.0005 : d.y;
@@ -278,6 +285,7 @@ def make_materials():
             n += 1
     fire = make_fire_material()
     make_flash_material()
+    make_tracer_material()
     E.instance("MI_CityInside", make_inside_material(), {"Noise": E.tex("T_CityNoise_M")}, {"Bright": 0.8})
     E.instance("MI_CityFire", fire, {"Book": E.tex("T_CityFire_BC")}, {"Speed": 15})
     E.instance("MI_CitySmoke", fire, {"Book": E.tex("T_CitySmoke_BC")}, {"Speed": 4.5})
