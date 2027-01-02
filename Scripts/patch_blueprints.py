@@ -1905,6 +1905,18 @@ def alive():
         pad = line[:len(line) - len(line.lstrip())]
         write(d, "EventGraph/Closing", text.replace(line, f"{pad}(`{STORY}.LayHand` (`self.Villain`) {ME})\n{line}", 1))
         log(T.read_dsl(d, "EventGraph/Closing"))
+    # "a faint red glow": his whole coat was bright red for that moment
+    text = T.read_dsl(d, "EventGraph/Closing")
+    lines = [x for x in text.split("\n") if "VillainGlow" in x and "SetIntensity" in x]
+    if not lines:
+        raise RuntimeError(f"Closing: no line sets the light of his hand:\n{text}")
+    for old in lines:
+        new = old
+        for was, now in ((" 1800.0)", " 620.0)"), (" 900.0)", " 320.0)"), (" 300.0)", " 110.0)")):
+            new = new.replace(was, now)
+        text = text.replace(old, new)
+    if text != T.read_dsl(d, "EventGraph/Closing"):
+        write(d, "EventGraph/Closing", text)
     L.compile_bp(d)
     L.EAL.save_loaded_asset(d, only_if_is_dirty=False)
     return [h]

@@ -125,7 +125,8 @@ def look_at(w, c, p, t):
     at = {b: c.get_socket_location(b) for b in set(PARTS + LOWEST + ("middle_02_r", "middle_01_l", "spine_05"))}
     mid, own = at["pelvis"], [a, *a.get_attached_actors()]
     gone = prop(a, "bSinking", False) or (prop(a, "CollectStage", 0) or 0) > 0        # (Grifinik takes them: they dissolve)
-    tied = a.get_attach_parent_actor() is not None                                    # (they sit in the helicopter)
+    # (they sit in the helicopter; its pilots are parts of the helicopter itself)
+    tied = a.get_attach_parent_actor() is not None or "pilot" in c.get_name().lower()
     for b in PARTS:
         q = at[b]
         z = q.z + (12.0 if b.startswith("foot") else 0.0)

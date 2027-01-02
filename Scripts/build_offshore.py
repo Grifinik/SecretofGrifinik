@@ -1600,14 +1600,14 @@ def build_director(d):
   (bind gvl (Transformation|GetActorLocation {vil}))
   (bind gpl (Transformation|GetActorLocation {PLAYER}))
   (Transformation|SetWorldLocation :self (@GetVillainGlow) :NewLocation (Math|Vector|MakeVector (/ (+ (.x gvl) (.x gpl)) 2.0) (/ (+ (.y gvl) (.y gpl)) 2.0) (+ (.z gvl) 55.0)))
-  {vglow.format(900.0)}
+  {vglow.format(320.0)}
   {sfx('S_Glow', 0.25)}
   {wait(0.09)}
   {vglow.format(0.0)}
   {wait(0.14)}
-  {vglow.format(1800.0)}
+  {vglow.format(620.0)}
   {wait(0.12)}
-  {vglow.format(300.0)}
+  {vglow.format(110.0)}
   {wait(0.1)}
   {vglow.format(0.0)}
   {wait(0.6)}
@@ -2406,7 +2406,7 @@ def check_route(name, pts, margin=25.0):
 
 # who works in the hangar while you meet your squad: animation, place, yaw (ArtSource/Anims/scripts/work.py). They stay at
 # their work, nobody talks to them: a body and a loop, no Blueprint.
-WORKERS = (("Mechanic", "A_Work_Kneel", (345.0, 1733.0), 180.0),       # at the left rear wheel of the armoured car (150, 1550)
+WORKERS = (("Mechanic", "A_Work_Kneel", (345.0, 1722.0), 180.0),       # at the left rear wheel of the armoured car (150, 1550)
            ("Foreman", "A_Work_Write", (455.0, 1850.0), -140.0),       # he writes down what is missing
            ("Armourer", "A_Work_Wipe", (1222.0, 1610.0), 0.0))         # at the bench, with a rifle
 

@@ -47,6 +47,9 @@ namespace
 	constexpr int32 HandOnShoulder = 6;                    // the last one is no gesture: the back moves too, and it stays (talk.py)
 	constexpr double HandThere = 1.0, HandBreathes = 0.5;  // he lies there from this second on, and breathes until so much later
 	constexpr double HandReach = 98.0;                     // he has to stand so close (cm, from middle to middle)
+	// his wrist from the joint of your shoulder: before it (toward him), above it, toward your neck (cm): then the palm lies on top
+	constexpr double WristBefore = 8.5, WristAbove = 10.5, WristInward = 2.0;
+	constexpr double WristMoves = 26.0;                    // the animation brings the hand near, the arm does no more than this by itself
 	constexpr float HandsIn = 0.3f, HandsOut = 0.45f;      // a gesture fades in and out (s)
 	constexpr float GlanceSmooth = 0.3f;                   // a look around is softer than a look at somebody (s)
 
@@ -106,6 +109,8 @@ void FGrifinikStoryProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSe
 	}
 	Tilt = Story->Tilt;
 	Breath = Story->Breath;
+	HandGoal = Story->HandGoal;
+	HandPull = Story->HandPull;
 	Gesture = {nullptr, 0.0, 0.0f, false};
 	if (Story->Hands.IsValidIndex(Story->GestureNow) && Story->GestureWeight > 0.0f)
 	{
@@ -144,6 +149,49 @@ void FGrifinikStoryProxy::LayGesture(FPoseContext& Output) const
 			Mine.SetRotation(FQuat::Slerp(Mine.GetRotation(), Over.Pose[Bone].GetRotation(), Gesture.Weight).GetNormalized());
 		}
 	}
+}
+
+/** His right arm puts the hand exactly where the shoulder is (two bones, the elbow stays on its side, the hand keeps its turn). */
+void FGrifinikStoryProxy::ReachOut(FPoseContext& Output) const
+{
+	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+	const auto Place = [&](const TCHAR* Name, FVector& At)
+	{
+		const int32 Index = Bones.GetPoseBoneIndexForBoneName(FName(Name));
+		const FCompactPoseBoneIndex Me = Index != INDEX_NONE ? Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Index)) : FCompactPoseBoneIndex(INDEX_NONE);
+		if (!Me.IsValid())
+		{
+			return false;
+		}
+		FTransform InMesh = Output.Pose[Me];
+		for (FCompactPoseBoneIndex B = Bones.GetParentBoneIndex(Me); B.IsValid(); B = Bones.GetParentBoneIndex(B))
+		{
+			InMesh = InMesh * Output.Pose[B];
+		}
+		At = InMesh.GetLocation();
+		return true;
+	};
+	FVector Shoulder, Elbow, Wrist;
+	if (!Place(TEXT("upperarm_r"), Shoulder) || !Place(TEXT("lowerarm_r"), Elbow) || !Place(TEXT("hand_r"), Wrist))
+	{
+		return;
+	}
+	const FVector Goal = Wrist + (HandGoal - Wrist).GetClampedToMaxSize(WristMoves) * HandPull;
+	const double Upper = FVector::Dist(Shoulder, Elbow), Lower = FVector::Dist(Elbow, Wrist);
+	const FVector Way = (Goal - Shoulder).GetSafeNormal();
+	const double Far = FMath::Clamp(FVector::Dist(Shoulder, Goal), FMath::Abs(Upper - Lower) + 1.0, (Upper + Lower) * 0.995);
+	const FVector Side = FVector::VectorPlaneProject(Elbow - Shoulder, Way).GetSafeNormal();
+	if (Way.IsNearlyZero() || Side.IsNearlyZero() || Upper < 1.0 || Lower < 1.0)
+	{
+		return;
+	}
+	const double Along = FMath::Clamp((Upper * Upper + Far * Far - Lower * Lower) / (2.0 * Far), -Upper, Upper);
+	const FVector Bend = Shoulder + Way * Along + Side * FMath::Sqrt(FMath::Max(Upper * Upper - Along * Along, 0.0));
+	const FQuat First = FQuat::FindBetweenVectors(Elbow - Shoulder, Bend - Shoulder);
+	const FQuat Second = FQuat::FindBetweenVectors(First.RotateVector(Wrist - Elbow), Shoulder + Way * Far - Bend);
+	TurnBone(Output, TEXT("upperarm_r"), First);
+	TurnBone(Output, TEXT("lowerarm_r"), Second);
+	TurnBone(Output, TEXT("hand_r"), (Second * First).Inverse());
 }
 
 bool FGrifinikStoryProxy::Evaluate(FPoseContext& Output)
@@ -205,6 +253,10 @@ bool FGrifinikStoryProxy::Evaluate(FPoseContext& Output)
 	if (Tentacles)
 	{
 		Tentacles->Swing(Output.Pose);
+	}
+	if (HandPull > 0.0f)
+	{
+		ReachOut(Output);
 	}
 	return true;
 }
@@ -348,6 +400,8 @@ void UGrifinikStoryAnim::NativeUpdateAnimation(float DeltaSeconds)
 		}
 		WantYaw = FMath::Clamp(WantYaw, -(HeadMax + ChestMax), HeadMax + ChestMax);
 		WantPitch = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(Dir.Z, Dir.Size2D())), -40.0, 30.0);
+		WantYaw += float(Glance.X);                          // (who only faces a place, like the guards in the hall, looks around too)
+		WantPitch += float(Glance.Y);
 	}
 	if (bListens && FMath::Abs(WantYaw) > 80.0f)
 	{
@@ -361,10 +415,15 @@ void UGrifinikStoryAnim::NativeUpdateAnimation(float DeltaSeconds)
 	Breath = FVector(0.8 * Wave(1.75), 0.55 * Wave(0.61), 0.9 * Wave(0.43)) * Still;
 	if (DeltaSeconds > 0.0f)
 	{
-		const float Smooth = LookTarget.IsValid() ? LookSmooth : GlanceSmooth;
+		const float Smooth = LooksAtSomebody() ? LookSmooth : GlanceSmooth;
 		FMath::CriticallyDampedSmoothing(LookYaw, LookYawRate, WantYaw, 0.0f, DeltaSeconds, Smooth);
 		FMath::CriticallyDampedSmoothing(LookPitch, LookPitchRate, WantPitch, 0.0f, DeltaSeconds, Talk > 0.05f ? 0.07f : Smooth);
 	}
+}
+
+bool UGrifinikStoryAnim::LooksAtSomebody() const
+{
+	return LookTarget.IsValid() && (LookTarget->IsA<APawn>() || LookTarget->FindComponentByClass<USkeletalMeshComponent>());
 }
 
 bool UGrifinikStoryAnim::IsIdle() const
@@ -451,7 +510,7 @@ void UGrifinikStoryAnim::Live(float DeltaSeconds)
 	if (Clock > NextGlance)
 	{
 		NextGlance = Clock + Luck.FRandRange(4.0f, 11.0f) / FMath::Max(Calm, 0.35f);
-		if (Calm > 0.0f && !LookTarget.IsValid() && IsIdle() && Clock > TalkTill)
+		if (Calm > 0.0f && !LooksAtSomebody() && IsIdle() && Clock > TalkTill)
 		{
 			const float Side = Luck.FRand() < 0.5f ? -1.0f : 1.0f;
 			Glance = FVector2D(Side * Luck.FRandRange(14.0f, 52.0f), Luck.FRandRange(-12.0f, 5.0f)) * Calm;
@@ -459,7 +518,7 @@ void UGrifinikStoryAnim::Live(float DeltaSeconds)
 			++Glances;
 		}
 	}
-	if (!IsIdle())
+	if (!IsIdle() || LooksAtSomebody())
 	{
 		Glance = FVector2D::ZeroVector;
 	}
@@ -483,6 +542,7 @@ void UGrifinikStoryAnim::Live(float DeltaSeconds)
 			GestureTime = 0.0;
 			GestureRate = 1.0f;
 			HandSince = 0.0;
+			FindShoulder();
 		}
 		NextGesture = FMath::Max(NextGesture, Clock + 0.3);          // (no other one begins now)
 	}
@@ -515,6 +575,43 @@ void UGrifinikStoryAnim::Live(float DeltaSeconds)
 			GestureNow = INDEX_NONE;
 			GestureWeight = 0.0f;
 			NextGesture = Clock + Luck.FRandRange(0.15f, 0.9f);
+		}
+	}
+	HandPull = 0.0f;
+	if (GestureNow == HandOnShoulder && Body && HandBody.IsValid())
+	{
+		const FTransform Mine = Body->GetComponentTransform();
+		const FVector Joint = HandBody->GetSocketLocation(HandJoint);
+		const FVector Neck = HandBody->GetSocketLocation(TEXT("neck_01"));
+		HandGoal = Mine.InverseTransformPosition(Joint + (Mine.GetLocation() - Joint).GetSafeNormal2D() * WristBefore
+			+ (Neck - Joint).GetSafeNormal2D() * WristInward + FVector(0.0, 0.0, WristAbove));
+		HandPull = GestureWeight * float(FMath::SmoothStep(0.4, HandThere, GestureTime)
+			* (1.0 - FMath::SmoothStep(HandThere + HandBreathes, HandThere + HandBreathes + 0.5, GestureTime)));
+	}
+}
+
+/** Which shoulder it is: the one on his right; who stands sideways to him offers the nearer one. */
+void UGrifinikStoryAnim::FindShoulder()
+{
+	HandBody = nullptr;
+	TArray<USkeletalMeshComponent*> Theirs;
+	HandFor->GetComponents(Theirs);
+	double Best = TNumericLimits<double>::Max();
+	for (USkeletalMeshComponent* One : Theirs)
+	{
+		for (const TCHAR* Joint : {TEXT("upperarm_l"), TEXT("upperarm_r")})
+		{
+			if (!One->IsVisible() || !One->DoesSocketExist(Joint))
+			{
+				continue;
+			}
+			const FVector At = GetSkelMeshComponent()->GetComponentTransform().InverseTransformPosition(One->GetSocketLocation(Joint));
+			if (At.X + At.Y * 0.6 < Best)                               // (the mesh: +X is his left, +Y ahead)
+			{
+				Best = At.X + At.Y * 0.6;
+				HandBody = One;
+				HandJoint = Joint;
+			}
 		}
 	}
 }
