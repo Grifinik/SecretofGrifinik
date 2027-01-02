@@ -40,6 +40,8 @@ def OpenWinC(m):
         if i==3: continue
         m.obox((r.uniform(-6,6),7.5,z),(178,3,r.uniform(16,21)),0,'Planks',0,r.uniform(-5,5))
     shards(m,-69,-3,6,114,-10.5,65,7,26); shards(m,3,69,6,114,-10.5,66,7,40)
+@kit
+def OpenWinD(m): lining(m,150,120); frame(m,150,120,-14,-7,'WoodWhite'); shards(m,-69,69,6,114,-10.5,67,11,11)      # (almost no glass left: here you look out)
 def leaf(w,h,name,back=None):
     q=M(); q.box(0,w,-2.2,2.2,1,h,name,'fb'); q.box(0,w,-2.2,2.2,1,h,'WoodBrown','lrtd')
     for s in (1,-1): q.box(w-12,w-6,s*2.2-.3*(s<0),s*2.2+.3*(s>0)+(2 if s>0 else 0),96,112,'Zinc') if s>0 else q.box(w-12,w-6,-4.5,-2.2,96,112,'Zinc')

@@ -398,6 +398,15 @@ def city():
             yield f"Scripts/city_plan.py: {line}"
 
 
+@check("fight", r"^Scripts/(?:city_plan|street_fight)|^Docs/Mission3/", "somebody of the fight you see from the school's window who stands in a wall, can't "
+       "be seen, or shoots through his own people (29 such places in its first plan, 1 Jan 2027)")
+def fight():
+    run = subprocess.run([sys.executable, os.path.join(ROOT, "Scripts", "street_fight.py")], capture_output=True, encoding="utf-8", errors="replace")
+    if run.returncode or "all is well" not in run.stdout:
+        for line in [v for v in run.stdout.splitlines() if v.startswith("WRONG")][:12] or [(run.stdout[-300:] + run.stderr[-500:]).strip()]:
+            yield f"Scripts/street_fight.py: {line}"
+
+
 @check("levels", r"^Scripts/(?:build_(?:breakout|offshore|city)|bo_lib|env_art|city_plan|check_level|check_shapes)|^ArtSource/(?:Env|Items)/|^Docs/Mission3/|"
        r"^ArtSource/.*\.json$", "things and guns that hang in the air, people who stand in a wall or walk through one. Alex saw rifles that floated on backs and "
        "soldiers who ran into the hangar's wall (29 Dec 2026)")

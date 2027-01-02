@@ -23,6 +23,7 @@
 #include "GrifinikSceneView.h"
 #include "GrifinikSoul.h"
 #include "GrifinikStoryAnim.h"
+#include "GrifinikStreetFight.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -38,7 +39,8 @@
 namespace
 {
 	// the clock (s)
-	constexpr double ResThud1 = 3.8, ResThud2 = 5.2, ResBreak = 6.5;
+	constexpr double ResWatch = 4.6;                           // so long you can watch the fight in the street (GrifinikStreetFight.cpp)
+	constexpr double ResThud1 = 3.8 + ResWatch, ResThud2 = 5.2 + ResWatch, ResBreak = 6.5 + ResWatch;
 	constexpr double ResLanded = ResBreak + 24.0 / 30.0;       // (frame 24 of Land: its feet on the floor)
 	constexpr double ResDrop = ResBreak + 2.3;                 // it has seen you: down onto all fours...
 	constexpr double ResRun = ResDrop + 0.5;                   // ...and it comes
@@ -362,6 +364,10 @@ void AGrifinikRescue::Begin(ACharacter& You)
 		View->StandAt(GetActorLocation() + ResWindowYou, 180.0f, 0.9f);
 	}
 	UGrifinikStoryLibrary::LookAtActor(Bronn, &You);
+	for (TActorIterator<AGrifinikStreetFight> It(GetWorld()); It; ++It)
+	{
+		It->Watch();
+	}
 	Hear(TEXT("Fight"), FVector(-2500.0, 200.0, 0.0), 1.0f);
 	Hud(TEXT("ShowSubtitle"), TEXT("Bronn: You made it. Listen... Kade and the others are out there. They're surrounded."), 3.6);
 	UE_LOG(LogTemp, Display, TEXT("[Rescue] begins"));
@@ -370,6 +376,10 @@ void AGrifinikRescue::Begin(ACharacter& You)
 void AGrifinikRescue::End(ACharacter& You)
 {
 	bOver = true;
+	for (TActorIterator<AGrifinikStreetFight> It(GetWorld()); It; ++It)
+	{
+		It->Over();
+	}
 	Ask(&You, TEXT("Freeze"), FString(), 0.0, false);
 	Hud(TEXT("SetLetterbox"), FString(), 0.0, false);
 	ShowBreath(true);
@@ -394,7 +404,12 @@ void AGrifinikRescue::MoveYou(ACharacter& You)
 		Hear(TEXT("Fight"), FVector(-2500.0, 600.0, 0.0), 0.9f, 0.94f);
 	}
 	// the view: to the ceiling, to the monster, through the door, after the fight, to the soldier, to Bronn
-	if (At(0.95)) { View->Steer(34.0f, -1.0f, 0.7f); }                 // (Bronn and the window)
+	if (At(0.95)) { View->Steer(7.0f, -6.5f, 0.9f); }                  // (down into the street)
+	if (At(1.1)) { View->LookCloser(0.6f, 1.3f); }
+	if (At(ResWatch + 1.5)) { View->LookCloser(1.0f, 0.7f); }
+	if (At(4.1)) { Hud(TEXT("ShowSubtitle"), TEXT("Bronn: Ash is on a roof somewhere. That's five she got already. It's not enough."), 3.6); }
+	if (At(6.0)) { Hear(TEXT("Fight"), FVector(-2500.0, 200.0, 0.0), 0.9f, 1.03f); }
+	if (At(ResWatch + 1.9)) { View->Steer(34.0f, -1.0f, 0.9f); }       // (Bronn and the window)
 	if (At(ResThud1 + 0.25)) { View->Steer(84.0f, 16.0f, 0.8f); }
 	if (At(ResBreak - 0.2)) { View->Steer(96.0f, 24.0f, 0.3f); }
 	if (At(ResBreak + 0.12)) { View->StandAt(O + ResStepBack, -90.0f, 0.95f); }

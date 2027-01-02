@@ -386,8 +386,10 @@ def after_school(p):
 
 
 # the scene: (second, what you should see then, how far from the middle of your view at most, in degrees)
-RESCUE = ((3.2, "Bronn", 40), (7.45, "head", 38), (8.6, "head", 30), (9.25, "head", 30), (11.9, "head", 32), (13.9, "head", 32), (14.5, "soldier", 40),
-          (15.3, "soldier", 40), (17.2, "soldier", 30), (19.5, "soldier", 30), (26.5, "Bronn", 40))
+WATCH = 4.6              # (ResWatch in GrifinikRescue.cpp: so long you look at the fight in the street; everything after it comes later by this)
+RESCUE = ((3.0, "street", 24), (6.2, "street", 24), *((round(t + WATCH, 2), what, most) for t, what, most in (
+          (3.2, "Bronn", 40), (7.45, "head", 38), (8.6, "head", 30), (9.25, "head", 30), (11.9, "head", 32), (13.9, "head", 32), (14.5, "soldier", 40),
+          (15.3, "soldier", 40), (17.2, "soldier", 30), (19.5, "soldier", 30), (26.5, "Bronn", 40))))
 
 
 def rescue(p, rude):
@@ -400,7 +402,7 @@ def rescue(p, rude):
     half = p.capsule_component.get_scaled_capsule_half_height()
     eyes = GS.get_player_camera_manager(world(), 0)
     folder, times = os.environ.get("PICTURES", ""), [float(t) for t in os.environ.get("PICTURES_AT", "").split(",") if t]
-    times = times or [0.5 * i for i in range(2, 66)]
+    times = times or [0.5 * i for i in range(2, 76)]
 
     def here(a=None):
         """Where somebody is, in the scene (the player: the feet)."""
@@ -435,10 +437,13 @@ def rescue(p, rude):
     check("the hunt is over", hunt() is None, hunt())
 
     wall, seen, places, his, cuts, t0 = list(RESCUE), [], {}, {}, [], now()
+    street, fight = GS.get_actor_of_class(world(), unreal.GrifinikStreetFight), None
     wait = {"at": 0.0, "low": False}
-    stutters, first = [10.6, 11.0, 11.4, 11.8] if rude else [], s.get_scene()[0]
-    while not s.get_scene()[5] and now() < t0 + 50.0:
+    usual = narrow = eyes.get_fov_angle()
+    stutters, first = [t + WATCH for t in (10.6, 11.0, 11.4, 11.8)] if rude else [], s.get_scene()[0]
+    while not s.get_scene()[5] and now() < t0 + 55.0:
         clock, cut, head, soldier, there, _ = s.get_scene()
+        narrow = min(narrow, eyes.get_fov_angle())
         if rude:
             p.add_movement_input(V(math.cos(clock), math.sin(clock * 0.7), 0.0), 1.0, True)
             p.add_controller_yaw_input(2.5 if int(clock / 3) % 2 else -2.5)
@@ -452,13 +457,15 @@ def rescue(p, rude):
             time.sleep(0.3)                                        # (the PC stutters)
         if len(cuts) < cut:
             cuts.append(round(clock, 2))
+        if street and not fight and clock >= 3.4 + WATCH:
+            fight = street.get_fight()
         places[round(clock, 1)], his[round(clock, 1)] = here(), here(s.get_editor_property("bronn").get_world_location())
         if folder and times and clock >= times[0]:
             unreal.GrifinikTestLibrary.request_ui_screenshot(os.path.join(folder, f"rescue_{times.pop(0):05.2f}.png"))
         if wall and clock >= wall[0][0]:
             at, what, most = wall.pop(0)
             bronn = s.get_editor_property("bronn").get_socket_location("head")
-            goal = {"head": head, "soldier": soldier, "Bronn": bronn}[what]
+            goal = {"head": head, "soldier": soldier, "Bronn": bronn, "street": V(58045.0, 470.0, 170.0)}[what]          # (the street: Kade's head)
             eye, ahead = eyes.get_camera_location(), eyes.get_camera_rotation().get_forward_vector()
             to = goal - eye
             off = math.degrees(math.acos(max(-1.0, min(1.0, to.dot(ahead) / max(to.length(), 1.0)))))
@@ -473,16 +480,23 @@ def rescue(p, rude):
           "; ".join(f"{a} s {w}: {d} degrees, {far} cm{'' if free else ' HIDDEN'}{'' if ok else ' NOT IN VIEW'}{'' if th else ' NOT THERE'}"
                     for a, w, d, far, free, ok, th in seen))
     check("three cuts", cut == 3 and len(cuts) == 3, cuts)
+    if street:
+        n, stand, shots, hits, shown = fight or (0, 0, 0, 0, False)
+        check("they fight in the street while you look", n == 33 and stand == 28 - hits and shots > 60 and hits == 2 and shown,
+              f"{n} bodies, {stand} stand, {shots} shots, Ash hit {hits}, {'to be seen' if shown else 'HIDDEN'}")
+
+    check("you look closer at the street, and then as usual again", narrow < usual * 0.7 and abs(eyes.get_fov_angle() - usual) < 0.1,
+          f"{usual:.0f} degrees, closest {narrow:.0f}, at the end {eyes.get_fov_angle():.0f}")
 
     def was(second, who=None):
         who = places if who is None else who
         return who.get(second) or who.get(round(second + 0.1, 1)) or (9999.0, 9999.0, 9999.0)
-    a, b, c = was(4.0), was(6.3), was(14.0)
+    a, b, c = was(4.0), was(round(6.3 + WATCH, 1)), was(round(14.0 + WATCH, 1))
     check("you stand still at the window", math.hypot(a[0] - b[0], a[1] - b[1]) < 8 and math.hypot(a[0] + 165, a[1] + 190) < 30,
           f"({a[0]:.0f}, {a[1]:.0f}) and ({b[0]:.0f}, {b[1]:.0f})")
-    d, e = was(12.0, his), was(26.0, his)
+    d, e = was(round(12.0 + WATCH, 1), his), was(round(26.0 + WATCH, 1), his)
     check("Bronn is in the room with you", all(10 < v[0] < 200 and abs(v[1]) < 290 for v in (d, e)),
-          f"at 12 s ({d[0]:.0f}, {d[1]:.0f}), at 26 s ({e[0]:.0f}, {e[1]:.0f})")
+          f"at {12 + WATCH:.1f} s ({d[0]:.0f}, {d[1]:.0f}), at {26 + WATCH:.1f} s ({e[0]:.0f}, {e[1]:.0f})")
     check("you lie in the room", 130 < c[0] < 330 and abs(c[1]) < 80 and abs(c[2]) < 15, tuple(round(v) for v in c))
     check("it ends and you have your hands back", over and not prop(p, "bFrozen") if over and has(p, "bFrozen") else over, f"{clock:.1f} s")
     if not over:
@@ -507,6 +521,9 @@ def rescue(p, rude):
     yield from walk_way(p, "out of the room and down the south stairs", way, "after the scene, ")
     n, shown, solid = barriers_shut()
     check("the avenue is closed now", n == shown == solid > 0, f"{n} barriers, {shown} seen, {solid} solid")
+    if street:
+        left = street.get_fight()
+        check("nobody of the fight is left when you are down", left[0] == 0 and not left[4], left)
 
 
 def has(a, name):

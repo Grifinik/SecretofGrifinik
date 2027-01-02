@@ -16,6 +16,8 @@ Everything random comes from an own random.Random: the plan's numbers must not m
 import math
 import random
 
+import street_fight
+
 FLOOR, BAY, FRONT = 320.0, 360.0, 18.0
 PAVE, PAVE_H, KERB = 175.0, 11.0, 14.0
 OUT = {"n": (0, -1, 180.0), "s": (0, 1, 0.0), "w": (-1, 0, 90.0), "e": (1, 0, -90.0)}       # a front looks to +Y; yaw turns it round
@@ -1034,7 +1036,8 @@ class Dress:
             if outside and base > 40:
                 k = r.random()
                 up = low > 300                   # (a window you can jump through has nothing in the middle)
-                self.put("OpenWinA" if not up or k < .45 else "OpenWinB" if k < .85 else "OpenWinC", x + dx * s * 15, y + dy * s * 15, low, yaw, (w / 150, 1, h / 120), "", WHITE, 0, paint, group="Windows")
+                watch = math.dist((x, y), street_fight.EYE[:2]) < 300 and low > 300       # (here you watch the fight in the street: no splinters before it)
+                self.put("OpenWinD" if watch else "OpenWinA" if not up or k < .45 else "OpenWinB" if k < .85 else "OpenWinC", x + dx * s * 15, y + dy * s * 15, low, yaw, (w / 150, 1, h / 120), "", WHITE, 0, paint, group="Windows")
             elif outside and h > 150:
                 self.put("OpenDoor" if w < 190 else "OpenGate", x + dx * s * 15, y + dy * s * 15, low, yaw, (w / (120 if w < 190 else 300), 1, h / 220), "", WHITE, 0, paint, group="Windows")
             elif h > 150 and w < 400:
@@ -1471,6 +1474,7 @@ def make(plan):
     d.strips()
     d.buildings()
     d.furniture()
+    street_fight.clear(d)
     finish(d)
     return {"items": d.items, "boxes": d.boxes, "hide": d.hide, "drop": d.drop, "solid": d.solid, "posts": d.posts, "fires": d.fires, "smokes": SMOKES, "later": later_looks(d)}
 
