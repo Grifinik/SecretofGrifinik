@@ -21,7 +21,7 @@ MAT, PROPS, ITEMS = f"{ROOT}/Materials", f"{ROOT}/Props", f"{ROOT}/Items"
 PLACEMENT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ArtSource", "Env", "placement.json")
 BASIC = ("Cube", "Cylinder", "Sphere", "Cone")
 # from how far away the extra pieces are drawn, cm (group -> distance; "" = the rest; 0 = always)
-CULL = {"breakout": {"WallBits": 3500, "Clutter": 2500, "decals": 3000, "": 7000},
+CULL = {"breakout": {"WallBits": 3500, "Clutter": 2500, "Rooms": 4500, "decals": 3000, "": 7000},
         "offshore": {"Clutter": 3000, "": 0}, "city": {"": 0}}
 NO_SHADOW = ("LampsGlow", "AlarmLampsGlow", "Clutter", "WallBits", "decals")
 DOOR_TINTS = {"MI_SecurityDoor": (0.62, 0.72, 0.85), "MI_ExitDoor": (0.6, 0.9, 0.66), "MI_Red": (0.85, 0.36, 0.32)}

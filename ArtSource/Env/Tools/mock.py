@@ -29,6 +29,7 @@ class Col:
     def __init__(s,*a,**k): s.v=a or tuple(k.get(c,0) for c in 'rgba')
 ACT=[]
 class Comp(Any_):
+    def get_name(s): return s.__dict__.get('cname','x')
     def __init__(s,n): super().__init__(n); s.__dict__['mat']={}; s.__dict__['mesh']=None
     def set_static_mesh(s,m): s.__dict__['mesh']=m
     def set_material(s,i,m): s.mat[i]=m
@@ -37,7 +38,7 @@ class Actor(Any_):
         super().__init__(str(getattr(cls,'_n',cls))); d=s.__dict__; d['cls']=str(getattr(cls,'_n',cls)); d['loc']=loc; d['rot']=rot; d['sc']=Vec(1,1,1); d['lab']=''; d['fold']=''; d['comps']={}
         d['static_mesh_component']=s.comp('StaticMeshComponent'); ACT.append(s)
     def comp(s,n):
-        c=s.comps.setdefault(n,Comp(n)); c.__dict__['own']=s; return c
+        c=s.comps.setdefault(n,Comp(n)); c.__dict__['own']=s; c.__dict__['cname']=n; return c
     def get_actor_forward_vector(s): w=math.radians(s.rot.yaw); return Vec(math.cos(w),math.sin(w),0)
     def set_actor_label(s,l): s.__dict__['lab']=l
     def get_actor_label(s): return s.lab
@@ -47,7 +48,11 @@ class Actor(Any_):
     def set_actor_location(s,l,*a): s.__dict__['loc']=l
     def get_actor_location(s): return s.loc
     def get_component_by_class(s,c): return s.comp(getattr(c,'_n','c').split('.')[-1])
-    def get_components_by_class(s,c): n=getattr(c,'_n','c').split('.')[-1]; return [] if n=='StaticMeshComponent' else [s.comp('Body' if 'Skeletal' in n else n)]
+    def get_actor_bounds(s,*a): return (Vec(0,0,0),Vec(100,100,100)) if 'Volume' in s.cls else (s.loc,Vec(50,50,50))
+    def get_components_by_class(s,c):
+        n=getattr(c,'_n','c').split('.')[-1]
+        if n=='PointLightComponent' and s.cls.endswith(('Heli.generated_class()','Teaser.generated_class()')): return [s.comp('CabinLight'),s.comp('FireLight')]
+        return [] if n=='StaticMeshComponent' else [s.comp('Body' if 'Skeletal' in n else n)]
     def __setattr__(s,k,v): s._p[k]=v
 U=types.ModuleType('unreal'); root=Any_('unreal')
 class EAS:

@@ -14,12 +14,12 @@ dark={'z' for z in ()}|{k for k,v in Z['doors'].items() if v[0]=='locked'}|{r[0]
 RM={r[0]:r for r in Z['rooms']}
 for a in A:
     x,y,z=a['loc']; c,r=round((x-2900)/400),round((4000-y)/400)
-    if a['label'].startswith('Light_Main_') and 300<z<400:
+    if a['label'].startswith('Light_Main_') and 280<z<400:
         ax,ay=dirs(c,r) if (c,r) in COR else (True,False); yaw=90 if ay and not ax else 0
         if (c,r) not in COR and (c,r) in G:
             cs=[k for k,v in G.items() if v==G[(c,r)]]; yaw=90 if max(k[1] for k in cs)-min(k[1] for k in cs)>max(k[0] for k in cs)-min(k[0] for k in cs) else 0
         add('CeilingLamp',x,y,400,yaw,'Lamps'); add('CeilingLamp_Glow',x,y,400,yaw,'LampsGlow')
-    if a['label'].startswith('Light_Alarm_') and 300<z<400:
+    if a['label'].startswith('Light_Alarm_') and 280<z<400:
         o=90 if x<2600 else 70 if (c,r) in COR else 0; add('AlarmLamp',x+o,y+o,400,0,'AlarmLamps'); add('AlarmLamp_Glow',x+o,y+o,400,0,'AlarmLampsGlow')
 FY={(0,1):180,(0,-1):0,(1,0):90,(-1,0):270}
 for (c,r) in sorted(COR):

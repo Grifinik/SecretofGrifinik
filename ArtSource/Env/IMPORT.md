@@ -45,6 +45,9 @@ One block per level: `breakout` (Mission 1), `offshore` (Mission 2), `city` (its
 - The yard where Mission 1 ends (group `Yard`): `Tools/yard.py` puts containers, a trailer, a van, pallets, crates and weeds along its walls, and machines and plants
   into the staff lobby. Run it again after `placement.py`. It also uses pieces of Mission 3's city (`SM_City_...`, so `import_city_art.py` has to have run), and an
   entry may have a `tint` (the containers).
+- The big rooms of Mission 1, the shooting range and the deck of Mission 2 (groups `Rooms`, `Range`, `Deck`; atlas `Rooms`): the models are made of numbers in
+  `Tools/kit/models.py` (its sheet: `Tools/kit/sheet.py`), `Tools/rooms.py` places them. In Mission 1 it looks for free places by itself (wish lists per room at its
+  top). Run it again after `placement.py` and after a change of a level, then `Scripts/check_level.py`.
 - The base colour textures use alpha as a mask, never as transparency: keep every prop material opaque (glass slots aside).
 
 # Weapons and small items: `ArtSource/Items`

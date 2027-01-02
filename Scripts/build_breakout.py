@@ -1090,6 +1090,18 @@ STORY_LIGHTS = [((13, 18, 0, 4), (3, 3), COLD, 1.0), ((26, 31, 10, 14), (3, 3), 
                 ((18, 22, 14, 16), (3, 1), WARM, 1.1), ((26, 30, 18, 19), (3, 1), COLD, 0.9)]
 
 
+# where the light of a ceiling lamp comes from: right under the ceiling (360) it burnt a white spot into it
+LAMP_Z = 295
+
+
+def shared_out(spots, power):
+    """A room with several lamps: one is strong and throws shadows, the others are weaker (all the same: flat light from everywhere)."""
+    if len(spots) < 2:
+        return [(x, y, power, False) for x, y in spots]
+    best = (len(spots) // 2) if len(spots) % 2 or len(spots) > 4 else 1
+    return [(x, y, power * (1.4 if i == best else 0.72 + 0.1 * (i % 2)), i == best) for i, (x, y) in enumerate(spots)]
+
+
 def lamp_grid(rect, nx, ny):
     """Lamp spots spread evenly over a room (west x, east x, south y, north y)."""
     x0, x1, y0, y1 = rect
@@ -1123,10 +1135,10 @@ def build_lights():
             alarm_spots.append((cx(c), cy(r)))
         elif (c + r) % 3 == 1:
             fills.append((cx(c), cy(r)))
-    lamps = [(x, y, NEUTRAL, WEAK_LAMPS.get((x, y), 1.0)) for x, y in main_spots]
+    lamps = [(x, y, NEUTRAL, WEAK_LAMPS.get((x, y), 1.0), False) for x, y in main_spots]
     for cells, (nx, ny), color, power in STORY_LIGHTS:
         rect = room_rect(*cells)
-        lamps += [(x, y, color, power) for x, y in lamp_grid(rect, nx, ny)]
+        lamps += [(x, y, color, k, shadow) for x, y, k, shadow in shared_out(lamp_grid(rect, nx, ny), power)]
         alarm_spots += [(x + 60, y + 60) for x, y in lamp_grid(rect, max(1, nx - 1), 1)]
         fills += lamp_grid(rect, nx, 1)
     for zn, _sign, kind, c0, c1, r0, r1, _d in MAZE_ROOMS:
@@ -1137,14 +1149,14 @@ def build_lights():
         nx, ny = (max(1, math.ceil((n - 1) / 2)) for n in (c1 - c0 + 1, r1 - r0 + 1))   # up to 3 cells: one lamp
         if nx * ny == 1 and (c1 - c0 + 1) * (r1 - r0 + 1) >= 6:
             power *= 1.5
-        lamps += [(x, y, color, power) for x, y in lamp_grid(rect, nx, ny)]
+        lamps += [(x, y, color, k, shadow) for x, y, k, shadow in shared_out(lamp_grid(rect, nx, ny), power)]
         spots = lamp_grid(rect, max(1, nx - 1), max(1, ny - 1))
         alarm_spots += [(x + 60, y + 60) for x, y in spots]
         fills += spots
     fills += lamp_grid(room_rect(10, 13, 18, 22), 2, 2)   # the staff lobby: you must find the way to the elevator
-    for i, (x, y, (r, g, b), power) in enumerate(lamps):
-        main.append(point_light(f"Light_Main_{i:03d}", (x, y, 360), 3500 * power, 950 if power < 1.3 else 1150,
-                                unreal.Color(r=r, g=g, b=b, a=255), False, "Lights/Main"))
+    for i, (x, y, (r, g, b), power, shadow) in enumerate(lamps):
+        main.append(point_light(f"Light_Main_{i:03d}", (x, y, LAMP_Z), 3500 * power, 950 if power < 1.3 else 1150,
+                                unreal.Color(r=r, g=g, b=b, a=255), shadow, "Lights/Main"))
     # the alarm: red lamps, weak enough that the walls next to them keep their shape, and a little cold light
     for i, (x, y) in enumerate(alarm_spots):
         alarm.append(point_light(f"Light_Alarm_{i:03d}", (x, y, 335), 1150, 1200, red, i < 7, "Lights/Alarm"))
