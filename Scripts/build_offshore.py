@@ -2406,7 +2406,7 @@ def check_route(name, pts, margin=25.0):
 
 # who works in the hangar while you meet your squad: animation, place, yaw (ArtSource/Anims/scripts/work.py). They stay at
 # their work, nobody talks to them: a body and a loop, no Blueprint.
-WORKERS = (("Mechanic", "A_Work_Kneel", (345.0, 1733.0), 180.0),       # at the left rear wheel of the armoured car (150, 1550)
+WORKERS = (("Mechanic", "A_Work_Kneel", (345.0, 1722.0), 180.0),       # at the left rear wheel of the armoured car (150, 1550)
            ("Foreman", "A_Work_Write", (455.0, 1850.0), -140.0),       # he writes down what is missing
            ("Armourer", "A_Work_Wipe", (1222.0, 1610.0), 0.0))         # at the bench, with a rifle
 

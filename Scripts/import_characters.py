@@ -696,17 +696,17 @@ for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
   float d = length(g + 0.15 + 0.7 * h - q);
   if (d < f1) { f2 = f1; f1 = d; id = h.x; } else if (d < f2) f2 = d;
 }
-float skin = (1 - smoothstep(0.0, 0.13, f2 - f1)) * (0.45 + 0.55 * sin(w.x * 1.1) * sin(w.y * 1.3)), r = length(p + 0.25 * sin(p.yx * 1.3));
+float skin = (1 - smoothstep(0.0, 0.08, f2 - f1)) * (0.45 + 0.55 * sin(w.x * 1.1) * sin(w.y * 1.3)), r = length(p + 0.25 * sin(p.yx * 1.3));
 float fibre = 0.5 + 0.28 * sin(w.x * 11 + 3 * id) * sin(w.y * 10) + 0.22 * sin(w.x * 23 + w.y * 7) * sin(w.y * 21 - w.x * 5);
 float bone = 1 - smoothstep(2.0, 2.3, r), marrow = 1 - smoothstep(1.0, 1.5, r);
-float3 flesh = lerp(float3(0.05, 0.011, 0.015), float3(0.13, 0.026, 0.03), id * 0.6 + 0.4 * fibre) * (0.55 + 0.6 * fibre);
-flesh = lerp(flesh, float3(0.17, 0.11, 0.08), saturate(skin) * 0.55);
+float3 flesh = lerp(float3(0.085, 0.007, 0.011), float3(0.19, 0.017, 0.021), id * 0.45 + 0.55 * fibre) * (0.6 + 0.5 * fibre);
+flesh = lerp(flesh, float3(0.2, 0.085, 0.065), saturate(skin) * 0.4) * (0.66 + 0.34 * sin(p.x * 0.31 + 2 * sin(p.y * 0.23)) * sin(p.y * 0.27 + 1.5 * sin(p.x * 0.19)));
 flesh = lerp(lerp(flesh, float3(0.42, 0.36, 0.27), bone), float3(0.12, 0.02, 0.02), marrow);
 return float4(flesh, (0.06 + 0.5 * id * fibre + 1.1 * saturate(skin)) * (1 - 0.75 * bone));"""
 
 
 def cut_material(d):
-    """What you see inside the monster when it is cut: dark flesh. `Heat` lets the cut glow (GrifinikRescue.cpp)."""
+    """What you see inside the monster when it is cut: dark, wet flesh (light seams between the bundles made it look like stone). `Heat` lets the cut glow (GrifinikRescue.cpp)."""
     m = material(d, "M_TentacleMonster_Cut")
     inside = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -1100, 0)
     uv = unreal.CustomInput()
@@ -733,7 +733,7 @@ def cut_material(d):
     MEL.connect_material_expressions(each, "", hot, "B")
     MEL.connect_material_property(masks["rgb"], "", unreal.MaterialProperty.MP_BASE_COLOR)
     MEL.connect_material_property(hot, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    MEL.connect_material_property(constant(m, 0.35, 550), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(constant(m, 0.2, 550), "", unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m)
     return m
