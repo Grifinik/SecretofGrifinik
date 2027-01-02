@@ -208,54 +208,9 @@ def lamps(lights):
                     light_color=unreal.Color(r=255, g=236, b=210, a=255))
 
 
-def flare_smoke():
-    """Red smoke for the signal flares: the edges fade out, and every cloud has its own thickness (its instance's number).
-    Making it needs a renderer: run_build.ps1 build_city -WithRHI -Offscreen, once."""
-    path = L.MAT_DIR + "/M_FlareSmoke"
-    if L.EAL.does_asset_exist(path):
-        return unreal.load_asset(path)
-    mel = unreal.MaterialEditingLibrary
-    m = L.asset_tools().create_asset("M_FlareSmoke", L.MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
-    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-    m.set_editor_property("used_with_instanced_static_meshes", True)
-
-    def node(cls, x, y, **values):
-        n = mel.create_material_expression(m, cls, x, y)
-        for k, v in values.items():
-            n.set_editor_property(k, v)
-        return n
-
-    def link(a, out, b, pin):
-        if not mel.connect_material_expressions(a, out, b, pin):
-            err(f"M_FlareSmoke: {b.get_class().get_name()} has no pin {pin!r}")
-    base = node(unreal.MaterialExpressionConstant3Vector, -500, 0, constant=unreal.LinearColor(0.7, 0.02, 0.012, 1.0))
-    glow = node(unreal.MaterialExpressionConstant3Vector, -500, 150, constant=unreal.LinearColor(0.2, 0.004, 0.002, 1.0))
-    edge = node(unreal.MaterialExpressionFresnel, -1100, 300, exponent=1.0, base_reflect_fraction=0.0)
-    middle = node(unreal.MaterialExpressionOneMinus, -950, 300)
-    soft = node(unreal.MaterialExpressionPower, -800, 300, const_exponent=2.6)     # (1 would be a ball with a hard edge)
-    near = node(unreal.MaterialExpressionDepthFade, 0, 400, fade_distance_default=70.0)     # (no line where a cloud touches a wall)
-    thick = node(unreal.MaterialExpressionPerInstanceCustomData, -800, 450, const_default_value=0.5) \
-        if hasattr(unreal, "MaterialExpressionPerInstanceCustomData") else None
-    most = node(unreal.MaterialExpressionConstant, -800, 600, r=0.85)
-    a, b = node(unreal.MaterialExpressionMultiply, -400, 350), node(unreal.MaterialExpressionMultiply, -200, 400)
-    link(edge, "", middle, "")
-    link(middle, "", soft, "Base")
-    link(soft, "", a, "A")
-    link(most, "", a, "B")
-    link(a, "", b, "A")
-    link(thick or most, "", b, "B")
-    mel.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    mel.connect_material_property(glow, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    link(b, "", near, "Opacity")
-    mel.connect_material_property(near, "", unreal.MaterialProperty.MP_OPACITY)
-    mel.recompile_material(m)
-    L.EAL.save_loaded_asset(m)
-    return m
-
-
 def flares(places):
     """Red signal flares that show the way of the chase (GrifinikFlare.cpp)."""
-    smoke, glow = flare_smoke(), "/Game/Offshore/Materials/M_OffGlow"
+    smoke, glow = unreal.load_asset("/Game/Art/City/Materials/M_FlareSmoke"), "/Game/Offshore/Materials/M_OffGlow"     # (import_city_art.py)
     part_of = {"stick": B.make_mi("MI_FlareStick", glow, {"Color": (0.02, 0.004, 0.003)}, {"Glow": 1.0}),
                "tip": B.make_mi("MI_FlareTip", glow, {"Color": (1.0, 0.04, 0.015)}, {"Glow": 2.0})}     # (brighter it looks like salmon)
     for look in part_of.values():

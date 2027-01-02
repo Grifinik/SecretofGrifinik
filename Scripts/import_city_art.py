@@ -223,6 +223,36 @@ def make_tracer_material():
     return g.done()
 
 
+FLARE_CODE = """float3 q = P / Size; q.z -= View.GameTime * Rise / Size;
+float2 w = abs(N.xy) / (abs(N.x) + abs(N.y) + 0.001);
+float n = Texture2DSample(Tex, TexSampler, q.yz).r * w.x + Texture2DSample(Tex, TexSampler, q.xz + 0.37).r * w.y;
+float puff = smoothstep(0.12, 0.88, n), soft = pow(saturate(dot(N, V)), 1.9);
+return float4(lerp(Dark, Bright, puff * (0.8 + 0.2 * N.z)), soft * lerp(0.48, 1, puff) * Thick * Most);"""
+
+
+def make_flare_material():
+    """Red smoke for the signal flares (GrifinikFlare.cpp): balls with soft edges, and a pattern that rises with them gives the smoke its folds.
+    The instance's number 0 is how thick this cloud is."""
+    g = E.Graph("M_FlareSmoke", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, used_with_instanced_static_meshes=True)
+    p = g.node("TruncateLWC", -1700)
+    g.link(g.node("WorldPosition", -1900), "", p, "")
+    tex = g.node("TextureObjectParameter", -900, parameter_name="Noise", texture=E.tex("T_CityNoise_M"), sampler_type=ST.SAMPLERTYPE_MASKS)
+    c = g.custom(FLARE_CODE, unreal.CustomMaterialOutputType.CMOT_FLOAT4,
+                 [("P", p, ""), ("N", g.node("VertexNormalWS", -1700), ""), ("V", g.node("CameraVectorWS", -1700), ""), ("Tex", tex, ""),
+                  ("Thick", custom_data(g, 0, 0.5), ""), ("Size", g.scalar("Size", 420), ""), ("Rise", g.scalar("Rise", 140), ""), ("Most", g.scalar("Most", 0.8), ""),
+                  ("Dark", g.vector("Dark", (0.10, 0.003, 0.003)), ""), ("Bright", g.vector("Bright", (0.78, 0.03, 0.018)), "")], "Folds that rise")
+    rgb = g.node("ComponentMask", -200, r=True, g=True, b=True, a=False)
+    cover = g.node("ComponentMask", -200, r=False, g=False, b=False, a=True)
+    g.link(c, "", rgb, "")
+    g.link(c, "", cover, "")
+    g.out(rgb, "", MP.MP_BASE_COLOR)
+    g.out(g.op("Multiply", (rgb, ""), (g.scalar("Glow", 0.24), ""), 0), "", MP.MP_EMISSIVE_COLOR)
+    near = g.node("DepthFade", 0, fade_distance_default=40.0)          # (no line where a cloud touches a wall)
+    g.link(cover, "", near, "Opacity")
+    g.out(near, "", MP.MP_OPACITY)
+    return g.done()
+
+
 INSIDE_CODE = """float3 n = normalize(float3(N.xy, 0.0001)), t = float3(-n.y, n.x, 0);
 float3 d = float3(dot(-V, t), -V.z, max(dot(V, n), 0.03));
 d.x = abs(d.x) < 0.0005 ? 0.0005 : d.x; d.y = abs(d.y) < 0.0005 ? 0.0005 : d.y;
@@ -287,6 +317,7 @@ def make_materials():
     fire = make_fire_material()
     make_flash_material()
     make_tracer_material()
+    make_flare_material()
     E.instance("MI_CityInside", make_inside_material(), {"Noise": E.tex("T_CityNoise_M")}, {"Bright": 0.8})
     E.instance("MI_CityFire", fire, {"Book": E.tex("T_CityFire_BC")}, {"Speed": 15})
     E.instance("MI_CitySmoke", fire, {"Book": E.tex("T_CitySmoke_BC")}, {"Speed": 4.5, "Top": 0.5})

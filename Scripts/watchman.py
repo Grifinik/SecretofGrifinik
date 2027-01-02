@@ -88,17 +88,20 @@ def gather(w):
         if c not in seen:
             del people[c]
     for c, (a, _p) in seen.items():
-        people.setdefault(c, {"who": a, "name": label(a), "last": None, "since": {}})
+        many = sum(o == a for o, _q in seen.values()) > 1                              # (the fight in the street: one actor, 33 people)
+        people.setdefault(c, {"who": a, "name": label(a) + (f" {c.get_name()}" if many else ""), "last": None, "since": {}})
 
 
-def guns(a):
+def guns(a, body):
     """The guns somebody carries: in the hand (parts of them) or slung (things tied to them)."""
     parts = list(a.get_components_by_class(unreal.StaticMeshComponent))
     for b in a.get_attached_actors():
         if not b.get_editor_property("hidden"):
             parts += b.get_components_by_class(unreal.StaticMeshComponent)
     for c in parts:
-        m = prop(c, "static_mesh")
+        m, holder = prop(c, "static_mesh"), c.get_attach_parent()
+        if holder != body and holder in people:                                        # (somebody else's of the same actor)
+            continue
         if m and c.is_visible() and GUN.search(m.get_name() + " " + c.get_name()) and not re.search("strap|sling$", m.get_name(), re.I):
             yield c, m
 
@@ -147,8 +150,8 @@ def look_at(w, c, p, t):
         if up > HIGH:
             out["in the air"] = mid
         elif up < -LOW:
-            out["in the floor"] = mid
-    for g, m in guns(a):
+            out[f"in the floor of {label(got[0])}"] = mid
+    for g, m in guns(a, c):
         slung = g.get_owner() != a
         d = min(away(g, m, at[b]) for b in (("spine_03", "spine_05") if slung else ("middle_02_r", "middle_01_l", "hand_r", "hand_l")))
         k = "back" if slung else "gun"

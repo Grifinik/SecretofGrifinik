@@ -8,8 +8,10 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
+#include "GrifinikFlare.h"
 #include "GrifinikStoryAnim.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
@@ -22,6 +24,7 @@ namespace
 	constexpr int32 FightShots = 72, FightCards = 28;
 	constexpr double FightSpeed = 26000.0;                     // how fast a shot flies (cm/s; slower than a real one: you should see it)
 	constexpr double FightTrail = 420.0, FightThick = 4.5;     // how long and how thick its light is (cm)
+	constexpr double FightNoFlares = 5000.0;                  // so near to the school no red flare burns while they fight (cm)
 	constexpr double FightRunSpeed = 440.0;
 	const FLinearColor FightPurple(0.62f, 0.16f, 1.0f), FightYellow(1.0f, 0.78f, 0.36f), FightWhite(1.0f, 0.95f, 0.85f);
 
@@ -212,6 +215,13 @@ void AGrifinikStreetFight::ShowAll(bool bShow)
 		S.bEnds = false;
 	}
 	Tracers->SetVisibility(bShow);
+	for (TActorIterator<AGrifinikFlare> It(GetWorld()); It; ++It)      // (they show the way of the chase; here their smoke would hide the street)
+	{
+		if (FVector::Dist2D(It->GetActorLocation(), SchoolMiddle) < FightNoFlares)
+		{
+			It->SetActorHiddenInGame(bShow);
+		}
+	}
 	for (UStaticMeshComponent* Card : Cards)
 	{
 		Card->SetVisibility(false);
