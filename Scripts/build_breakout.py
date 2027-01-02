@@ -1040,7 +1040,7 @@ def death_for(x, y, yaw):
 
 def fallen_guard(i, x, y, yaw):
     """A dead Foundation guard lying on the floor (a story actor, so Grifinik can collect him) + his blood.
-    He lies in one of the poses of DEAD_POSES or at the end of a death animation; the blood is under his chest. Only the forward and
+    He lies in one of the poses of DEAD_POSES; the blood is under his chest. Only the forward and
     backward falls (the sideways ones throw the body 2 m to the side, into the wall), whichever lands him
     nearer the middle of the corridor."""
     f = "Story/FallenGuards"
@@ -1306,9 +1306,10 @@ def chest_spot(x, y, yaw, death, scale=1.0):
 
 
 # How the dead lie (ArtSource/Anims/scripts/dead.py; patch_blueprints.py, dead_poses()): on the back or the side for who fell backward (0),
-# on the face for who fell forward (1). None: the end of the template's fall, like all of them until 2 Jan 2027.
-DEAD_POSES = {0: ("Wide", "Curled_M", "Wound", "Side", None, "Curled", "Wide_M", "Side_M", "Wound_M"),
-              1: ("Crawl", "Face_M", None, "Crawl_M", "Face")}
+# on the face for who fell forward (1). Nobody lies at the end of the template's fall any more: a body out of sight never gets to that last
+# picture, so it stood for 0.3 s, dropped on the spot and lay up to 1 m beside its blood (measured 2 Jan 2027).
+DEAD_POSES = {0: ("Wide", "Curled_M", "Wound", "Side", "Wide", "Curled", "Wide_M", "Side_M", "Wound_M"),
+              1: ("Crawl", "Face_M", "Crawl", "Crawl_M", "Face")}
 _poses_used = {0: 0, 1: 0}
 
 

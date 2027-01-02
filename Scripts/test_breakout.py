@@ -1636,11 +1636,12 @@ def s_dead_far_gone():
         return AGAIN
     w = state["walk"]
     dr = w["drift"].get(DEAD_FAR, 1e9)
+    step = w.get("glow_step", {}).get(DEAD_FAR, 0.0)        # (from one picture to the next: the next one would be at him)
     shown = [n for n in GUARD_GEAR if comp(b, n) and comp(b, n).is_visible()]
     check("...his helmet and vest go with him (nothing of his gear is left lying there)", not shown, shown)
     check("...then he is gone, and his glow drifts all the way over to Grifinik (only his blood is left)",
-          DEAD_FAR in w["gone"] and dr < 150 and hidden(b) and hidden(actor(DEAD_FAR + "_Blood")) is False,
-          f"glow came within {dr:.0f} cm of him")
+          DEAD_FAR in w["gone"] and dr < max(150.0, 1.2 * step) and hidden(b) and hidden(actor(DEAD_FAR + "_Blood")) is False,
+          f"glow came within {dr:.0f} cm of him, {step:.0f} cm a picture")
 
 
 # --- the slumped guard with the pistol; the notebook and the things in the rooms --------------------------
