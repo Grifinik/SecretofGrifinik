@@ -2496,7 +2496,7 @@ def build_people_and_gameplay(targets, shutter):
     ahead = {i: [V(x, y, FZ) for x, y in pts] for i, pts in {
         2: ((-130, 610), (-640, 575), (-1010, 420)),       # Bronn (round the crate at (-500, 450))
         5: ((-60, 610), (-470, 330), (-1170, 330)),        # Lukas
-        4: ((-90, 610), (-430, 370), (-1030, 235)),        # Ash
+        4: ((-90, 610), (-430, 300), (-1030, 235)),        # Ash
         1: ((110, 610), (-300, 170), (-820, -110), (-1200, -330)),    # Mira
         3: ((60, 610), (-340, 120), (-780, -60), (-1080, -250)),      # Teo
         0: ((90, 610), (-330, 200), (-800, 10), (-1020, -110))}.items()}   # Kade
@@ -2559,7 +2559,9 @@ def build_people_and_gameplay(targets, shutter):
 
     starts = [V(-1450, 40, 152), V(-580, 0, DZ + 100), V(480, 60, DZ + 100), V(800, 520, 100), V(650, 420, 100)]
     start_yaws = [0.0, 180.0, -50.0, 90.0, 180.0]
-    heli_spots = [V(390, 500, FZ), V(790, 570, FZ), V(1000, 430, FZ), V(800, 280, FZ), V(180, 330, FZ), V(1150, 330, FZ)]
+    # (going on from the save: they stand before you, on their way to the helicopter; you: starts[4]. Two of them stood inside the
+    # tower here and walked out through its wall until 2 Jan 2027; check_level.py looks at these places now)
+    heli_spots = [V(420, 200, FZ), V(60, 110, FZ), V(120, 570, FZ), V(240, 40, FZ), V(160, 255, FZ), V(20, 345, FZ)]
     d = spawn_own("BP_OffshoreDirector", (0, 0, 300), 0.0, "OffshoreDirector", "Gameplay")
     hf = (-6500.0, 2600.0, 1500.0)
     setp(d, Heli=heli, HeliDoorPoint=door_point, EscortA=esc_a, EscortB=esc_b, Villain=villain, Instructor=instructor,

@@ -12,7 +12,8 @@ starts the level's own script in the pretend Unreal (ArtSource/Env/Tools/mock_dr
 - has nothing under it: a gun or another small thing that only touches something at its side.
 - stands in: a person, as wide as a body, in something solid; or nothing under their feet. The dead: from where they stand
   to where they come to lie.
-- walks through: the same along their ways (RouteA, RouteB, RouteC, ChasePath).
+- walks through: the same along their ways (RouteA, RouteB, RouteC, ChasePath), and from where the squad stands when you go
+  on from the save.
 Meant to be so: "levels" in check_accepted.json, with the reason. check.py starts this for every commit.
 
 For a level that is made from a list of pieces there is no need for the pretend Unreal: make Piece(...) of each of them and
@@ -29,6 +30,7 @@ import os
 import re
 import subprocess
 import sys
+import types
 import zlib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -45,7 +47,8 @@ OPENS = re.compile(r"SmashWall|Door|Gate_|Trigger|Lift|Elevator|HideZone|Invisib
 AIR = re.compile(r"Smoke|Sky|^SignPlate_")   # what may hang in the air and carries nothing (the sky is a ball round everything; the plates: the pretend Unreal doesn't know how big their text is)
 # these have to walk, or nothing was checked
 MUST = {"breakout": {(w, "RouteA") for w in ("Girl_SubjectG", "Grifinik", "Guard_Escort", "Soldier_1", "Soldier_2", "Soldier_3", "Soldier_4")}
-        | {("Guard_Escort", "RouteB"), ("Guard_Escort", "RouteC"), ("SCP-682", "ChasePath")},
+        | {("Guard_Escort", "RouteB"), ("Guard_Escort", "RouteC"), ("SCP-682", "ChasePath")}
+        | {(f"Soldier_Elevator_{i}", r) for i in (1, 2, 3) for r in ("RouteA", "RouteB")},
         "offshore": {(f"Squad_{n}", r) for n in ("Kade", "Mira", "Bronn", "Teo", "Ash", "Lukas") for r in ("RouteA", "RouteB")}
         | {("Escort_Front", "RouteB"), ("Escort_Back", "RouteB")},
         "teaser": {(f"Squad_{n}", "RouteA") for n in ("Kade", "Mira", "Bronn", "Teo", "Ash", "Lukas")}, "city": set()}
@@ -282,6 +285,9 @@ def pieces(level):
             out.append(Piece(a.lab, xyz, turn, [-50.0 * k for k in s], [50.0 * k for k in s], seen=False, solid=not gone and hit in ("BlockAll", "BlockAllDynamic")))
         elif PEOPLE.search(a.cls):
             people.append(a)
+        elif a._p.get("SquadHeliSpots") and a._p.get("Squad"):   # (going on from the save: everybody stands here, and goes on from the second place of their way)
+            for m, spot in zip(a._p["Squad"], a._p["SquadHeliSpots"]):
+                people.append(types.SimpleNamespace(lab=f"{m.lab} (going on from the save)", loc=spot, rot=m.rot, sc=m.sc, _p={"RouteB": [spot, *m._p["RouteB"][1:]]}))
         elif "BP_Keycard" in a.cls:
             out.append(Piece(a.lab, xyz, (0, 0, a.rot.yaw), (-4, -3, -1), (4, 3, 1), solid=False))
         elif "Heli" in a.cls:                                  # (its cabin's floor carries who sits in it)

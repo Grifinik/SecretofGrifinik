@@ -12,7 +12,9 @@ test had passed: each one only looked at what it was made for. What stands still
 - a gun in the air: a gun somebody carries is not at their hand and not on their back
 
 What he sees has to last (LASTS), so a brushed door post is no finding. Meant to be so: "watchman" in check_accepted.json.
-He only knows people (a body with the mannequin's bones); monsters may break walls. test_watchman.py tries him out.
+He only knows people (a body with the mannequin's bones); monsters may break walls. The invisible block that belongs to
+somebody (Worker_Mechanic_Block) is no wall for them, and people are neither walls nor ground for each other.
+test_watchman.py tries him out.
 """
 
 import json
@@ -38,7 +40,8 @@ GROUND = STILL + [unreal.ObjectTypeQuery.OBJECT_TYPE_QUERY2]                    
 people = {}           # the body's component -> what is known of this person
 found = {}            # (who, what) -> (when, where, how long)
 count = {"looks": 0, "people": set(), "gun": 0.0, "back": 0.0, "errors": []}
-clock = {"next": 0.0, "list": 0.0, "world": None, "handle": None}
+ways = {}             # (who, what) -> from where to where somebody went through a wall
+clock = {"next": 0.0, "list": 0.0, "world": None, "handle": None, "blocks": None}
 
 
 def prop(o, name, other=None):
@@ -87,8 +90,11 @@ def gather(w):
     for c in list(people):
         if c not in seen:
             del people[c]
+    if clock["blocks"] is None:                                                        # (once for each level)
+        clock["blocks"] = {label(b)[:-6]: b for b in GS.get_all_actors_of_class(w, unreal.StaticMeshActor) if label(b).endswith("_Block")}
     for c, (a, _p) in seen.items():
-        people.setdefault(c, {"who": a, "name": label(a), "last": None, "since": {}})
+        name = label(a)
+        people.setdefault(c, {"who": a, "name": name, "last": None, "since": {}, "own": [b for b in (clock["blocks"].get(name),) if b]})
 
 
 def guns(a):
@@ -120,7 +126,7 @@ def look_at(w, c, p, t):
         return out
     count["people"].add(p["name"])
     at = {b: c.get_socket_location(b) for b in set(PARTS + LOWEST + ("middle_02_r", "middle_01_l", "spine_05"))}
-    mid, own = at["pelvis"], [a, *a.get_attached_actors()]
+    mid, own = at["pelvis"], [a, *a.get_attached_actors(), *p["own"], *{q["who"] for q in people.values() if q["who"] != a and unreal.SystemLibrary.is_valid(q["who"])}]
     gone = prop(a, "bSinking", False) or (prop(a, "CollectStage", 0) or 0) > 0        # (Grifinik takes them: they dissolve)
     # (they sit in the helicopter; its pilots are parts of the helicopter itself)
     tied = a.get_attach_parent_actor() is not None or "pilot" in c.get_name().lower()
@@ -140,6 +146,8 @@ def look_at(w, c, p, t):
             got = hit(w, before, at["spine_03"], STILL, own)
             if got and not got[2]:
                 out[f"through a wall: {label(got[0])}"] = got[1]
+                q = at["spine_03"]
+                ways.setdefault((p["name"], f"through a wall: {label(got[0])}"), f", on the way from {before.x:.0f}, {before.y:.0f} to {q.x:.0f}, {q.y:.0f} in {t - then:.2f} s")
     p["last"] = (t, at["spine_03"])
     if not (gone or tied):
         low = min(at[b].z for b in LOWEST)
@@ -184,7 +192,7 @@ def tick(_dt):
         w = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
         if w != clock["world"]:                                                        # (another level: everybody is new)
             people.clear()
-            clock.update(world=w, next=0.0, list=0.0)
+            clock.update(world=w, next=0.0, list=0.0, blocks=None)
         t = GS.get_time_seconds(w) if w else 0.0
         if w and t > 1.0 and t >= clock["next"] and not GS.is_game_paused(w):
             clock["next"] = t + LOOK
@@ -211,7 +219,7 @@ def report(check, least=1):
     bad, meant = findings()
     for name, kinds in (("nobody sticks in a wall", ("in a wall",)), ("nobody walks through a wall", ("through a wall",)),
                         ("everybody stands on the ground", ("in the air", "in the floor")), ("every gun is in a hand or on a back", ("gun",))):
-        these = [f"{who} {what} at {at.x:.0f}, {at.y:.0f}, {at.z:.0f} ({t:.0f} s, for {long:.1f} s)" for who, what, t, at, long in bad if what.startswith(kinds)]
+        these = [f"{who} {what} at {at.x:.0f}, {at.y:.0f}, {at.z:.0f} ({t:.0f} s, for {long:.1f} s{ways.get((who, what), '')})" for who, what, t, at, long in bad if what.startswith(kinds)]
         check("watchman: " + name, not these, "; ".join(these[:12]) + (f" ... and {len(these) - 12} more" if len(these) > 12 else ""))
     check("watchman: he was awake", len(count["people"]) >= least and not count["errors"],
           f"{count['looks']} looks at {len(count['people'])} people, guns at most {count['gun']:.0f} cm from a hand and {count['back']:.0f} from a back"

@@ -15,6 +15,7 @@ Saved/patch_blueprints_report.txt; it should say ERRORS (0).
 
 import difflib
 import os
+import re
 import sys
 import traceback
 
@@ -1922,13 +1923,53 @@ def alive():
     return [h]
 
 
+def block_at(text, first):
+    """A whole piece of a graph from its "(" on, to the ")" that closes it."""
+    deep = 0
+    for i in range(first, len(text)):
+        deep += {"(": 1, ")": -1}.get(text[i], 0)
+        if deep == 0:
+            return text[first:i + 1]
+    raise RuntimeError("a bracket stays open")
+
+
+def through_doors():
+    """Who leaves a room goes through its door (seen by the watchman on 2 Jan 2027): the three soldiers at the end of Mission 1
+    walked out through the elevator's wall, and in Mission 2 the soldier behind you cut the corner of the hall's door."""
+    s = L.load_bp("BP_StoryDirector")
+    text = T.read_dsl(s, "EventGraph/EndingAnswer")
+    loops = [b for b in (block_at(text, m.start()) for m in re.finditer(r"\(for \S+ \(`self\.LiftSoldiers`\)", text)) if "Wander`" in b and "StopWander`" not in b]
+    if loops:
+        who = loops[0].split()[1]
+        text = text.replace(loops[0], f"(for {who} (`self.LiftSoldiers`)\n    (`{ACTOR}.StopWander` {who})\n    (`{ACTOR}.StartRoute` {who} 1 150.0 false))", 1)
+        write(s, "EventGraph/EndingAnswer", text)
+        text = T.read_dsl(s, "EventGraph/EndingAnswer")
+    if not re.search(r"StartRoute` \S+ 1 150", text):
+        raise RuntimeError(f"EndingAnswer: nobody walks out through the door:\n{text}")
+    L.compile_bp(s)
+
+    d = unreal.load_asset("/Game/Offshore/Blueprints/BP_OffshoreDirector")
+    text = T.read_dsl(d, "EventGraph/HallEnter")
+    post = next((x for x in text.split("\n") if "Array_Add" in x and "TmpRoute" in x and "EscortBPost" in x), None)
+    if post is None:
+        raise RuntimeError(f"HallEnter: the soldier behind you has no way to his place:\n{text}")
+    door = post.replace("(`self.EscortBPost`)", "(`KismetMathLibrary.MakeVector` -470.0 0.0 (.z (`self.EscortBPost`)))")
+    if "-470.0 0.0" not in text:
+        write(d, "EventGraph/HallEnter", text.replace(post, door + "\n" + post, 1))
+        if "-470.0 0.0" not in T.read_dsl(d, "EventGraph/HallEnter"):
+            raise RuntimeError("HallEnter: the way through the door is not in it")
+    L.compile_bp(d)
+    L.EAL.save_loaded_asset(d, only_if_is_dirty=False)
+    return [s]
+
+
 def main():
     try:
         with L.tool_raising_exceptions():
             touched = []
             steps = (weapons, small_things, rain, targets, beast, graphs, hands, way_home, calm, lightning,
                      fear_legs, hiding, glass, notebook, dissolve, turning, girls_room, look_down,
-                     people, pistol, squad, crew, drawings, manners, line, steady, house_rules, aboard, light_colors, alive)
+                     people, pistol, squad, crew, drawings, manners, line, steady, house_rules, aboard, light_colors, alive, through_doors)
             only = os.environ.get("BREAKOUT_PHASE", "all").split(",")   # -Phase hiding,glass: only these steps
             for step in [f for f in steps if "all" in only or f.__name__ in only]:
                 touched += step()

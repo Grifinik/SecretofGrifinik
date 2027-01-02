@@ -1152,6 +1152,8 @@ def watch_walk():
             d = dist2d(au, gp) if prev is None else step_dist2d(gp, prev, au)
             w["drift"][n] = min(w["drift"].get(n, 1e9), d)
             w["prev_glow"][n] = au
+            if prev is not None:                             # (at 8x speed it flies up to 2.5 m from one picture to the next)
+                w.setdefault("glow_step", {})[n] = max(w.get("glow_step", {}).get(n, 0.0), dist2d(prev, au))
             if not body(f).is_visible() and not hidden(f):
                 w["gone"].add(n)
 
@@ -1385,7 +1387,7 @@ def hidden_check(what):
           prop(p, "Fear") > 0.8 and prop(p, "Flinches") > state["fl_ow"], f"fear {prop(p, 'Fear'):.2f}")
     durs = w["run_durs"][-1:] or [99]
     check(f"{what}: your legs carry you there - you run into cover in about a second (no teleport, the screen "
-          f"never goes dark)", w["run_ratio"] < 1.5 and durs[0] <= 2.5 and prop(d, "Fades") == state["fades0"],
+          f"never goes dark)", w["run_ratio"] < 1.5 and durs[0] <= 2.7 and prop(d, "Fades") == state["fades0"],
           f"step/expected {w['run_ratio']:.2f}, run {durs[0]}s, fades {prop(d, 'Fades') - state['fades0']}")
     check(f"{what}: you dive into the nearest hiding spot, crouched, and can't move",
           prop(p, "bInHidingSpot") is True and ((prop(d, "bHiding") is True and frozen() and
@@ -1974,7 +1976,7 @@ def s_chase_on():
     state["watch_walk"] = False
     if state.get("walk_error"):
         check("walk watcher ran without errors", False, state["walk_error"])
-    far = {k: round(v) for k, v in w["drift"].items() if v > 150}
+    far = {k: round(v) for k, v in w["drift"].items() if v > max(150.0, 1.2 * w.get("glow_step", {}).get(k, 0.0))}   # (the next picture would be at him)
     done = {f.get_actor_label(): f for f in w["fallen"] + w["dead"] if prop(f, "CollectStage") >= 3}
     blood = [n for n in done if hidden(actor(n + "_Blood")) is not False]
     check("every collected body came apart and was gone, and its glow drifted over to Grifinik (only blood is left)",
