@@ -70,8 +70,8 @@ class Piece:
     """A thing in the level as a box: its name, its place, its turn (roll, pitch, yaw), its size from its own middle
     (low and high corner, cm). seen: you can see it. solid: nobody gets through it."""
 
-    def __init__(self, name, at, turn, low, high, seen=True, solid=True, mesh=""):
-        self.name, self.seen, self.solid, self.pin, self.mesh = name, seen, solid, at, mesh
+    def __init__(self, name, at, turn, low, high, seen=True, solid=True, mesh="", scale=(1, 1, 1)):
+        self.name, self.seen, self.solid, self.pin, self.mesh, self.scale = name, seen, solid, at, mesh, scale
         self.half = tuple(abs(h - l) / 2 for l, h in zip(low, high))
         self.ax = axes(*turn)
         mid = tuple((l + h) / 2 for l, h in zip(low, high))
@@ -159,10 +159,10 @@ def sinks_in(p, q, down):
     a, b = shapes()[p.mesh], shapes()[q.mesh]
     n = 0
     for c in a:
-        v = [(c[i] + 0.5) * CELL for i in range(3)]
+        v = [(c[i] + 0.5) * CELL * p.scale[i] for i in range(3)]
         d = [p.pin[j] + sum(v[i] * p.ax[i][j] for i in range(3)) - q.pin[j] for j in range(3)]
         d[2] -= down
-        n += tuple(int(dot(d, q.ax[i]) // CELL) for i in range(3)) in b
+        n += tuple(int(dot(d, q.ax[i]) / q.scale[i] // CELL) for i in range(3)) in b
     return n
 
 
@@ -181,7 +181,7 @@ def not_lying(pieces):
             out.append((p, "has nothing under it"))
         elif blind:
             out.append((p, f"is inside {blind[0].name}, and nobody knows its real shape: run Scripts/check_level.py --shapes {blind[0].mesh or blind[0].name} {p.mesh or p.name}"))
-        elif not any(sinks_in(p, q, NEAR + 0.5) > sinks_in(p, q, 0) + 8 for q in inside):
+        elif not any(max(sinks_in(p, q, d) for d in (1, 2, NEAR + 0.5)) > sinks_in(p, q, 0) + 8 for q in inside):
             out.append((p, f"hangs in the air inside {inside[0].name}"))
     return out
 
@@ -298,7 +298,7 @@ def pieces(level):
             continue
         low, high = size[e["m"]]
         out.append(Piece(f"{e['m']} ({e['group']}) at {', '.join(str(round(v)) for v in e['loc'])}", e["loc"], e["rot"],
-                         [v * k for v, k in zip(low, e["scale"])], [v * k for v, k in zip(high, e["scale"])], solid=False, mesh=e["m"]))
+                         [v * k for v, k in zip(low, e["scale"])], [v * k for v, k in zip(high, e["scale"])], solid=False, mesh=e["m"], scale=e["scale"]))
     for b in art.get("solid", []):
         out.append(Piece("furniture at " + ", ".join(str(round(v)) for v in b["loc"]), b["loc"], (0, 0, b["yaw"]),
                          [-v / 2 for v in b["size"]], [v / 2 for v in b["size"]], seen=False))

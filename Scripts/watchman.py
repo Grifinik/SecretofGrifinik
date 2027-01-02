@@ -97,14 +97,17 @@ def gather(w):
         people.setdefault(c, {"who": a, "name": name, "last": None, "since": {}, "own": [b for b in (clock["blocks"].get(name),) if b]})
 
 
-def guns(a):
-    """The guns somebody carries: in the hand (parts of them) or slung (things tied to them)."""
+def guns(a, body):
+    """The guns somebody carries: in the hand (parts of them) or slung (things tied to them). In the school one actor has many bodies:
+    a gun belongs to the body it hangs on."""
     parts = list(a.get_components_by_class(unreal.StaticMeshComponent))
     for b in a.get_attached_actors():
         if not b.get_editor_property("hidden"):
             parts += b.get_components_by_class(unreal.StaticMeshComponent)
     for c in parts:
-        m = prop(c, "static_mesh")
+        m, holder = prop(c, "static_mesh"), c.get_attach_parent()
+        if holder != body and holder in people:
+            continue
         if m and c.is_visible() and GUN.search(m.get_name() + " " + c.get_name()) and not re.search("strap|sling$", m.get_name(), re.I):
             yield c, m
 
@@ -126,7 +129,8 @@ def look_at(w, c, p, t):
         return out
     count["people"].add(p["name"])
     at = {b: c.get_socket_location(b) for b in set(PARTS + LOWEST + ("middle_02_r", "middle_01_l", "spine_05"))}
-    mid, own = at["pelvis"], [a, *a.get_attached_actors(), *p["own"], *{q["who"] for q in people.values() if q["who"] != a and unreal.SystemLibrary.is_valid(q["who"])}]
+    mid, own = at["pelvis"], unreal.Array(unreal.Actor)
+    own.extend([a, *a.get_attached_actors(), *p["own"], *clock["all"]])
     gone = prop(a, "bSinking", False) or (prop(a, "CollectStage", 0) or 0) > 0        # (Grifinik takes them: they dissolve)
     # (they sit in the helicopter; its pilots are parts of the helicopter itself)
     tied = a.get_attach_parent_actor() is not None or "pilot" in c.get_name().lower()
@@ -157,7 +161,7 @@ def look_at(w, c, p, t):
             out["in the air"] = mid
         elif up < -LOW:
             out["in the floor"] = mid
-    for g, m in guns(a):
+    for g, m in guns(a, c):
         slung = g.get_owner() != a
         d = min(away(g, m, at[b]) for b in (("spine_03", "spine_05") if slung else ("middle_02_r", "middle_01_l", "hand_r", "hand_l")))
         k = "back" if slung else "gun"
@@ -171,6 +175,8 @@ def look(w, t):
     if t >= clock["list"]:
         gather(w)
         clock["list"] = t + 1.0
+    # everybody, once per look. Not the pilots: they belong to the helicopter itself, and who sits in its cabin would have nothing under him
+    clock["all"] = list({q["who"] for k, q in people.items() if "pilot" not in k.get_name().lower() and unreal.SystemLibrary.is_valid(q["who"])})
     count["looks"] += 1
     for c, p in list(people.items()):
         try:
