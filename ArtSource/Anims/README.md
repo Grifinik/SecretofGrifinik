@@ -42,3 +42,6 @@ Unreal animations in `/Game/Characters/Anims`.
   (right hand), `A_Talk_Both`, `A_Talk_Open_L`, `A_Talk_Beat_L` (left hand, also for who holds a rifle low). The game lays them over the arms of whoever says
   a line (`GrifinikStoryAnim.cpp`: `SomebodySays`, called by the HUD for every subtitle). `A_Talk_Hand` is the General's hand on your shoulder (everything above
   the hips; up at 1.0 s, he breathes until 1.5 s, back at 2.7 s).
+- `work_anims.json` (`scripts/work.py`): three people at work in the hangar of Mission 2, loops of about 8 s: `A_Work_Kneel` (a mechanic at a wheel, lamp in the
+  left hand), `A_Work_Write` (writes on a clipboard, looks up now and then), `A_Work_Wipe` (wipes a rifle on a bench of 93 cm). `held` says what lies in the left
+  hand and how; `WORKERS` in `Scripts/build_offshore.py` places them.

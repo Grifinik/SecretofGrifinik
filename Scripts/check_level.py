@@ -171,6 +171,8 @@ def not_lying(pieces):
         inside = [q for q in under if q.high[2] > p.low[2] + 4]      # (in a rack, a crate, a cupboard: there the box says nothing)
         if len(inside) < len(under):
             continue
+        if any(q.solid and q.name in {i.name for i in inside} and abs(q.high[2] - p.low[2]) < 1 and q.near(p.at[0], p.at[1]) <= 1 for q in pieces):
+            continue                                                 # (a bench with a board behind it: it lies on the gray box's top)
         blind = [q for q in inside if p.mesh not in shapes() or q.mesh not in shapes()]
         if not inside:
             out.append((p, "has nothing under it"))
@@ -208,6 +210,8 @@ def sizes():
                 out.setdefault(v, b)
     with open(os.path.join(ROOT, "ArtSource", "Items", "props.json"), encoding="utf-8") as f:
         out.update({p["name"]: [p["min"], p["max"]] for p in json.load(f)["props"]})
+    with open(os.path.join(ROOT, "ArtSource", "City", "Meshes", "meshes.json"), encoding="utf-8") as f:
+        out.update({f"SM_City_{n}": p["size"] for n, p in json.load(f).items()})
     for n, (file, low, high) in known()["sizes"].items():
         if not out.get(n) or file == fingerprint(model(n)):
             out[n] = [low, high]
@@ -237,6 +241,7 @@ def build(level):
             g["Actor"].get_components_by_class = parts
             Comp.get_name = lambda c: c._n
             Comp.set_collision_profile_name = lambda c, n: c._p.__setitem__("profile", str(n))
+            g["Actor"].attach_to_component = lambda a, to, bone="", *_: a._p.__setitem__("InHand", bool(bone))      # (on a bone: in somebody's hand)
             g["env_art"].item_look = lambda c, m, loc=(0, 0, 0), rot=(0, 0, 0), scale=1.0: items.append((c.own, m, loc, rot, scale)) or True
             exec(compile("exec(\"src=open" + last, path, "exec"), g)
     finally:
@@ -257,7 +262,11 @@ def pieces(level):
         xyz = (a.loc.x, a.loc.y, a.loc.z) if hasattr(a.loc, "x") and isinstance(a.loc.x, float) else None
         if xyz is None:
             continue
-        if "StaticMeshActor" in a.cls:
+        if a._p.get("InHand") is True:
+            continue
+        if a.lab.startswith("Worker_") and "SkeletalMesh" in a.cls:      # (a body without a Blueprint: its place is at its feet)
+            people.append(a)
+        elif "StaticMeshActor" in a.cls:
             m = a.static_mesh_component.mesh
             m = re.sub(r"^(asset:)?(.*/)?(SM_Env_)?|\..*$", "", m._n) if hasattr(m, "_n") else ""
             s = (a.sc.x, a.sc.y, a.sc.z)
@@ -322,7 +331,7 @@ def ways(level, out, people):
     found, walked = {}, set()
     for a in people:
         who, r, x, y = a.lab, WIDE.get(a.lab, PERSON), a.loc.x, a.loc.y
-        half = 60.0 if who in WIDE else 50.0 * a.sc.z
+        half = 60.0 if who in WIDE else 0.0 if who.startswith("Worker_") else 50.0 * a.sc.z
         floor = a.loc.z - half
         if a._p.get("bStartDead") is True:                     # the dead fall over: their chest comes to lie DeathOffset away
             d, t = a._p["DeathOffset"], axes(0, 0, a.rot.yaw)

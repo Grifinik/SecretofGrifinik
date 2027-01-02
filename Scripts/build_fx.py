@@ -107,6 +107,13 @@ def build_aura():
         err(f"aura colour is not linked to User.AuraColor: {linked}")
     else:
         log("NS_ArmyAura: particle colour comes from the user parameter AuraColor")
+    # a mote right before your eyes is only a big blur: nothing of the aura is drawn closer than 70 cm
+    near = [r for r in unreal.ObjectIterator(unreal.NiagaraSpriteRendererProperties) if f".{AURA_NAME}:" in r.get_path_name()]
+    for r in near:
+        r.set_editor_property("enable_camera_distance_culling", True)
+        r.set_editor_property("min_camera_distance", 70.0)
+        r.set_editor_property("max_camera_distance", 100000.0)
+    (log if near else err)(f"{AURA_NAME}: {len(near)} renderers draw nothing right before your eyes")
     L.EAL.save_asset(f"{L.FX_DIR}/{AURA_NAME}", only_if_is_dirty=False)
 
 # ---------------------------------------------------------------------------

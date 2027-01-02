@@ -36,7 +36,9 @@ def asset(path):
 
 
 def art_mesh(m):
-    """The mesh of a name in placement.json: SM_<item> as it is, everything else is SM_Env_<name>."""
+    """The mesh of a name in placement.json: SM_City_<piece of Mission 3's city>, SM_<item> as it is, everything else is SM_Env_<name>."""
+    if m.startswith("SM_City_"):
+        return asset(f"/Game/Art/City/Meshes/{m}")          # (import_city_art.py)
     return asset(f"{ITEMS}/{m}" if m.startswith("SM_") else f"{PROPS}/SM_Env_{m}")
 
 
@@ -229,16 +231,22 @@ def dress(level, director=None):
             n["plain"] += 1
     groups = {}
     for e in P["extras"]:
-        groups.setdefault((e["group"], e["m"]), []).append(transform(e["loc"], e["rot"], e["scale"]))
+        groups.setdefault((e["group"], e["m"], tuple(e.get("tint") or ())), []).append(transform(e["loc"], e["rot"], e["scale"]))
     cull = CULL[level]
     lamps = {"LampsGlow": [], "AlarmLampsGlow": []}
-    for (g, m), ts in sorted(groups.items(), key=lambda kv: kv[0]):
+    for (g, m, tint), ts in sorted(groups.items(), key=lambda kv: kv[0]):
         art = art_mesh(m)
         if art is None:
             missing.add(m)
             continue
         a = instances(f"Env_{g}_{m}", f"Art/{g}", art, ts, cull.get(g, cull[""]), g not in NO_SHADOW,
                       hidden=g == "AlarmLampsGlow")
+        if tint:
+            c = a.get_component_by_class(unreal.HierarchicalInstancedStaticMeshComponent)
+            for i, s in enumerate(art.get_editor_property("static_materials")):
+                mi = s.get_editor_property("material_interface")
+                if mi and mi.get_name().startswith("MI_Env_"):
+                    c.set_material(i, tinted(mi.get_name(), tint))
         if g in lamps:
             lamps[g].append(a)
     if P.get("solid"):
