@@ -105,6 +105,17 @@ def light(x, y, z, radius=1100.0):
     lights.append((*here(x, y), z, radius))
 
 
+LAMP_FALL = 4.0
+
+
+def lamp_strength(x, y, z, radius, lumens):
+    """A lamp without the square law (build_city.py, lamps()): so strong that the floor under it gets what a real lamp of so many lumens would give it."""
+    deep = z - max((b["c"][2] + b["s"][2] / 2 for b in boxes if b["kind"] in ("Floor", "Ground") and abs(b["c"][0] - x) < b["s"][0] / 2
+                    and abs(b["c"][1] - y) < b["s"][1] / 2 and b["c"][2] + b["s"][2] / 2 < z - 60), default=0.0)
+    real = lumens * 1e4 / (4 * math.pi) / deep ** 2 * (1 - (deep / radius) ** 4) ** 2
+    return real / (1 - (deep / radius) ** 2) ** LAMP_FALL
+
+
 def sign(text, x, y, z, yaw):
     signs.append((text, *here(x, y), z, yaw + (frame[4] if frame else 0)))
 

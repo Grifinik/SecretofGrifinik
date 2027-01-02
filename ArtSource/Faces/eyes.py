@@ -17,6 +17,7 @@ ART = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "
 SHUT = .90                            # the upper lid comes down so much of the way, the lower one comes up the rest
 SPAN_UP, SPAN_LOW = 26.0, 24.0        # so far from its edge (degrees round the eyeball) the skin of a lid still moves
 SIDE, UP, DOWN = math.radians(15), math.radians(10), math.radians(12)
+FOLDS = ("Girl",)                     # whose closing lids slide under the fold below the brow (the General's brow hangs low: his lids come down with it)
 FBX = dict(apply_unit_scale=True, global_scale=1.0, apply_scale_options='FBX_SCALE_NONE', axis_forward='-Z', axis_up='Y', add_leaf_bones=False,
            primary_bone_axis='Y', secondary_bone_axis='X', armature_nodetype='NULL', use_armature_deform_only=False, use_mesh_modifiers=False)
 
@@ -53,7 +54,7 @@ def faces(me, mask):
     return [tuple(f.vertices) for f in me.polygons if mask[f.vertices[0]]]
 
 
-def shapes(o):
+def shapes(o, folds=False):
     me = o.data
     co, lab = parts(me)
     n = len(co)
@@ -117,6 +118,21 @@ def shapes(o):
         here = [j for j in np.unique(lab[loose]) if far[lab[loose] == j].min() < .25]      # (the brows stay where they are)
         loose = loose[np.isin(lab[loose], here)]
 
+        def skin_at(x, th):
+            """How far from the axis the open eye's skin is (None: nothing there)."""
+            some = sorted(f for f in (look(x + q, th)[0] for q in (-.013, 0, .013)) if f)           # (a ray can slip through a seam)
+            return some[len(some) // 2] if some else None
+
+        def lies(x, th, tu, tl, room):
+            """Where the skin of a closing lid lies: on the eyeball where the eye was open, above and below that where it always was. Without this the thick
+            skin under the brow came down with the lid like a tent, out of the brow's shadow (a bright spot in the game, 2 Jan 2027)."""
+            r = (look(x, th)[1] or ball_at(x, th)) + room
+            f = skin_at(x, th) if th >= tu or th <= tl else None
+            if f is None:
+                return r
+            k = .11                                                  # (a soft fold where the two meet)
+            return .5 * (r + f + math.sqrt((r - f) ** 2 + k * k)) - .5 * k
+
         def lids(name, part, up=0.0, low_up=0.0, ball=tree_b, room=.05):
             """part: how far shut. up, low_up: the lids go so far up (radians). room: so far they stay away from the eyeball (cm)."""
             new = out[name]
@@ -139,7 +155,10 @@ def shapes(o):
                     b1, b2 = ball_at(x, th), ball_at(x, t2, ball)
                     over = rho - b1
                     r2 = rho + (b2 - b1) * w if over > -.02 else rho          # over the cornea it goes a little farther out
-                    if over > -.02 and not hard:
+                    if folds and part and over > -.02 and not hard:
+                        r2 = rho + (lies(x, t2, tu, tl, room) - lies(x, th, tu, tl, room)) * edge
+                        r2 = max(r2, b2 + room * w * edge)
+                    elif over > -.02 and not hard:
                         r2 = max(r2, b2 + room * w * edge + max(over, 0) * (1 - w * edge))
                     new[i] = c + np.array([x, -math.cos(t2) * r2, math.sin(t2) * r2])
         lids("BlinkHalf", .5, room=.1)
@@ -160,7 +179,7 @@ def main(name, where=None):
     print(name)
     if o.data.shape_keys:
         o.shape_key_clear()
-    co, new = shapes(o)
+    co, new = shapes(o, name in FOLDS)
     o.shape_key_add(name="Basis", from_mix=False)
     for k, v in new.items():
         s = o.shape_key_add(name=k, from_mix=False)

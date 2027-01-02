@@ -722,6 +722,7 @@ class Dress:
             else:
                 self.stand(q, x, y, {"Suitcase": (76, 40, 46), "Trolley": (110, 70, 100), "Bin": (50, 50, 84), "Kiosk": (260, 200, 250), "Sandbags": (290, 46, 100), "Hedgehog": (130, 130, 100),
                                      "RoadBlock": (200, 50, 92)}[q], r.uniform(0, 360), 2.5, room=110, glass=7 if q == "RoadBlock" else 4, paint=r.choice(((.5, .62, .46), (.72, .34, .26), (.55, .62, .7))))
+        self.square_south(*self.places["square"])
         for n, (x0, y0, x1, y1) in self.places.items():
             if n in ("rail_yard", "square"):
                 continue
@@ -754,6 +755,99 @@ class Dress:
             x, y = r.uniform(x0 + 200, x1 - 200), r.uniform(y0 + 200, y1 - 200)
             q, size = r.choice((("Barrel", (60, 60, 90)), ("Pallets", (124, 90, 44)), ("Tyres", (90, 80, 64)), ("LampTilted", (26, 26, 240))))
             self.stand(q, x, y, size, r.uniform(0, 360), 2.5, room=130, paint=(.45, .5, .42))
+
+    def prop(self, mesh, x, y, size, yaw=0.0, room=90.0, gap=15.0, group="Street", z=2.5):
+        """stand() for a prop of ArtSource/Env that fills a cube of 1 m: as big as `size`."""
+        w, d, h = size
+        if not self.clear(x, y, w, d, yaw, room, gap):
+            return False
+        self.put(mesh, x, y, z + h / 2, yaw, (w / 100, d / 100, h / 100), group=group)
+        cc, ss = abs(math.cos(math.radians(yaw))), abs(math.sin(math.radians(yaw)))
+        a, b = (w * cc + d * ss) / 2, (w * ss + d * cc) / 2
+        self.block(x - a, y - b, x + a, y + b)
+        self.posts.append((round(x, 1), round(y, 1), z + h / 2, w, d, h, round(yaw, 1)))
+        return True
+
+    def square_south(self, x0, y0, x1, y1):
+        """The square's other half (it looked empty in the game, 2 Jan 2027): lawns gone wild, a street market, and the buses that were to fetch the people."""
+        r = random.Random(23)
+        ground, edge, grown = (.80, .84, .62), (.70, .70, .72), ("Grass", "Grass", "Grass2", "GrassLow", "GrassLow", "Weeds")
+        # four lawns with a border of stone, old trees on them and benches that look at them
+        for lx, ly, w, d in ((x0 + 2350, y0 + 7150, 2300, 1500), (x0 + 5500, y0 + 7200, 2300, 1500), (x0 + 1900, y0 + 4250, 1500, 1900), (x1 - 2200, y0 + 1150, 1900, 900)):
+            for i in range(round(w / 500)):
+                n = round(w / 500)
+                self.put("Band", lx - w / 2 + w * (i + .5) / n, ly, 3.3, 0, (w / n / 500, d / 60, 1), "CityGround", ground, group="Street")
+            for a, b, yaw, long in ((0, -d / 2, 0, w + 50), (0, d / 2, 0, w + 50), (-w / 2, 0, 90, d), (w / 2, 0, 90, d)):
+                for i in range(4):
+                    t = (i + .5) / 4 - .5
+                    self.put("Band", lx + a + (t * long if yaw == 0 else 0), ly + b + (t * long if yaw else 0), 3.7, yaw, (long / 4 / 500, .8, 1), "CityConcrete", edge, group="Street")
+            for _ in range(int(w * d / 2.4e4)):
+                k = r.uniform(.6, 1.15)
+                self.put(r.choice(grown), lx + r.uniform(-.48, .48) * w, ly + r.uniform(-.47, .47) * d, 2.6, r.uniform(0, 360), (k, k, k * r.uniform(.7, 1.1)), group="Grass")
+            for _ in range(5):
+                x, y = lx + r.uniform(-.4, .4) * w, ly + r.uniform(-.34, .34) * d
+                self.stand(r.choice(("TreeA", "TreeB", "TreeC")), x, y, (34, 34, 240), r.uniform(0, 360), 2, s=r.uniform(.8, 1.15), room=130, gap=230, group="Trees")
+            for i in range(3):
+                self.stand("Bench" if i != 1 else "Planter", lx + (i - 1) * w * .32, ly + d / 2 + 95, (184, 50, 46) if i != 1 else (150, 150, 60), 0, 2.5, room=90)
+                self.stand("Bench" if i != 2 else "Bin", lx + (i - 1) * w * .32, ly - d / 2 - 95, (184, 50, 46) if i != 2 else (50, 50, 84), 180, 2.5, room=90)
+        # the market: two rows of stalls that look at each other, with what was sold there
+        for row, (ly, face) in enumerate(((y1 - 2150, 0.0), (y1 - 1250, 180.0))):
+            for i in range(7):
+                x = x0 + 1150 + 480 * i + r.uniform(-30, 30)
+                if r.random() < .12 or not self.stand("MarketStall", x, ly + r.uniform(-25, 25), (300, 220, 236), face + r.uniform(-5, 5), 2.5, room=110, gap=40, group="Cars"):
+                    continue
+                f = 1 if face == 0 else -1
+                for _ in range(3):
+                    q, size = r.choice((("Env:Crate_A", (80, 64, 62)), ("Env:Crate_B", (76, 76, 70)), ("Env:Crate_C", (110, 74, 70)), ("Barrel", (60, 60, 90)), ("Pallets", (124, 90, 44))))
+                    a, b, yaw = x + r.uniform(-170, 170), ly - f * r.uniform(165, 240) if r.random() < .7 else ly + f * r.uniform(170, 260), r.uniform(0, 360)
+                    if q[:3] == "Env":
+                        self.prop(q, a, b, size, yaw, room=80)
+                    else:
+                        self.stand(q, a, b, size, yaw, 2.5, room=80, paint=r.choice(((.5, .62, .46), (.72, .34, .26), (.55, .62, .7))))
+                for _ in range(2):
+                    self.put(r.choice(("Papers", "Litter", "Papers")), x + r.uniform(-240, 240), ly + f * r.uniform(150, 420), 2.6, r.uniform(0, 360), group="Litter")
+        # the buses: side by side, noses to the camp; the people queued between barriers, and what they carried still lies there
+        for i, (turn, back) in enumerate(((2, 0), (-3, 60), (4, -40), (-11, 210))):
+            x, y = x0 + 6900 + 620 * i, y1 - 2350 + back
+            if not self.prop("Env:Bus", x, y, (1150, 290, 330), 90 + turn, room=150, gap=60, group="Cars"):
+                continue
+            for k in range(2):
+                self.stand("RoadBlock", x + 300, y - 820 - 235 * k, (200, 50, 92), 90 + r.uniform(-8, 8), 2.5, room=90, glass=6)
+            for _ in range(6):
+                q = r.choice(("Suitcase", "Suitcase", "Suitcase", "Trolley", "Wheelchair", "Papers", "Litter"))
+                a, b, yaw = x + r.uniform(-250, 280), y - r.uniform(680, 1150), r.uniform(0, 360)
+                if q in ("Papers", "Litter"):
+                    self.put(q, a, b, 2.6, yaw, group="Litter")
+                else:
+                    self.stand(q, a, b, {"Suitcase": (76, 40, 46), "Trolley": (110, 70, 100), "Wheelchair": (70, 100, 92)}[q], yaw, 2.5, room=80, paint=r.choice(((.5, .62, .46), (.72, .34, .26), (.55, .62, .7))))
+        # behind the camp's tents: what was brought for the people, in stacks (here you come into the square)
+        for cx, cy in ((x0 + 1500, y0 + 900), (x0 + 2500, y0 + 1050), (x0 + 3500, y0 + 850), (x0 + 6300, y0 + 1000)):
+            for i in range(3):
+                for j in range(2):
+                    q, size = r.choice((("Env:Crate_A", (110, 84, 80)), ("Env:Crate_C", (130, 90, 88)), ("Env:Crate_B", (90, 90, 84)), ("Barrel", (60, 60, 90)), ("Pallets", (124, 90, 44))))
+                    x, y, yaw = cx + 165 * (i - 1) + r.uniform(-14, 14), cy + 145 * (j - .5) + r.uniform(-12, 12), r.gauss(0, 6) + r.choice((0, 180))
+                    if r.random() < .15:
+                        continue
+                    if q[:3] != "Env":
+                        self.stand(q, x, y, size, yaw, 2.5, room=90, gap=2, paint=r.choice(((.5, .62, .46), (.55, .62, .7))))
+                    elif self.prop(q, x, y, size, yaw, gap=2) and r.random() < .55:      # (a second one on top)
+                        w, d, h = (v * r.uniform(.8, .95) for v in size)
+                        self.put(q, x + r.uniform(-4, 4), y + r.uniform(-4, 4), 2.5 + size[2] + h / 2, yaw + r.uniform(-12, 12), (w / 100, d / 100, h / 100), group="Street")
+                        self.posts.append((round(x, 1), round(y, 1), 2.5 + size[2] + h / 2, w, d, h, round(yaw, 1)))
+            for _ in range(5):
+                self.put(r.choice(("Papers", "Litter", "Papers")), cx + r.uniform(-450, 450), cy + r.uniform(-350, 350), 2.6, r.uniform(0, 360), group="Litter")
+        # grass in the joints of the big fields
+        for _ in range(260):
+            i, t, k = r.randint(1, 7), r.random(), r.uniform(.3, .8)
+            x, y = (x0 + (x1 - x0) * i / 8 + r.uniform(-24, 24), y0 + (y1 - y0) * t) if r.random() < .5 else (x0 + (x1 - x0) * t, y0 + (y1 - y0) * i / 8 + r.uniform(-24, 24))
+            self.put(r.choice(("Grass", "GrassLow", "GrassLow", "Weeds")), x, y, 2.6, r.uniform(0, 360), (k, k, k * r.uniform(.6, 1.1)), group="Grass")
+        # who kept order there: sandbags in a half circle, a lamp, a few barrels
+        gx, gy = x0 + 5250, y1 - 1750
+        for a in (-60, 0, 60):
+            self.stand("Sandbags", gx + 330 * math.sin(math.radians(a)), gy - 330 * math.cos(math.radians(a)), (290, 46, 100), a, 2.5, room=90, gap=0)
+        self.stand("FieldLamp", gx - 90, gy + 60, (110, 110, 250), 160, 2.5, room=90, glass=4)
+        self.prop("Env:Crate_B", gx + 110, gy + 40, (90, 90, 80), 20)
+        self.stand("Barrel", gx + 40, gy + 190, (60, 60, 90), 0, 2.5, room=80, paint=(.5, .62, .46))
 
     # ------------------------------------------------------------------------------------------------ what stood there as a gray box
     def over(self, b, mesh, yaw=None, s=None, dz=0.0, group="Cars", **kw):
@@ -1101,10 +1195,51 @@ class Dress:
             self.isles(name)
             self.hang(name)
         self.ceiling_lamps()
+        keep, self.r = self.r, random.Random(29)         # (numbers of its own: everything else stays where it was)
+        self.isles("Market", MORE_GOODS, (80.0, 45.0, 70.0))
+        self.under_the_sky("Market")
+        self.rugs("Apartments")
+        self.r = keep
 
-    def isles(self, name):
+    def under_the_sky(self, name):
+        """Where the roof fell in: its pieces lie below the hole, and grass grows in the daylight."""
+        r = self.r
+        lid = self.rooms[name][1]
+        x0, y0, x1, y1 = self.enter[name]
+        for i in range(int((x1 - x0) / 110)):
+            for j in range(int((y1 - y0) / 110)):
+                x, y = x0 + (i + .5) * 110 + r.uniform(-40, 40), y0 + (j + .5) * 110 + r.uniform(-40, 40)
+                if lid.at(x, y) or any(q[0] - 30 < x < q[2] + 30 and q[1] - 30 < y < q[3] + 30 and q[4] < 100 < q[5] + 60
+                                       for a in (-1, 0, 1) for b in (-1, 0, 1) for q in self.inner.get((int(x // 2000) + a, int(y // 2000) + b), ())):
+                    continue
+                way = min((math.dist(v[:2], (x, y)) for a in (-1, 0, 1) for b in (-1, 0, 1) for v in self.way3.get((int(x // 400) + a, int(y // 400) + b), ()) if abs(v[2]) < 120), default=999)
+                k = r.uniform(.5, .95)
+                self.put(r.choice(("Grass", "GrassLow", "GrassLow", "Weeds")), x, y, 1.0, r.uniform(0, 360), (k, k, k * r.uniform(.5, .9)), group="Grass")
+                if r.random() < .3:
+                    self.put(r.choice(("Litter", "Litter", "Papers")), x, y, 1.6, r.uniform(0, 360), (.8, .8, 1), group="Litter")
+                if way > 170 and r.random() < .2:
+                    k = r.uniform(.35, .6)
+                    self.put("Heap", x, y, 0, r.uniform(0, 360), (k, k, k * .6), "CityDebris", group="Heaps")
+                if way > 150 and r.random() < .16:       # (a sheet of the roof, half on a stone)
+                    self.put("Cube", x, y, 15, r.uniform(0, 360), (r.uniform(1.0, 1.9), r.uniform(.7, 1.0), .015), "CitySheet", r.choice(SHEETS), pitch=r.uniform(4, 9), roll=r.uniform(-7, 7), group="Heaps")
+
+    def rugs(self, name):
+        """Under most tables of the flats lies a rug: a border and a field in another colour."""
+        r = self.r
+        x0, y0, x1, y1 = self.enter[name]
+        for t in [t for t in self.items.get(("Table", "", "Rooms"), ()) if x0 < t[0] < x1 and y0 < t[1] < y1 and r.random() < .8]:
+            x, y, z, yaw, hw, hd = t[0], t[1], t[2], t[3] + r.gauss(0, 7), r.uniform(125, 155), r.uniform(95, 115)
+            far = math.hypot(hw, hd)
+            if any(q[4] < z + 100 and q[5] > z + 5 and q[0] < x + far and q[2] > x - far and q[1] < y + far and q[3] > y - far
+                   for i in (-1, 0, 1) for j in (-1, 0, 1) for q in self.inner.get((int(x // 2000) + i, int(y // 2000) + j), ())):
+                continue
+            field, border = r.choice((((.62, .9, 1.5), (1.1, 1.3, 1.2)), ((.95, 1.0, .9), (.45, .9, .9)), ((.8, 2.2, 1.2), (1.3, 2.6, 1.4)), ((.55, .7, .7), (1.2, 2.0, 1.3))))
+            self.put("Band", x, y, z, yaw, (hw / 250, hd / 30, 1), "Carpet", border, group="Rooms")
+            self.put("Band", x, y, z + .5, yaw, ((hw - 16) / 250, (hd - 16) / 30, 1), "Carpet", field, group="Rooms")
+
+    def isles(self, name, some=None, near=(95.0, 75.0, 80.0)):
         """What stands in the middle of a room: beds, desks, tables with chairs, screens. Further from the ways than the things along the walls."""
-        some = ISLES.get(name)
+        some = some or ISLES.get(name)
         if not some:
             return
         r = self.r
@@ -1128,7 +1263,7 @@ class Dress:
                     hd = max(abs(q[3]) + q[1][1] / 2 for q in parts)
                     if across:
                         hw, hd = hd, hw
-                    if any(abs(x - o[2]) < hw + o[5] / 2 + 110 and abs(y - o[3]) < hd + o[5] / 2 + 110 and o[6] < base + 200 and o[7] > base + 20 for o in opens) or not self.spot_free(x, y, base, hw, hd):
+                    if any(abs(x - o[2]) < hw + o[5] / 2 + 110 and abs(y - o[3]) < hd + o[5] / 2 + 110 and o[6] < base + 200 and o[7] > base + 20 for o in opens) or not self.spot_free(x, y, base, hw, hd, *near):
                         continue
                     for mesh, size, u, v, more, solid, fallen in parts:
                         base = floor + (90 if mesh == "Env:Equipment_A" else 0)          # (it stands on the table)
@@ -1149,7 +1284,7 @@ class Dress:
                             self.posts.append((round(px, 1), round(py, 1), base + size[2] / 2, *q, size[2], 0.0))
                     self.isle_used.append((x, y, floor, hw, hd))
 
-    def spot_free(self, px, py, base, hw, hd, gap=95.0):
+    def spot_free(self, px, py, base, hw, hd, gap=95.0, thing=75.0, isle=80.0):
         if not hasattr(self, "isle_used"):
             self.isle_used = []
         self.room_free(px, py, base, 2, 2, (1, 0), 0, 1, "")         # (makes its lists)
@@ -1160,9 +1295,9 @@ class Dress:
                     if q[4] < base + 170 and q[5] > base + 10 and q[0] < px + hw + gap and q[2] > px - hw - gap and q[1] < py + hd + gap and q[3] > py - hd - gap:
                         return False
         for q in self.posts:
-            if abs(q[2] - base) < 200 and abs(q[0] - px) < hw + q[3] / 2 + 75 and abs(q[1] - py) < hd + q[4] / 2 + 75:
+            if abs(q[2] - base) < 200 and abs(q[0] - px) < hw + q[3] / 2 + thing and abs(q[1] - py) < hd + q[4] / 2 + thing:
                 return False
-        if any(abs(q[2] - base) < 100 and abs(q[0] - px) < hw + q[3] + 80 and abs(q[1] - py) < hd + q[4] + 80 for q in self.isle_used):
+        if any(abs(q[2] - base) < 100 and abs(q[0] - px) < hw + q[3] + isle and abs(q[1] - py) < hd + q[4] + isle for q in self.isle_used):
             return False
         for i in range(int((px - 400) // 400), int((px + 400) // 400) + 1):
             for j in range(int((py - 400) // 400), int((py + 400) // 400) + 1):
@@ -1386,6 +1521,8 @@ _bed = [("Env:MedBed", (200, 90, 80), 0, 0, 0, 1, 0), ("Drip", (50, 50, 180), 85
 _bed2 = [("Env:MedBed", (200, 90, 80), 0, 0, 0, 1, 0), ("Curtain", (180, 40, 180), 0, 88, 0, 0, 0)]
 _lab = [("Env:LabTable", (300, 120, 90), 0, 0, 0, 1, 0), ("Env:Equipment_A", (60, 50, 60), 96, 0, 0, 0, 0)]
 _table = [("Table", (120, 76, 76), 0, 0, 0, 1, 0), ("Chair", CHAIR, -28, 62, 0, 0, 1), ("Chair", CHAIR, 26, -64, 180, 0, 1)]
+_goods = [("Env:Crate_A", (100, 80, 78), 0, 0, 0, 1, 0), ("Env:Crate_B", (76, 76, 70), 104, 8, 0, 1, 0), ("Pallets", (124, 90, 44), 20, 104, 0, 1, 0)]
+_goods2 = [("Env:Crate_C", (120, 90, 90), 0, 0, 0, 1, 0), ("Env:Crate_A", (80, 64, 62), -116, 6, 0, 1, 0), ("Barrel", (60, 60, 90), 10, 92, 0, 1, 0)]
 # (parts of a set: mesh, its size, where (right, front), turned, solid?, may it lie on its side?), how far apart the sets are, how many of the places are used
 ISLES = {
     "Hospital": ((_bed, _bed2, _bed2, [("Wheelchair", (70, 90, 92), 0, 0, 0, 0, 0)], [("Env:Cart", (110, 70, 98), 0, 0, 0, 1, 0)]), 330.0, .72),
@@ -1397,6 +1534,10 @@ ISLES = {
     "Market": (([("Pallets", (124, 90, 44), 0, 0, 0, 1, 0)], [("Env:Crate_A", (100, 100, 90), 0, 0, 0, 1, 0)], [("Trolley", (60, 100, 100), 0, 0, 0, 0, 0)], [("Barrel", (60, 60, 90), 0, 0, 0, 1, 0)]), 420.0, .55),
     "School": ((_table, [("Chair", CHAIR, 0, 0, 0, 0, 1)], [("Chair", CHAIR, 0, 0, 0, 0, 1)]), 420.0, .35),
 }
+# (the market hall looked empty in the game, 2 Jan 2027: a second round with goods in groups)
+_goods3 = [("Env:Crate_C", (120, 90, 90), 0, 0, 0, 1, 0), ("Barrel", (60, 60, 90), 104, 8, 0, 1, 0)]
+_goods4 = [("Env:Crate_A", (100, 80, 78), 0, 0, 0, 1, 0), ("Env:Crate_B", (76, 76, 70), -98, 0, 0, 1, 0)]
+MORE_GOODS = ((_goods, _goods2, _goods3, _goods4, [("Pallets", (124, 90, 44), 0, 0, 0, 1, 0)], [("Table", (120, 76, 76), 0, 0, 0, 1, 0)], [("Trolley", (60, 100, 100), 0, 0, 0, 0, 0)]), 260.0, .85)
 _board, _clock, _hose, _aid, _fire = ("Env:NoticeBoard", 184, 114, 165), ("Env:WallClock", 40, 40, 262), ("Env:HoseCabinet", 80, 90, 130), ("Env:FirstAid", 46, 46, 150), ("Env:Extinguisher", 30, 66, 110)
 # mesh, how wide and tall, its middle above the floor
 WALLS = {
