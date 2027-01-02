@@ -361,9 +361,10 @@ def caught(p):
 
 def barriers_shut():
     """How many of the barriers that come after the school stand there now, and how many are solid."""
-    walls = [a.get_component_by_class(unreal.StaticMeshComponent) for a in GS.get_all_actors_of_class(world(), unreal.Actor)
-             if a.get_class().get_name().startswith("BP_CityBarrier")]
-    return (len(walls), sum(w.is_visible() for w in walls),
+    those = [a for a in GS.get_all_actors_of_class(world(), unreal.Actor) if a.get_class().get_name().startswith("BP_CityBarrier")]
+    walls = [a.get_component_by_class(unreal.StaticMeshComponent) for a in those]
+    looks = [a.get_editor_property("Look") if has(a, "Look") else None for a in those]      # (what you see instead of the gray box)
+    return (len(walls), sum(w.is_visible() or (k is not None and not k.get_editor_property("hidden")) for w, k in zip(walls, looks)),
             sum(w.get_collision_enabled() == unreal.CollisionEnabled.QUERY_AND_PHYSICS for w in walls))
 
 
