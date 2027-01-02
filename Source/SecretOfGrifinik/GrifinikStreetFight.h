@@ -14,6 +14,7 @@
 class UAnimSequence;
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
+class UPointLightComponent;
 class USkeletalMesh;
 class USkeletalMeshComponent;
 class USoundAttenuation;
@@ -109,6 +110,17 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Shots")
 	TObjectPtr<UInstancedStaticMeshComponent> Tracers;
 
+	/** A warm light beside Kade, Mira and Lukas that flares with their shots: without it they are dark spots beside the wreck. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Bodies")
+	TObjectPtr<UPointLightComponent> OurLight;
+
+	/** Where it is (in the world), between them and the window. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bodies")
+	FVector OurLightAt = FVector(58385.0, 505.0, 205.0);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bodies")
+	float OurLightLumens = 1500.0f;
+
 	/** M_MuzzleFlash, for the flames and for where a shot ends. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shots")
 	TObjectPtr<UMaterialInterface> FlashMaterial;
@@ -173,6 +185,7 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> Cards;
+	double OurFlare = 0.0;             // 1 at every shot of our three, then it fades
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USkeletalMeshComponent>> Bodies;

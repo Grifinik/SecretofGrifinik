@@ -733,13 +733,13 @@ def s_talk_done():
     check("he walks over and puts his hand on your shoulder", state["villain_min"] < 170 and said("hand on your shoulder"),
           round(state["villain_min"]))
     far = state["hand_far"][len(state["hand_far"]) // 2] if state["hand_far"] else (999.0, 999.0, 999.0)
-    check("...the hand really lies there, on your left shoulder", state["hand_s"] > 4.0 and math.hypot(far[0], far[1]) < 38 and 20 < far[2] < 70,
-          f"{state['hand_s']:.1f} s, {math.hypot(far[0], far[1]):.0f} cm beside your middle, {far[2]:.0f} cm above it")
+    check("...the hand really lies there: on top of your shoulder, not before it", state["hand_s"] > 4.0 and math.hypot(far[0], far[1]) < 7 and 4 < far[2] < 14,
+          f"{state['hand_s']:.1f} s, the middle of his hand {math.hypot(far[0], far[1]):.0f} cm beside the joint of your shoulder, {far[2]:.0f} cm above it")
     hands, _looks, _now = unreal.GrifinikStoryLibrary.get_life(body(villain()))
     check("he uses his hands while he talks", hands >= 8, f"{hands} gestures")
     looks = [unreal.GrifinikStoryLibrary.get_life(body(e))[1] for e in (actor(f"Elite_{s}{i}") for s in "NS" for i in range(4))]
     check("his guards are alive too: they look around now and then", sum(looks) >= 8 and min(looks) >= 1, looks)
-    check("a faint red glow flickers at his hand", state["glow_max"] > 500, round(state["glow_max"]))
+    check("a faint red glow flickers at his hand", 500 < state["glow_max"] < 800, round(state["glow_max"]))
     check("'...did his hand just glow?'", said("did his hand just glow"))
     check("'She trusts you. That's why you.'", said("She trusts you. That's why you"))
     check("he gives you six of his best, Kade leads them", said("six of my best") and said("Kade leads them"))
@@ -1352,8 +1352,11 @@ def watch():
             state["villain_min"] = min(state["villain_min"], dist2d(villain().get_actor_location(), ploc()))
             if unreal.GrifinikStoryLibrary.is_hand_on_shoulder(body(villain())):
                 state["hand_s"] = game_time() - state.setdefault("hand_0", game_time())
-                mine, his = ploc(), body(villain()).get_socket_location("middle_01_r")
-                state["hand_far"].append((his.x - mine.x, his.y - mine.y, his.z - mine.z))
+                wrist, knuckle = (body(villain()).get_socket_location(b) for b in ("hand_r", "middle_01_r"))
+                his = (wrist + knuckle) * 0.5
+                state["hand_far"].append(min(((his.x - p.x, his.y - p.y, his.z - p.z) for c in player().get_components_by_class(unreal.SkeletalMeshComponent)
+                                              for p in (c.get_socket_location(b) for b in ("upperarm_l", "upperarm_r") if c.does_socket_exist(b))),
+                                             key=lambda v: math.hypot(*v)))
             g = light(director(), "VillainGlow")
             state["glow_max"] = max(state["glow_max"], float(g.get_editor_property("intensity")))
         except Exception:

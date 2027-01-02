@@ -3,6 +3,7 @@
 #include "Animation/AnimSequence.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -63,6 +64,18 @@ AGrifinikStreetFight::AGrifinikStreetFight()
 	Tracers->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Tracers->SetCanEverAffectNavigation(false);
 	Tracers->SetBoundsScale(3.0f);
+
+	OurLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("OurLight"));
+	OurLight->SetupAttachment(RootComponent);
+	OurLight->SetMobility(EComponentMobility::Movable);
+	OurLight->SetIntensityUnits(ELightUnits::Lumens);
+	OurLight->SetIntensity(0.0f);
+	OurLight->SetAttenuationRadius(650.0f);
+	OurLight->SetSourceRadius(30.0f);
+	OurLight->SetSpecularScale(0.3f);
+	OurLight->SetLightColor(FLinearColor(1.0f, 0.72f, 0.42f));
+	OurLight->SetCastShadows(false);
+	OurLight->SetVisibility(false);
 }
 
 void AGrifinikStreetFight::BeginPlay()
@@ -191,6 +204,8 @@ void AGrifinikStreetFight::MakeBody(int32 i)
 void AGrifinikStreetFight::ShowAll(bool bShow)
 {
 	bShown = bShow;
+	OurLight->SetWorldLocation(OurLightAt);
+	OurLight->SetVisibility(bShow);
 	for (USkeletalMeshComponent* Body : Bodies)
 	{
 		Body->SetVisibility(bShow, true);
@@ -288,6 +303,8 @@ void AGrifinikStreetFight::Tick(float DeltaSeconds)
 	{
 		Clock += DeltaSeconds;
 		Fight(FMath::Min(DeltaSeconds, 0.1f));
+		OurFlare *= FMath::Exp(-14.0 * DeltaSeconds);
+		OurLight->SetIntensity(float(OurLightLumens * (1.0 + 1.6 * OurFlare)));
 		MoveShots();
 	}
 }
@@ -395,6 +412,7 @@ void AGrifinikStreetFight::Fire(FFighter& F, const FVector& Target)
 	}
 	const double Off = F.Who > 0 ? 14.0 : 22.0;
 	Shoot(From, Target + FVector(FMath::FRandRange(-Off, Off), FMath::FRandRange(-Off, Off), FMath::FRandRange(0.0, Off)), F.Who > 0 ? FightYellow : FightPurple);
+	OurFlare = F.Who > 0 ? 1.0 : OurFlare;
 	Flame(From, F.Who < 0 ? FMath::FRandRange(1.1, 1.5) : FMath::FRandRange(0.6, 0.95));
 	if (F.Left % 3 == 1)
 	{

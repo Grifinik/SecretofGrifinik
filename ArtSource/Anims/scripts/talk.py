@@ -55,11 +55,12 @@ BOTH = [(0, {}), (.45, both(R((-19, 20, 108), (.2, .96, .2), (.97, -.15, .1), (1
         (1.75, both(R((-28, 24, 109), (-.3, .94, .08), (.3, 0, .95), (3, 18, 4), elb=(-.8, -.8, -.4)))), (2.1, both(R((-27, 19, 104), (-.2, .9, -.3), (.5, 0, .8), (10, 12, 10), elb=(-.8, -.8, -.4)))), (2.9, {})]
 # the General's hand on your shoulder (Mission 2): he stands 80 cm in front of you and is scaled 1.1. Up at 1.0 s, he breathes until 1.5 s (the game
 # stays between the two as long as it wants), then back. Here the back moves too, so this one is for everything above the hips.
-LIES = dict(hand_r=(-16, 62, 137), fdir_r=(.06, .98, -.12), palm_r=(.1, -.15, -1), curl_r=(13, 8, 12), elb_r=(-.75, -.35, -.75), clav_r=(0, 4),
+# The last few centimetres the game does by itself: it knows where your shoulder is (ReachOut in GrifinikStoryAnim.cpp).
+LIES = dict(hand_r=(-17, 65, 139), fdir_r=(.06, .98, -.12), palm_r=(.1, -.15, -1), curl_r=(13, 8, 12), elb_r=(-.75, -.35, -.75), clav_r=(0, 4),
             hand_l=(27, 7, 88), elb_l=(.7, -.9, -.1), spine=(-21, -2, -40), head=(-12, 3, 4))
 HAND = [(0, {}), (.45, {**LIES, 'hand_r': (-24, 34, 133), 'fdir_r': (.1, .85, .45), 'palm_r': (.35, .5, -.8), 'curl_r': (8, 10, 8), 'spine': (-13, -1, -20), 'clav_r': (3, 3)}),
-        (.8, {**LIES, 'hand_r': (-17, 60, 143), 'fdir_r': (.06, .97, .1), 'curl_r': (3, 12, 4)}), (1.0, LIES), (1.5, {**LIES, 'hand_r': (-16, 62, 136.2), 'spine': (-22, -2, -40.5), 'curl_r': (16, 7, 14)}),
-        (1.85, {**LIES, 'hand_r': (-19, 52, 139), 'fdir_r': (.1, .95, .1), 'spine': (-15, -1, -24), 'curl_r': (8, 10, 8)}), (2.7, {})]
+        (.8, {**LIES, 'hand_r': (-18, 62, 146), 'fdir_r': (.06, .97, .1), 'curl_r': (3, 12, 4)}), (1.0, LIES), (1.5, {**LIES, 'hand_r': (-17, 65, 138.2), 'spine': (-22, -2, -40.5), 'curl_r': (16, 7, 14)}),
+        (1.85, {**LIES, 'hand_r': (-20, 54, 142), 'fdir_r': (.1, .95, .1), 'spine': (-15, -1, -24), 'curl_r': (8, 10, 8)}), (2.7, {})]
 GESTURES = {'A_Talk_Hand': (HAND, 'all'), 'A_Talk_Open': (OPEN, 'r'), 'A_Talk_Beat': (BEAT, 'r'), 'A_Talk_Sweep': (SWEEP, 'r'), 'A_Talk_Both': (BOTH, 'lr'),
             'A_Talk_Open_L': ([(t, other(p)) for t, p in OPEN], 'l'), 'A_Talk_Beat_L': ([(t, other(p)) for t, p in BEAT], 'l')}
 

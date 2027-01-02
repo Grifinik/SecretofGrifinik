@@ -58,6 +58,9 @@ private:
 	FPlaying Gesture = {nullptr, 0.0, 0.0f, false};
 	bool bGestureLeft = false, bGestureRight = false, bGestureBack = false;
 	void LayGesture(FPoseContext& Output) const;
+	FVector HandGoal = FVector::ZeroVector;           // where his right wrist goes (the mesh's space), and how much of the way
+	float HandPull = 0.0f;
+	void ReachOut(FPoseContext& Output) const;
 
 	void TurnBone(FPoseContext& Output, const TCHAR* Bone, const FQuat& Turn) const;
 };
@@ -97,6 +100,8 @@ public:
 	bool IsHandOn() const;
 	/** Who stands and waits looks around by himself (not those who stand at attention, and not Grifinik). */
 	bool IsIdle() const;
+	/** ...at a person, not only toward a place. */
+	bool LooksAtSomebody() const;
 	int32 Gestures = 0, Glances = 0;                 // how many so far (for the play tests)
 	float GestureWeight = 0.0f;
 
@@ -132,6 +137,11 @@ private:
 	double Clock = 0.0, TalkTill = -1.0, NextGesture = 0.0, NextGlance = 0.0, GlanceTill = -1.0, ListenFrom = 0.0, ListenTill = -1.0;
 	TWeakObjectPtr<AActor> Speaker;
 	TWeakObjectPtr<AActor> HandFor;                  // on whose shoulder his hand goes
+	TWeakObjectPtr<USkeletalMeshComponent> HandBody; // ...their body, and the joint of that shoulder
+	FName HandJoint;
+	FVector HandGoal = FVector::ZeroVector;
+	float HandPull = 0.0f;
+	void FindShoulder();
 	FVector2D Glance = FVector2D::ZeroVector;        // to the right, up (degrees)
 	float Talk = 0.0f, Tilt = 0.0f, GestureRate = 1.0f;
 	float Still = 0.0f;                              // 0..1: he stands with his rifle (those animations hardly move)

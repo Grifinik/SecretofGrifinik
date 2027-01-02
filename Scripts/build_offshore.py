@@ -1600,14 +1600,14 @@ def build_director(d):
   (bind gvl (Transformation|GetActorLocation {vil}))
   (bind gpl (Transformation|GetActorLocation {PLAYER}))
   (Transformation|SetWorldLocation :self (@GetVillainGlow) :NewLocation (Math|Vector|MakeVector (/ (+ (.x gvl) (.x gpl)) 2.0) (/ (+ (.y gvl) (.y gpl)) 2.0) (+ (.z gvl) 55.0)))
-  {vglow.format(900.0)}
+  {vglow.format(320.0)}
   {sfx('S_Glow', 0.25)}
   {wait(0.09)}
   {vglow.format(0.0)}
   {wait(0.14)}
-  {vglow.format(1800.0)}
+  {vglow.format(620.0)}
   {wait(0.12)}
-  {vglow.format(300.0)}
+  {vglow.format(110.0)}
   {wait(0.1)}
   {vglow.format(0.0)}
   {wait(0.6)}
