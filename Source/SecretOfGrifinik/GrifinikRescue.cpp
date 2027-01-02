@@ -44,8 +44,8 @@ namespace
 	constexpr double ResLanded = ResBreak + 24.0 / 30.0;       // (frame 24 of Land: its feet on the floor)
 	constexpr double ResDrop = ResBreak + 2.3;                 // it has seen you: down onto all fours...
 	constexpr double ResRun = ResDrop + 0.5;                   // ...and it comes
-	constexpr double ResShove = ResRun + 0.42;                 // Bronn throws you into the room
-	constexpr double ResFall = ResShove + 0.28;
+	constexpr double ResShove = ResRun + 0.28;                 // Bronn throws you into the room: his hand is on your chest 0.17 s later...
+	constexpr double ResFall = ResShove + 0.42;                // ...and stays there until his arm is straight (you have to see it)
 	constexpr double ResSlain = ResRun + 1.45;                 // it stands at the door (frame 0 of Slain)
 	// the three cuts (frames 100, 124 and 148 of Slain), and the frame where the pieces take over
 	constexpr double ResCut1 = ResSlain + 100.0 / 30.0, ResCut2 = ResSlain + 124.0 / 30.0, ResCut3 = ResSlain + 148.0 / 30.0;
@@ -70,7 +70,8 @@ namespace
 	constexpr double ResPace = 680.0, ResPaceUp = 1400.0, ResBrakes = 2600.0, ResRunMade = 700.0;
 	constexpr double ResHeat = 8.0, ResCools = 0.9;            // how brightly a cut glows, and how fast it gets dark (s)
 	constexpr int32 ResClouds = 80;
-	constexpr double ResKnightLight = 3000.0, ResHoleLight = 12500.0, ResFaceLight = 300.0;     // lumens
+	constexpr double ResKnightLight = 3000.0, ResHoleLight = 12500.0, ResFaceLight = 300.0, ResPushLight = 450.0;     // lumens
+	const FVector ResFaceLightAt(205.0, -75.0, 190.0);         // between you on the floor and him, a little above his eyes
 
 	FVector2D WayOf(const FVector& A, const FVector& B)
 	{
@@ -165,7 +166,7 @@ AGrifinikRescue::AGrifinikRescue()
 
 	FaceLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FaceLight"));
 	FaceLight->SetupAttachment(RootComponent);
-	FaceLight->SetRelativeLocation(FVector(205.0, -75.0, 190.0));    // (between you and him, a little above his eyes)
+	FaceLight->SetRelativeLocation(ResFaceLightAt);
 	FaceLight->SetIntensityUnits(ELightUnits::Lumens);
 	FaceLight->SetIntensity(0.0f);
 	FaceLight->SetAttenuationRadius(420.0f);
@@ -426,7 +427,7 @@ void AGrifinikRescue::MoveYou(ACharacter& You)
 	if (At(ResBreak + 0.12)) { View->StandAt(O + ResStepBack, -90.0f, 0.95f); }
 	if (At(ResLanded + 0.45)) { View->Steer(0.0f, 11.0f, 0.7f); }
 	if (At(ResDrop + 0.1)) { View->Steer(0.0f, 3.0f, 0.5f); }
-	if (At(ResShove)) { View->StandAt(O + ResInDoor, 180.0f, 0.26f); }
+	if (At(ResShove - 0.1)) { View->StandAt(O + ResInDoor, 180.0f, 0.24f); View->Steer(0.0f, -15.0f, 0.26f); }      // (to him, and a bit down: his arm)
 	if (FallStart < 0.0 && Clock >= ResFall && View->GetStage() == EGrifinikScene::Stand)
 	{
 		FallStart = Clock;
@@ -441,6 +442,7 @@ void AGrifinikRescue::MoveYou(ACharacter& You)
 		const double T = FMath::Clamp((Clock - FallStart) / 0.55, 0.0, 1.0);
 		You.SetActorLocation(FallFrom + ResThrown * (1.0 - FMath::Square(1.0 - T)));
 	}
+	if (At(ResFall + 0.08)) { View->Steer(0.0f, 3.0f, 0.3f); }
 	if (At(ResFall + 0.95)) { View->Steer(0.0f, 50.0f, 0.75f); }   // (up from your own legs: it is there)
 	if (At(ResFall + 2.7)) { View->Steer(2.0f, 18.0f, 1.2f); }
 	if (At(ResSlain + 2.65)) { View->Steer(4.0f, 28.0f, 0.5f); }   // (it rears up)
@@ -764,11 +766,14 @@ void AGrifinikRescue::MoveBronn(float Dt)
 		BronnGoal = FVector(-158.0, 6.0, 0.0);
 		BronnSpeed = 620.0;
 		BronnLooks = 0.0;
+		FaceLight->SetRelativeLocation(FVector(-38.0, -32.0, 192.0));          // (from over your shoulder onto his arm)
 	}
+	if (BronnShove && At(ResShove + 0.16)) { UGrifinikStoryLibrary::SetSmoothRate(Bronn, 0.5f); }      // he leans into it
+	if (BronnShove && At(ResShove + 0.4)) { UGrifinikStoryLibrary::SetSmoothRate(Bronn, 1.0f); }
 	if (At(ResFall + 0.05))
 	{
 		// in after you, away from the door and with his back to the wall
-		Play(BronnRun, 0.16f, 1.4f);
+		Play(BronnRun, 0.2f, 1.4f);
 		BronnGoal = FVector(45.0, -70.0, 0.0);
 		BronnSpeed = 840.0;
 		BronnLooks = -24.0;
@@ -801,6 +806,7 @@ void AGrifinikRescue::MoveBronn(float Dt)
 		BronnGoal = ResBronnAfter;
 		BronnSpeed = 230.0;
 		BronnLooks = 83.0;
+		FaceLight->SetRelativeLocation(ResFaceLightAt);
 	}
 	if (At(ResBack + 1.5))
 	{
@@ -834,7 +840,9 @@ void AGrifinikRescue::MoveBronn(float Dt)
 	Bronn->SetRelativeLocationAndRotation(BronnAt, FRotator(0.0, BronnYaw - 90.0, 0.0));
 	BronnSolid->SetRelativeLocation(BronnAt + FVector(0.0, 0.0, 93.0));
 
-	FaceLight->SetIntensity(static_cast<float>(ResFaceLight * FMath::SmoothStep(ResBack + 0.2, ResBack + 1.4, Clock)));
+	FaceLight->SetIntensity(static_cast<float>(Clock < ResBack
+		? ResPushLight * FMath::SmoothStep(ResShove - 0.15, ResShove + 0.1, Clock) * (1.0 - FMath::SmoothStep(ResFall + 0.1, ResFall + 0.4, Clock))
+		: ResFaceLight * FMath::SmoothStep(ResBack + 0.2, ResBack + 1.4, Clock)));
 
 	// ---- his rifle
 	if (Clock < FiresUntil && Clock >= NextShot)
