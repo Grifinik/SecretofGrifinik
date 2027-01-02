@@ -340,6 +340,9 @@ def import_mesh(name, d, fbx, manny, mats):
         err(f"no model file {fbx}")
         return None
     skel, phys = manny.get_editor_property("skeleton"), manny.get_editor_property("physics_asset")
+    if name.split("_")[1] in EYES and EAL.does_asset_exist(f"{d}/{name}"):
+        # (over an old mesh the classic importer goes by what that one was imported with: without this the shapes stay out)
+        unreal.load_asset(f"{d}/{name}").get_editor_property("asset_import_data").set_editor_property("import_morph_targets", True)
     paths = run_task(fbx, d, name, mesh_options(skel, phys, name.split("_")[1] in EYES))
     sk = unreal.load_asset(f"{d}/{name}")
     if not isinstance(sk, unreal.SkeletalMesh):
