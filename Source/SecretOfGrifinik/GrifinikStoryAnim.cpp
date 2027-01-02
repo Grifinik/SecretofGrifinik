@@ -55,13 +55,21 @@ namespace
 	constexpr float HandsIn = 0.3f, HandsOut = 0.45f;      // a gesture fades in and out (s)
 	constexpr float GlanceSmooth = 0.3f;                   // a look around is softer than a look at somebody (s)
 
+	// who doesn't stand like everybody (ArtSource/Anims/scripts/stand.py), found by the name of the model. The arms stay like that while they
+	// take a step or walk; an arm that comes from behind the back keeps away from the hip meanwhile (degrees)
+	struct FOwnWay { const TCHAR* Who; const TCHAR* Anim; bool bBehindBack; };
+	const FOwnWay OwnWays[] = {{TEXT("Girl"), TEXT("A_Girl_Idle"), false}, {TEXT("General"), TEXT("A_General_Idle"), true}};
+	constexpr float ArmsPerSecond = 3.0f, AwayFromHip = 24.0f;
+	constexpr float BackHandsIn = 0.45f, BackHandsOut = 0.7f;    // (from behind the back a gesture needs a little longer, and it comes less often)
+
 	/** What somebody does decides what his hands are free for. */
 	enum class EHandsFree : uint8 { No, Left, Both };
 
 	EHandsFree HandsFree(const UAnimSequenceBase* Anim)
 	{
 		const FString Name = Anim ? Anim->GetName() : FString();
-		if (Name == TEXT("MM_Idle") || Name == TEXT("A_Step") || Name.StartsWith(TEXT("MF_Unarmed_Walk")))
+		if (Name == TEXT("MM_Idle") || Name == TEXT("A_Step") || Name.StartsWith(TEXT("MF_Unarmed_Walk"))
+			|| Name == OwnWays[0].Anim || Name == OwnWays[1].Anim)
 		{
 			return EHandsFree::Both;
 		}
@@ -111,6 +119,7 @@ void FGrifinikStoryProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSe
 	}
 	Tilt = Story->Tilt;
 	Breath = Story->Breath;
+	bBehindBack = Story->bBehindBack;
 	HandGoal = Story->HandGoal;
 	HandPull = Story->HandPull;
 	Gesture = {nullptr, 0.0, 0.0f, false};
@@ -121,15 +130,20 @@ void FGrifinikStoryProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSe
 		bGestureRight = AllHands[Story->GestureNow].bRight;
 		bGestureBack = Story->GestureNow == HandOnShoulder;
 	}
+	Arms = {Story->OwnWay.Get(), Story->OwnTime, Story->OwnWay ? FMath::SmoothStep(0.0f, 1.0f, Story->OwnArms) : 0.0f, true};
+	const auto Halfway = [](float W) { return 4.0f * W * (1.0f - W); };
+	const float Mine = bBehindBack ? Halfway(Arms.Weight) : 0.0f, Said = bBehindBack && Gesture.Anim ? Halfway(Gesture.Weight) * Arms.Weight : 0.0f;
+	AwayLeft = AwayFromHip * FMath::Max(Mine, bGestureLeft ? Said : 0.0f);
+	AwayRight = AwayFromHip * FMath::Max(Mine, bGestureRight ? Said : 0.0f);
 }
 
 /** The gesture lies over the arms only (the hand on your shoulder: over everything above the hips): the rest goes on as it was. */
-void FGrifinikStoryProxy::LayGesture(FPoseContext& Output) const
+void FGrifinikStoryProxy::LayOver(FPoseContext& Output, const FPlaying& What, bool bLeft, bool bRight, bool bBack) const
 {
 	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
 	FPoseContext Over(Output);
 	FAnimationPoseData Data(Over);
-	Gesture.Anim->GetAnimationPose(Data, FAnimExtractContext(Gesture.Time, false, {}, false));
+	What.Anim->GetAnimationPose(Data, FAnimExtractContext(What.Time, false, {}, What.bLoop));
 	Over.Pose.NormalizeRotations();
 	const auto Find = [&Bones](const TCHAR* Name)
 	{
@@ -142,13 +156,13 @@ void FGrifinikStoryProxy::LayGesture(FPoseContext& Output) const
 	for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
 	{
 		const FCompactPoseBoneIndex Parent = Bones.GetParentBoneIndex(Bone);
-		const bool bArm = (Parent.IsValid() && Arm[Parent.GetInt()]) || (bGestureLeft && Bone == Left) || (bGestureRight && Bone == Right)
-			|| (bGestureBack && Bone == Back);
+		const bool bArm = (Parent.IsValid() && Arm[Parent.GetInt()]) || (bLeft && Bone == Left) || (bRight && Bone == Right)
+			|| (bBack && Bone == Back);
 		Arm[Bone.GetInt()] = bArm;
 		if (bArm)
 		{
 			FTransform& Mine = Output.Pose[Bone];
-			Mine.SetRotation(FQuat::Slerp(Mine.GetRotation(), Over.Pose[Bone].GetRotation(), Gesture.Weight).GetNormalized());
+			Mine.SetRotation(FQuat::Slerp(Mine.GetRotation(), Over.Pose[Bone].GetRotation(), What.Weight).GetNormalized());
 		}
 	}
 }
@@ -248,9 +262,18 @@ bool FGrifinikStoryProxy::Evaluate(FPoseContext& Output)
 		}
 	}
 	Output.Pose.NormalizeRotations();
+	if (Arms.Anim && Arms.Weight > 0.0f)
+	{
+		LayOver(Output, Arms, true, true, false);
+	}
 	if (Gesture.Anim)
 	{
-		LayGesture(Output);
+		LayOver(Output, Gesture, bGestureLeft, bGestureRight, bGestureBack);
+	}
+	if (AwayLeft > 0.1f || AwayRight > 0.1f)
+	{
+		TurnBone(Output, TEXT("upperarm_l"), FQuat(FVector::RightVector, FMath::DegreesToRadians(-AwayLeft)));
+		TurnBone(Output, TEXT("upperarm_r"), FQuat(FVector::RightVector, FMath::DegreesToRadians(AwayRight)));
 	}
 	if (!Breath.IsNearlyZero(0.02))
 	{
@@ -321,6 +344,11 @@ FAnimInstanceProxy* UGrifinikStoryAnim::CreateAnimInstanceProxy()
 
 void UGrifinikStoryAnim::Play(UAnimSequenceBase* Anim, bool bLoop, float Fade)
 {
+	if (Anim && Anim->GetFName() == TEXT("MM_Idle") && !HandFor.IsValid())       // (the hand on your shoulder was made for the common way)
+	{
+		FindOwnWay();
+		Anim = OwnWay ? OwnWay.Get() : Anim;
+	}
 	if (!Anim || (Tracks.Num() > 0 && Tracks.Last().Anim == Anim && Tracks.Last().bLoop == bLoop && bLoop))
 	{
 		return;
@@ -339,6 +367,45 @@ void UGrifinikStoryAnim::Play(UAnimSequenceBase* Anim, bool bLoop, float Fade)
 	{
 		Tracks.RemoveAt(0);
 	}
+}
+
+void UGrifinikStoryAnim::FindOwnWay()
+{
+	const USkeletalMeshComponent* Body = GetSkelMeshComponent();
+	if (bOwnWaySought || !Body || !Body->GetSkeletalMeshAsset())
+	{
+		return;
+	}
+	bOwnWaySought = true;
+	const FString Mesh = Body->GetSkeletalMeshAsset()->GetName();
+	for (const FOwnWay& W : OwnWays)
+	{
+		if (Mesh.Contains(W.Who))
+		{
+			OwnWay = LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("/Game/Characters/Anims/%s.%s"), W.Anim, W.Anim), nullptr, LOAD_NoWarn);
+			bBehindBack = W.bBehindBack;
+		}
+	}
+}
+
+/** The arms of one's own way to stand go on while one takes a step or walks. */
+void UGrifinikStoryAnim::MoveOwnArms(float DeltaSeconds)
+{
+	const UAnimSequenceBase* Top = GetAnimationAsset();
+	if (!OwnWay || !Top)
+	{
+		return;
+	}
+	OwnTime += DeltaSeconds;
+	for (const FGrifinikTrack& T : Tracks)
+	{
+		OwnTime = T.Anim == OwnWay ? T.Time : OwnTime;
+	}
+	OwnTime = FMath::Fmod(OwnTime, FMath::Max(0.1, double(OwnWay->GetPlayLength())));
+	const FString Name = Top->GetName();
+	const bool bKeeps = !HandFor.IsValid() && GestureNow != HandOnShoulder
+		&& (Top == OwnWay.Get() || Name == TEXT("A_Step") || Name.StartsWith(TEXT("MF_Unarmed_Walk")));
+	OwnArms = FMath::FInterpConstantTo(OwnArms, bKeeps ? 1.0f : 0.0f, DeltaSeconds, ArmsPerSecond);
 }
 
 void UGrifinikStoryAnim::PlayInStep(UAnimSequenceBase* Anim, float Fade)
@@ -411,6 +478,7 @@ void UGrifinikStoryAnim::NativeUpdateAnimation(float DeltaSeconds)
 	}
 
 	Live(DeltaSeconds);
+	MoveOwnArms(DeltaSeconds);
 
 	const USkeletalMeshComponent* Body = GetSkelMeshComponent();
 	const bool bListens = !LookTarget.IsValid() && Speaker.IsValid() && Clock > ListenFrom && Clock < ListenTill && IsIdle();
@@ -447,6 +515,7 @@ void UGrifinikStoryAnim::NativeUpdateAnimation(float DeltaSeconds)
 		FMath::CriticallyDampedSmoothing(LookYaw, LookYawRate, WantYaw, 0.0f, DeltaSeconds, Smooth);
 		FMath::CriticallyDampedSmoothing(LookPitch, LookPitchRate, WantPitch, 0.0f, DeltaSeconds, Talk > 0.05f ? 0.07f : Smooth);
 	}
+	Sight.Tick(GetSkelMeshComponent(), Luck, DeltaSeconds, FVector2D(WantYaw - LookYaw, WantPitch - LookPitch), bListens || LooksAtSomebody());
 }
 
 bool UGrifinikStoryAnim::LooksAtSomebody() const
@@ -457,7 +526,7 @@ bool UGrifinikStoryAnim::LooksAtSomebody() const
 bool UGrifinikStoryAnim::IsIdle() const
 {
 	const UAnimSequenceBase* Anim = GetAnimationAsset();
-	return Anim && (Anim->GetFName() == TEXT("MM_Idle") || Anim->GetFName() == TEXT("A_Rifle_Calm_Idle"));
+	return Anim && (Anim == OwnWay.Get() || Anim->GetFName() == TEXT("MM_Idle") || Anim->GetFName() == TEXT("A_Rifle_Calm_Idle"));
 }
 
 void UGrifinikStoryAnim::LoadHands()
@@ -475,6 +544,10 @@ void UGrifinikStoryAnim::LayHandOn(AActor* Whom)
 {
 	LoadHands();
 	HandFor = Whom;
+	if (Whom && OwnWay && GetAnimationAsset() == OwnWay.Get())
+	{
+		Play(LoadObject<UAnimSequenceBase>(nullptr, FittedPose), true, 0.5f);      // (the common way to stand: the arm was made for it)
+	}
 }
 
 bool UGrifinikStoryAnim::IsHandOn() const
@@ -595,14 +668,16 @@ void UGrifinikStoryAnim::Live(float DeltaSeconds)
 			HandFor = nullptr;                                       // (he walks away: the hand comes back on its own way)
 			GestureRate = 1.6f;
 		}
-		const float Shape = float(FMath::Min(FMath::SmoothStep(0.0, double(HandsIn), GestureTime), 1.0 - FMath::SmoothStep(Length - HandsOut, Length, GestureTime)));
+		const bool bFromBack = bBehindBack && GestureNow != HandOnShoulder;
+		const double In = bFromBack ? BackHandsIn : HandsIn, Out = bFromBack ? BackHandsOut : HandsOut;
+		const float Shape = float(FMath::Min(FMath::SmoothStep(0.0, In, GestureTime), 1.0 - FMath::SmoothStep(Length - Out, Length, GestureTime)));
 		const bool bMay = Free == EHandsFree::Both || GestureNow == HandOnShoulder || (Free == EHandsFree::Left && !AllHands[GestureNow].bRight);
 		GestureWeight = bMay ? FMath::Min(Shape, GestureWeight + DeltaSeconds / 0.2f) : FMath::Max(0.0f, GestureWeight - DeltaSeconds / 0.2f);
 		if (GestureTime >= Length || (!bMay && GestureWeight <= 0.0f))
 		{
 			GestureNow = INDEX_NONE;
 			GestureWeight = 0.0f;
-			NextGesture = Clock + Luck.FRandRange(0.15f, 0.9f);
+			NextGesture = Clock + (bBehindBack ? Luck.FRandRange(1.2f, 3.2f) : Luck.FRandRange(0.15f, 0.9f));
 		}
 	}
 	HandPull = 0.0f;
@@ -958,6 +1033,13 @@ void UGrifinikStoryLibrary::GetLife(const USkeletalMeshComponent* Body, int32& G
 	Gestures = Story ? Story->Gestures : 0;
 	Glances = Story ? Story->Glances : 0;
 	Gesture = Story ? Story->GestureWeight : 0.0f;
+}
+
+void UGrifinikStoryLibrary::GetEyes(const USkeletalMeshComponent* Body, int32& Blinks, float& Shut)
+{
+	const UGrifinikStoryAnim* Story = StoryAnim(Body);
+	Blinks = Story ? Story->Sight.Blinks : 0;
+	Shut = Story ? Story->Sight.Shut : 0.0f;
 }
 
 float UGrifinikStoryLibrary::GetLookYaw(const USkeletalMeshComponent* Body)

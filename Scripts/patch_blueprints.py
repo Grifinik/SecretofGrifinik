@@ -1965,13 +1965,33 @@ def through_doors():
     return [s]
 
 
+def dead_poses():
+    """The dead don't all lie in the same two ways: whoever has a DeadPose (A_Dead_*, set in the level: build_breakout.py) starts in
+    it instead of at the end of the template's fall, and goes limp in it 0.3 s later. The pose has its chest at the origin, so the
+    body is put where his chest would have come to lie (DeathOffset)."""
+    a = L.load_bp("BP_StoryActor")
+    try:
+        L.BT.get_default_object(a).get_editor_property("DeadPose")
+    except Exception:  # noqa: BLE001
+        L.add_var(a, "DeadPose", unreal.AnimSequence.static_class(), editable=True)
+        L.compile_bp(a)
+    done = "  (`self.ExtraSetup` self))"
+    edit(a, "EventGraph/self.ReceiveBeginPlay",
+         (done, "  (if (and (`self.bStartDead`) (`KismetSystemLibrary.IsValid` (`self.DeadPose`)))\n"
+          f"    (`SkeletalMeshComponent.PlayAnimation` {BODY} (`self.DeadPose`) false)\n"
+          f"    (`SceneComponent.K2_AddWorldOffset` {BODY} (`KismetMathLibrary.GreaterGreater_VectorRotator` (`self.DeathOffset`) "
+          "(`self.K2_GetActorRotation`)) false true))\n" + done, "(`self.DeadPose`) false)"))
+    L.compile_bp(a)
+    return [a]
+
+
 def main():
     try:
         with L.tool_raising_exceptions():
             touched = []
             steps = (weapons, small_things, rain, targets, beast, graphs, hands, way_home, calm, lightning,
                      fear_legs, hiding, glass, notebook, dissolve, turning, girls_room, look_down,
-                     people, pistol, squad, crew, drawings, manners, line, steady, house_rules, aboard, light_colors, alive, through_doors)
+                     people, pistol, squad, crew, drawings, manners, line, steady, house_rules, aboard, light_colors, alive, through_doors, dead_poses)
             only = os.environ.get("BREAKOUT_PHASE", "all").split(",")   # -Phase hiding,glass: only these steps
             for step in [f for f in steps if "all" in only or f.__name__ in only]:
                 touched += step()

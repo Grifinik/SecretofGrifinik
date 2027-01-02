@@ -1905,9 +1905,10 @@ def spot_light(label, loc, target, lumens, radius, cone, rgb, shadows=False, fol
 def lamp(label, loc, lumens, radius, rgb, glow="MI_LampCold", size=(30, 30, 12), folder="Lights", light_at=None,
          shadows=False):
     """A light with a small glowing fitting you can see. light_at: where the light is, for a lamp on a wall (right at the
-    wall it would burn a white spot into it)."""
+    wall it would burn a white spot into it). Without it the light hangs 95 cm under the lamp: 25 cm under a ceiling it
+    burnt a white spot into that too."""
     box(label + "_Fitting", loc, size, mat(glow), folder, collision="NoCollision", solid=False)
-    return point_light(label, light_at or (loc[0], loc[1], loc[2] - 25), lumens, radius, rgb, shadows, folder)
+    return point_light(label, light_at or (loc[0], loc[1], loc[2] - 95), lumens, radius, rgb, shadows, folder)
 
 
 def sign(text, loc, yaw, size=40.0, rgb=(255, 220, 120), plate=True):
@@ -2201,11 +2202,17 @@ def build_deck():
     sign("HANGAR 1", (800, hy0 - 12, 420), -90.0, 60.0)
     lamp("Light_HangarDoor", (800, hy0 - 30, 340), 1200, 900, (255, 225, 180), "MI_LampWarm",
          light_at=(800, hy0 - 140, 300))
+    for i, y in enumerate((1180, 1720)):        # over the painted sign and the cable drums: this side of the deck was black
+        lamp(f"Light_HangarSide{i}", (hx0 - 25, y, 540), 1600, 1000, (255, 225, 180), "MI_LampWarm", light_at=(hx0 - 150, y, 470))
     for i, (x, y) in enumerate(((-300, 1100), (-300, 1800), (700, 1100), (700, 1800), (1150, 1450))):
         # the two at the back are strong and cast shadows (or the squad and the helicopter seem to float); all five with
         # shadows would cost twice as much
         back = y == 1800
-        lamp(f"Light_Hangar{i}", (x, y, 594), 12000 if back else 2000, 1500, (235, 240, 255), shadows=back)
+        if back:       # (a lamp with a shade: it shines down only, or half of its light burns a hole into the roof)
+            box(f"Light_Hangar{i}_Fitting", (x, y, 594), (60, 60, 12), mat("MI_LampCold"), "Lights", collision="NoCollision", solid=False)
+            spot_light(f"Light_Hangar{i}", (x, y, 570), (x, y, 0), 4900, 1500, 78, (235, 240, 255), True)
+        else:
+            lamp(f"Light_Hangar{i}", (x, y, 594), 2000, 1500, (235, 240, 255))
     for i, (x, y, sx, sy, sz) in enumerate(((1250, 2050, 220, 180, 200), (1000, 2080, 160, 120, 120),
                                             (-650, 2050, 200, 160, 160), (-650, 1750, 160, 160, 110))):
         box(f"Hangar_Crate{i}", (x, y, sz / 2), (sx, sy, sz), mat("MI_Crate"), H)
@@ -2343,7 +2350,10 @@ def build_lights():
                                         (-850, -1350, -1500, 0), (850, -2050, 0, -1350), (-750, -2050, 0, -1350))):
         box(f"Flood{i}_Pole", (x, y, 400), (20, 20, 800), mat("MI_Steel"), "Deck/Floodlights", solid=False)
         box(f"Flood{i}_Lamp", (x, y, 800), (60, 60, 40), mat("MI_LampCold"), "Deck/Floodlights", collision="NoCollision", solid=False)
-        spot_light(f"Light_Flood{i}", (x, y, 780), (tx, ty, 0), 3000, 4500, 65, (205, 220, 255), i < 2, "Lights/Deck")
+        if i < 4:
+            spot_light(f"Light_Flood{i}", (x, y, 780), (tx, ty, 0), 4500, 4500, 65, (205, 220, 255), i < 2, "Lights/Deck")
+        else:          # the training ground: warm and bright, an island of light in the night
+            spot_light(f"Light_Flood{i}", (x, y, 780), (tx, ty, 0), 12000, 4500, 55, (255, 214, 160), i == 4, "Lights/Deck")
     for i, x in enumerate((-600, 0, 600)):
         lamp(f"Light_Walk{i}", (x, 680, 420), 1500, 1000, (255, 225, 180), "MI_LampWarm", light_at=(x, 580, 390))
     moon = spawn(unreal.DirectionalLight, (0, 0, 3000), 0.0, "Moon", "Lights")

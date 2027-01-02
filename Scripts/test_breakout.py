@@ -497,6 +497,14 @@ def s_start_checks():
     check("the dead guards lie in death poses (template death animations, fallen forward and backward)",
           all(prop(a, "bDead") and prop(a, "CurAnim") == 9 for a in dead) and
           len({prop(a, "DeathAnim") for a in dead}) == 2, sorted({prop(a, "DeathAnim") for a in dead}))
+    dead.sort(key=lambda a: a.get_actor_label())
+    lie = [p.get_name() if p else f"the end of fall {prop(a, 'DeathAnim')}" for a, p in ((a, prop(a, "DeadPose")) for a in dead)]
+    off = []
+    for a in dead:
+        w, f, r = prop(a, "DeathOffset"), a.get_actor_forward_vector(), a.get_actor_right_vector()
+        off.append(round(dist2d(chest(a), a.get_actor_location() + f * w.x + r * w.y)))
+    check("...in at least eight different ways, never two neighbours the same, each with his chest where his blood is",
+          len(set(lie)) >= 8 and all(x != y for x, y in zip(lie, lie[1:])) and max(off) < 60, (len(set(lie)), max(off)))
     gr = actor("Grifinik")
     real = bool(prop(gr, "bRealBody"))
     if real:   # his armour is one model with the body
@@ -846,10 +854,18 @@ def s_after_room_talks():
 
 def s_wait_soldiers():
     if not prop(hud(), "bCinematic"):
+        girl = body(actor("Girl_SubjectG"))
+        hand, elbow, wrist = (girl.get_socket_location(b) for b in ("middle_02_l", "lowerarm_r", "hand_r"))
+        state.setdefault("her_arm", []).append((hand - (elbow + wrist) * 0.5).length())
         return AGAIN
     state["t_arrive"] = game_time()
     gap = state["t_arrive"] - state["t_room"]
     check("you spend about 1-2 minutes with the girl", 60 <= gap <= 125, f"{gap:.0f}s")
+    blinks = unreal.GrifinikStoryLibrary.get_eyes(body(actor("Girl_SubjectG")))[0]
+    check("...and her eyes live: she blinks", blinks >= 8, f"{blinks} times")
+    arm = sorted(state.get("her_arm") or [999.0])
+    check("...she stands shyly, one hand on her other arm (A_Girl_Idle)", arm[len(arm) // 2] < 11.0,
+          f"her hand is {arm[len(arm) // 2]:.0f} cm from the middle of her forearm, {playing(actor('Girl_SubjectG'))}")
 
 
 def s_cutscene_checks():
