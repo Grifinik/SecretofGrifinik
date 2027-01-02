@@ -202,7 +202,7 @@ def lamps(lights):
         c = a.get_component_by_class(unreal.PointLightComponent)
         c.set_mobility(unreal.ComponentMobility.MOVABLE)
         L.set_props(c, intensity_units=unreal.LightUnits.LUMENS)
-        L.set_props(c, intensity=2600.0 * (radius / 1100.0) ** 2, attenuation_radius=radius, cast_shadows=False,
+        L.set_props(c, intensity=900.0 * (radius / 1100.0) ** 2, attenuation_radius=radius, cast_shadows=False,
                     max_draw_distance=9000.0, max_distance_fade_range=1500.0,
                     light_color=unreal.Color(r=255, g=236, b=210, a=255))
 

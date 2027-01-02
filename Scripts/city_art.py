@@ -63,6 +63,16 @@ def component(actor, mesh, cull, shadow, tags=(), profile="NoCollision", numbers
     return c
 
 
+def single(actor, mesh, transform):
+    """One plain part. For the models of other missions: their materials are not made for instances, in the finished game they would be gray."""
+    c = env_art.add_component(actor, unreal.StaticMeshComponent.static_class())
+    c.set_static_mesh(mesh)
+    c.set_collision_profile_name("NoCollision")
+    c.set_editor_property("generate_overlap_events", False)
+    c.set_world_transform(transform, False, True)
+    return c
+
+
 def paint_walls(c, sm, wall):
     """The slots called W get the surface of this house."""
     for k, s in enumerate(sm.get_editor_property("static_materials")):
@@ -135,9 +145,8 @@ def helicopter(row):
         mesh = asset(f"/Game/Vehicles/Helicopter/SM_Heli_{part}")
         if mesh is None or at is None:
             continue
-        c = component(a, mesh, 0, True)
         m = math.radians(yaw)
-        fill(c, [(env_art.transform((x + at[0] * math.cos(m) - at[1] * math.sin(m), y + at[0] * math.sin(m) + at[1] * math.cos(m), z + at[2]), (0, 0, yaw + turn), (1, 1, 1)), ())], part)
+        single(a, mesh, env_art.transform((x + at[0] * math.cos(m) - at[1] * math.sin(m), y + at[0] * math.sin(m) + at[1] * math.cos(m), z + at[2]), (0, 0, yaw + turn), (1, 1, 1)))
 
 
 def dress(D):
@@ -205,7 +214,11 @@ def barrier_look(name, D):
         sm = asset(f"{A.MESH}/SM_City_{mesh}" if own else mesh)
         if sm is None:
             continue
-        c = component(a, sm, 0, True, (), "NoCollision", 7 if own else 0)
+        if not own:
+            for t, _numbers in rows:
+                single(a, sm, t)
+            continue
+        c = component(a, sm, 0, True, (), "NoCollision", 7)
         if wall:
             paint_walls(c, sm, wall)
         fill(c, rows, f"{name} {mesh}")
