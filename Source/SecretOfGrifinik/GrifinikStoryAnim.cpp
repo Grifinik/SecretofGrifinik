@@ -49,7 +49,9 @@ namespace
 	constexpr double HandReach = 98.0;                     // he has to stand so close (cm, from middle to middle)
 	// his wrist from the joint of your shoulder: before it (toward him), above it, toward your neck (cm): then the palm lies on top
 	constexpr double WristBefore = 8.5, WristAbove = 10.5, WristInward = 2.0;
-	constexpr double WristMoves = 26.0;                    // the animation brings the hand near, the arm does no more than this by itself
+	constexpr double WristMoves = 45.0;                    // the animation brings the hand near, the arm does no more than this by itself
+	// his arm alone is too short for it: he bends and turns toward you, and his shoulder goes ahead (degrees); together they bring the hand so far (cm)
+	constexpr double LeanDown = 8.0, LeanTurn = 30.0, LeanShoulder = 18.0, LeanBrings = 22.0, LeanMost = 1.6;
 	constexpr float HandsIn = 0.3f, HandsOut = 0.45f;      // a gesture fades in and out (s)
 	constexpr float GlanceSmooth = 0.3f;                   // a look around is softer than a look at somebody (s)
 
@@ -155,6 +157,7 @@ void FGrifinikStoryProxy::LayGesture(FPoseContext& Output) const
 void FGrifinikStoryProxy::ReachOut(FPoseContext& Output) const
 {
 	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+	FQuat Held = FQuat::Identity;                          // how the last one of them is turned in the mesh
 	const auto Place = [&](const TCHAR* Name, FVector& At)
 	{
 		const int32 Index = Bones.GetPoseBoneIndexForBoneName(FName(Name));
@@ -169,6 +172,7 @@ void FGrifinikStoryProxy::ReachOut(FPoseContext& Output) const
 			InMesh = InMesh * Output.Pose[B];
 		}
 		At = InMesh.GetLocation();
+		Held = InMesh.GetRotation();
 		return true;
 	};
 	FVector Shoulder, Elbow, Wrist;
@@ -176,7 +180,30 @@ void FGrifinikStoryProxy::ReachOut(FPoseContext& Output) const
 	{
 		return;
 	}
+	const FQuat HandWas = Held;
 	const FVector Goal = Wrist + (HandGoal - Wrist).GetClampedToMaxSize(WristMoves) * HandPull;
+	double Lean = 0.0;
+	for (int32 Try = 0; Try < 4 && Lean < LeanMost; ++Try)
+	{
+		const double Missing = FVector::Dist(Shoulder, Goal) - (FVector::Dist(Shoulder, Elbow) + FVector::Dist(Elbow, Wrist)) * 0.96;
+		if (Missing < 0.5)
+		{
+			break;
+		}
+		const double More = FMath::Min(Missing / LeanBrings, LeanMost - Lean);
+		Lean += More;
+		// (the mesh: +X is his left, +Y ahead)
+		const FQuat Down(FVector::ForwardVector, FMath::DegreesToRadians(-LeanDown * More * 0.5)), Round(FVector::UpVector, FMath::DegreesToRadians(-LeanTurn * More / 3.0));
+		TurnBone(Output, TEXT("spine_01"), Down);
+		TurnBone(Output, TEXT("spine_02"), Round * Down);
+		TurnBone(Output, TEXT("spine_03"), Round);
+		TurnBone(Output, TEXT("spine_04"), Round);
+		TurnBone(Output, TEXT("neck_01"), (Round * Round * Round * Down * Down).Inverse());          // (his eyes stay on you)
+		TurnBone(Output, TEXT("clavicle_r"), FQuat(FVector::UpVector, FMath::DegreesToRadians(-LeanShoulder * More)));
+		Place(TEXT("upperarm_r"), Shoulder);
+		Place(TEXT("lowerarm_r"), Elbow);
+		Place(TEXT("hand_r"), Wrist);
+	}
 	const double Upper = FVector::Dist(Shoulder, Elbow), Lower = FVector::Dist(Elbow, Wrist);
 	const FVector Way = (Goal - Shoulder).GetSafeNormal();
 	const double Far = FMath::Clamp(FVector::Dist(Shoulder, Goal), FMath::Abs(Upper - Lower) + 1.0, (Upper + Lower) * 0.995);
@@ -191,7 +218,8 @@ void FGrifinikStoryProxy::ReachOut(FPoseContext& Output) const
 	const FQuat Second = FQuat::FindBetweenVectors(First.RotateVector(Wrist - Elbow), Shoulder + Way * Far - Bend);
 	TurnBone(Output, TEXT("upperarm_r"), First);
 	TurnBone(Output, TEXT("lowerarm_r"), Second);
-	TurnBone(Output, TEXT("hand_r"), (Second * First).Inverse());
+	Place(TEXT("hand_r"), Wrist);
+	TurnBone(Output, TEXT("hand_r"), HandWas * Held.Inverse());
 }
 
 bool FGrifinikStoryProxy::Evaluate(FPoseContext& Output)

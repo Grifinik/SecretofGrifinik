@@ -76,7 +76,7 @@ AGrifinikStreetFight::AGrifinikStreetFight()
 	OurLight->SetAttenuationRadius(650.0f);
 	OurLight->SetSourceRadius(30.0f);
 	OurLight->SetSpecularScale(0.3f);
-	OurLight->SetLightColor(FLinearColor(1.0f, 0.72f, 0.42f));
+	OurLight->SetLightColor(FLinearColor(1.0f, 0.56f, 0.26f));
 	OurLight->SetCastShadows(false);
 	OurLight->SetVisibility(false);
 }
@@ -144,6 +144,20 @@ void AGrifinikStreetFight::Read()
 	}
 }
 
+/** How high the street or the pavement is there: nobody stands with their feet in the kerb. */
+double AGrifinikStreetFight::GroundAt(const FVector& Place) const
+{
+	FCollisionQueryParams Not(FName("StreetFight"), false, this);
+	for (const AActor* Part : Trucks)
+	{
+		Not.AddIgnoredActor(Part);
+	}
+	FHitResult Hit;
+	const FVector Flat(Place.X, Place.Y, 0.0);
+	return GetWorld()->LineTraceSingleByObjectType(Hit, Flat + FVector(0.0, 0.0, 60.0), Flat - FVector(0.0, 0.0, 60.0),
+		FCollisionObjectQueryParams(ECC_WorldStatic), Not) ? Hit.ImpactPoint.Z : Place.Z;
+}
+
 /** One body a picture, so that nothing stutters. */
 void AGrifinikStreetFight::MakeBody(int32 i)
 {
@@ -154,6 +168,11 @@ void AGrifinikStreetFight::MakeBody(int32 i)
 	{
 		return;
 	}
+	for (FVector& Place : F.Places)
+	{
+		Place.Z = GroundAt(Place);
+	}
+	F.Where = F.Places[0];
 	USkeletalMeshComponent* Body = NewObject<USkeletalMeshComponent>(this);
 	Body->SetupAttachment(RootComponent);
 	Body->SetMobility(EComponentMobility::Movable);
@@ -353,7 +372,9 @@ void AGrifinikStreetFight::Fight(float Dt)
 		{
 			const FVector Way = F.Places[F.Place] - F.Where;
 			const double Left = Way.Size2D(), Step = FightRunSpeed * Dt;
+			const double Was = F.Where.Z;
 			F.Where = Step >= Left ? F.Places[F.Place] : F.Where + Way / FMath::Max(Left, 0.1) * Step;
+			F.Where.Z = Step >= Left ? F.Where.Z : FMath::FInterpConstantTo(Was, GroundAt(F.Where), Dt, 120.0);          // (up and down the kerb)
 			if (Step >= Left)
 			{
 				F.bRuns = false;

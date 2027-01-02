@@ -67,9 +67,9 @@ def run():
     z = mira.get_actor_location().z
     gun = rifle(bronn)
     gun.add_actor_world_offset(bronn.get_component_by_class(unreal.SkeletalMeshComponent).get_right_vector() * -60.0, False, True)
-    soldier = next((c["who"] for c in watchman.people.values() if any(g.get_owner() == c["who"] for g, _m in watchman.guns(c["who"]))), None)
+    soldier, hers = next(((c["who"], k) for k, c in watchman.people.items() if any(g.get_owner() == c["who"] for g, _m in watchman.guns(c["who"], k))), (None, None))
     if soldier:
-        for g, _m in list(watchman.guns(soldier)):
+        for g, _m in list(watchman.guns(soldier, hers)):
             if g.get_owner() == soldier:
                 g.add_world_offset(V(0.0, 0.0, 50.0), False, True)
     y = ash.get_actor_location().y

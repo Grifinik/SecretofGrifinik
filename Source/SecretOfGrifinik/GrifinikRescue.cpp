@@ -70,7 +70,7 @@ namespace
 	constexpr double ResPace = 680.0, ResPaceUp = 1400.0, ResBrakes = 2600.0, ResRunMade = 700.0;
 	constexpr double ResHeat = 8.0, ResCools = 0.9;            // how brightly a cut glows, and how fast it gets dark (s)
 	constexpr int32 ResClouds = 80;
-	constexpr double ResKnightLight = 3000.0, ResHoleLight = 12500.0, ResFaceLight = 300.0, ResPushLight = 450.0;     // lumens
+	constexpr double ResKnightLight = 3000.0, ResHoleLight = 12500.0, ResFaceLight = 300.0, ResPushLight = 900.0;     // lumens
 	const FVector ResFaceLightAt(205.0, -75.0, 190.0);         // between you on the floor and him, a little above his eyes
 
 	FVector2D WayOf(const FVector& A, const FVector& B)
@@ -427,7 +427,7 @@ void AGrifinikRescue::MoveYou(ACharacter& You)
 	if (At(ResBreak + 0.12)) { View->StandAt(O + ResStepBack, -90.0f, 0.95f); }
 	if (At(ResLanded + 0.45)) { View->Steer(0.0f, 11.0f, 0.7f); }
 	if (At(ResDrop + 0.1)) { View->Steer(0.0f, 3.0f, 0.5f); }
-	if (At(ResShove - 0.1)) { View->StandAt(O + ResInDoor, 180.0f, 0.24f); View->Steer(0.0f, -15.0f, 0.26f); }      // (to him, and a bit down: his arm)
+	if (At(ResShove - 0.1)) { View->StandAt(O + ResInDoor, 180.0f, 0.24f); View->Steer(0.0f, -28.0f, 0.24f); }      // (to him, and a bit down: his arm)
 	if (FallStart < 0.0 && Clock >= ResFall && View->GetStage() == EGrifinikScene::Stand)
 	{
 		FallStart = Clock;

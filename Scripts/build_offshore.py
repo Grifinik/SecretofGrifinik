@@ -2408,7 +2408,7 @@ def check_route(name, pts, margin=25.0):
 # their work, nobody talks to them: a body and a loop, no Blueprint.
 WORKERS = (("Mechanic", "A_Work_Kneel", (345.0, 1722.0), 180.0),       # at the left rear wheel of the armoured car (150, 1550)
            ("Foreman", "A_Work_Write", (455.0, 1850.0), -140.0),       # he writes down what is missing
-           ("Armourer", "A_Work_Wipe", (1222.0, 1610.0), 0.0))         # at the bench, with a rifle
+           ("Armourer", "A_Work_Wipe", (1232.0, 1610.0), 0.0))         # at the bench, with a rifle
 
 
 def worker(label, anim, at, yaw, held):
@@ -2436,9 +2436,9 @@ def worker(label, anim, at, yaw, held):
         part.attach_to_component(c, bone, unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.KEEP_WORLD, False)
         part.set_actor_relative_transform(unreal.Transform(vec(*place), unreal.Quat(*q).rotator(), vec(1, 1, 1)), False, True)
         if mesh_ == "SM_Flashlight":         # its glass is at +X
-            lamp_ = spot_light(f"Worker_{label}_Lamp", (at[0], at[1], 120.0), (at[0], at[1] + 100.0, 120.0), 260.0, 420.0, 24.0, (255, 240, 214), folder="People/Hangar")
+            lamp_ = spot_light(f"Worker_{label}_Lamp", (at[0], at[1], 120.0), (at[0], at[1] + 100.0, 120.0), 20.0, 420.0, 24.0, (255, 240, 214), folder="People/Hangar")
             lamp_.attach_to_component(part.static_mesh_component, "", unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.KEEP_WORLD, False)
-            lamp_.set_actor_relative_transform(unreal.Transform(vec(14.5, 0, 2.9), rot(0, 0, 0), vec(1, 1, 1)), False, True)
+            lamp_.set_actor_relative_transform(unreal.Transform(vec(14.5, 0, 2.9), rot(-22.0, -6.0), vec(1, 1, 1)), False, True)      # (past his other hand, at the wheel)
     return a
 
 

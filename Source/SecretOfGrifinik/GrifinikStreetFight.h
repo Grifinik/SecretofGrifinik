@@ -116,10 +116,10 @@ public:
 
 	/** Where it is (in the world), between them and the window. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bodies")
-	FVector OurLightAt = FVector(58385.0, 505.0, 205.0);
+	FVector OurLightAt = FVector(58385.0, 505.0, 265.0);
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bodies")
-	float OurLightLumens = 1500.0f;
+	float OurLightLumens = 800.0f;
 
 	/** M_MuzzleFlash, for the flames and for where a shot ends. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shots")
@@ -166,6 +166,7 @@ private:
 
 	void Read();
 	void MakeBody(int32 i);
+	double GroundAt(const FVector& Place) const;
 	void ShowAll(bool bShow);
 	void Fight(float Dt);
 	void GoLimp(float Dt);

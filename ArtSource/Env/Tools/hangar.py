@@ -82,7 +82,7 @@ ammo(-100, 1560, 8)
 ammo(445, 2125, 90)
 
 # for the people at work (WORKERS in build_offshore.py): the rifle before the armourer on the bench, the mechanic's tools
-put("SM_Rifle_Faction", 1266, 1618, 95.7, -98, turn=LIE.T)           # (on its other side: as he was made over it)
+put("SM_Rifle_Faction", 1276, 1618, 95.7, -98, turn=LIE.T)           # (on its other side: as he was made over it)
 put("SM_Toolbox", 356, 1662, 0, 78)
 
 if __name__ == "__main__":
