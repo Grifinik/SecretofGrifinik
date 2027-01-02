@@ -1979,13 +1979,19 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     lift_soldiers = []
     # RouteA (if you answered): from outside the elevator at the top to the helicopter (top coordinates)
     to_heli = [(hx - 650, hy + 300), (hx - 650, hy - 300), (hx - 800, hy)]
+    # RouteB: out of the elevator at the top, through its door (x 4300, y -7300 to -7100) and past you (you stand at 4720, -7230).
+    # Before, they walked straight ahead through the wall beside it (patch_blueprints.py, through_doors())
+    out_of_it = [((3900, -6930), (4215, -7165), (4400, -7165), (4560, -7055), (4900, -7000)),
+                 ((3900, -7270), (4215, -7235), (4400, -7250), (4545, -7400), (4900, -7400)),
+                 ((4225, -6900), (4240, -7140), (4400, -7150), (4520, -6900))]
     for i, (dx, dy, yaw) in enumerate(((-300, 300, 0), (-300, -300, 0), (310, 300, -90))):
         tx, ty = to_heli[i]
         lift_soldiers.append(give_body(story_actor("BP_Soldier", f"Soldier_Elevator_{i + 1}",
                                                    (lb[0] + dx, lb[1] + dy, 90), (0.55, 0.55, 1.8), SOLDIER, yaw,
                                                    head=helmet, DisplayName="Soldier", MoveSpeed=120.0,
                                                    bSweepRoute=False, WanderSpeed=50.0, bCalm=True,
-                                                   RouteA=[V(cx(5), cy(28) + 150 - 150 * i, 90), V(tx, ty, 90)]),
+                                                   RouteA=[V(cx(5), cy(28) + 150 - 150 * i, 90), V(tx, ty, 90)],
+                                                   RouteB=[V(x, y, 90) for x, y in out_of_it[i]]),
                                        "Soldier", rifle=True))
     end_soldiers = []
     for i, (c, r) in enumerate(((5, 26), (6, 25), (8, 26), (10, 28), (9, 30), (5, 30), (6, 34), (10, 33))):
