@@ -45,6 +45,10 @@ Unreal animations in `/Game/Characters/Anims`.
 - `work_anims.json` (`scripts/work.py`): three people at work in the hangar of Mission 2, loops of about 8 s: `A_Work_Kneel` (a mechanic at a wheel, lamp in the
   left hand), `A_Work_Write` (writes on a clipboard, looks up now and then), `A_Work_Wipe` (wipes a rifle on a bench of 93 cm). `held` says what lies in the left
   hand and how; `WORKERS` in `Scripts/build_offshore.py` places them.
+- `stand_anims.json` (`scripts/stand.py`): who doesn't stand like everybody. `A_Girl_Idle` (7.2 s: weight on one leg, her left hand holds her right arm) and
+  `A_General_Idle` (8 s: feet apart, one hand holds the other behind his back). `GrifinikStoryAnim.cpp` (`OwnWays`) plays them instead of MM_Idle, found by the
+  name of the model, and keeps the arms that way while they turn or walk. When the General talks, one hand comes to the front; for the hand on your shoulder he
+  changes to MM_Idle first, because `A_Talk_Hand` was made for it.
 - `dead_anims.json` (`scripts/dead.py`): how the dead lie, one pose each, `_M` is the mirrored one: `A_Dead_Wide`, `_Wound` and `_Curled`, `_Side` (on the back
   or the side, feet ahead of the actor), `_Crawl`, `_Face` (on the face, head ahead). The chest is at the origin. In the game the body goes limp in the pose after
   0.3 s. `DEAD_POSES` in `Scripts/build_breakout.py` deals them out; `lies` says where head, hands and feet are, for `check_level.py`.

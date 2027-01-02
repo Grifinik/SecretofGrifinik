@@ -58,7 +58,10 @@ private:
 	FVector Breath = FVector::ZeroVector;
 	FPlaying Gesture = {nullptr, 0.0, 0.0f, false};
 	bool bGestureLeft = false, bGestureRight = false, bGestureBack = false;
-	void LayGesture(FPoseContext& Output) const;
+	FPlaying Arms = {nullptr, 0.0, 0.0f, true};       // his own way to hold them (UGrifinikStoryAnim::OwnWay)
+	bool bBehindBack = false;
+	float AwayLeft = 0.0f, AwayRight = 0.0f;          // ...on the way from there to the front the upper arm keeps away from the hip (degrees)
+	void LayOver(FPoseContext& Output, const FPlaying& What, bool bLeft, bool bRight, bool bBack) const;
 	FVector HandGoal = FVector::ZeroVector;           // where his right wrist goes (the mesh's space), and how much of the way
 	float HandPull = 0.0f;
 	void ReachOut(FPoseContext& Output) const;
@@ -130,6 +133,15 @@ private:
 	void Live(float DeltaSeconds);
 	void StartGesture(bool bLeftOnly);
 	void LoadHands();
+	void FindOwnWay();
+	void MoveOwnArms(float DeltaSeconds);
+
+	/** Who doesn't stand like everybody: the girl holds her arm, the General has his hands behind his back (stand.py). None = MM_Idle. */
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequenceBase> OwnWay;
+	bool bOwnWaySought = false, bBehindBack = false;
+	double OwnTime = 0.0;
+	float OwnArms = 0.0f;                            // 0..1: how much the arms are held that way now
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UAnimSequenceBase>> Hands;     // the gestures (ArtSource/Anims/scripts/talk.py), loaded when he speaks the first time

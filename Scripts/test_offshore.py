@@ -737,6 +737,7 @@ def s_talk_done():
           f"{state['hand_s']:.1f} s, the middle of his hand {math.hypot(far[0], far[1]):.0f} cm beside the joint of your shoulder, {far[2]:.0f} cm above it")
     hands, _looks, _now = unreal.GrifinikStoryLibrary.get_life(body(villain()))
     check("he uses his hands while he talks", hands >= 8, f"{hands} gestures")
+    check("...in between he has them behind his back (A_General_Idle)", state.get("back_s", 0.0) > 15.0, f"{state.get('back_s', 0.0):.0f} s")
     blinks = unreal.GrifinikStoryLibrary.get_eyes(body(villain()))[0]
     check("...and his eyes live: he blinks", blinks >= 8, f"{blinks} times")
     looks = [unreal.GrifinikStoryLibrary.get_life(body(e))[1] for e in (actor(f"Elite_{s}{i}") for s in "NS" for i in range(4))]
@@ -1359,6 +1360,10 @@ def watch():
                 state["hand_far"].append(min(((his.x - p.x, his.y - p.y, his.z - p.z) for c in player().get_components_by_class(unreal.SkeletalMeshComponent)
                                               for p in (c.get_socket_location(b) for b in ("upperarm_l", "upperarm_r") if c.does_socket_exist(b))),
                                              key=lambda v: math.hypot(*v)))
+            left, right = (body(villain()).get_world_transform().inverse_transform_location(body(villain()).get_socket_location(b)) for b in ("hand_l", "hand_r"))
+            if left.y < -12.0 and right.y < -12.0:             # (the mesh looks along +Y)
+                state["back_s"] = state.get("back_s", 0.0) + min(0.2, max(0.0, game_time() - state.get("back_t", game_time())))
+            state["back_t"] = game_time()
             g = light(director(), "VillainGlow")
             state["glow_max"] = max(state["glow_max"], float(g.get_editor_property("intensity")))
         except Exception:
