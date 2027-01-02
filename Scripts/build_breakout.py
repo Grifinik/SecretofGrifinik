@@ -1040,14 +1040,14 @@ def death_for(x, y, yaw):
 
 def fallen_guard(i, x, y, yaw):
     """A dead Foundation guard lying on the floor (a story actor, so Grifinik can collect him) + his blood.
-    The mannequin plays a death animation to its end; the blood is under his chest. Only the forward and
+    He lies in one of the poses of DEAD_POSES or at the end of a death animation; the blood is under his chest. Only the forward and
     backward falls (the sideways ones throw the body 2 m to the side, into the wall), whichever lands him
     nearer the middle of the corridor."""
     f = "Story/FallenGuards"
     death = death_for(x, y, yaw)
     body = story_actor("BP_Guard", f"Fallen_{i:02d}", (x, y, 90), (0.55, 0.55, 1.8), GUARD_M, yaw,
                        head=SKIN, folder=f, DisplayName="Guard")
-    give_body(body, "Guard", dead=True, death=death)
+    give_body(body, "Guard", dead=True, death=death, pose=dead_pose(death))
     bx, by = chest_spot(x, y, yaw, death)
     blood = box(f"Fallen_{i:02d}_Blood", (bx, by, 1), (130, 100, 2), BLOOD, f,
                 shape=L.CYLINDER, yaw=yaw + 20, collision="NoCollision")
@@ -1305,7 +1305,21 @@ def chest_spot(x, y, yaw, death, scale=1.0):
     return x + (c * ox - s_ * oy) * scale, y + (s_ * ox + c * oy) * scale
 
 
-def give_body(a, group, scale=1.0, quinn=False, rifle=False, dead=False, death=0):
+# How the dead lie (ArtSource/Anims/scripts/dead.py; patch_blueprints.py, dead_poses()): on the back or the side for who fell backward (0),
+# on the face for who fell forward (1). None: the end of the template's fall, like all of them until 2 Jan 2027.
+DEAD_POSES = {0: ("Wide", "Curled_M", "Wound", "Side", None, "Curled", "Wide_M", "Side_M", "Wound_M"),
+              1: ("Crawl", "Face_M", None, "Crawl_M", "Face")}
+_poses_used = {0: 0, 1: 0}
+
+
+def dead_pose(death):
+    """The next pose in turn, so neighbours lie differently."""
+    name = DEAD_POSES[death][_poses_used[death] % len(DEAD_POSES[death])]
+    _poses_used[death] += 1
+    return name
+
+
+def give_body(a, group, scale=1.0, quinn=False, rifle=False, dead=False, death=0, pose=None):
     """Show the group's realistic body, or the template mannequin in the group's colours, instead of the placeholder
     cylinder (the story actor's Body component, see build_gameplay.py). rifle: rifle poses and a black rifle; dead: lies dead."""
     sk = [c for c in a.get_components_by_class(unreal.SkeletalMeshComponent) if c.get_name().startswith("Body")]
@@ -1324,6 +1338,11 @@ def give_body(a, group, scale=1.0, quinn=False, rifle=False, dead=False, death=0
     setp(a, bUseBody=True, BodyScale=float(scale), AnimSet=1 if rifle else 0, bStartDead=dead, DeathAnim=death,
          DeathOffset=vec(ox * scale, oy * scale, 0.0), BodyMesh=m, BodyMatA=ma, BodyMatB=mb,
          bRealBody=bool(real))
+    if pose:
+        anim = unreal.load_asset(f"/Game/Characters/Anims/A_Dead_{pose}")
+        if anim is None:
+            err(f"A_Dead_{pose} is missing (make_story_anims.py)")
+        setp(a, DeadPose=anim)
     # setting the actor's properties made its components new: take the Body that is there now
     b = [c for c in a.get_components_by_class(unreal.SkeletalMeshComponent) if c.get_name().startswith("Body")][0]
     try:
@@ -1651,7 +1670,7 @@ def build_dead_elsewhere():
         label = f"Dead_{i + 1:02d}"
         body = story_actor("BP_Guard", label, (x, y, 90), (0.55, 0.55, 1.8), GUARD_M, yaw, head=SKIN, folder=f,
                            DisplayName="Guard")
-        give_body(body, "Guard", dead=True, death=death)
+        give_body(body, "Guard", dead=True, death=death, pose=dead_pose(death))
         bx, by = chest_spot(x, y, yaw, death)
         blood = box(f"{label}_Blood", (bx, by, 1), (130, 100, 2), BLOOD, f, shape=L.CYLINDER, yaw=yaw + 20,
                     collision="NoCollision")
@@ -1906,7 +1925,7 @@ def build_gameplay_actors(chamber_glass, main_lights, alarm_lights):
     # ...and where he lies afterwards (shown once you get up)
     fallen_escort = story_actor("BP_Guard", "Fallen_Escort", (2450, -110, 90), (0.55, 0.55, 1.8),
                                 mat("MI_Guard"), 30.0, head=skin, folder="Story/FallenGuards", DisplayName="Guard")
-    give_body(fallen_escort, "Guard", dead=True, death=1)
+    give_body(fallen_escort, "Guard", dead=True, death=1, pose="Face")
     fe_blood = box("Fallen_Escort_Blood", (*chest_spot(2450, -110, 30.0, 1), 1), (150, 110, 2), BLOOD,
                    "Story/FallenGuards", shape=L.CYLINDER, yaw=50, collision="NoCollision")
     bleed(fallen_escort, fe_blood)

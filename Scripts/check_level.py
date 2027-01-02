@@ -11,7 +11,7 @@ starts the level's own script in the pretend Unreal (ArtSource/Env/Tools/mock_dr
   rack or in a crate are things like all others. What you can't see holds nothing.
 - has nothing under it: a gun or another small thing that only touches something at its side.
 - stands in: a person, as wide as a body, in something solid; or nothing under their feet. The dead: from where they stand
-  to where they come to lie.
+  to where they come to lie, and with a pose of their own (DeadPose) also head, hands, knees and feet.
 - walks through: the same along their ways (RouteA, RouteB, RouteC, ChasePath), and from where the squad stands when you go
   on from the save.
 Meant to be so: "levels" in check_accepted.json, with the reason. check.py starts this for every commit.
@@ -335,6 +335,8 @@ def ways(level, out, people):
     def ground(x, y, floor):
         return any(h.near(x, y) <= 0 for h in helis) or any(p.high[2] < floor + FEET + 1 and p.high[2] > floor - FEET and p.near(x, y) <= 0 for p in grid.get((int(x // 200), int(y // 200)), ()))
     found, walked = {}, set()
+    with open(os.path.join(ROOT, "ArtSource", "Anims", "dead_anims.json"), encoding="utf-8") as f:
+        lies = {k: v["lies"] for k, v in json.load(f)["anims"].items()}
     for a in people:
         who, r, x, y = a.lab, WIDE.get(a.lab, PERSON), a.loc.x, a.loc.y
         half = 60.0 if who in WIDE else 0.0 if who.startswith("Worker_") else 50.0 * a.sc.z
@@ -346,6 +348,11 @@ def ways(level, out, people):
                 px, py = (v + (d.x * t[0][k] + d.y * t[1][k]) * i / n for k, v in enumerate((x, y)))
                 for p in hits(px, py, floor, 5.0):
                     found.setdefault((f"{who} lies through {p.name}", ""), (px, py))
+            pose = getattr(a._p.get("DeadPose"), "_n", "").split("/")[-1]
+            for b, (left, ahead, up) in lies[pose].items() if pose else ():      # (the body looks along its own y, the actor along x)
+                px, py = (v + (d.x + ahead) * t[0][k] + (d.y - left) * t[1][k] for k, v in enumerate((x, y)))
+                for p in hits(px, py, floor, 7.0):
+                    found.setdefault((f"{who} lies with {b} in {p.name}", ""), (px, py))
         elif not a._p.get("bSlumped") and who not in WIDE:     # (he sits at the wall; SCP-682 waits in its glass chamber)
             for p in hits(x, y, floor, r * 0.8):
                 found.setdefault((f"{who} stands in {p.name}", ""), (x, y))

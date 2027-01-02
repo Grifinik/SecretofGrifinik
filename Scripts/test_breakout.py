@@ -497,6 +497,14 @@ def s_start_checks():
     check("the dead guards lie in death poses (template death animations, fallen forward and backward)",
           all(prop(a, "bDead") and prop(a, "CurAnim") == 9 for a in dead) and
           len({prop(a, "DeathAnim") for a in dead}) == 2, sorted({prop(a, "DeathAnim") for a in dead}))
+    dead.sort(key=lambda a: a.get_actor_label())
+    lie = [p.get_name() if p else f"the end of fall {prop(a, 'DeathAnim')}" for a, p in ((a, prop(a, "DeadPose")) for a in dead)]
+    off = []
+    for a in dead:
+        w, f, r = prop(a, "DeathOffset"), a.get_actor_forward_vector(), a.get_actor_right_vector()
+        off.append(round(dist2d(chest(a), a.get_actor_location() + f * w.x + r * w.y)))
+    check("...in at least eight different ways, never two neighbours the same, each with his chest where his blood is",
+          len(set(lie)) >= 8 and all(x != y for x, y in zip(lie, lie[1:])) and max(off) < 60, (len(set(lie)), max(off)))
     gr = actor("Grifinik")
     real = bool(prop(gr, "bRealBody"))
     if real:   # his armour is one model with the body
