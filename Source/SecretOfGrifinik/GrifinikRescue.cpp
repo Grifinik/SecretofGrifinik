@@ -70,7 +70,7 @@ namespace
 	constexpr double ResPace = 680.0, ResPaceUp = 1400.0, ResBrakes = 2600.0, ResRunMade = 700.0;
 	constexpr double ResHeat = 8.0, ResCools = 0.9;            // how brightly a cut glows, and how fast it gets dark (s)
 	constexpr int32 ResClouds = 80;
-	constexpr double ResKnightLight = 3000.0, ResHoleLight = 12500.0;     // lumens
+	constexpr double ResKnightLight = 3000.0, ResHoleLight = 12500.0, ResFaceLight = 300.0;     // lumens
 
 	FVector2D WayOf(const FVector& A, const FVector& B)
 	{
@@ -163,7 +163,18 @@ AGrifinikRescue::AGrifinikRescue()
 	HoleLight->SetCastShadows(true);
 	HoleLight->SetVisibility(false);
 
-	for (USceneComponent* Part : TArray<USceneComponent*>{Monster, Pieces, Bronn, Rifle, BronnSolid, Ceiling, Dust, Muzzle, Flash, HoleLight})
+	FaceLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FaceLight"));
+	FaceLight->SetupAttachment(RootComponent);
+	FaceLight->SetRelativeLocation(FVector(205.0, -75.0, 190.0));    // (between you and him, a little above his eyes)
+	FaceLight->SetIntensityUnits(ELightUnits::Lumens);
+	FaceLight->SetIntensity(0.0f);
+	FaceLight->SetAttenuationRadius(420.0f);
+	FaceLight->SetSourceRadius(40.0f);                              // (soft: nobody should see that there is a lamp)
+	FaceLight->SetSpecularScale(0.1f);
+	FaceLight->SetLightColor(FLinearColor(1.0f, 0.93f, 0.84f));
+	FaceLight->SetCastShadows(false);
+
+	for (USceneComponent* Part : TArray<USceneComponent*>{Monster, Pieces, Bronn, Rifle, BronnSolid, Ceiling, Dust, Muzzle, Flash, HoleLight, FaceLight})
 	{
 		Part->SetMobility(EComponentMobility::Movable);
 	}
@@ -822,6 +833,8 @@ void AGrifinikRescue::MoveBronn(float Dt)
 	BronnYaw += FMath::Clamp(Turn * FMath::Min(1.0, Dt * 11.0), -520.0 * Dt, 520.0 * Dt);
 	Bronn->SetRelativeLocationAndRotation(BronnAt, FRotator(0.0, BronnYaw - 90.0, 0.0));
 	BronnSolid->SetRelativeLocation(BronnAt + FVector(0.0, 0.0, 93.0));
+
+	FaceLight->SetIntensity(static_cast<float>(ResFaceLight * FMath::SmoothStep(ResBack + 0.2, ResBack + 1.4, Clock)));
 
 	// ---- his rifle
 	if (Clock < FiresUntil && Clock >= NextShot)
