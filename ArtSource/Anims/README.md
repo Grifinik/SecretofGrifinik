@@ -38,3 +38,7 @@ Unreal animations in `/Game/Characters/Anims`.
   (only in the first-person body).
 - `soldier_anims.json` also holds `A_Bronn_Shove` (1 s, `scripts/shove.py`): Bronn throws you into the room with his left palm, the rifle pulled aside. It touches
   your chest at 0.45 s when you stand 94 cm in front of him (he is scaled 1.1 in the game).
+- `talk_anims.json` (`scripts/talk.py`): what people do with their hands while they talk, 2.5 to 2.9 s each: `A_Talk_Open`, `A_Talk_Beat`, `A_Talk_Sweep`
+  (right hand), `A_Talk_Both`, `A_Talk_Open_L`, `A_Talk_Beat_L` (left hand, also for who holds a rifle low). The game lays them over the arms of whoever says
+  a line (`GrifinikStoryAnim.cpp`: `SomebodySays`, called by the HUD for every subtitle). `A_Talk_Hand` is the General's hand on your shoulder (everything above
+  the hips; up at 1.0 s, he breathes until 1.5 s, back at 2.7 s).

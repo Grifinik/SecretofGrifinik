@@ -671,6 +671,8 @@ def s_talk_started():
     check("next to him the conversation starts; you stay where you are (free look)", frozen())
     state["villain_min"] = 99999.0
     state["glow_max"] = 0.0
+    state["hand_s"], state["hand_far"] = 0.0, []
+    state.pop("hand_0", None)
     state["watch_villain"] = True
 
 
@@ -730,6 +732,13 @@ def s_talk_done():
     check("the lie: 'We will bring the girl home... Back to the Foundation'", said("Back to the Foundation"))
     check("he walks over and puts his hand on your shoulder", state["villain_min"] < 170 and said("hand on your shoulder"),
           round(state["villain_min"]))
+    far = state["hand_far"][len(state["hand_far"]) // 2] if state["hand_far"] else (999.0, 999.0, 999.0)
+    check("...the hand really lies there, on your left shoulder", state["hand_s"] > 4.0 and math.hypot(far[0], far[1]) < 38 and 20 < far[2] < 70,
+          f"{state['hand_s']:.1f} s, {math.hypot(far[0], far[1]):.0f} cm beside your middle, {far[2]:.0f} cm above it")
+    hands, _looks, _now = unreal.GrifinikStoryLibrary.get_life(body(villain()))
+    check("he uses his hands while he talks", hands >= 8, f"{hands} gestures")
+    looks = [unreal.GrifinikStoryLibrary.get_life(body(e))[1] for e in (actor(f"Elite_{s}{i}") for s in "NS" for i in range(4))]
+    check("his guards are alive too: they look around now and then", sum(looks) >= 8 and min(looks) >= 1, looks)
     check("a faint red glow flickers at his hand", state["glow_max"] > 500, round(state["glow_max"]))
     check("'...did his hand just glow?'", said("did his hand just glow"))
     check("'She trusts you. That's why you.'", said("She trusts you. That's why you"))
@@ -1341,6 +1350,10 @@ def watch():
     if state.get("watch_villain"):
         try:
             state["villain_min"] = min(state["villain_min"], dist2d(villain().get_actor_location(), ploc()))
+            if unreal.GrifinikStoryLibrary.is_hand_on_shoulder(body(villain())):
+                state["hand_s"] = game_time() - state.setdefault("hand_0", game_time())
+                mine, his = ploc(), body(villain()).get_socket_location("middle_01_r")
+                state["hand_far"].append((his.x - mine.x, his.y - mine.y, his.z - mine.z))
             g = light(director(), "VillainGlow")
             state["glow_max"] = max(state["glow_max"], float(g.get_editor_property("intensity")))
         except Exception:

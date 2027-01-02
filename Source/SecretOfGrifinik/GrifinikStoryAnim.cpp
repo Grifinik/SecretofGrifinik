@@ -9,6 +9,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
@@ -27,6 +29,30 @@ namespace
 	const FVector FittedAt(-0.7, -24.0, 117.5);
 	constexpr double RifleCloser = 2.2;    // the rifle itself lies this much closer: it touches the pack's lower pouch (cm)
 	constexpr double FittedPitch = 58.0;
+
+	// what hands do while somebody talks: the animation, and which hands it moves
+	struct FHands { const TCHAR* Name; bool bLeft, bRight; };
+	const FHands AllHands[] = {{TEXT("A_Talk_Open"), false, true}, {TEXT("A_Talk_Beat"), false, true}, {TEXT("A_Talk_Sweep"), false, true},
+		{TEXT("A_Talk_Both"), true, true}, {TEXT("A_Talk_Open_L"), true, false}, {TEXT("A_Talk_Beat_L"), true, false},
+		{TEXT("A_Talk_Hand"), true, true}};
+	constexpr int32 HandOnShoulder = 6;                    // the last one is no gesture: the back moves too, and it stays (talk.py)
+	constexpr double HandThere = 1.0, HandBreathes = 0.5;  // he lies there from this second on, and breathes until so much later
+	constexpr double HandReach = 98.0;                     // he has to stand so close (cm, from middle to middle)
+	constexpr float HandsIn = 0.3f, HandsOut = 0.45f;      // a gesture fades in and out (s)
+	constexpr float GlanceSmooth = 0.3f;                   // a look around is softer than a look at somebody (s)
+
+	/** What somebody does decides what his hands are free for. */
+	enum class EHandsFree : uint8 { No, Left, Both };
+
+	EHandsFree HandsFree(const UAnimSequenceBase* Anim)
+	{
+		const FString Name = Anim ? Anim->GetName() : FString();
+		if (Name == TEXT("MM_Idle") || Name == TEXT("A_Step") || Name.StartsWith(TEXT("MF_Unarmed_Walk")))
+		{
+			return EHandsFree::Both;
+		}
+		return Name.StartsWith(TEXT("A_Rifle_Calm")) ? EHandsFree::Left : EHandsFree::No;      // (the right hand holds the rifle)
+	}
 
 	UGrifinikStoryAnim* StoryAnim(const USkeletalMeshComponent* Body)
 	{
@@ -56,6 +82,46 @@ void FGrifinikStoryProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSe
 	}
 	LookYaw = Story->LookYaw;
 	LookPitch = Story->LookPitch;
+	Tilt = Story->Tilt;
+	Breath = Story->Breath;
+	Gesture = {nullptr, 0.0, 0.0f, false};
+	if (Story->Hands.IsValidIndex(Story->GestureNow) && Story->GestureWeight > 0.0f)
+	{
+		Gesture = {Story->Hands[Story->GestureNow].Get(), Story->GestureTime, Story->GestureWeight, false};
+		bGestureLeft = AllHands[Story->GestureNow].bLeft;
+		bGestureRight = AllHands[Story->GestureNow].bRight;
+		bGestureBack = Story->GestureNow == HandOnShoulder;
+	}
+}
+
+/** The gesture lies over the arms only (the hand on your shoulder: over everything above the hips): the rest goes on as it was. */
+void FGrifinikStoryProxy::LayGesture(FPoseContext& Output) const
+{
+	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+	FPoseContext Over(Output);
+	FAnimationPoseData Data(Over);
+	Gesture.Anim->GetAnimationPose(Data, FAnimExtractContext(Gesture.Time, false, {}, false));
+	Over.Pose.NormalizeRotations();
+	const auto Find = [&Bones](const TCHAR* Name)
+	{
+		const int32 Index = Bones.GetPoseBoneIndexForBoneName(FName(Name));
+		return Index != INDEX_NONE ? Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Index)) : FCompactPoseBoneIndex(INDEX_NONE);
+	};
+	const FCompactPoseBoneIndex Left = Find(TEXT("clavicle_l")), Right = Find(TEXT("clavicle_r")), Back = Find(TEXT("spine_01"));
+	TArray<bool, TInlineAllocator<256>> Arm;
+	Arm.SetNumZeroed(Output.Pose.GetNumBones());
+	for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+	{
+		const FCompactPoseBoneIndex Parent = Bones.GetParentBoneIndex(Bone);
+		const bool bArm = (Parent.IsValid() && Arm[Parent.GetInt()]) || (bGestureLeft && Bone == Left) || (bGestureRight && Bone == Right)
+			|| (bGestureBack && Bone == Back);
+		Arm[Bone.GetInt()] = bArm;
+		if (bArm)
+		{
+			FTransform& Mine = Output.Pose[Bone];
+			Mine.SetRotation(FQuat::Slerp(Mine.GetRotation(), Over.Pose[Bone].GetRotation(), Gesture.Weight).GetNormalized());
+		}
+	}
 }
 
 bool FGrifinikStoryProxy::Evaluate(FPoseContext& Output)
@@ -84,8 +150,18 @@ bool FGrifinikStoryProxy::Evaluate(FPoseContext& Output)
 		}
 	}
 	Output.Pose.NormalizeRotations();
+	if (Gesture.Anim)
+	{
+		LayGesture(Output);
+	}
+	if (!Breath.IsNearlyZero(0.02))
+	{
+		const auto Turn = [](const FVector& Axis, double Degrees) { return FQuat(Axis, FMath::DegreesToRadians(Degrees)); };
+		TurnBone(Output, TEXT("spine_01"), Turn(FVector::RightVector, Breath.Y) * Turn(FVector::UpVector, Breath.Z));
+		TurnBone(Output, TEXT("spine_04"), Turn(FVector::ForwardVector, Breath.X));
+	}
 
-	if (FMath::Abs(LookYaw) > 0.1f || FMath::Abs(LookPitch) > 0.1f)
+	if (FMath::Abs(LookYaw) > 0.1f || FMath::Abs(LookPitch) > 0.1f || FMath::Abs(Tilt) > 0.1f)
 	{
 		const float Chest = FMath::Clamp(LookYaw * ChestShare, -ChestMax, ChestMax);
 		const float Head = FMath::Clamp(LookYaw - Chest, -HeadMax, HeadMax);
@@ -100,7 +176,8 @@ bool FGrifinikStoryProxy::Evaluate(FPoseContext& Output)
 		const TPair<const TCHAR*, float> Neck[] = {{TEXT("neck_01"), 0.25f}, {TEXT("neck_02"), 0.25f}, {TEXT("head"), 0.5f}};
 		for (const TPair<const TCHAR*, float>& N : Neck)
 		{
-			TurnBone(Output, N.Key, FQuat(Across, FMath::DegreesToRadians(LookPitch * N.Value)) * Turn(Head * N.Value));
+			TurnBone(Output, N.Key, FQuat(Ahead, FMath::DegreesToRadians(Tilt * N.Value)) * FQuat(Across, FMath::DegreesToRadians(LookPitch * N.Value))
+				* Turn(Head * N.Value));
 		}
 	}
 	return true;
@@ -147,6 +224,10 @@ void UGrifinikStoryAnim::Play(UAnimSequenceBase* Anim, bool bLoop, float Fade)
 	T.bLoop = bLoop;
 	T.Fade = Fade;
 	T.Alpha = (Tracks.Num() == 0 || Fade <= 0.0f) ? 1.0f : 0.0f;
+	if (bLoop && Anim->GetName().Contains(TEXT("Idle")))
+	{
+		T.Time = FMath::FRand() * Anim->GetPlayLength();      // (a row of people who breathe in step looks like a row of dolls)
+	}
 	Tracks.Add(T);
 	if (Tracks.Num() > 4)
 	{
@@ -218,11 +299,15 @@ void UGrifinikStoryAnim::NativeUpdateAnimation(float DeltaSeconds)
 		Tracks.RemoveAt(0, Full);
 	}
 
-	float WantYaw = 0.0f, WantPitch = 0.0f;
+	Live(DeltaSeconds);
+
 	const USkeletalMeshComponent* Body = GetSkelMeshComponent();
-	if (Body && LookTarget.IsValid())
+	const bool bListens = !LookTarget.IsValid() && Speaker.IsValid() && Clock > ListenFrom && Clock < ListenTill && IsIdle();
+	const AActor* At = bListens ? Speaker.Get() : LookTarget.Get();
+	float WantYaw = At ? 0.0f : float(Glance.X), WantPitch = At ? 0.0f : float(Glance.Y);
+	if (Body && At)
 	{
-		const FVector Eyes = UGrifinikStoryLibrary::EyesOf(LookTarget.Get());
+		const FVector Eyes = UGrifinikStoryLibrary::EyesOf(At);
 		const FVector Dir = Body->GetComponentTransform().InverseTransformVectorNoScale(Eyes - Body->GetSocketLocation(TEXT("head")));
 		WantYaw = YawInMesh(Dir);
 		// straight behind: stay on the shoulder they already look over
@@ -233,10 +318,173 @@ void UGrifinikStoryAnim::NativeUpdateAnimation(float DeltaSeconds)
 		WantYaw = FMath::Clamp(WantYaw, -(HeadMax + ChestMax), HeadMax + ChestMax);
 		WantPitch = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(Dir.Z, Dir.Size2D())), -40.0, 30.0);
 	}
+	if (bListens && FMath::Abs(WantYaw) > 80.0f)
+	{
+		WantYaw = WantPitch = 0.0f;                          // (nobody twists his neck for that)
+	}
+	// who talks nods with the words, a little to the sides too
+	const auto Wave = [this](double Speed) { return float(FMath::Sin((Clock + Luck.GetInitialSeed() % 97) * Speed)); };
+	WantYaw += Talk * 3.0f * Wave(2.3);
+	WantPitch += Talk * (2.2f * Wave(8.1) * (0.55f + 0.45f * Wave(1.9)) - 0.8f);
+	Tilt = Talk * 3.0f * Wave(1.45);
+	Breath = FVector(0.8 * Wave(1.75), 0.55 * Wave(0.61), 0.9 * Wave(0.43)) * Still;
 	if (DeltaSeconds > 0.0f)
 	{
-		FMath::CriticallyDampedSmoothing(LookYaw, LookYawRate, WantYaw, 0.0f, DeltaSeconds, LookSmooth);
-		FMath::CriticallyDampedSmoothing(LookPitch, LookPitchRate, WantPitch, 0.0f, DeltaSeconds, LookSmooth);
+		const float Smooth = LookTarget.IsValid() ? LookSmooth : GlanceSmooth;
+		FMath::CriticallyDampedSmoothing(LookYaw, LookYawRate, WantYaw, 0.0f, DeltaSeconds, Smooth);
+		FMath::CriticallyDampedSmoothing(LookPitch, LookPitchRate, WantPitch, 0.0f, DeltaSeconds, Talk > 0.05f ? 0.07f : Smooth);
+	}
+}
+
+bool UGrifinikStoryAnim::IsIdle() const
+{
+	const UAnimSequenceBase* Anim = GetAnimationAsset();
+	return Anim && (Anim->GetFName() == TEXT("MM_Idle") || Anim->GetFName() == TEXT("A_Rifle_Calm_Idle"));
+}
+
+void UGrifinikStoryAnim::LoadHands()
+{
+	if (Hands.Num() == 0)
+	{
+		for (const FHands& H : AllHands)
+		{
+			Hands.Add(LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("/Game/Characters/Anims/%s.%s"), H.Name, H.Name), nullptr, LOAD_NoWarn));
+		}
+	}
+}
+
+void UGrifinikStoryAnim::LayHandOn(AActor* Whom)
+{
+	LoadHands();
+	HandFor = Whom;
+}
+
+bool UGrifinikStoryAnim::IsHandOn() const
+{
+	return GestureNow == HandOnShoulder && GestureTime >= HandThere && GestureWeight > 0.95f;
+}
+
+void UGrifinikStoryAnim::Speak(float Seconds)
+{
+	LoadHands();
+	TalkTill = Clock + FMath::Max(Seconds * 0.9f, 0.8f);
+	NextGesture = FMath::Max(NextGesture, Clock + Luck.FRandRange(0.05f, 0.35f));
+}
+
+void UGrifinikStoryAnim::Listen(AActor* Who, float Delay, float Seconds)
+{
+	Speaker = Who;
+	ListenFrom = Clock + Delay;
+	ListenTill = ListenFrom + Seconds;
+}
+
+void UGrifinikStoryAnim::StartGesture(bool bLeftOnly)
+{
+	TArray<int32, TInlineAllocator<8>> Fit;
+	for (int32 i = 0; i < Hands.Num(); ++i)
+	{
+		if (Hands[i] && i != GestureLast && i != HandOnShoulder && !(bLeftOnly && AllHands[i].bRight))
+		{
+			Fit.Add(i);
+		}
+	}
+	if (Fit.Num() > 0)
+	{
+		GestureNow = GestureLast = Fit[Luck.RandHelper(Fit.Num())];
+		GestureTime = 0.0;
+		GestureRate = Luck.FRandRange(0.88f, 1.1f);
+		++Gestures;
+	}
+}
+
+/** What people do by themselves: look around while they wait, use their hands while they talk. */
+void UGrifinikStoryAnim::Live(float DeltaSeconds)
+{
+	Clock += DeltaSeconds;
+	const USkeletalMeshComponent* Body = GetSkelMeshComponent();
+	if (!bKnowsHimself)
+	{
+		bKnowsHimself = true;
+		const AActor* Owner = Body ? Body->GetOwner() : nullptr;
+		const FString Mesh = Body && Body->GetSkeletalMeshAsset() ? Body->GetSkeletalMeshAsset()->GetName() : FString();
+		Luck.Initialize(Owner ? int32(GetTypeHash(Owner->GetName()) & 0xffffff) : FMath::Rand());
+		// the General's guards stand at attention, Grifinik and his soldiers stare, you are you
+		Calm = Mesh.Contains(TEXT("Elite")) ? 0.3f : Mesh.Contains(TEXT("Grif")) || Cast<APawn>(Owner) ? 0.0f : 1.0f;
+		NextGlance = Luck.FRandRange(0.5f, 6.0f);
+	}
+
+	if (Clock > GlanceTill && !Glance.IsZero())
+	{
+		Glance = FVector2D::ZeroVector;
+	}
+	if (Clock > NextGlance)
+	{
+		NextGlance = Clock + Luck.FRandRange(4.0f, 11.0f) / FMath::Max(Calm, 0.35f);
+		if (Calm > 0.0f && !LookTarget.IsValid() && IsIdle() && Clock > TalkTill)
+		{
+			const float Side = Luck.FRand() < 0.5f ? -1.0f : 1.0f;
+			Glance = FVector2D(Side * Luck.FRandRange(14.0f, 52.0f), Luck.FRandRange(-12.0f, 5.0f)) * Calm;
+			GlanceTill = Clock + Luck.FRandRange(1.1f, 3.6f);
+			++Glances;
+		}
+	}
+	if (!IsIdle())
+	{
+		Glance = FVector2D::ZeroVector;
+	}
+
+	const UAnimSequenceBase* Top = GetAnimationAsset();
+	const EHandsFree Free = HandsFree(Top);
+	const bool bTalks = Clock < TalkTill;
+	const bool bNods = bTalks && (Free != EHandsFree::No || (Top && Top->GetName().StartsWith(TEXT("A_Sit_"))));
+	Talk = FMath::FInterpConstantTo(Talk, bNods ? 1.0f : 0.0f, DeltaSeconds, 3.0f);
+	Still = FMath::FInterpConstantTo(Still, Top && Top->GetName().Contains(TEXT("Rifle")) && Top->GetName().Contains(TEXT("Idle")) ? 1.0f : 0.0f, DeltaSeconds, 2.0f);
+
+	// the hand on your shoulder goes before everything else
+	const bool bIdle = IsIdle();
+	if (HandFor.IsValid() && bIdle && GestureNow != HandOnShoulder && Hands.IsValidIndex(HandOnShoulder) && Hands[HandOnShoulder] && Body && Body->GetOwner())
+	{
+		const FVector Way = HandFor->GetActorLocation() - Body->GetOwner()->GetActorLocation();
+		const double Aside = FMath::Abs(FMath::FindDeltaAngleDegrees(Body->GetComponentRotation().Yaw + 90.0, Way.Rotation().Yaw));
+		if (Way.Size2D() < HandReach && Aside < 12.0 && GestureWeight <= 0.0f)
+		{
+			GestureNow = HandOnShoulder;
+			GestureTime = 0.0;
+			GestureRate = 1.0f;
+			HandSince = 0.0;
+		}
+		NextGesture = FMath::Max(NextGesture, Clock + 0.3);          // (no other one begins now)
+	}
+	if (GestureNow == INDEX_NONE && bTalks && Free != EHandsFree::No && Clock > NextGesture && TalkTill - Clock > 0.9)
+	{
+		StartGesture(Free == EHandsFree::Left);
+	}
+	if (Hands.IsValidIndex(GestureNow))
+	{
+		const double Length = Hands[GestureNow]->GetPlayLength();
+		if (GestureNow == HandOnShoulder && HandFor.IsValid() && bIdle && GestureTime >= HandThere)
+		{
+			HandSince += DeltaSeconds;
+			GestureTime = HandThere + HandBreathes * (0.5 - 0.5 * FMath::Cos(HandSince * 1.5));
+		}
+		else
+		{
+			GestureTime += DeltaSeconds * GestureRate;
+		}
+		if (GestureNow == HandOnShoulder && !bIdle)
+		{
+			HandFor = nullptr;                                       // (he walks away: the hand comes back on its own way)
+			GestureRate = 1.6f;
+		}
+		const float Shape = float(FMath::Min(FMath::SmoothStep(0.0, double(HandsIn), GestureTime), 1.0 - FMath::SmoothStep(Length - HandsOut, Length, GestureTime)));
+		const bool bMay = Free == EHandsFree::Both || GestureNow == HandOnShoulder || (Free == EHandsFree::Left && !AllHands[GestureNow].bRight);
+		GestureWeight = bMay ? FMath::Min(Shape, GestureWeight + DeltaSeconds / 0.2f) : FMath::Max(0.0f, GestureWeight - DeltaSeconds / 0.2f);
+		if (GestureTime >= Length || (!bMay && GestureWeight <= 0.0f))
+		{
+			GestureNow = INDEX_NONE;
+			GestureWeight = 0.0f;
+			NextGesture = Clock + Luck.FRandRange(0.15f, 0.9f);
+		}
 	}
 }
 
@@ -461,6 +709,89 @@ FRotator UGrifinikStoryLibrary::AimBreath(const UObject* WorldContextObject, dou
 	};
 	const double Now = World->GetTimeSeconds();
 	return At(Now) - At(Now - DeltaSeconds);
+}
+
+void UGrifinikStoryLibrary::SomebodySays(const UObject* WorldContextObject, const FString& Text, float Seconds)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	FString Name, Words;
+	if (!World || !Text.Split(TEXT(": "), &Name, &Words) || Name.Len() > 24)
+	{
+		return;
+	}
+	FVector Eyes = FVector::ZeroVector;
+	FRotator View = FRotator::ZeroRotator;
+	if (const APlayerController* You = World->GetFirstPlayerController())
+	{
+		You->GetPlayerViewPoint(Eyes, View);
+	}
+	// the one of that name who is nearest (somebody you look at counts as nearer)
+	AActor* Best = nullptr;
+	double BestFar = 2500.0;
+	TArray<TPair<AActor*, UGrifinikStoryAnim*>> Near;
+	for (TActorIterator<AActor> It(World); It; ++It)
+	{
+		const USkeletalMeshComponent* Body = It->IsHidden() ? nullptr : It->FindComponentByClass<USkeletalMeshComponent>();
+		UGrifinikStoryAnim* Story = StoryAnim(Body);
+		const FStrProperty* Called = Story ? CastField<FStrProperty>(It->GetClass()->FindPropertyByName(TEXT("DisplayName"))) : nullptr;
+		if (!Called || Body->IsSimulatingPhysics())
+		{
+			continue;
+		}
+		Near.Emplace(*It, Story);
+		const FVector Way = It->GetActorLocation() - Eyes;
+		const double Far = Way.Size() * ((Way.GetSafeNormal() | View.Vector()) > 0.6 ? 1.0 : 2.0);
+		if (Called->GetPropertyValue_InContainer(*It) == Name && Far < BestFar)
+		{
+			Best = *It;
+			BestFar = Far;
+		}
+	}
+	if (!Best)
+	{
+		return;
+	}
+	for (const auto& [Who, Story] : Near)
+	{
+		if (Who == Best)
+		{
+			Story->Speak(Seconds);
+		}
+		else if (FVector::Dist(Who->GetActorLocation(), Best->GetActorLocation()) < 900.0 && FMath::FRand() < 0.65f)
+		{
+			Story->Listen(Best, FMath::FRandRange(0.2f, 0.9f), FMath::FRandRange(0.5f, 1.0f) * Seconds);
+		}
+	}
+}
+
+void UGrifinikStoryLibrary::Speak(USkeletalMeshComponent* Body, float Seconds)
+{
+	if (UGrifinikStoryAnim* Story = StoryAnim(Body))
+	{
+		Story->Speak(Seconds);
+	}
+}
+
+void UGrifinikStoryLibrary::LayHand(AActor* Who, AActor* Whom)
+{
+	if (UGrifinikStoryAnim* Story = StoryAnim(Who ? Who->FindComponentByClass<USkeletalMeshComponent>() : nullptr))
+	{
+		Story->LayHandOn(Whom);
+	}
+}
+
+bool UGrifinikStoryLibrary::IsHandOnShoulder(const USkeletalMeshComponent* Body)
+{
+	const UGrifinikStoryAnim* Story = StoryAnim(Body);
+	return Story && Story->IsHandOn();
+}
+
+void UGrifinikStoryLibrary::GetLife(const USkeletalMeshComponent* Body, int32& Gestures, int32& Glances, float& Gesture)
+{
+	const UGrifinikStoryAnim* Story = StoryAnim(Body);
+	Gestures = Story ? Story->Gestures : 0;
+	Glances = Story ? Story->Glances : 0;
+	Gesture = Story ? Story->GestureWeight : 0.0f;
 }
 
 float UGrifinikStoryLibrary::GetLookYaw(const USkeletalMeshComponent* Body)

@@ -980,6 +980,10 @@ void AGrifinikRescue::Hud(const TCHAR* Function, const FString& Text, double Sec
 {
 	const APlayerController* Controller = GetWorld()->GetFirstPlayerController();
 	Ask(Controller ? Controller->GetHUD() : nullptr, Function, Text, Seconds, bOn);
+	if (Text.StartsWith(TEXT("Bronn: ")))
+	{
+		UGrifinikStoryLibrary::Speak(Bronn, float(Seconds));
+	}
 }
 
 /** The bar of your breath (UI_Horror): it has no place in the black stripe below the picture. */
