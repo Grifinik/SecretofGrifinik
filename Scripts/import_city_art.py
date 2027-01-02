@@ -32,7 +32,9 @@ REPORT = os.path.join(E.PROJ, "Saved", "import_city_art_report.txt")
 ENV_TEX = "/Game/Art/Env/Textures"
 ENV_TILES = ("CityConcrete", "BareConcrete", "Carpet", "RuinWall", "RubbleStone")       # surfaces of the other missions that the city uses too
 STOREYS = {"CityDado": (320, 340, 360, 380), "CityWallpaper": (320,)}                   # as high as the floors of the houses they are in
-WET = {"CityRoad": 1.0, "CityPavement": 0.75, "CityGround": 0.5, "CityRoof": 0.9, "CityDebris": 0.3}
+# puddles (0..1) for each surface: none. It doesn't rain in Mission 3 (Alex, 2 Jan 2027). With puddles it was CityRoad 1.0, CityPavement 0.75, CityGround 0.5,
+# CityRoof 0.9, CityDebris 0.3
+WET = {}
 INDOORS = ("CityDado", "CityWallpaper", "CityParquet", "CityLino", "CityTiles", "CityCeiling", "Carpet")       # no dirt from the street
 # sheets: how far the next window or sign is (u, v), how many stand in a row, and whether the wall's colour is used
 SHEETS = {"T": ("T_CityTrim", 0, 0, 1, 0), "G": ("T_CityTrim", 0.125, 0, 8, 0), "S": ("T_CityTrim", 0.25, 46 / 1024, 4, 0),

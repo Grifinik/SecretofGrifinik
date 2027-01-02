@@ -1,25 +1,25 @@
 """Things for the middle of the big rooms (Mission 1), the shooting range and the deck (Mission 2): the kit of Tools/kit/models.py.
-Adds them to placement.json (groups "Rooms", "Range", "Deck") and the invisible blocks that make them solid. Run it again after
+Adds them to placement.json (groups "Rooms", "Lobby", "Range", "Deck") and the invisible blocks that make them solid. Run it again after
 placement.py or after a change of a level: it first takes its own old entries out.
     python3 ArtSource/Env/Tools/rooms.py
 Mission 1: every room has a wish list (WISH). A wish is an island (a group in the middle) or a thing at the wall ("|name"). The place is
 ("?name": only if nothing before it found room) looked for, not written down: an island keeps 95 cm free all round (you walk everywhere), 2.3 m before every doorway, and both keep away
 from people, hiding spots, items, triggers and everybody's ways. No room left: the wish is left out, and said.
-Mission 2: the places are written down (range_(), deck())."""
+The staff lobby and Mission 2: the places are written down (lobby(), range_(), deck())."""
 import ast, json, math, os, random, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 FILE = os.path.join(HERE, "..", "placement.json")
 KIT = {e["name"]: e for e in json.load(open(os.path.join(HERE, "..", "Props", "props_rooms.json"), encoding="utf-8"))}
-GROUPS = ("Rooms", "Range", "Deck")
+GROUPS = ("Rooms", "Lobby", "Range", "Deck")
 OTHER = {"SM_Papers": (50, 43, 2), "SM_Mug": (11, 8, 9), "SM_FolderStack": (35, 28, 4), "SM_Radio": (38, 16, 50), "SM_Bottle": (7, 7, 24), "SM_City_Pallets": (130, 94, 39)}
 new = {"breakout": ([], []), "offshore": ([], [])}
 
 
 def put(level, group, m, x, y, z=0.0, yaw=0.0, block=None, scale=1.0, tint=None):
     """block: True = as big as the kit says"""
-    e = {"m": m, "loc": [round(x, 1), round(y, 1), round(z, 1)], "rot": [0, 0, round(yaw, 1)], "scale": [scale] * 3, "group": group}
+    e = {"m": m, "loc": [round(x, 1), round(y, 1), round(z, 1)], "rot": [0, 0, round(yaw, 1)], "scale": list(scale) if isinstance(scale, tuple) else [scale] * 3, "group": group}
     if tint:
         e["tint"] = list(tint)
     new[level][0].append(e)
@@ -216,6 +216,30 @@ def breakout():
         print(f"{name}: {', '.join(got) or '-'}" + (f"   (no room for {', '.join(no)})" if no else ""))
 
 
+def lobby():
+    """The staff lobby before the elevator, 16 x 20 m: the guards' desk that everybody had to pass, and two corners to wait in. You run through it from the
+    changing room (6900, -5000) to the elevator (6700, -4000), and from its middle into the lockers at the north wall: that stays free."""
+    L = lambda *a, **k: put("breakout", "Lobby", *a, **k)
+    for x, y, a in ((7010, -3560, 0), (6857, -3490, 90)):  # the desk, an L: one side to the room, one to the elevator (old pieces: as big as 1 m, scaled)
+        L("SecurityDesk", x, y, 37.5, a, None, (2.2, .8, .75))
+        new["breakout"][1].append({"loc": [x, y, 37.5], "yaw": a, "size": [220, 80, 75], "group": "Lobby"})
+    L("StackChair", 7000, -3462, 0, 200, True)
+    L("Monitor_A", 6990, -3572, 100, 4, None, (.6, .08, .45))
+    L("SM_Radio", 6880, -3480, 75, 100)                     # (papers, telephone and keyboard belong to the desk itself)
+    for rug, x, y, a in (("RugRed", 8040, -3560, 90), ("RugBlue", 7960, -4640, 0)):
+        t = math.radians(a)
+        at = lambda px, py: (x + px * math.cos(t) - py * math.sin(t), y + px * math.sin(t) + py * math.cos(t))
+        L(rug, *at(0, 0), 0, a)
+        L("CoffeeTable", *at(4, 10), 1.1, a + 2, True)
+        L("Couch", *at(0, -76), 0, a, True)
+        L("Couch", *at(0, 98), 0, a + 181, True)
+        L("SM_Mug", *at(-20, 4), 50, a)
+        L("SM_Papers", *at(18, 14), 50, a + 30)
+    for x, y, a in ((8225, -3330, 0), (8225, -3790, 70), (8230, -4560, 140), (7720, -4930, 30), (6775, -3080, 200)):
+        L("PotPlant", x, y, 0, a, True)
+    L("WaterCooler", 8282 - 16, -4420, 0, 90, True)
+
+
 # ------------------------------------------------------------------------------------------------ Mission 2
 def range_():
     Z = -1000.0
@@ -282,6 +306,7 @@ def write():
 if __name__ == "__main__":
     write()                 # (the old ones out first: the places are looked for in the level as it is without them)
     breakout()
+    lobby()
     range_()
     deck()
     write()
