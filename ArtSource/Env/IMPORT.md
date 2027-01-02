@@ -42,6 +42,9 @@ One block per level: `breakout` (Mission 1), `offshore` (Mission 2), `city` (its
 - The hangar of Mission 2 (group `Hangar`): `Tools/hangar.py` puts the armoured cars, gun racks and rifle crates (atlas `Hangar`,
   `Env_Hangar.blend`) and their `solid` boxes into `placement.json`. Run it after `placement.py`. They stand where the parked
   helicopter was.
+- The yard where Mission 1 ends (group `Yard`): `Tools/yard.py` puts containers, a trailer, a van, pallets, crates and weeds along its walls, and machines and plants
+  into the staff lobby. Run it again after `placement.py`. It also uses pieces of Mission 3's city (`SM_City_...`, so `import_city_art.py` has to have run), and an
+  entry may have a `tint` (the containers).
 - The base colour textures use alpha as a mask, never as transparency: keep every prop material opaque (glass slots aside).
 
 # Weapons and small items: `ArtSource/Items`

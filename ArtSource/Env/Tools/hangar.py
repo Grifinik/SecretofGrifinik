@@ -1,4 +1,5 @@
-"""The hangar of Mission 2: two armoured cars, gun racks, open rifle crates (instead of the parked helicopter).
+"""The hangar of Mission 2: two armoured cars, gun racks, open rifle crates (instead of the parked helicopter), and what the people
+who work there need.
 Adds them to placement.json (group "Hangar") and the invisible blocks that make them solid. Run it again after placement.py:
 it first takes its own old entries out. The atlas is Env_Hangar.blend (T_Env_Hangar_*)."""
 import json, math, os
@@ -79,6 +80,10 @@ crate(-100, 1700, 90)
 crate(345, 2135, 180)
 ammo(-100, 1560, 8)
 ammo(445, 2125, 90)
+
+# for the people at work (WORKERS in build_offshore.py): the rifle before the armourer on the bench, the mechanic's tools
+put("SM_Rifle_Faction", 1266, 1618, 95.7, -98, turn=LIE.T)           # (on its other side: as he was made over it)
+put("SM_Toolbox", 356, 1662, 0, 78)
 
 if __name__ == "__main__":
     with open(FILE, encoding="utf-8") as f:

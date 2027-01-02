@@ -2404,6 +2404,51 @@ def check_route(name, pts, margin=25.0):
             break
 
 
+# who works in the hangar while you meet your squad: animation, place, yaw (ArtSource/Anims/scripts/work.py). They stay at
+# their work, nobody talks to them: a body and a loop, no Blueprint.
+WORKERS = (("Mechanic", "A_Work_Kneel", (345.0, 1733.0), 180.0),       # at the left rear wheel of the armoured car (150, 1550)
+           ("Foreman", "A_Work_Write", (455.0, 1850.0), -140.0),       # he writes down what is missing
+           ("Armourer", "A_Work_Wipe", (1222.0, 1610.0), 0.0))         # at the bench, with a rifle
+
+
+def worker(label, anim, at, yaw, held):
+    """held: (mesh, bone, place, turn) of what lies in the hand, from work_anims.json"""
+    seq = unreal.load_asset(f"/Game/Characters/Anims/{anim}") if L.EAL.does_asset_exist(f"/Game/Characters/Anims/{anim}") else None
+    real = L.real_body("Squaddie")
+    if seq is None or not real:
+        err(f"{label}: {anim} or the soldier's body is missing (run make_story_anims -Phase {anim})")
+        return None
+    # the mesh looks along its own +Y
+    a = spawn(unreal.SkeletalMeshActor, (at[0], at[1], 0.0), yaw - 90.0, f"Worker_{label}", "People/Hangar")
+    c = a.skeletal_mesh_component
+    c.set_skeletal_mesh_asset(real[0])
+    c.set_material(0, real[1])
+    c.set_material(1, L.second_material("Squaddie"))
+    c.set_collision_profile_name("NoCollision")
+    c.set_editor_property("animation_mode", unreal.AnimationMode.ANIMATION_SINGLE_NODE)
+    c.set_editor_property("animation_data", unreal.SingleAnimationPlayData(anim_to_play=seq, saved_looping=True, saved_playing=True))
+    blocker(f"Worker_{label}_Block", (at[0], at[1], 90.0), (60.0, 60.0, 180.0))
+    if held:
+        mesh_, bone, place, q = held
+        part = box(f"Worker_{label}_{mesh_[3:]}", (at[0], at[1], 120.0), (100.0, 100.0, 100.0), None, "People/Hangar",
+                   collision="NoCollision", solid=False, movable=True)
+        env_art.wear(part.static_mesh_component, env_art.art_mesh(mesh_))
+        part.attach_to_component(c, bone, unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.KEEP_WORLD, False)
+        part.set_actor_relative_transform(unreal.Transform(vec(*place), unreal.Quat(*q).rotator(), vec(1, 1, 1)), False, True)
+        if mesh_ == "SM_Flashlight":         # its glass is at +X
+            lamp_ = spot_light(f"Worker_{label}_Lamp", (at[0], at[1], 120.0), (at[0], at[1] + 100.0, 120.0), 260.0, 420.0, 24.0, (255, 240, 214), folder="People/Hangar")
+            lamp_.attach_to_component(part.static_mesh_component, "", unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.KEEP_WORLD, False)
+            lamp_.set_actor_relative_transform(unreal.Transform(vec(14.5, 0, 2.9), rot(0, 0, 0), vec(1, 1, 1)), False, True)
+    return a
+
+
+def build_workers():
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ArtSource", "Anims", "work_anims.json"), encoding="utf-8") as f:
+        held = {n: d["held"] for n, d in json.load(f)["anims"].items()}
+    made = [worker(n, anim, at, yaw, held[anim]) for n, anim, at, yaw in WORKERS]
+    log(f"people at work in the hangar: {sum(a is not None for a in made)} of {len(WORKERS)}")
+
+
 def build_people_and_gameplay(targets, shutter):
     zi = DZ + FZ
     P = "People"
@@ -2417,6 +2462,7 @@ def build_people_and_gameplay(targets, shutter):
             SOLIDS.append((x - sx / 2, y - sy / 2, x + sx / 2, y + sy / 2, z - sz / 2, z + sz / 2, f"{b['group']} box at ({x:.0f}, {y:.0f})"))
     door_point = talk_point("Talk_HeliDoor", (DOOR_IN[0] + 20, DOOR_IN[1], 140), (1.4, 1.9, 2.2), HELI_TOPIC,
                             "[E] Climb into the helicopter")
+    build_workers()                          # (nobody's way may go through them either)
     # your two escorts: they fly in with you, get out first and wait for you by the helipad (patch_blueprints.py, crew())
     # (only seen with rifles if you refused the phone: the front one is calm, the one behind you aims at you)
     def way_out(seat_x, spot):
