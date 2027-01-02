@@ -1361,7 +1361,7 @@ ROOMS = {
                                ("TvSet", (90, 50, 110), 1), ("Radiator", (110, 14, 62), 0), ("Radiator", (110, 14, 62), 0), ("Plant", (60, 60, 90), 0)], much=.9),
     "Tower": dict(h=340.0, out=("CityPanel", (.90, .96, 1.04)), wall=("CityDado", [(.72, .74, .74), (.64, .68, .70)]), floor="Carpet", ground="CityLino", paint=(.48, .56, .64),
                   things=[("Env:Desk_A", (160, 80, 75), 1), ("Env:Desk_B", (160, 80, 75), 1), ("Env:Cabinet_B", (100, 50, 150), 1), ("Env:Cabinet_A", (100, 50, 180), 1), ("Plant", (60, 60, 90), 0), ("Env:Shelf_B", (120, 40, 190), 1), ("Radiator", (110, 14, 62), 0)]),
-    "Market": dict(h=700.0, out=("CityBrick", (.95, .86, .80)), wall=("CityTiles", [(1, 1, 1), (.94, .97, .95)]), floor="BareConcrete", ground="BareConcrete", paint=(.42, .5, .44), ceiling="CitySheet",
+    "Market": dict(h=700.0, out=("CityBrick", (.95, .86, .80)), wall=("CityBrick", [(1.32, 1.3, 1.24), (1.22, 1.24, 1.2)]), floor="BareConcrete", ground="BareConcrete", paint=(.42, .5, .44), ceiling="CitySheet",
                    things=[("Env:Crate_A", (100, 80, 80), 1), ("Env:Crate_C", (120, 90, 90), 1), ("Pallets", (124, 90, 44), 0), ("Barrel", (60, 60, 90), 1), ("Env:Fridge", (80, 75, 190), 1)], much=.6),
     "School": dict(h=380.0, out=("CityPlaster", (.92, .80, .54)), wall=("CityDado", OIL[:2]), floor="CityParquet", ground="CityLino", paint=(.95, .95, .92), things=SCHOOL_T),
     "Institute": dict(h=400.0, out=("CityConcrete", (1, 1, 1)), wall=("CityTiles", [(1, 1, 1), (.92, .97, .95)]), floor="CityLino", ground="CityLino", paint=(.48, .56, .64),

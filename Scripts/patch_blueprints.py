@@ -1885,13 +1885,38 @@ def light_colors():
     return touched
 
 
+def alive():
+    """Nobody stands like a doll: who says a line moves his hands and nods, who stands near turns to him (GrifinikStoryAnim.cpp:
+    SomebodySays; the HUD tells it every line). In Mission 2 the General really lays his hand on your shoulder."""
+    h = L.load_bp("BP_BreakoutHUD")
+    text = T.read_dsl(h, "ShowSubtitle")
+    if "SomebodySays" not in text:
+        first = "  (set `self.SubtitleText` Text)\n"
+        if text.count(first) != 1:
+            raise RuntimeError(f"ShowSubtitle looks different:\n{text}")
+        write(h, "ShowSubtitle", text.replace(first, f"  (`{STORY}.SomebodySays` Text Duration)\n" + first))
+    L.compile_bp(h)
+    d = unreal.load_asset("/Game/Offshore/Blueprints/BP_OffshoreDirector")
+    text = T.read_dsl(d, "EventGraph/Closing")
+    if "LayHand" not in text:
+        line = next((x for x in text.split("\n") if "rests a heavy hand on your shoulder" in x), None)
+        if line is None:
+            raise RuntimeError(f"Closing: nobody rests his hand on your shoulder:\n{text}")
+        pad = line[:len(line) - len(line.lstrip())]
+        write(d, "EventGraph/Closing", text.replace(line, f"{pad}(`{STORY}.LayHand` (`self.Villain`) {ME})\n{line}", 1))
+        log(T.read_dsl(d, "EventGraph/Closing"))
+    L.compile_bp(d)
+    L.EAL.save_loaded_asset(d, only_if_is_dirty=False)
+    return [h]
+
+
 def main():
     try:
         with L.tool_raising_exceptions():
             touched = []
             steps = (weapons, small_things, rain, targets, beast, graphs, hands, way_home, calm, lightning,
                      fear_legs, hiding, glass, notebook, dissolve, turning, girls_room, look_down,
-                     people, pistol, squad, crew, drawings, manners, line, steady, house_rules, aboard, light_colors)
+                     people, pistol, squad, crew, drawings, manners, line, steady, house_rules, aboard, light_colors, alive)
             only = os.environ.get("BREAKOUT_PHASE", "all").split(",")   # -Phase hiding,glass: only these steps
             for step in [f for f in steps if "all" in only or f.__name__ in only]:
                 touched += step()

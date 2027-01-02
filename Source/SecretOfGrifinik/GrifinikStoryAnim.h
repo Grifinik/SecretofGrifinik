@@ -55,6 +55,11 @@ private:
 	float LookYaw = 0.0f;
 	float LookPitch = 0.0f;
 	TSharedPtr<FGrifinikTentacles> Tentacles;      // only the monster has them
+	float Tilt = 0.0f;
+	FVector Breath = FVector::ZeroVector;
+	FPlaying Gesture = {nullptr, 0.0, 0.0f, false};
+	bool bGestureLeft = false, bGestureRight = false, bGestureBack = false;
+	void LayGesture(FPoseContext& Output) const;
 
 	void TurnBone(FPoseContext& Output, const TCHAR* Bone, const FQuat& Turn) const;
 };
@@ -84,6 +89,19 @@ public:
 	float LookYaw = 0.0f;
 	float LookPitch = 0.0f;
 
+	/** Nobody stands like a doll. This person says something for so long: the hands help, the head nods along. */
+	void Speak(float Seconds);
+	/** Somebody near says something: after Delay the head turns to them for a while. */
+	void Listen(AActor* Speaker, float Delay, float Seconds);
+	/** As soon as he stands right in front of this one (who stands still), he lays his right hand on their shoulder; it stays there until
+	 *  he walks away. */
+	void LayHandOn(AActor* Whom);
+	bool IsHandOn() const;
+	/** Who stands and waits looks around by himself (not those who stand at attention, and not Grifinik). */
+	bool IsIdle() const;
+	int32 Gestures = 0, Glances = 0;                 // how many so far (for the play tests)
+	float GestureWeight = 0.0f;
+
 	/** Where the body itself points (world yaw), and how fast it is turning (degrees per second). */
 	bool bHasBodyYaw = false;
 	/** Somebody turned the actor (perhaps after its own tick): the body stays as it is and follows in TurnBody. */
@@ -108,6 +126,25 @@ private:
 
 	float LookYawRate = 0.0f;
 	float LookPitchRate = 0.0f;
+
+	void Live(float DeltaSeconds);
+	void StartGesture(bool bLeftOnly);
+	void LoadHands();
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UAnimSequenceBase>> Hands;     // the gestures (ArtSource/Anims/scripts/talk.py), loaded when he speaks the first time
+	FRandomStream Luck;
+	bool bKnowsHimself = false;
+	float Calm = 1.0f;                               // how much he looks around: 1 = like everybody, 0 = never
+	double Clock = 0.0, TalkTill = -1.0, NextGesture = 0.0, NextGlance = 0.0, GlanceTill = -1.0, ListenFrom = 0.0, ListenTill = -1.0;
+	TWeakObjectPtr<AActor> Speaker;
+	TWeakObjectPtr<AActor> HandFor;                  // on whose shoulder his hand goes
+	FVector2D Glance = FVector2D::ZeroVector;        // to the right, up (degrees)
+	float Talk = 0.0f, Tilt = 0.0f, GestureRate = 1.0f;
+	float Still = 0.0f;                              // 0..1: he stands with his rifle (those animations hardly move)
+	FVector Breath = FVector::ZeroVector;            // ...so he breathes and sways here: chest forward, back to the side, back round (degrees)
+	double GestureTime = 0.0, HandSince = 0.0;
+	int32 GestureNow = INDEX_NONE, GestureLast = INDEX_NONE;
 };
 
 UCLASS()
@@ -173,6 +210,27 @@ public:
 	 *  Size: how far (degrees). It never adds up to anything, and it is the same at every frame rate. */
 	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation", meta = (WorldContext = "WorldContextObject"))
 	static FRotator AimBreath(const UObject* WorldContextObject, double Size, double DeltaSeconds);
+
+	/** A line has appeared on the screen. "Kade: Move!": Kade (the nearest one of that name) moves his hands and his head
+	 *  while he says it, and who stands near and has nothing to do looks at him. The HUD calls it for every line. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation", meta = (WorldContext = "WorldContextObject"))
+	static void SomebodySays(const UObject* WorldContextObject, const FString& Text, float Seconds);
+
+	/** This body says something for so long. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
+	static void Speak(USkeletalMeshComponent* Body, float Seconds);
+
+	/** As soon as Who stands still right in front of Whom, he lays his right hand on their shoulder, until he walks away. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Animation")
+	static void LayHand(AActor* Who, AActor* Whom);
+
+	/** For the play tests: the hand lies on the shoulder. */
+	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation")
+	static bool IsHandOnShoulder(const USkeletalMeshComponent* Body);
+
+	/** For the play tests: how many gestures and glances this body has made, and how much of a gesture shows right now (0..1). */
+	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation")
+	static void GetLife(const USkeletalMeshComponent* Body, int32& Gestures, int32& Glances, float& Gesture);
 
 	/** Where the head is turned right now, against the body (degrees, + = to the right). */
 	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation")

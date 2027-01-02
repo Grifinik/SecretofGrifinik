@@ -685,20 +685,53 @@ def beast(name):
         unreal.SystemLibrary.execute_console_command(None, f"{cvar} {1 if was else 0}")
 
 
+# the cut: bundles of muscle with pale skin between them, a bone in the middle. rgb: the flesh, a: how brightly each place glows
+# (the cut faces' UV: 60 cm = 1, the middle of the cut is 0.5; ArtSource/TentacleMonster/scripts/school/mesh2.py)
+CUT_CODE = """float2 p = (UV - 0.5) * 60, w = p + 0.7 * sin(p.yx * 0.9 + 1.3) + 0.3 * sin(p.yx * 2.3) + 0.12 * sin(p.yx * 6.1), q = w / 2.3, c = floor(q);
+float f1 = 9, f2 = 9, id = 0;
+for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
+{
+  float2 g = c + float2(x, y);
+  float2 h = frac(sin(float2(dot(g, float2(127.1, 311.7)), dot(g, float2(269.5, 183.3)))) * 43758.5453);
+  float d = length(g + 0.15 + 0.7 * h - q);
+  if (d < f1) { f2 = f1; f1 = d; id = h.x; } else if (d < f2) f2 = d;
+}
+float skin = (1 - smoothstep(0.0, 0.13, f2 - f1)) * (0.45 + 0.55 * sin(w.x * 1.1) * sin(w.y * 1.3)), r = length(p + 0.25 * sin(p.yx * 1.3));
+float fibre = 0.5 + 0.28 * sin(w.x * 11 + 3 * id) * sin(w.y * 10) + 0.22 * sin(w.x * 23 + w.y * 7) * sin(w.y * 21 - w.x * 5);
+float bone = 1 - smoothstep(2.0, 2.3, r), marrow = 1 - smoothstep(1.0, 1.5, r);
+float3 flesh = lerp(float3(0.05, 0.011, 0.015), float3(0.13, 0.026, 0.03), id * 0.6 + 0.4 * fibre) * (0.55 + 0.6 * fibre);
+flesh = lerp(flesh, float3(0.17, 0.11, 0.08), saturate(skin) * 0.55);
+flesh = lerp(lerp(flesh, float3(0.42, 0.36, 0.27), bone), float3(0.12, 0.02, 0.02), marrow);
+return float4(flesh, (0.06 + 0.5 * id * fibre + 1.1 * saturate(skin)) * (1 - 0.75 * bone));"""
+
+
 def cut_material(d):
     """What you see inside the monster when it is cut: dark flesh. `Heat` lets the cut glow (GrifinikRescue.cpp)."""
     m = material(d, "M_TentacleMonster_Cut")
-    flesh = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -700, 0)
-    flesh.set_editor_property("constant", unreal.LinearColor(0.05, 0.014, 0.018, 1.0))
+    inside = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -1100, 0)
+    uv = unreal.CustomInput()
+    uv.set_editor_property("input_name", "UV")
+    for k, v in (("code", CUT_CODE), ("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4), ("description", "Inside the monster"), ("inputs", [uv])):
+        inside.set_editor_property(k, v)
+    MEL.connect_material_expressions(MEL.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -1300, 0), "", inside, "UV")
+    masks = {}
+    for part, y in (("rgb", 0), ("a", 150)):
+        masks[part] = MEL.create_material_expression(m, unreal.MaterialExpressionComponentMask, -800, y)
+        for channel in "rgba":
+            masks[part].set_editor_property(channel, channel in part)
+        MEL.connect_material_expressions(inside, "", masks[part], "")
     glow = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -700, 300)
     glow.set_editor_property("constant", unreal.LinearColor(3.0, 0.84, 0.15, 1.0))
     heat = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -700, 450)
     heat.set_editor_property("parameter_name", "Heat")
     heat.set_editor_property("default_value", 0.0)
+    each = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -550, 350)
+    MEL.connect_material_expressions(masks["a"], "", each, "A")
+    MEL.connect_material_expressions(heat, "", each, "B")
     hot = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -400, 350)
     MEL.connect_material_expressions(glow, "", hot, "A")
-    MEL.connect_material_expressions(heat, "", hot, "B")
-    MEL.connect_material_property(flesh, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_expressions(each, "", hot, "B")
+    MEL.connect_material_property(masks["rgb"], "", unreal.MaterialProperty.MP_BASE_COLOR)
     MEL.connect_material_property(hot, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     MEL.connect_material_property(constant(m, 0.35, 550), "", unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.recompile_material(m)

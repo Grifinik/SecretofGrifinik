@@ -4,7 +4,7 @@ spot (A_Step, A_Rifle_Calm_Step, A_Rifle_Step), taking the pistol out of the gua
 the pistol itself hangs on the bone ik_hand_gun of A_FP_TakePistol), and the people sitting in the helicopter of Mission 2
 (A_Sit_*, A_Pilot, A_Copilot), handing your pistol to the soldier (A_FP_HandOver, A_Guard_TakeGun) and climbing into the
 helicopter (A_FP_ClimbIn, A_FP_HeliSeat, A_ClimbIn). soldier_anims.json has the ones of Grifinik's soldier with the long
-sword (A_GrifSoldier_*, Mission 3). All of them are for the mannequin's skeleton.
+sword (A_GrifSoldier_*, Mission 3), talk_anims.json the gestures of whoever talks (A_Talk_*). All of them are for the mannequin's skeleton.
 
     .\\Scripts\\run_build.ps1 make_story_anims        (-Phase A_ClimbIn,A_FP_ClimbIn: only these)
 writes /Game/Characters/Anims/<name>. The JSON is written by ArtSource/Anims/scripts/export.py (poses in fall.py, girl.py,
@@ -18,7 +18,7 @@ import traceback
 import unreal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SOURCES = [os.path.join(HERE, "..", "ArtSource", "Anims", f) for f in ("story_anims.json", "soldier_anims.json")]
+SOURCES = [os.path.join(HERE, "..", "ArtSource", "Anims", f) for f in ("story_anims.json", "soldier_anims.json", "talk_anims.json")]
 REPORT = os.path.join(HERE, "..", "Saved", "make_story_anims_report.txt")
 OUT = "/Game/Characters/Anims"
 lines, errors = [], []

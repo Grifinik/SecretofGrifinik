@@ -74,6 +74,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Body")
 	TObjectPtr<UPointLightComponent> HoleLight;
 
+	/** What the room's wall throws back onto Bronn while he talks to you: his face would be nearly black before the bright door. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Body")
+	TObjectPtr<UPointLightComponent> FaceLight;
+
 	/** Grifinik's soldier is an actor of his own (only he dissolves), made when the game starts. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Soldier")
 	TObjectPtr<USkeletalMesh> SoldierMesh;
