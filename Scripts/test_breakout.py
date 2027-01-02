@@ -858,6 +858,8 @@ def s_wait_soldiers():
     state["t_arrive"] = game_time()
     gap = state["t_arrive"] - state["t_room"]
     check("you spend about 1-2 minutes with the girl", 60 <= gap <= 125, f"{gap:.0f}s")
+    blinks = unreal.GrifinikStoryLibrary.get_eyes(body(actor("Girl_SubjectG")))[0]
+    check("...and her eyes live: she blinks", blinks >= 8, f"{blinks} times")
 
 
 def s_cutscene_checks():

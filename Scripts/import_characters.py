@@ -68,6 +68,8 @@ TOP = {"Grifinik": (180.0, 205.0), "General": (175.0, 200.0), "Girl": (165.0, 20
        "GrifSoldier": (180.0, 200.0), "EnemyCommander": (155.0, 168.0)}   # how high the top may be (cm)
 HEADS = ("EnemyCommander",)   # the head is a second mesh SKM_<Name>_Head on the same bones, slots Head and Hair
 FACES = ("Girl", "Mira", "Ash")   # the same kind of head, but inside the body's mesh: slots M_<Name>_Head and face_hair()
+EYES = {"Girl", "General"}        # they blink and look about: shapes (morph targets) in the model, made by ArtSource/Faces/eyes.py, played by GrifinikEyes.cpp
+EYE_SHAPES = {"BlinkHalf", "Blink", "LookLeft", "LookRight", "LookUp", "LookDown"}
 BODY_OF = {"Mira": "Squad", "Ash": "Squad"}   # no body textures of their own: the squad's, in this member's MI_Squad_<Name>
 HEAD_HAIR = (0.68, 0.15)   # roughness and specular of the hair on these heads (shinier, black hair looked like metal)
 SKIN_LIGHT = 0.6           # how much of the Skin texture counts
@@ -165,6 +167,8 @@ def material(d, name):
         m = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, d, unreal.Material,
                                                                    unreal.MaterialFactoryNew())
     m.set_editor_property("used_with_skeletal_mesh", True)
+    if name.split("_")[1] in EYES:
+        m.set_editor_property("used_with_morph_targets", True)
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
     return m
 
@@ -312,7 +316,7 @@ def squad_tints(d, parent):
 
 
 # --------------------------------------------------------------------------------------------- meshes
-def mesh_options(skel, phys):
+def mesh_options(skel, phys, shapes=False):
     ui = unreal.FbxImportUI()
     for k, v in (("import_mesh", True), ("import_as_skeletal", True),
                  ("mesh_type_to_import", unreal.FBXImportType.FBXIT_SKELETAL_MESH), ("skeleton", skel),
@@ -322,7 +326,7 @@ def mesh_options(skel, phys):
         ui.set_editor_property(k, v)
     sd = ui.get_editor_property("skeletal_mesh_import_data")
     for k, v in (("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS),
-                 ("import_morph_targets", False), ("convert_scene", True), ("use_t0_as_ref_pose", False),
+                 ("import_morph_targets", shapes), ("convert_scene", True), ("use_t0_as_ref_pose", False),
                  ("update_skeleton_reference_pose", False), ("import_meshes_in_bone_hierarchy", True)):
         try:
             sd.set_editor_property(k, v)
@@ -336,7 +340,7 @@ def import_mesh(name, d, fbx, manny, mats):
         err(f"no model file {fbx}")
         return None
     skel, phys = manny.get_editor_property("skeleton"), manny.get_editor_property("physics_asset")
-    paths = run_task(fbx, d, name, mesh_options(skel, phys))
+    paths = run_task(fbx, d, name, mesh_options(skel, phys, name.split("_")[1] in EYES))
     sk = unreal.load_asset(f"{d}/{name}")
     if not isinstance(sk, unreal.SkeletalMesh):
         err(f"import failed: {name} is {sk} (imported {paths})")
@@ -387,12 +391,20 @@ def levels(mesh):
     return len(FACE_LODS) if mesh.endswith("_Head") or mesh.split("_")[1] in FACES else LODS
 
 
+def try_set(obj, prop, value):
+    try:
+        obj.set_editor_property(prop, value)
+    except Exception as e:  # noqa: BLE001
+        log(f"  ({prop} not set: {e})")
+
+
 def face_steps():
     """FACE_LODS as Unreal's settings: how many triangles each level keeps and how small on the screen it starts."""
     groups = []
     for i, part in enumerate(FACE_LODS):
         r, size, g = unreal.SkeletalMeshOptimizationSettings(), unreal.PerPlatformFloat(), unreal.SkeletalMeshLODGroupSettings()
         r.set_editor_property("num_of_triangles_percentage", part)
+        try_set(r, "remap_morph_targets", True)      # (the eyes go on moving in the next level)
         size.set_editor_property("default", 0.5 ** i)
         g.set_editor_property("reduction_settings", r)
         g.set_editor_property("screen_size", size)
@@ -426,6 +438,13 @@ def check(sk, manny, sub):
         err(f"{name}: does not stand on z 0 at a person's height: z {lo.z:.1f} .. {hi.z:.1f}")
     if not name.endswith("_Head") and (not 90.0 < hi.x - lo.x < 160.0 or not 30.0 < hi.y - lo.y < 90.0):
         err(f"{name}: turned? x {lo.x:.0f}..{hi.x:.0f}, y {lo.y:.0f}..{hi.y:.0f} (arms along x, facing +y)")
+    if name.split("_")[1] in EYES:
+        try:
+            have = {str(x) for x in sk.get_all_morph_target_names()}
+        except Exception:  # noqa: BLE001
+            have = {x.get_name() for x in sk.get_editor_property("morph_targets")}
+        if not EYE_SHAPES <= have:
+            err(f"{name}: shapes for the eyes are missing: {sorted(EYE_SHAPES - have)}")
     n = sub.get_lod_count(sk)
     verts = [sub.get_num_verts(sk, i) for i in range(n)]
     if n != levels(name) or any(b_ >= a for a, b_ in zip(verts, verts[1:])):

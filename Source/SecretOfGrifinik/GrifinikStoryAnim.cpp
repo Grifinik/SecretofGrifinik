@@ -388,6 +388,7 @@ void UGrifinikStoryAnim::NativeUpdateAnimation(float DeltaSeconds)
 		FMath::CriticallyDampedSmoothing(LookYaw, LookYawRate, WantYaw, 0.0f, DeltaSeconds, Smooth);
 		FMath::CriticallyDampedSmoothing(LookPitch, LookPitchRate, WantPitch, 0.0f, DeltaSeconds, Talk > 0.05f ? 0.07f : Smooth);
 	}
+	Sight.Tick(GetSkelMeshComponent(), Luck, DeltaSeconds, FVector2D(WantYaw - LookYaw, WantPitch - LookPitch), bListens || LooksAtSomebody());
 }
 
 bool UGrifinikStoryAnim::LooksAtSomebody() const
@@ -889,6 +890,13 @@ void UGrifinikStoryLibrary::GetLife(const USkeletalMeshComponent* Body, int32& G
 	Gestures = Story ? Story->Gestures : 0;
 	Glances = Story ? Story->Glances : 0;
 	Gesture = Story ? Story->GestureWeight : 0.0f;
+}
+
+void UGrifinikStoryLibrary::GetEyes(const USkeletalMeshComponent* Body, int32& Blinks, float& Shut)
+{
+	const UGrifinikStoryAnim* Story = StoryAnim(Body);
+	Blinks = Story ? Story->Sight.Blinks : 0;
+	Shut = Story ? Story->Sight.Shut : 0.0f;
 }
 
 float UGrifinikStoryLibrary::GetLookYaw(const USkeletalMeshComponent* Body)

@@ -8,6 +8,7 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "Components/SceneComponent.h"
+#include "GrifinikEyes.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "GrifinikStoryAnim.generated.h"
 
@@ -104,6 +105,7 @@ public:
 	bool LooksAtSomebody() const;
 	int32 Gestures = 0, Glances = 0;                 // how many so far (for the play tests)
 	float GestureWeight = 0.0f;
+	FGrifinikEyes Sight;                             // he blinks and looks about (if his model can)
 
 	/** Where the body itself points (world yaw), and how fast it is turning (degrees per second). */
 	bool bHasBodyYaw = false;
@@ -229,6 +231,10 @@ public:
 	/** For the play tests: how many gestures and glances this body has made, and how much of a gesture shows right now (0..1). */
 	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation")
 	static void GetLife(const USkeletalMeshComponent* Body, int32& Gestures, int32& Glances, float& Gesture);
+
+	/** For the play tests: how often this face has blinked (0 = it can't), and how far the eyes are shut right now (0..1). */
+	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation")
+	static void GetEyes(const USkeletalMeshComponent* Body, int32& Blinks, float& Shut);
 
 	/** Where the head is turned right now, against the body (degrees, + = to the right). */
 	UFUNCTION(BlueprintPure, Category = "Grifinik|Animation")

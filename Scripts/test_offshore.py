@@ -737,6 +737,8 @@ def s_talk_done():
           f"{state['hand_s']:.1f} s, the middle of his hand {math.hypot(far[0], far[1]):.0f} cm beside the joint of your shoulder, {far[2]:.0f} cm above it")
     hands, _looks, _now = unreal.GrifinikStoryLibrary.get_life(body(villain()))
     check("he uses his hands while he talks", hands >= 8, f"{hands} gestures")
+    blinks = unreal.GrifinikStoryLibrary.get_eyes(body(villain()))[0]
+    check("...and his eyes live: he blinks", blinks >= 8, f"{blinks} times")
     looks = [unreal.GrifinikStoryLibrary.get_life(body(e))[1] for e in (actor(f"Elite_{s}{i}") for s in "NS" for i in range(4))]
     check("his guards are alive too: they look around now and then", sum(looks) >= 8 and min(looks) >= 1, looks)
     check("a faint red glow flickers at his hand", 500 < state["glow_max"] < 800, round(state["glow_max"]))
