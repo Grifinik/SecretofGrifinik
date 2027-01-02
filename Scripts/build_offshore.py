@@ -41,6 +41,7 @@ import unreal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bo_lib as L  # noqa: E402
 import env_art  # noqa: E402
+import mood  # noqa: E402
 from bo_lib import BT, color, vec, log, err  # noqa: E402
 
 PHASE = os.environ.get("BREAKOUT_PHASE", "all")   # all | assets | graphs | level | teaser | rain
@@ -2630,6 +2631,7 @@ def level_phase():
     spawn(unreal.PlayerStart, (-1450, 40, 160), 0.0, "PlayerStart", "Gameplay")
     build_people_and_gameplay(targets, shutter)
     env_art.dress("offshore")
+    mood.apply("offshore")
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     setp(world.get_world_settings(), default_game_mode=bo_class("BP_BreakoutGameMode"))
     if not LES.save_current_level():

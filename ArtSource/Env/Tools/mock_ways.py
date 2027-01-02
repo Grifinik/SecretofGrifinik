@@ -2,7 +2,7 @@
 # mock_ways.py -> one line for everything in the way; used by Scripts/check.py (Mission 2 and the city check their ways themselves)
 import sys,os,io,re,contextlib; HERE=os.path.dirname(os.path.abspath(__file__)); src=open(os.path.join(HERE,'mock.py')).read()
 pre,post=src.split("which,out=sys.argv[1:3]"); sys.argv=[__file__,'breakout',os.devnull]
-exec(pre); sys.path.insert(0,R); import env_art; env_art.dress=lambda *a,**k: None
+exec(pre); sys.path.insert(0,R); import env_art, mood; env_art.dress=mood.apply=lambda *a,**k: None
 with contextlib.redirect_stdout(io.StringIO()): exec("which,out=sys.argv[1:3]"+post)
 WIDE={'SCP-682':70.0}; PERSON=22.0      # half as wide as what walks there (cm); a shoulder may brush a door post
 OPENS=('SmashWall','Door','Gate_','Trigger','Lift','Elevator','HideZone','Invisible','Floor','Ceil','Ground','Roof','NightSky',

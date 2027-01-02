@@ -73,6 +73,7 @@ import unreal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bo_lib as L  # noqa: E402
 import env_art  # noqa: E402
+import mood  # noqa: E402
 from bo_lib import vec, log, err  # noqa: E402
 
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "build_breakout_report.txt")
@@ -2137,7 +2138,9 @@ def main():
         build_signs()
         build_gameplay_actors(chamber_glass, main_l, alarm_l)
 
-        env_art.dress("breakout", next(a for a in EAS.get_all_level_actors() if a.get_actor_label() == "StoryDirector"))
+        director = next(a for a in EAS.get_all_level_actors() if a.get_actor_label() == "StoryDirector")
+        env_art.dress("breakout", director)
+        mood.apply("breakout", director)
 
         world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
         ws = world.get_world_settings()

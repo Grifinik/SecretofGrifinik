@@ -407,7 +407,7 @@ def fight():
             yield f"Scripts/street_fight.py: {line}"
 
 
-@check("levels", r"^Scripts/(?:build_(?:breakout|offshore|city)|bo_lib|env_art|city_plan|check_level|check_shapes)|^ArtSource/(?:Env|Items)/|^Docs/Mission3/|"
+@check("levels", r"^Scripts/(?:build_(?:breakout|offshore|city)|bo_lib|env_art|mood|city_plan|check_level|check_shapes)|^ArtSource/(?:Env|Items)/|^Docs/Mission3/|"
        r"^ArtSource/.*\.json$", "things and guns that hang in the air, people who stand in a wall or walk through one. Alex saw rifles that floated on backs and "
        "soldiers who ran into the hangar's wall (29 Dec 2026)")
 def levels():
