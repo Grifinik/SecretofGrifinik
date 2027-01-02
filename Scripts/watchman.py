@@ -62,6 +62,19 @@ def hit(w, p, q, kinds, without):
     return (r[9], r[4], r[1]) if r and r[0] else None
 
 
+def ground(w, p, q, without):
+    """hit() for what you can stand on: a trigger is no ground (the one on floor 2 of the school is as big as the floor)."""
+    for _ in range(6):
+        r = SL.line_trace_single_for_objects(w, p, q, GROUND, False, without, unreal.DrawDebugTrace.NONE, True)
+        r = r.to_tuple() if r else None
+        if not r or not r[0]:
+            return None
+        if not r[10] or r[10].get_collision_response_to_channel(unreal.CollisionChannel.ECC_PAWN) == unreal.CollisionResponseType.ECR_BLOCK:
+            return r[9], r[4], r[1]
+        without = [*without, r[9]]
+    return None
+
+
 def gather(w):
     """Everybody who is in the game now."""
     me, seen = GS.get_player_pawn(w, 0), {}
@@ -129,7 +142,7 @@ def look_at(w, c, p, t):
     p["last"] = (t, at["spine_03"])
     if not (gone or tied):
         low = min(at[b].z for b in LOWEST)
-        got = hit(w, V(mid.x, mid.y, max(mid.z, low + 30.0)), V(mid.x, mid.y, low - 400.0), GROUND, own)
+        got = ground(w, V(mid.x, mid.y, max(mid.z, low + 30.0)), V(mid.x, mid.y, low - 400.0), own)
         up = low - got[1].z if got else 999.0
         if up > HIGH:
             out["in the air"] = mid
