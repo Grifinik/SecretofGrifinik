@@ -20,6 +20,7 @@ FLOOR, BAY, FRONT = 320.0, 360.0, 18.0
 PAVE, PAVE_H, KERB = 175.0, 11.0, 14.0
 OUT = {"n": (0, -1, 180.0), "s": (0, 1, 0.0), "w": (-1, 0, 90.0), "e": (1, 0, -90.0)}       # a front looks to +Y; yaw turns it round
 WHITE = (1.0, 1.0, 1.0)
+SPILLED = {"Suitcase": (29, 22, 130, 68), "Tyres": (10, 12, 168, 92)}         # (middle and size of a thing with what lies beside it, cm)
 PLASTERS = [(.84, .70, .46), (.92, .84, .68), (.78, .55, .46), (.66, .72, .60), (.66, .70, .74), (.88, .86, .82), (.74, .47, .36), (.90, .76, .60),
             (.60, .60, .58)]
 PANELS = [(1, 1, 1), (1.12, 1.08, 1.0), (.86, .90, .96), (1.1, .98, .84), (.90, .96, .88), (.82, .82, .84)]
@@ -406,6 +407,15 @@ class Dress:
         w, d, h = size
         if not self.clear(x, y, w * s, d * s, yaw, room, gap):
             return False
+        if mesh in SPILLED:                # (what lies beside it may not lie in a wall: turned until it doesn't)
+            ox, oy, sw, sd = (v * s for v in SPILLED[mesh])
+            for t in (0, 180, 90, 270):
+                cc, ss = math.cos(math.radians(yaw + t)), math.sin(math.radians(yaw + t))
+                if self.clear(x + ox * cc - oy * ss, y + ox * ss + oy * cc, sw, sd, yaw + t, 0, 0):
+                    yaw += t
+                    break
+            else:
+                return False
         c, n = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
         self.put(mesh, x - (off[0] * c - off[1] * n) * s, y - (off[0] * n + off[1] * c) * s, z, yaw, (s, s, s), group=group, **kw)
         cc, ss = abs(c), abs(n)
@@ -493,7 +503,7 @@ class Dress:
                         if r.random() < w and self.on_pavement(*at(t, p - 20)):
                             g = r.choices(("GrassLow", "Grass", "Weeds", "Grass2"), (6, 5, 2, 1))[0]
                             k2 = r.uniform(.5, 1.05)
-                            self.put(g, x, y, PAVE_H - 2 if o < p else 0.5, r.uniform(0, 360), (k2, k2, k2 * r.uniform(.7, 1.1)), group="Grass")
+                            self.put(g, x, y, PAVE_H - 2 if o < p and self.on_pavement(x, y) else 0.5, r.uniform(0, 360), (k2, k2, k2 * r.uniform(.7, 1.1)), group="Grass")
                     t += r.uniform(70, 190)
                 t = r.uniform(0, 500)
                 while t < L:
@@ -760,6 +770,21 @@ class Dress:
         a, c = (self.near.free(x + s * dx * half, y + s * dy * half, s * dx, s * dy, 900.0, 30.0) for s in (-1, 1))
         return -1 if a < c else 1
 
+    def crash(self, x, y, e, long_y, far):
+        """A bus or a wagon that stands in a house: the stones of the wall lie round the place where it went in."""
+        q = random.Random(f"crash{x:.0f}{y:.0f}")
+        dx, dy = (0, e) if long_y else (e, 0)
+        t = next((t for t in range(0, int(far), 10) if any(r[4] > 100 for r in self.near.at(x + dx * t, y + dy * t))), None)
+        if t is None:
+            return
+        for side in (-1, 1):
+            a, b = x + dx * (t - 20) + dy * side * 165, y + dy * (t - 20) + dx * side * 165
+            self.put("Pile", a, b, 0, q.uniform(0, 360), (.42, .42, .22), "CityDebris", group="Heaps")
+            for _ in range(5):
+                k = q.uniform(.15, .4)
+                self.put("Chunk", a - dx * q.uniform(-20, 150) + dy * side * q.uniform(-10, 60), b - dy * q.uniform(-20, 150) + dx * side * q.uniform(-10, 60), k * 30, q.uniform(0, 360), (k, k * q.uniform(.7, 1.2), k * .7),
+                         "CityBrick", group="Heaps", pitch=q.uniform(-25, 25), roll=q.uniform(-25, 25))
+
     def gray_things(self):
         r = self.r
         trains = {}
@@ -807,6 +832,7 @@ class Dress:
                     e, L = self.closed_end(b), 1150.0
                     k = e * (L / 2 - max(w, d) / 2)
                     self.put("Env:Bus", x + (0 if long_y else k), y + (k if long_y else 0), 166, 90 if long_y else 0, (11.5, 2.9, 3.3), group="Cars")
+                    self.crash(x, y, e, long_y, L)
                 elif n.startswith("Truck"):
                     self.over(b, "Env:Truck", dz=1.5)
                 else:
@@ -1104,8 +1130,13 @@ class Dress:
                     for mesh, size, u, v, more, solid, fallen in parts:
                         base = floor + (90 if mesh == "Env:Equipment_A" else 0)          # (it stands on the table)
                         px, py, w = x + c * u - k * v + r.uniform(-4, 4), y + k * u + c * v + r.uniform(-4, 4), yaw + more + r.gauss(0, 5)
-                        if fallen and r.random() < .4:        # (lies on its side)
-                            self.put(mesh, px, py, base + size[0] / 2, w + r.uniform(-60, 60), group="Rooms", roll=90.0, paint=r.choice(PAINTS))
+                        if fallen and r.random() < .4:        # (lies on its side, and not in the wall behind it)
+                            w += r.uniform(-60, 60)
+                            for o in (0, 180, 90, 270):
+                                if self.indoors(lid, px - 115 * math.sin(math.radians(w + o)), py + 115 * math.cos(math.radians(w + o)), base + 50):
+                                    w += o
+                                    break
+                            self.put(mesh, px, py, base + size[0] / 2, w, group="Rooms", roll=90.0, paint=r.choice(PAINTS))
                         elif mesh.startswith("Env:"):
                             self.put(mesh, px, py, base + size[2] / 2 + .5, w, tuple(q / 100 for q in size), group="Rooms")
                         else:
