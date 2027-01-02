@@ -404,7 +404,9 @@ void AGrifinikRescue::MoveYou(ACharacter& You)
 		Hear(TEXT("Fight"), FVector(-2500.0, 600.0, 0.0), 0.9f, 0.94f);
 	}
 	// the view: to the ceiling, to the monster, through the door, after the fight, to the soldier, to Bronn
-	if (At(0.95)) { View->Steer(6.0f, -8.0f, 0.9f); }                  // (down into the street)
+	if (At(0.95)) { View->Steer(7.0f, -6.5f, 0.9f); }                  // (down into the street)
+	if (At(1.1)) { View->LookCloser(0.6f, 1.3f); }
+	if (At(ResWatch + 1.5)) { View->LookCloser(1.0f, 0.7f); }
 	if (At(4.1)) { Hud(TEXT("ShowSubtitle"), TEXT("Bronn: Ash is on a roof somewhere. That's five she got already. It's not enough."), 3.6); }
 	if (At(6.0)) { Hear(TEXT("Fight"), FVector(-2500.0, 200.0, 0.0), 0.9f, 1.03f); }
 	if (At(ResWatch + 1.9)) { View->Steer(34.0f, -1.0f, 0.9f); }       // (Bronn and the window)

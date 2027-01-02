@@ -159,6 +159,29 @@ void UGrifinikSceneView::Steer(float Yaw, float Pitch, float Seconds)
 	SteerLength = FMath::Max(Seconds, 0.05f);
 }
 
+void UGrifinikSceneView::LookCloser(float Share, float Seconds)
+{
+	if (Stage == EGrifinikScene::None || !Camera)
+	{
+		return;
+	}
+	if (UsualFov <= 0.0f)
+	{
+		UsualFov = Camera->FieldOfView;
+		CloserTo = 1.0f;
+		CloserTime = CloserLength = 1.0f;
+	}
+	CloserFrom = Closer();
+	CloserTo = FMath::Clamp(Share, 0.3f, 1.0f);
+	CloserTime = 0.0f;
+	CloserLength = FMath::Max(Seconds, 0.05f);
+}
+
+float UGrifinikSceneView::Closer() const
+{
+	return FMath::Lerp(CloserFrom, CloserTo, FMath::SmoothStep(0.0f, 1.0f, CloserTime / CloserLength));
+}
+
 FVector2D UGrifinikSceneView::Steered() const
 {
 	return FMath::Lerp(SteerFrom, SteerTo, double(FMath::SmoothStep(0.0f, 1.0f, SteerTime / SteerLength)));
@@ -418,6 +441,11 @@ void UGrifinikSceneView::Finish()
 	Me->bUseControllerRotationYaw = bYawBefore;
 	Camera->SetRelativeLocation(CameraPlace);
 	Camera->PostProcessSettings.bOverride_AutoExposureBias = false;
+	if (UsualFov > 0.0f)
+	{
+		Camera->SetFieldOfView(UsualFov);
+		UsualFov = 0.0f;
+	}
 	OwnBody->SetVisibility(bOwnBodyShown, false);
 	OwnBody->SetFirstPersonPrimitiveType(KindBefore);
 	if (FallBody)
@@ -554,6 +582,15 @@ void UGrifinikSceneView::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 		Eyes = FMath::Lerp(Stage == EGrifinikScene::Climb || Stage == EGrifinikScene::Seat ? HeldEyes : Standing, Down, FMath::SmoothStep(0.0f, 1.0f, DownWeight));
 	}
 	Camera->SetWorldLocation(Eyes);
+	if (UsualFov > 0.0f)
+	{
+		CloserTime += DeltaTime;
+		Camera->SetFieldOfView(UsualFov * Closer());
+		if (CloserTime >= CloserLength && CloserTo >= 1.0f)
+		{
+			UsualFov = 0.0f;                     // (from here on the camera is left alone again)
+		}
+	}
 	// (she stands right under the lamp in a dark room: the eye would open too far and her face would be white. 1 = as usual)
 	Camera->PostProcessSettings.bOverride_AutoExposureBias = Lean > 0.0f;
 	Camera->PostProcessSettings.AutoExposureBias = 1.0f - LookDarker * Lean;

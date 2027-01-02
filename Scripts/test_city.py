@@ -362,9 +362,10 @@ def caught(p):
 
 def barriers_shut():
     """How many of the barriers that come after the school stand there now, and how many are solid."""
-    walls = [a.get_component_by_class(unreal.StaticMeshComponent) for a in GS.get_all_actors_of_class(world(), unreal.Actor)
-             if a.get_class().get_name().startswith("BP_CityBarrier")]
-    return (len(walls), sum(w.is_visible() for w in walls),
+    those = [a for a in GS.get_all_actors_of_class(world(), unreal.Actor) if a.get_class().get_name().startswith("BP_CityBarrier")]
+    walls = [a.get_component_by_class(unreal.StaticMeshComponent) for a in those]
+    looks = [a.get_editor_property("Look") if has(a, "Look") else None for a in those]      # (what you see instead of the gray box)
+    return (len(walls), sum(w.is_visible() or (k is not None and not k.get_editor_property("hidden")) for w, k in zip(walls, looks)),
             sum(w.get_collision_enabled() == unreal.CollisionEnabled.QUERY_AND_PHYSICS for w in walls))
 
 
@@ -438,9 +439,11 @@ def rescue(p, rude):
     wall, seen, places, his, cuts, t0 = list(RESCUE), [], {}, {}, [], now()
     street, fight = GS.get_actor_of_class(world(), unreal.GrifinikStreetFight), None
     wait = {"at": 0.0, "low": False}
+    usual = narrow = eyes.get_fov_angle()
     stutters, first = [t + WATCH for t in (10.6, 11.0, 11.4, 11.8)] if rude else [], s.get_scene()[0]
     while not s.get_scene()[5] and now() < t0 + 55.0:
         clock, cut, head, soldier, there, _ = s.get_scene()
+        narrow = min(narrow, eyes.get_fov_angle())
         if rude:
             p.add_movement_input(V(math.cos(clock), math.sin(clock * 0.7), 0.0), 1.0, True)
             p.add_controller_yaw_input(2.5 if int(clock / 3) % 2 else -2.5)
@@ -481,6 +484,9 @@ def rescue(p, rude):
         n, stand, shots, hits, shown = fight or (0, 0, 0, 0, False)
         check("they fight in the street while you look", n == 33 and stand == 28 - hits and shots > 60 and hits == 2 and shown,
               f"{n} bodies, {stand} stand, {shots} shots, Ash hit {hits}, {'to be seen' if shown else 'HIDDEN'}")
+
+    check("you look closer at the street, and then as usual again", narrow < usual * 0.7 and abs(eyes.get_fov_angle() - usual) < 0.1,
+          f"{usual:.0f} degrees, closest {narrow:.0f}, at the end {eyes.get_fov_angle():.0f}")
 
     def was(second, who=None):
         who = places if who is None else who

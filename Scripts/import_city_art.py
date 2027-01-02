@@ -173,7 +173,8 @@ float4 p = Texture2DSample(Tex, TexSampler, (float2(fmod(a, Cols), floor(a / Col
 float4 q = Texture2DSample(Tex, TexSampler, (float2(fmod(b, Cols), floor(b / Cols)) + in_) * cell);
 float4 c = lerp(p, q, k);
 c.rgb *= lerp(Smoke, Fire, saturate((c.r - c.b) * 3.5 - 0.1));
-return c;"""
+float side = UV.x * 2 - 1;
+return c * smoothstep(0, Top, UV.y - (Top - 0.16) * 0.7 * side * side);"""      # (Top: so much of the card's height fades out, round at the corners)
 
 
 def make_fire_material():
@@ -185,7 +186,7 @@ def make_fire_material():
     phase.set_editor_property("primitive_data_index", 0)
     c = g.custom(FIRE_CODE, unreal.CustomMaterialOutputType.CMOT_FLOAT4,
                  [("UV", g.node("TextureCoordinate", -900), ""), ("Tex", tex, ""), ("Cols", g.scalar("Cols", 8), ""), ("Rows", g.scalar("Rows", 6), ""), ("Speed", g.scalar("Speed", 15), ""),
-                  ("Phase", phase, ""), ("Smoke", g.scalar("Smoke", 1.6), ""), ("Fire", g.scalar("Fire", 14), "")], "Two pictures of the book, one melting into the other")
+                  ("Phase", phase, ""), ("Smoke", g.scalar("Smoke", 1.6), ""), ("Fire", g.scalar("Fire", 4.5), ""), ("Top", g.scalar("Top", 0.16), "")], "Two pictures of the book, one melting into the other")
     rgb = g.node("ComponentMask", -200, r=True, g=True, b=True, a=False)
     cover = g.node("ComponentMask", -200, r=False, g=False, b=False, a=True)
     g.link(c, "", rgb, "")
@@ -235,8 +236,8 @@ if (m == tv) { c = d.y > 0 ? float3(0.38, 0.37, 0.34) : float3(0.20, 0.155, 0.11
 else if (m == tu) { c = wall; at = h.zy; }
 else { float2 door = abs(h.xy - float2(size.x * (0.3 + 0.4 * k2), 102)) - float2(44, 102); c = max(door.x, door.y) < 0 ? float3(0.02, 0.02, 0.02) : wall; at = h.xy; }
 if (m != tv) c *= h.y < 130 ? 0.72 : 1;
-float3 s = Texture2DSample(Tex, TexSampler, at / 310 + k).rgb;
-c *= lerp(0.35, 1.25, s.r) * (1 - 0.45 * saturate(s.g * 3 - 1.7));
+float3 s = Texture2DSample(Tex, TexSampler, at / 620 + k).rgb;
+c *= lerp(0.68, 1.12, s.r) * (1 - 0.3 * saturate(s.g * 3 - 1.7));
 float corner = saturate(min(min(h.x, size.x - h.x), min(h.y, size.y - h.y)) / 45 + (m == tw ? 0 : 0.45)) * 0.5 + 0.5;
 float light = pow(saturate(1 - h.z / deep * 0.8), 1.6);
 return c * light * corner * Bright;"""
@@ -288,7 +289,7 @@ def make_materials():
     make_tracer_material()
     E.instance("MI_CityInside", make_inside_material(), {"Noise": E.tex("T_CityNoise_M")}, {"Bright": 0.8})
     E.instance("MI_CityFire", fire, {"Book": E.tex("T_CityFire_BC")}, {"Speed": 15})
-    E.instance("MI_CitySmoke", fire, {"Book": E.tex("T_CitySmoke_BC")}, {"Speed": 4.5})
+    E.instance("MI_CitySmoke", fire, {"Book": E.tex("T_CitySmoke_BC")}, {"Speed": 4.5, "Top": 0.5})
     for k, (pic, su, sv, cols, wall) in SHEETS.items():
         E.instance(f"MI_CitySheet_{k}", sheet, {q: E.tex(f"{pic}_{q}") for q in ("BC", "N", "ORM")}, {"StepU": su, "StepV": sv, "Cols": cols, "UseWall": wall})
         n += 1

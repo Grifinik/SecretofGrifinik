@@ -56,6 +56,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
 	void Steer(float Yaw, float Pitch, float Seconds);
 
+	/** In a scene: you look closer at something far away. Share of the usual angle of view (1 = as usual), in Seconds. */
+	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
+	void LookCloser(float Share, float Seconds);
+
 	/** The view turns by itself to Yaw / Pitch (degrees, seen from the body; - = left / down), stays, and comes back.
 	 *  Meanwhile you lean Lean cm that way and Rise cm up, to look over your own shoulder. */
 	UFUNCTION(BlueprintCallable, Category = "Grifinik|Scene")
@@ -193,5 +197,8 @@ private:
 	FVector2D SteerFrom = FVector2D::ZeroVector, SteerTo = FVector2D::ZeroVector;
 	float SteerTime = 0.0f, SteerLength = 1.0f;
 	FVector2D Steered() const;
+	float UsualFov = 0.0f;                           // 0 = nobody looks closer
+	float CloserFrom = 1.0f, CloserTo = 1.0f, CloserTime = 0.0f, CloserLength = 1.0f;
+	float Closer() const;
 	float LookWeight() const;
 };
