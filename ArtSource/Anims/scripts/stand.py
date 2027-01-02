@@ -10,11 +10,13 @@ A_ = lambda *v: np.array(v, float)
 TAU = 2 * math.pi
 # the girl: weight on the right leg, the left hand holds the sleeve of her right arm in front of her; she doesn't know where to put her hands.
 # Her cardigan is wide (34 cm, its front at y = 13 to 15): both elbows stay beside and in front of it. A hand that reaches further across pulls the elbow
-# through her chest (Alex saw that on 2 Jan 2027: hand_l was at -15, 19, 105 and half of the forearm inside her)
+# through her chest (Alex saw that on 2 Jan 2027: hand_l was at -15, 19, 105 and half of the forearm inside her). The sleeve is 11 to 12 cm thick, no
+# hand closes round it: palm and fingers lie ON it, every finger by itself (fing_l, found by a search against the cloth), the thumb on the other side
 GIRL = dict(pel=(-2.6, 0, 94), pel_r=(-2, 3.2, 4), spine=(-4, -4.5, -5), head=(-7, 2, 0), clav_l=(2, 11), clav_r=(1, 7), toe_l=0, toe_r=0,
             foot_l=(10, 7, 8), foot_r_l=(0, 0, -14), knee_l=(.12, 1, 0), foot_r=(-8, -3, 8), foot_r_r=(0, 0, 9), knee_r=(-.08, 1, 0),
-            hand_l=(-3, 24.5, 107.5), elb_l=(.85, .3, -.5), fdir_l=(-.88, -.12, -.4), palm_l=(-.25, -.75, -.6), curl_l=(40, 12, 32),
-            hand_r=(-10.5, 21.5, 95.5), elb_r=(-1, -.25, -.1), fdir_r=(.32, .14, -.93), palm_r=(.45, -.88, 0), curl_r=(30, 3, 26))
+            hand_l=(-7.88, 24.1, 110.1), elb_l=(.9, .5, -.5), fdir_l=(-.959, .271, -.079), palm_l=(-.175, -.791, -.586), curl_l=(0, 50, 20),
+            fing_l={'index': (-5, 16, 10), 'middle': (5, 10, 6), 'ring': (5, 22, 13), 'pinky': (0, 10, 6)},
+            hand_r=(-10, 23.4, 97), elb_r=(-1, -.25, -.1), fdir_r=(.32, .14, -.93), palm_r=(.45, -.88, 0), curl_r=(30, 3, 26))
 # the General: feet apart, chest out, one hand holds the other behind his back
 GENERAL = dict(pel=(0, 1, 92.6), pel_r=(1, 0, 0), spine=(4, 0, 0), head=(-1, 0, 0), clav_l=(0, -9), clav_r=(0, -9), toe_l=0, toe_r=0,
                foot_l=(16, 1, 8), foot_r_l=(0, 0, -20), knee_l=(.3, 1, 0), foot_r=(-16, 1, 8), foot_r_r=(0, 0, 20), knee_r=(-.3, 1, 0),
@@ -23,14 +25,17 @@ GENERAL = dict(pel=(0, 1, 92.6), pel_r=(1, 0, 0), spine=(4, 0, 0), head=(-1, 0, 
 
 
 def girl(t, u):
-    p = {k: np.asarray(v, float) for k, v in GIRL.items()}
+    p = {k: v if isinstance(v, dict) else np.asarray(v, float) for k, v in GIRL.items()}
     br, sw, s2 = math.sin(TAU * 2 * u), math.sin(TAU * u), math.sin(TAU * u + 1.9)
+    _, _, pos0, rot0 = solve(dict(p, toe_l=0., toe_r=0.))
     p['pel'] = p['pel'] + A_(.7 * sw, .3 * s2, .12 * sw); p['pel_r'] = p['pel_r'] + A_(0, -.5 * sw, .8 * s2)
     p['spine'] = p['spine'] + A_(-.9 * br, .6 * sw, .8 * s2); p['clav_l'] = p['clav_l'] + A_(.8 * br, 0); p['clav_r'] = p['clav_r'] + A_(.8 * br, 0)
     p['head'] = p['head'] + A_(.5 * br + .8 * s2, 1.2 * sw, 1.5 * s2)
-    # both hands go with her chest, or the left one would slide on the sleeve
-    go = A_(.55 * sw, .35 * br, .5 * br); p['hand_l'] = p['hand_l'] + go; p['hand_r'] = p['hand_r'] + go * .8
-    p['curl_l'] = p['curl_l'] + 5 * max(0, math.sin(TAU * u - .6)) ** 3                  # (now and then she holds on a little tighter)
+    # her right hand goes with her chest, and the left one with the sleeve it lies on (or its fingers would slide into the cloth)
+    p['hand_r'] = p['hand_r'] + A_(.45 * sw, .3 * br, .4 * br)
+    _, _, pos, rot = solve(dict(p, toe_l=0., toe_r=0.)); turn = qm(rot['lowerarm_r'], qi(rot0['lowerarm_r']))
+    p['hand_l'] = pos['lowerarm_r'] + qr(turn, p['hand_l'] - pos0['lowerarm_r'])
+    for k in ('fdir_l', 'palm_l'): p[k] = qr(turn, p[k])
     return p
 
 

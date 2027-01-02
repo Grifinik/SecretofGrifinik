@@ -102,7 +102,8 @@ def solve(P):
         hq=D['hand_'+sd]; a=np.cross(f0,n0); c=P['curl_'+sd]
         for g in ('index','middle','ring','pinky'):
             D[f'{g}_metacarpal_{sd}']=hq; cc=c[0]
-            for j,m in ((1,1.),(2,1.1),(3,.8)): D[f'{g}_0{j}_{sd}']=qm(hq,ax(a,cc*sum((1.,1.1,.8)[:j])))
+            one=P.get('fing_'+sd,{}).get(g) or (cc,cc*1.1,cc*.8)   # (fing_l, fing_r: every finger by itself, its three joints in degrees, to lie on something)
+            for j in (1,2,3): D[f'{g}_0{j}_{sd}']=qm(hq,ax(a,sum(one[:j])))
         tq=qm(hq,ax(n0,-k*c[1])); D[f'thumb_01_{sd}']=tq; D[f'thumb_02_{sd}']=qm(tq,ax(a,c[2]*.5)); D[f'thumb_03_{sd}']=qm(tq,ax(a,c[2]))
     loc,pos,rot=SK.fk_local(D,pel)
     return loc,pel,pos,rot
