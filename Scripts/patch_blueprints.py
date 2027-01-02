@@ -1334,7 +1334,7 @@ def pistol():
 # All six walk ahead of you, in two loose columns (the routes: build_offshore.py): how far ahead (cm), and they don't all set
 # off at once (s). The ones nearest to the big door go first
 SQUAD_AHEAD = {2: 700.0, 1: 630.0, 5: 530.0, 3: 460.0, 4: 370.0, 0: 290.0}   # Bronn, Mira, Lukas, Teo, Ash, Kade
-SQUAD_DELAY = {2: 0.0, 1: 0.5, 5: 1.3, 3: 1.9, 4: 2.3, 0: 3.0}
+SQUAD_DELAY = {2: 0.0, 1: 0.5, 0: 1.1, 5: 1.7, 3: 2.3, 4: 2.7}   # (Kade stands in front: as the last one he met you at the door)
 SQUAD_GOAL = "Follow your squad to the helicopter on the helipad"
 SQUAD_GOAL_OLD = ("Walk to the helicopter on the helipad - your squad follows you", "Walk to the helicopter on the helipad with your squad")
 HANGAR_DOOR_Y = 690.0                # south of this you are out of the hangar (its big door: x -600 to 400)

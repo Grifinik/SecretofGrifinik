@@ -391,11 +391,12 @@ def instance(name, parent, textures, scalars=None, vectors=None):
 
 
 def make_materials():
-    if not wants("materials"):     # -Phase MI_Decal_Drawing_5,MI_Env_Hangar: only these prints and atlases (without a glow)
+    if not wants("materials"):     # -Phase MI_Decal_Drawing_5,MI_Env_Hangar: only these prints and atlases
         for n in sorted(p for p in PHASES if p.startswith("MI_Decal_")):
             instance(n, unreal.load_asset(f"{MAT}/M_EnvDecal"), {k: tex(f"T_{n[3:]}_{k}") for k in ("BC", "R")})
         for n in sorted(p for p in PHASES if p.startswith("MI_Env_")):
-            instance(n, unreal.load_asset(f"{MAT}/M_EnvProp"), {k: tex(f"T_{n[3:]}_{k}") for k in ("BC", "N", "ORM")})
+            instance(n, unreal.load_asset(f"{MAT}/M_EnvProp"), {k: tex(f"T_{n[3:]}_{k}") for k in ("BC", "N", "ORM", "E")
+                                                                       if k != "E" or EAL.does_asset_exist(f"{TEX}/T_{n[3:]}_E")})
         return
     tile, prop, _glass, decal = make_tile_material(), make_prop_material(), make_glass_material(), make_decal_material()
     with open(os.path.join(ENV, "Tiles", "tiles.json"), encoding="utf-8") as f:
