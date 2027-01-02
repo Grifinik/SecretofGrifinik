@@ -90,6 +90,12 @@ def custom_data(g, index, default, three=False):
     return e
 
 
+# Tiles and slabs: every piece of 3 m is laid another way round (moved by whole tiles), so that the same broken corner does not come back all over the square.
+GRID = {"CityTiles": (20, 20), "CityPavement": (6, 6), "CityLino": (8, 8)}
+SHIFT_CODE = """float2 c = floor(UV), h = frac(sin(float2(dot(c, float2(127.1, 311.7)), dot(c, float2(269.5, 183.3)))) * 437.585);
+return UV + floor(h * Grid) / max(Grid, 1);"""
+
+
 def make_tile_material():
     F1, F2, F3, F4 = (getattr(unreal.CustomMaterialOutputType, f"CMOT_FLOAT{i}") for i in (1, 2, 3, 4))
     g = E.Graph("M_CityTile", tangent_space_normal=False, used_with_instanced_static_meshes=True, used_with_nanite=True)
@@ -98,11 +104,22 @@ def make_tile_material():
     n = g.node("VertexNormalWS", -1700)
     size = g.op("AppendVector", (g.op("AppendVector", (g.scalar("TileX", 400), ""), (g.scalar("TileY", 400), ""), -1300), ""), (g.scalar("OffsetZ", 0), ""), -1200)
     uv = g.custom(E.UV_CODE, F2, [("P", p, ""), ("N", n, ""), ("S", size, "")], "World UV")
+    flat = uv
+    uv = g.custom(SHIFT_CODE, F2, [("UV", flat, ""), ("Grid", g.op("AppendVector", (g.scalar("GridU", 0), ""), (g.scalar("GridV", 0), ""), -1000), "")], "Every 3 m laid another way")
+    slope = [g.node(k, -800) for k in ("DDX", "DDY")]                  # (how fast the picture changes, from before it was moved: no blurred lines where two pieces meet)
+    for s in slope:
+        g.link(flat, "", s, "")
+
+    def picture(name, kind, sampler):
+        t = g.texture(name, tile_tex("CityBrick", kind), sampler, uv)
+        t.set_editor_property("mip_value_mode", unreal.TextureMipValueMode.TMVM_DERIVATIVE)
+        for s, pins in zip(slope, (("DDX(UVs)", "CoordinatesDX", "DDX"), ("DDY(UVs)", "CoordinatesDY", "DDY"))):
+            if not any(E.MEL.connect_material_expressions(s, "", t, p) for p in pins):
+                E.err(f"M_CityTile: the slope of {name} is not connected")
+        return t
     far1 = g.custom(E.UV_CODE.replace("S.xy", "float2(1270, 1270)").replace("S.x", "1270").replace("S.y", "1270").replace("S.z", "0"), F2, [("P", p, ""), ("N", n, "")], "Stains, 13 m")
     far2 = g.custom(E.UV_CODE.replace("S.xy", "float2(4130, 4130)").replace("S.x", "2100").replace("S.y", "5200").replace("S.z", "0"), F2, [("P", p, ""), ("N", n, "")], "Stains, 40 m")
-    bc = g.texture("BC", tile_tex("CityBrick", "BC"), ST.SAMPLERTYPE_COLOR, uv)
-    nm = g.texture("N", tile_tex("CityBrick", "N"), ST.SAMPLERTYPE_NORMAL, uv)
-    orm = g.texture("ORM", tile_tex("CityBrick", "ORM"), ST.SAMPLERTYPE_MASKS, uv)
+    bc, nm, orm = (picture(k, k, q) for k, q in (("BC", ST.SAMPLERTYPE_COLOR), ("N", ST.SAMPLERTYPE_NORMAL), ("ORM", ST.SAMPLERTYPE_MASKS)))
     a = g.texture("Noise", E.tex("T_CityNoise_M"), ST.SAMPLERTYPE_MASKS, far1)
     b = g.texture("Noise2", E.tex("T_CityNoise_M"), ST.SAMPLERTYPE_MASKS, far2)
     tint = custom_data(g, 0, 1.0, True)
@@ -256,7 +273,8 @@ def make_materials():
         for high in (None, *STOREYS.get(name, ())):
             t = {k: tile_tex(name, k) for k in ("BC", "N", "ORM")}
             E.instance(f"MI_{'' if name.startswith('City') else 'City'}{name}" + (f"_{high}" if high else ""), tile, t,
-                       {"TileX": sx, "TileY": high or sy, "Dirt": 0.0 if name in INDOORS else 1.0, "Wet": WET.get(name, 0.0)})
+                       {"TileX": sx, "TileY": high or sy, "Dirt": 0.0 if name in INDOORS else 1.0, "Wet": WET.get(name, 0.0),
+                        "GridU": GRID.get(name, (0, 0))[0], "GridV": GRID.get(name, (0, 0))[1]})
             n += 1
     fire = make_fire_material()
     make_flash_material()

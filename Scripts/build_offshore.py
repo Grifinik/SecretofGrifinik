@@ -2184,7 +2184,7 @@ def build_deck():
     box("Tower_Roof", ((tx0 + tx1) / 2, (ty0 + ty1) / 2, 510), (tx1 - tx0 + 20, ty1 - ty0 + 20, 20), mat("MI_Steel"), T, solid=False)
     sign("A-1  COMMAND", (tx0 - 12, 0, 360), 180.0, 45.0)
     lamp("Light_TowerDoor", (tx0 - 30, 0, 330), 1200, 900, (255, 225, 180), "MI_LampWarm", light_at=(tx0 - 140, 0, 300))
-    lamp("Light_TowerIn", (1200, 0, 490), 3000, 900, (220, 230, 255))
+    lamp("Light_TowerIn", (1200, 0, 494), 3000, 900, (220, 230, 255))
     box("Tower_Lockers", (1300, 560, 110), (400, 60, 220), mat("MI_Steel"), T)
     box("Tower_Desk", (1150, -480, 45), (250, 100, 90), mat("MI_Table"), T)
     build_cabin(0.0, "LiftTop")
@@ -2205,11 +2205,11 @@ def build_deck():
         # the two at the back are strong and cast shadows (or the squad and the helicopter seem to float); all five with
         # shadows would cost twice as much
         back = y == 1800
-        lamp(f"Light_Hangar{i}", (x, y, 590), 12000 if back else 2000, 1500, (235, 240, 255), shadows=back)
+        lamp(f"Light_Hangar{i}", (x, y, 594), 12000 if back else 2000, 1500, (235, 240, 255), shadows=back)
     for i, (x, y, sx, sy, sz) in enumerate(((1250, 2050, 220, 180, 200), (1000, 2080, 160, 120, 120),
                                             (-650, 2050, 200, 160, 160), (-650, 1750, 160, 160, 110))):
         box(f"Hangar_Crate{i}", (x, y, sz / 2), (sx, sy, sz), mat("MI_Crate"), H)
-    box("Hangar_Bench", (1320, 1400, 50), (120, 500, 100), mat("MI_Table"), H)
+    box("Hangar_Bench", (1320, 1400, 43), (120, 500, 100), mat("MI_Table"), H)      # (7 cm in the floor: its model's feet are that short)
     return box("Hangar_Shutter", (-100, hy0, 300), (1000, 30, 600), sh, H, movable=True, solid=False)
 
 
@@ -2285,6 +2285,7 @@ def build_interior():
                                    (-1150, -60, "MI_Red"), (-1250, 110, "MI_Black"))):
         box(f"Hall_Marker{i}", (x, y, z0 + 97), (10, 10, 12), mat(m), H, shape=L.CYLINDER, collision="NoCollision", solid=False)
     lamp("Light_MapTable", (-1450, 0, z0 + 380), 900, 700, (255, 210, 160), "MI_LampWarm", (60, 20, 10))
+    box("Hall_MapLampRod", (-1450, 0, (z0 + 385 + hz1) / 2), (4, 4, hz1 - z0 - 385), mat("MI_Black"), H, collision="NoCollision", solid=False)
     for i, x in enumerate((-2000, -1550, -1100, -650)):
         for side, y in (("N", hy1 - 5), ("S", hy0 + 5)):
             box(f"Hall_Banner{side}{i}", (x + 225, y, z0 + 300), (60, 6, 420), mat("MI_Carpet"), H, collision="NoCollision", solid=False)
@@ -2315,8 +2316,8 @@ def build_interior():
     box("Arm_Ceiling", ((RANGE[0] + ax1) / 2, (RANGE[1] + ay1) / 2, z0 + 410), (ax1 - RANGE[0], ay1 - RANGE[1], 20), ceil, A, solid=False)
     box("Arm_Counter", (650, -660, z0 + 47), (800, 70, 95), mat("MI_Table"), A)
     for i, x in enumerate((250, 450, 650, 850, 1050)):
-        box(f"Arm_RackE{i}", (ax1 - 30, -300 - i * 110, z0 + 140), (30, 90, 220), mat("MI_Steel"), A)
-        box(f"Arm_RackGun{i}", (ax1 - 50, -300 - i * 110, z0 + 150), (6, 10, 90), mat("MI_Black"), A, collision="NoCollision", solid=False)
+        box(f"Arm_RackE{i}", (ax1 - 24.5, -300 - i * 110, z0 + 140), (30, 90, 220), mat("MI_Steel"), A)
+        box(f"Arm_RackGun{i}", (ax1 - 44.5, -300 - i * 110, z0 + 150), (6, 10, 90), mat("MI_Black"), A, collision="NoCollision", solid=False)
         box(f"Arm_Ammo{i}", (ax0 + 50, -300 - i * 110, z0 + 30), (60, 90, 60), mat("MI_ContGreen"), A)
     for i, (x, y) in enumerate(((450, -450), (950, -450), (700, -800))):
         lamp(f"Light_Armory{i}", (x, y, z0 + 395), 3500, 800, (240, 240, 255))
@@ -2324,7 +2325,7 @@ def build_interior():
     R = "Range"
     wall("Range_W", (rx0, ry0), (rx0, ry1), z0, z0 + 400, wallm, folder=R)
     wall("Range_S", (rx0, ry0), (rx1, ry0), z0, z0 + 400, wallm, folder=R)
-    box("Range_Bench", (870, -1300, z0 + 50), (50, 700, 100), mat("MI_Table"), R)
+    box("Range_Bench", (870, -1300, z0 + 45), (50, 700, 100), mat("MI_Table"), R)
     blocker("Range_Line", (845, -1300, z0 + 200), (20, 800, 400))
     box("Range_Backstop", (rx0 + 25, -1300, z0 + 150), (30, 800, 300), mat("MI_Sand"), R, solid=False)
     sign("FIRING RANGE - EARS ON", (1290, -1300, z0 + 300), 180.0, 28.0)

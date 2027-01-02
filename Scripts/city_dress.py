@@ -662,7 +662,41 @@ class Dress:
             a = i * 6.2832 / 14
             x, y = cx + math.cos(a) * 1250, cy + math.sin(a) * 1250
             self.stand("Planter" if i % 2 else "Bench", x, y, (150, 150, 60) if i % 2 else (184, 50, 46), math.degrees(a) + 90, 2.5, room=90)
-        for _ in range(60):
+        # lines of darker stone: the square is paved in fields of 12.5 m
+        for i in range(1, 8):
+            for t in range(20):
+                self.put("Band", x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * (t + .5) / 20, 2.9, 90, ((y1 - y0) / 20 / 500, 1, 1), "CityConcrete", (.62, .62, .64), group="Street")
+                self.put("Band", x0 + (x1 - x0) * (t + .5) / 20, y0 + (y1 - y0) * i / 8, 2.6, 0, ((x1 - x0) / 20 / 500, 1, 1), "CityConcrete", (.62, .62, .64), group="Street")
+        # the camp where people were to be fetched: tents in two rows, lamps, a queue between barriers, and what they left behind
+        camp = 0
+        for gx, gy in [(x0 + 1100 + 1000 * i, cy + s * o) for o in (1900, 2900, 3900, 2400, 3400) for s in (1, -1) for i in range(9)]:
+            if camp >= 9:
+                break
+            face = 180.0 if gy > cy else 0.0
+            if not self.stand("Tent", gx, gy, (440, 600, 290), face + r.uniform(-4, 4), 2.5, room=190, gap=130, group="Cars"):
+                continue
+            camp += 1
+            f = -1 if gy > cy else 1
+            self.stand("FieldLamp", gx + 330, gy + f * 380, (110, 110, 250), r.uniform(-20, 20) + face, 2.5, room=90, glass=4)
+            for _ in range(7):
+                q = r.choice(("Suitcase", "Suitcase", "Env:Crate_A", "Env:Crate_B", "Trolley", "Wheelchair", "Barrel", "Papers", "Litter", "Chair", "Table"))
+                x, y, a = gx + r.uniform(-420, 420), gy + f * r.uniform(390, 900), r.uniform(0, 360)
+                if q.startswith("Env"):
+                    k = r.uniform(70, 95)
+                    self.stand(q, x, y, (100, 100, 100), a, 2.5 + k / 2, s=k / 100, room=90)
+                elif q in ("Papers", "Litter"):
+                    self.put(q, x, y, 2.5, a, group="Litter")
+                else:
+                    self.stand(q, x, y, {"Suitcase": (76, 40, 46), "Trolley": (110, 70, 100), "Wheelchair": (70, 100, 92), "Barrel": (60, 60, 90), "Chair": (44, 44, 88), "Table": (122, 78, 76)}[q], a, 2.5, room=80,
+                               paint=r.choice(((.5, .62, .46), (.72, .34, .26), (.55, .62, .7))))
+            for k in range(3):
+                self.stand("RoadBlock", gx - 330, gy + f * (440 + 235 * k), (200, 50, 92), 90 + r.uniform(-7, 7), 2.5, room=80, glass=6)
+        # trees in rows along the four sides, in iron grates; some are only holes now
+        for i in range(1, 12):
+            for x, y in ((x0 + 420, y0 + (y1 - y0) * i / 12), (x1 - 420, y0 + (y1 - y0) * i / 12), (x0 + (x1 - x0) * i / 12, y0 + 420), (x0 + (x1 - x0) * i / 12, y1 - 420)):
+                if r.random() < .78 and self.stand(r.choice(("TreeA", "TreeB", "TreeC", "TreeA")), x, y, (34, 34, 240), r.uniform(0, 360), 2, s=r.uniform(.75, 1.05), room=130, gap=60, group="Trees"):
+                    self.put("TreeGrate", x, y, 2.5, 0, group="Street")
+        for _ in range(90):
             x, y = r.uniform(x0 + 200, x1 - 200), r.uniform(y0 + 200, y1 - 200)
             q = r.choice(("Tree", "Lamp", "Car", "Suitcase", "Trolley", "Bin", "Kiosk", "Sandbags", "Papers", "Papers", "Litter", "Grass", "Grass", "Hedgehog", "RoadBlock"))
             if q in ("Papers", "Litter", "Grass"):

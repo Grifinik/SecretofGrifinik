@@ -22,10 +22,14 @@ Run:  .\\Scripts\\run_build.ps1 test_breakout -TimeoutSec 1400
 import math
 import os
 import re
+import sys
 import time
 import traceback
 
 import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import watchman  # noqa: E402    (he looks at everybody while this test runs)
 
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Saved", "test_breakout_report.txt")
 MAP = "/Game/Breakout/Maps/L_Breakout"
@@ -2586,6 +2590,7 @@ ctx = {"phase": "load", "t": 0.0, "i": 0, "handle": None, "started": time.time()
 
 def finish():
     ctx["phase"] = "done"
+    watchman.report(check)
     unreal.log(f"[BreakoutTest] finish() called after step {ctx['i']}")
     try:
         if LES.is_in_play_in_editor():
