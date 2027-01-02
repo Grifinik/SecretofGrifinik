@@ -582,8 +582,10 @@ def s_cant_wander():
     if game_time() - state["t_push"] < 2.5:       # (real keys: to the training area, as fast as you can)
         player().add_movement_input(V(0, -1, 0), 1.0, True)
         return AGAIN
-    went = state["push_from"].y - ploc().y
-    check("you can't leave the line on the deck: a metre to the side, not more", 40 < went < 200, round(went))
+    # (how far you went says nothing: he looked at you, so "behind him" was sometimes beside the track already, and it gave 21, 22 or 46)
+    beside = unreal.GrifinikEscort.get_line(player())[0]
+    check("you can't leave the line on the deck: a metre to the side, not more", 60 < beside < 130,
+          f"{beside:.0f} cm beside the track, {state['push_from'].y - ploc().y:.0f} cm of it by walking")
     tp(0, -300)
     p = sweep_to(0, -1000, 100)
     check("you can't wander off into the training area (a fence)", p.y > -490, p)

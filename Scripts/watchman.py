@@ -146,12 +146,14 @@ def look_at(w, c, p, t):
     if p["last"] and not tied:
         then, before = p["last"]
         far = (at["spine_03"] - before).length()
-        if 5.0 < far < 900.0 * (t - then) + 10:                                       # (faster: the story put them somewhere else)
+        # (farther: the story put them somewhere else. Never more than 4 m: once the game stood still for 1.15 s while the elevator took them
+        # to the deck below, and 900 cm/s for so long is enough for that)
+        if 5.0 < far < min(900.0 * (t - then) + 10, 400.0):
             got = hit(w, before, at["spine_03"], STILL, own)
             if got and not got[2]:
                 out[f"through a wall: {label(got[0])}"] = got[1]
                 q = at["spine_03"]
-                ways.setdefault((p["name"], f"through a wall: {label(got[0])}"), f", on the way from {before.x:.0f}, {before.y:.0f} to {q.x:.0f}, {q.y:.0f} in {t - then:.2f} s")
+                ways.setdefault((p["name"], f"through a wall: {label(got[0])}"), f", on the way from {before.x:.0f}, {before.y:.0f}, {before.z:.0f} to {q.x:.0f}, {q.y:.0f}, {q.z:.0f} in {t - then:.2f} s")
     p["last"] = (t, at["spine_03"])
     if not (gone or tied):
         low = min(at[b].z for b in LOWEST)
