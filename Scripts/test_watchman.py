@@ -98,7 +98,7 @@ def finish():
     with open(REPORT, "w", encoding="utf-8") as f:
         f.write(f"{'PASSED' if results and good == len(results) else 'FAILED'} {good} / {len(results)}\n\n")
         f.writelines(f"{r[0]}  {r[1]}  {r[2]}\n" for r in results)
-        f.write(f"\nguns at most {watchman.count['gun']:.1f} cm from a hand, {watchman.count['back']:.1f} from a back; {watchman.count['looks']} looks\n")
+        f.write(f"\nguns at most {watchman.count['gun']:.1f} cm from a hand, {watchman.count['back']:.1f} from a back; {watchman.count['looks']} looks, {watchman.count['ms'] / max(watchman.count['looks'], 1):.0f} ms each\n")
     try:
         LES.editor_request_end_play()
     except Exception:  # noqa: BLE001

@@ -471,7 +471,8 @@ def squad():
     took = now() - t0
     ahead = [n for n, a in zip(NAMES, people) if d2(at(a), V(*THE_DOOR, 0)) < d2(at(me()), V(*THE_DOOR, 0)) - 40.0]
     check("you walk straight there: the squad does not slow you down", took < long / WALK + 2.0, f"{took:.1f} s for {long / 100:.0f} m ({long / WALK:.1f} s alone)")
-    check("...all six are ahead of you, nobody behind", len(ahead) == 6 and not any(prop(a, "bFollowLeader") for a in people), ahead)
+    check("...all six are ahead of you, nobody behind", len(ahead) == 6 and not any(prop(a, "bFollowLeader") for a in people),
+          "ahead (cm): " + ", ".join(f"{n} {d2(at(me()), V(*THE_DOOR, 0)) - d2(at(a), V(*THE_DOOR, 0)):.0f} ({d2(at(a), q):.0f} to his place)" for n, a, q in zip(NAMES, people, places)))
     yield from stay(12.0, w, there)
     yield from stay(2.0, w)
     nobody_stuck("you walk straight there", w)

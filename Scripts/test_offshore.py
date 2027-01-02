@@ -1004,6 +1004,13 @@ def s_squad_ready():
     check("the save says the flight deck", map_progress()[2] == "helicopter", map_progress())
 
 
+def s_door_first():
+    if float(prop(director(), "ShutterT")) <= 0.0:
+        return AGAIN
+    gone = [n for (n, _r, _l), m in zip(SQUAD, squad()) if prop(m, "bPace") or m.get_actor_location().y < 1000.0]
+    check("the squad waits for Kade's order: the big door opens first", not gone and int(prop(director(), "SquadOff")) == 0, gone)
+
+
 def s_following():
     if not prop(director(), "bSquadFollowing"):
         return AGAIN
@@ -1391,7 +1398,7 @@ RUN1 = [
     (0.1, s_kade_greet),
     *meet_by_talking(0), *meet_by_talking(1), *meet_by_talking(2),
     *meet_by_walking(3), *meet_by_walking(4), *meet_by_walking(5),
-    (0.2, s_squad_ready), (0.2, s_following), (0.1, s_walk_squad), (0.1, s_squad_stops),
+    (0.2, s_squad_ready), (0.05, s_door_first), (0.2, s_following), (0.1, s_walk_squad), (0.1, s_squad_stops),
     (0.2, s_far_ahead), (0.3, s_caught_up), (0.5, s_to_pad), (0.1, s_board_squad), (0.2, s_can_board),
     *aim_and_use("Talk_HeliDoor", None, None, 0.0, "the helicopter door", prompt="Climb into the helicopter"),
     (0.2, s_end_card), (0.2, s_to_map), (0.2, s_map_shot), (0.2, s_set_refused),

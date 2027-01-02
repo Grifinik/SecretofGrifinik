@@ -1359,9 +1359,11 @@ def squad():
   (`{ACTOR}.StopWander` _who)
 {chain.rstrip()})""")
     order = sorted(SQUAD_DELAY, key=SQUAD_DELAY.get)
-    steps = "".join(f"  (if (and (== (`self.SquadOff`) {n}) (> {NOW} (+ (`self.SquadFrom`) {SQUAD_DELAY[i]})))\n"
-                    f"    (set `self.SquadOff` {n + 1})\n    (`self.SquadJoin` self {i}))\n" for n, i in enumerate(order))
-    write(d, "SquadLeave", f"(fn `SquadLeave`\n{steps.rstrip()})")
+    steps = "".join(f"    (if (and (== (`self.SquadOff`) {n}) (> {NOW} (+ (`self.SquadFrom`) {SQUAD_DELAY[i]})))\n"
+                    f"      (set `self.SquadOff` {n + 1})\n      (`self.SquadJoin` self {i}))\n" for n, i in enumerate(order))
+    # (only after Kade's order, SquadFollow: before, all six left at once while he still talked, and the first ones walked
+    #  through the big door, which had only begun to roll up)
+    write(d, "SquadLeave", f"(fn `SquadLeave`\n  (if (`self.bSquadFollowing`)\n{steps.rstrip()}))")
     write(d, "SquadFollow", f"""(fn `SquadFollow`
   (set `self.bSquadFollowing` true)
   (set `self.SquadOff` 0)

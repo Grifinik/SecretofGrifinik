@@ -21,6 +21,7 @@ import json
 import math
 import os
 import re
+import time
 
 import unreal
 
@@ -39,9 +40,9 @@ GROUND = STILL + [unreal.ObjectTypeQuery.OBJECT_TYPE_QUERY2]                    
 
 people = {}           # the body's component -> what is known of this person
 found = {}            # (who, what) -> (when, where, how long)
-count = {"looks": 0, "people": set(), "gun": 0.0, "back": 0.0, "errors": []}
+count = {"looks": 0, "ms": 0.0, "people": set(), "gun": 0.0, "back": 0.0, "errors": []}
 ways = {}             # (who, what) -> from where to where somebody went through a wall
-clock = {"next": 0.0, "list": 0.0, "world": None, "handle": None, "blocks": None}
+clock = {"next": 0.0, "list": 0.0, "world": None, "handle": None, "blocks": None, "all": []}
 
 
 def prop(o, name, other=None):
@@ -129,7 +130,8 @@ def look_at(w, c, p, t):
         return out
     count["people"].add(p["name"])
     at = {b: c.get_socket_location(b) for b in set(PARTS + LOWEST + ("middle_02_r", "middle_01_l", "spine_05"))}
-    mid, own = at["pelvis"], [a, *a.get_attached_actors(), *p["own"], *{q["who"] for q in people.values() if q["who"] != a and unreal.SystemLibrary.is_valid(q["who"])}]
+    mid, own = at["pelvis"], unreal.Array(unreal.Actor)                               # (people are no walls for each other)
+    own.extend([a, *a.get_attached_actors(), *p["own"], *clock["all"]])
     gone = prop(a, "bSinking", False) or (prop(a, "CollectStage", 0) or 0) > 0        # (Grifinik takes them: they dissolve)
     # (they sit in the helicopter; its pilots are parts of the helicopter itself)
     tied = a.get_attach_parent_actor() is not None or "pilot" in c.get_name().lower()
@@ -175,6 +177,9 @@ def look(w, t):
         gather(w)
         clock["list"] = t + 1.0
     count["looks"] += 1
+    # (once for a look and not once for each of the 74 people: that took so long that the game ran slower while he looked.
+    #  The pilots' actor is the helicopter: that one you can stand in)
+    clock["all"] = list({q["who"] for k, q in people.items() if "pilot" not in k.get_name().lower() and unreal.SystemLibrary.is_valid(q["who"])})
     for c, p in list(people.items()):
         try:
             now = look_at(w, c, p, t)
@@ -199,7 +204,9 @@ def tick(_dt):
         t = GS.get_time_seconds(w) if w else 0.0
         if w and t > 1.0 and t >= clock["next"] and not GS.is_game_paused(w):
             clock["next"] = t + LOOK
+            began = time.perf_counter()
             look(w, t)
+            count["ms"] += 1000.0 * (time.perf_counter() - began)
     except Exception as e:  # noqa: BLE001
         if len(count["errors"]) < 5:
             count["errors"].append(str(e))
@@ -225,7 +232,7 @@ def report(check, least=1):
         these = [f"{who} {what} at {at.x:.0f}, {at.y:.0f}, {at.z:.0f} ({t:.0f} s, for {long:.1f} s{ways.get((who, what), '')})" for who, what, t, at, long in bad if what.startswith(kinds)]
         check("watchman: " + name, not these, "; ".join(these[:12]) + (f" ... and {len(these) - 12} more" if len(these) > 12 else ""))
     check("watchman: he was awake", len(count["people"]) >= least and not count["errors"],
-          f"{count['looks']} looks at {len(count['people'])} people, guns at most {count['gun']:.0f} cm from a hand and {count['back']:.0f} from a back"
+          f"{count['looks']} looks at {len(count['people'])} people ({count['ms'] / max(count['looks'], 1):.0f} ms each), guns at most {count['gun']:.0f} cm from a hand and {count['back']:.0f} from a back"
           + (f", {meant} findings are meant to be so" if meant else "") + "".join(f"; {e}" for e in count["errors"]))
 
 
